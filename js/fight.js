@@ -50,7 +50,7 @@ class FightScene {
   leave() { if (typeof Touch !== 'undefined') Touch.hint(null); Sound.intensity(0); }
   hudButtons() {
     const s = this.p1def.specials, tips = [['', s.qcf], ['forward + ', s.dp], ['back + ', s.qcb]].map(([d, m]) => `<span>${d ? d.charAt(0).toUpperCase() + d.slice(1) : ''}Special<b>${esc(m.name)}</b></span>`).join('');
-    UI.mount(this, 'fight', `<button class="pausebtn" data-a="pause" aria-label="Pause"><i></i><i></i></button><div class="tips">${tips}</div>${this.hudHtml ? this.hudHtml() : ''}`);
+    UI.mount(this, 'fight', `<button class="pausebtn" data-a="pause" aria-label="Pause"><i></i><i></i></button>${this.hudHtml ? this.hudHtml() : `<div class="tips">${tips}</div>`}`);
   }
   startRound(first) {
     const [a, b] = this.fighters;
@@ -167,7 +167,7 @@ class FightScene {
     const tr = this.tr, dl = ['Stand', 'Crouch', 'Jump', 'Block all', 'Fight back'][tr.dummy];
     const adj = (a, l, v) => `<button class="row" data-a="${a}" data-adj><span>${l}</span><b>${v}</b></button>`;
     UI.mount(this, 'pause', `<div class="sheet"><h2>Paused</h2><button class="big" data-a="resume" data-first>Resume</button>
-      ${this.training ? adj('dummy', 'Dummy', dl) + adj('meter', 'Super meter', tr.meter ? 'Endless' : 'Normal') + adj('hitbox', 'Hitboxes', tr.hitbox ? 'On' : 'Off') + '<button class="row" data-a="reset"><span>Reset positions</span></button>' : ''}
+      ${this.training && !this.steps ? adj('dummy', 'Dummy', dl) + adj('meter', 'Super meter', tr.meter ? 'Endless' : 'Normal') + adj('hitbox', 'Hitboxes', tr.hitbox ? 'On' : 'Off') + '<button class="row" data-a="reset"><span>Reset positions</span></button>' : ''}
       <button class="row" data-a="moves"><span>Move list</span></button><button class="row" data-a="options"><span>Options</span></button>
       ${this.mode === 'versus' ? '<button class="row" data-a="restart"><span>Restart match</span></button>' : ''}
       <button class="row" data-a="quit"><span>${this.mode === 'gauntlet' ? 'End run' : 'Quit to menu'}</span></button></div>`, keep);
@@ -407,7 +407,7 @@ class FightScene {
     for (const p of this.parts) if (p.type === 'num' || p.type === 'text') drawPart(ctx, p);
     if (this.tr.hitbox) this.drawBoxes(ctx);
     ctx.restore();
-    if (!fr) drawForeground(ctx, this.stage, this.camX, this.frame);
+    if (!fr && !Render.lite) drawForeground(ctx, this.stage, this.camX, this.frame);
     ctx.restore();
     if (this.freeze > 0) this.drawCutIn(ctx);
     this.drawHUD(ctx);
@@ -434,7 +434,7 @@ class FightScene {
   }
   drawReflection(ctx, f) {
     const F = this.stage.floor, spr = f._holder && f._holder.prev;
-    if (!F.reflect || !spr || f.alpha < .5) return;
+    if (Render.lite || !F.reflect || !spr || f.alpha < .5) return;
     ctx.save(); ctx.globalAlpha = F.reflect; ctx.beginPath(); ctx.rect(this.camX - 40, GROUND, W + 80, H - GROUND + 20); ctx.clip();
     ctx.translate(f.x, GROUND + (GROUND - f.y) * .5); ctx.scale(f.drawFacing, -.5); ctx.drawImage(spr.c, spr.x0, spr.y0, spr.w, spr.h); ctx.restore();
   }

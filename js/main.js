@@ -45,14 +45,21 @@
   window.addEventListener('orientationchange', () => setTimeout(relayout, 250));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', relayout);
 
-  // adaptive quality: judged on the MEDIAN frame time so one-off spikes (asset baking, GC) never lower quality
-  const perf = { buf: [], lowered: 0 };
+  // Adaptive quality, judged on the MEDIAN frame time so one-off spikes never count. Each step down is checked:
+  // if it did not make frames faster (iPhone Low Power Mode caps every page at 30 fps) it is undone for good.
+  const perf = { buf: [], ms: 0, was: 0, undo: null, locked: false };
   function trackPerf(dt) {
-    perf.buf.push(dt);
-    if (perf.buf.length < 180) return;
-    const med = perf.buf.slice().sort((a, b) => a - b)[90];
-    if (med > 18.5 && med < 200 && qualityCap > 0.75 && perf.lowered < 4) { qualityCap = Math.max(0.75, Math.min(qualityCap, rs) - 0.3); perf.lowered++; layout(); }
-    perf.buf.length = 0;
+    if (perf.locked) return;
+    perf.buf.push(dt); perf.ms += dt;
+    if (perf.buf.length < 90 && (perf.ms < 1500 || perf.buf.length < 8)) return;
+    const med = perf.buf.sort((a, b) => a - b)[perf.buf.length >> 1];
+    perf.buf = []; perf.ms = 0;
+    if (perf.undo && med > perf.was * .93) { qualityCap = perf.undo.cap; Render.lite = perf.undo.lite; perf.locked = true; layout(); return; }
+    perf.undo = null;
+    if (med < 18.5 || (Render.lite && qualityCap <= .75)) return;
+    perf.undo = { cap: qualityCap, lite: !!Render.lite }; perf.was = med;
+    if (med > 24) Render.lite = true;
+    qualityCap = Math.max(.75, Math.min(qualityCap, rs) * (med > 30 ? .65 : .82)); layout();
   }
 
   const seen = new Set();

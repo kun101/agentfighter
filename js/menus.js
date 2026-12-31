@@ -89,7 +89,7 @@ class MenuScene extends MenuBase {
     ghostWord(ctx, d.name, P ? W / 2 : W * .73, P ? H * .2 : H * .36, P ? W * .92 : W * .46, _lum(d.color) > .55 ? 'rgba(20,16,28,.13)' : 'rgba(255,255,255,.2)');
     const cut = P ? this.topOf('nav', H * .5) - 6 : 0;
     if (P) inkSlab(ctx, [[-20, cut - 2], [W + 20, cut - 22], [W + 20, H + 20], [-20, H + 20]]);
-    else inkSlab(ctx, [[-20, -20], [W * .53, -20], [W * .465, H + 20], [-20, H + 20]]);
+    else inkSlab(ctx, [[-20, -20], [H * .985, -20], [H * .93, H + 20], [-20, H + 20]]);
     const p = spot(), k = Ease.outCubic(clamp(t / 18, 0, 1));
     if (P) { p.y = cut - 8; p.s = Math.min(H * .4, cut - 78 - (Render.insT || 0)) / 245; }
     menuActor(ctx, 'menu', d, t, { at: { x: p.x + (1 - k) * 120, y: p.y, s: p.s }, face: P ? 1 : -1, pose: t % 620 > 520 ? lerpPose(idlePose(t, d), [].concat(poseOf(d, 'taunt'))[0], Math.sin((t % 620 - 520) / 100 * Math.PI)) : undefined });
@@ -238,7 +238,7 @@ class ResultScene extends MenuBase {
     if (a === 'next') i.opts.arcade.next(); else if (a === 'again') Game.go(new FightScene(i.p1, i.p2, i.stage, i.opts)); else if (a === 'change') Game.go(new SelectScene('versus')); else Game.go(new MenuScene());
   }
   back() { Game.go(new MenuScene()); }
-  draw(ctx) { posterBg(ctx, this.col(), this.t, Render.portrait ? { cy: H * .2 } : {}); const d = this.who; menuActor(ctx, 'res', d, this.t, { face: Render.portrait ? 1 : -1, at: Render.portrait ? { x: W * .5, y: H * .34, s: H * .3 / 225 } : { x: W * .77, y: H * .98, s: 1.7 }, pose: lerpPose(idlePose(this.t, d), [].concat(poseOf(d, 'win'))[0], .9), expr: 'happy' }); }
+  draw(ctx) { posterBg(ctx, this.col(), this.t, Render.portrait ? { cy: H * .2 } : {}); const d = this.who; menuActor(ctx, 'res', d, this.t, { face: Render.portrait ? 1 : -1, at: Render.portrait ? { x: W * .72, y: H * .35, s: H * .27 / 225 } : { x: W * .77, y: H * .98, s: 1.7 }, pose: lerpPose(idlePose(this.t, d), [].concat(poseOf(d, 'win'))[0], .9), expr: 'happy' }); }
 }
 
 // ============ ARCADE ============
@@ -369,7 +369,7 @@ class RunOverScene extends MenuBase {
   update() { super.update(); if (this.t === 60) Sound.play('coin'); }
   act(a) { if (this.t < 20) return; Sound.play('confirm'); if (a === 'again') new GauntletRun(myDef(this.run.p1.base || this.run.p1), !!this.run.day).next(); else Game.go(a === 'change' ? new SelectScene(this.run.day ? 'daily' : 'gauntlet') : new MenuScene()); }
   back() { Game.go(new MenuScene()); }
-  draw(ctx) { super.draw(ctx); const d = this.info.p2, P = Render.portrait; menuActor(ctx, 'ro', d, this.t, { face: P ? 1 : -1, at: P ? { x: W * .5, y: H * .32, s: H * .28 / 225 } : { x: W * .77, y: H * .98, s: 1.75 }, pose: lerpPose(idlePose(this.t, d), [].concat(poseOf(d, 'win'))[0], .9), expr: 'happy' }); }
+  draw(ctx) { super.draw(ctx); const d = this.info.p2, P = Render.portrait; menuActor(ctx, 'ro', d, this.t, { face: P ? 1 : -1, at: P ? { x: W * .72, y: H * .35, s: H * .27 / 225 } : { x: W * .77, y: H * .98, s: 1.75 }, pose: lerpPose(idlePose(this.t, d), [].concat(poseOf(d, 'win'))[0], .9), expr: 'happy' }); }
 }
 
 // ============ FEATS ============
@@ -397,7 +397,7 @@ class OptionsScene extends MenuBase {
   }
   enter() { this.render(); }
   render(keep) {
-    UI.mount(this, 'sheetpage opts', `<div class="sheet wide"><header>${BACK}<h1>Options</h1></header><div class="cols">${this.rows().map(r => r[0] === 'h' ? `<h3>${r[1]}</h3>` : adjRow(r[0], r[1], r[2], r[2] === 'Off')).join('')}</div>${Game.scene.fightView ? '' : `<h3>Saved data</h3><button class="row" data-a="reset"><span>${this.sure ? 'Select again to erase your level, credits, skins and records' : 'Erase all progress'}</span></button><button class="row" data-a="credits"><span>Credits</span></button>`}</div>`, keep);
+    UI.mount(this, 'sheetpage opts', `<div class="sheet wide"><header>${BACK}<h1>Options</h1></header><div class="cols"><section>${this.rows().map((r, i) => r[0] === 'h' ? `${i ? '</section><section>' : ''}<h3>${r[1]}</h3>` : adjRow(r[0], r[1], r[2], r[2] === 'Off')).join('')}</section></div>${Game.scene.fightView ? '' : `<h3>Saved data</h3><button class="row" data-a="reset"><span>${this.sure ? 'Select again to erase your level, credits, skins and records' : 'Erase all progress'}</span></button><button class="row" data-a="credits"><span>Credits</span></button>`}</div>`, keep);
   }
   act(a, el, d) {
     if (a === 'back') { Sound.play('back'); this.back(); return; }
@@ -428,10 +428,11 @@ class HowToScene extends MenuBase {
     else if (this.tab === 'controls') body = `<table class="ctl"><tr><th></th><th>Keyboard</th><th>Gamepad</th></tr>${[['Move, jump, crouch', 'WASD or arrows', 'Stick or D-pad'], ['Light punch', 'U or Z', 'X / Square'], ['Heavy punch', 'I or X', 'Y / Triangle'], ['Light kick', 'J or C', 'A / Cross'], ['Heavy kick', 'K or V', 'B / Circle'], ['Special', 'L, B or Shift', 'RB / R1'], ['Super', 'O', 'RT / R2'], ['Guard', 'G or N', 'LB or LT / L1 or L2'], ['Pause', 'Esc or Enter', 'Start'], ['Full screen', 'F', '']].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</table><p>On a phone or tablet, put your left thumb anywhere on the left half for the stick. The buttons are on the right. Upright works too.</p>`;
     else {
       const d = CHARS[this.tab], s = d.specials, m = (sp, dirs, btn, easy, cls) => `<div class="${cls || ''}"><b>${esc(sp.name)}</b>${motion(dirs, btn)}<span>${KINDS[sp.kind]}</span><small>Easy: ${easy}</small></div>`, S = b('Special', 'L', 'RB');
-      body = `<p>${esc(d.blurb)}</p><div class="moves mv">${m(s.qcf, '236', 'P', S)}${m(s.dp, '623', 'P', 'forward + ' + S)}${m(s.qcb, '214', 'K', 'back + ' + S)}${m(s.super, '236236', 'P', b('Super', 'O', 'RT'), 'sup')}</div><p class="hint">P is either punch, K is either kick. Heavy versions go further and hit harder. Typing the full motion does 15% more damage than the easy version.</p>`;
+      body = `<p>${esc(d.blurb)}</p><div class="moves mv">${m(s.qcf, '236', 'P', S)}${m(s.dp, '623', 'P', 'forward + ' + S)}${m(s.qcb, '214', 'K', 'back + ' + S)}${m(s.super, '236236', 'P', b('Super', 'O', 'RT'), 'sup')}</div><p class="hint">P is either punch, K is either kick. Heavy versions go further and hit harder. The easy version does 15% less damage.</p>`;
     }
     const tabs = [['basics', 'Basics'], ['controls', 'Controls'], ...ROSTER.map(c => [c.id, nm(c)])];
     UI.mount(this, 'sheetpage how', `<div class="sheet wide"><header>${BACK}<h1>How to play</h1></header><div class="tabs">${tabs.map(([k, l]) => `<button data-a="t:${k}" class="${k === this.tab ? 'on' : ''}" ${k === this.tab ? 'data-first' : ''}>${l}</button>`).join('')}</div>${body}</div>`, keep);
+    const on = UI.$('.tabs .on'); if (on) on.parentNode.scrollLeft = on.offsetLeft - on.parentNode.clientWidth / 2;
   }
   onSelect(a) { if (Input.device !== 'touch' && a.startsWith('t:') && a.slice(2) !== this.tab && !this.lock) { this.tab = a.slice(2); this.lock = true; this.render(true); this.lock = false; } }
   act(a) { if (a === 'back') { Sound.play('back'); this.back(); } else { this.tab = a.slice(2); Sound.play('cursor'); this.render(true); } }

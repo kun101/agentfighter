@@ -126,6 +126,8 @@ function offerPerks(have, wave, rng) {
     const pool = PERKS.filter(p => p.t === tier && n(p.id) < p.max && !out.includes(p));
     if (pool.length) out.push(pool[Math.floor(rng() * pool.length)]);
   }
+  // deep runs use up the rare ones: fill the gaps with whatever is left (Hotfix never runs out)
+  while (out.length < 3) { const pool = PERKS.filter(p => n(p.id) < p.max && !out.includes(p)); if (!pool.length) break; out.push(pool[Math.floor(rng() * pool.length)]); }
   return out;
 }
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };

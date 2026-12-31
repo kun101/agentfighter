@@ -1,36 +1,26 @@
-// Bundles index.html + all scripts into single self-contained offline files:
-//   dist/TechFighter.html   (all sprite frames pre-rendered and embedded)
+// Bundles index.html, the stylesheet and every script into one self-contained offline file: dist/TechFighter.html
 'use strict';
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const DIST = path.join(ROOT, 'dist');
-let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const pkg = JSON.parse(read('package.json'));
+let html = read('index.html'), count = 0;
 
-let count = 0;
 html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, src) => {
-  const code = fs.readFileSync(path.join(ROOT, src), 'utf8');
+  const code = read(src);
   if (code.includes('</script')) throw new Error(`${src} contains a closing script tag`);
   count++;
   return `<script>/* ${src} */\n${code}\n</script>`;
 });
-html = html.replace('<title>', `<!-- Tech Fighter v${pkg.version} - single-file build -->\n<title>`);
-fs.mkdirSync(DIST, { recursive: true });
-// Every sprite frame is pre-rendered here and shipped inside the file, so players' machines never bake sprites.
-const { bake } = require('./bake');
-const MIME = process.env.TF_SPRITE_MIME || 'image/webp';
-const inject = (h, extra) => h.replace('<script>/* js/util.js */', extra + '\n<script>/* js/util.js */');
-const t0 = Date.now();
-const sprites = bake(MIME);
-console.log(`Pre-rendered ${sprites.frames} sprite frames (${MIME}) in ${((Date.now() - t0) / 1000).toFixed(0)}s`);
-const variants = [['TechFighter.html', inject(html, '<script>' + sprites.js + '</script>')]];
-for (const old of ['TechFighter-ParodyNames.html', 'TechFighter-OriginalNames.html']) { try { fs.unlinkSync(path.join(DIST, old)); } catch (e) { /* not present */ } }
-for (const [name, content] of variants) {
-  const out = path.join(DIST, name);
-  fs.writeFileSync(out, content);
-  console.log(`Built ${path.relative(ROOT, out)} (${count} scripts inlined, ${(content.length / 1024).toFixed(0)} KB)`);
-}
+html = html.replace(/<link rel="stylesheet" href="([^"]+)">/, (m, src) => `<style>\n${read(src)}</style>`);
+// a single file has nothing to install or fetch
+html = html.replace(/<link rel="(manifest|apple-touch-icon)"[^>]*>\n/g, '');
+html = html.replace('</title>', `</title>\n<!-- Tech Fighter v${pkg.version}, single-file build -->`);
+if (/(src|href)="(?!data:|#)[^"]+"/.test(html.replace(/<script>[\s\S]*?<\/script>/g, ''))) throw new Error('the build still points at an external file');
 
-process.exit(0); // skip native canvas teardown
+const out = path.join(ROOT, 'dist', 'TechFighter.html');
+fs.mkdirSync(path.dirname(out), { recursive: true });
+fs.writeFileSync(out, html);
+console.log(`Built ${path.relative(ROOT, out)} (${count} scripts inlined, ${(Buffer.byteLength(html) / 1024).toFixed(0)} KB)`);

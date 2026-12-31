@@ -696,7 +696,7 @@ function drawActor(ctx, slot, def, x, y, size, face, pose, opts = {}) {
 function clearActors() { for (const e of ACTORS.values()) freeCanvas(e.c); ACTORS.clear(); }
 // mascot heads (portraits, cut-ins) drawn at the current origin
 function drawHeadArt(ctx, def, R, expr, t, flip) {
-  const sc = ctxScale(ctx), ext = R * 2.1, hs = clamp(Math.ceil(sc * 4) / 4, 1, 4), n = Math.ceil(ext * 2 * hs);
+  const sc = ctxScale(ctx), ext = R * 2.7, hs = clamp(Math.ceil(sc * 4) / 4, 1, 4), n = Math.ceil(ext * 2 * hs);
   const tb = Math.floor(t / 12), key = def.id + '|' + (def.skin || '') + '|' + Math.round(R * 4) + '|' + expr + '|' + (flip ? 1 : 0) + '|' + hs;
   let e = HEAD_CACHE.get(key);
   if (!e) { e = { tb: -1, c: makeCanvas(n, n) }; HEAD_CACHE.set(key, e); if (HEAD_CACHE.size > 60) { const k0 = HEAD_CACHE.keys().next().value; freeCanvas(HEAD_CACHE.get(k0).c); HEAD_CACHE.delete(k0); } }

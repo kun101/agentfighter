@@ -1,39 +1,46 @@
 # Tech Fighter: Battle of the Bots
 
-An offline 2D fighting game in the spirit of classic arcade fighters, starring chatbot mascots. The fighters are drawn in a smooth anime cel-shaded style: a code-drawn skeletal rig is rendered as clean vector art with ink outlines, hard hue-shifted shadows and rim light, then cached as screen-resolution bitmaps during a fight. All audio is synthesized at runtime, so there are no asset files and it needs no internet connection.
+A fast 2D fighting game starring six chatbot parodies. It runs in any modern browser on phones, tablets and computers, works offline, and fits in one file.
+
+The fighters, stages, effects and music are drawn and synthesized in code while you play. The announcer is a set of recorded clips.
 
 ## Play
 
-- **Easiest:** open `dist/TechFighter.html` (one self-contained file). Double-click it, play offline. Share it by sending that one file.
-- **From source:** open `index.html` directly, or serve the folder (`npm run serve`, then visit http://127.0.0.1:8765).
+- **One file:** open `dist/TechFighter.html`. It needs no internet connection.
+- **On a phone:** host this folder on any static web host with HTTPS, open the address, then use "Add to Home Screen". It then opens full screen and works offline.
+- **From source:** open `index.html`, or run `npm run serve` and visit http://127.0.0.1:8765.
 
-Works in current Chrome, Edge, Firefox and Safari on desktop. Needs a keyboard or a gamepad.
-
-Graphics default to Smooth Vector (HD). The older Pixel Art mode is still under Options → Graphics.
+Phones work both ways up. Upright, the fight sits above a control deck. Sideways, the fight fills the screen with the controls over it.
 
 ## Controls
 
-| Action | Keyboard | Gamepad |
-|---|---|---|
-| Move / jump / crouch | WASD or arrow keys | D-pad / left stick |
-| Light Punch | U or Z | X / □ |
-| Heavy Punch | I or X | Y / △ |
-| Light Kick | J or C | A / ✕ |
-| Heavy Kick | K or V | B / ○ |
-| Easy Special | L, B, O or Shift | bumpers / triggers |
-| Pause | Esc (or Enter) | Start |
-| Fullscreen | F | |
+| Action | Touch | Keyboard | Gamepad |
+|---|---|---|---|
+| Move, jump, crouch | Stick | WASD or arrow keys | D-pad or left stick |
+| Light Punch | Punch | U or Z | X / □ |
+| Heavy Punch | Heavy | I or X | Y / △ |
+| Light Kick | Kick | J or C | A / ✕ |
+| Heavy Kick | | K or V | B / ○ |
+| Special | Special | L, B or Shift | RB / R1 |
+| Super | Super, when the meter is full | O | RT / R2 |
+| Guard | Guard | G, N or ; | LB or LT / L1 or L2 |
+| Pause | Pause button | Esc or Enter | Start |
+| Full screen | Options | F | |
 
-**Special moves** (same inputs for every fighter; P = punch, K = kick):
+**Specials:** Special alone fires a projectile, with forward it rises, with back it rushes. The classic motions work too and hit harder; the easy version does 15% less damage.
 
 - `↓ ↘ → + P`: projectile
-- `→ ↓ ↘ + P`: invincible anti-air
-- `↓ ↙ ← + K`: character-specific rush, teleport or command grab
-- `↓↘→ ↓↘→ + P` with a full meter: **Super Art**
+- `→ ↓ ↘ + P`: rising attack that can't be hit on the way up
+- `↓ ↙ ← + K`: rush, teleport or command grab, depending on the fighter
+- `↓↘→ ↓↘→ + P` with a full meter: Super
 
-**Easy specials:** SP on its own = projectile. Forward + SP = anti-air. Back + SP = rush. Down + SP = Super. These do 85% damage.
+**Systems**
 
-**System:** hold away to block, and hold down-away to block lows. Forward/back + HP up close throws. Double-tap to dash. Light attacks chain into one another, normals cancel into specials, and specials cancel into Supers. The full move list is in the in-game **How to Play** screen and in the pause menu.
+- **Auto-combo:** tap Punch repeatedly for a full combo. On by default for touch, and switchable in Options.
+- **Block:** hold Guard, or hold away. Crouch to block sweeps, stand to block jump attacks.
+- **Perfect Guard:** start guarding just before a hit lands. You take nothing and the attacker is left open.
+- **Throw:** forward or back with Heavy Punch, close up. It beats blocking.
+- **Overclock:** below 30% health you hit harder and build meter faster until the round ends.
 
 ## Roster
 
@@ -46,38 +53,38 @@ Six fighters, one fighting-game archetype each, with their own body, stance, per
 | **Gemi**: The Twin Star | Rushdown / speedster | rainbow four-point star head with glowing eyes, white and gold gi, scarf and tabards; fast taekwondo kicks |
 | **Grokium**: The Unfiltered | Brawler / mixups | street ninja with a glossy black ball head and orbit ring, white scarf, striped pants, high-tops; haymakers, big boot, overhead knee |
 | **SeekDeep**: The Leviathan | Grappler / big body | blue whale karateka in a torn gi, purple belt and red gloves; heavy karate, whale spirit blast, Deep Dive Slam |
-| **Musie**: The Cuddly Colossus | Unorthodox / big body | giant fluffy plush; paw bops and bum attacks |
+| **Musie**: The Cuddly Colossus | Unorthodox / big body | pink plush sumo champion with bear ears, a star headband, rope belt and bell; paw bops and bum attacks |
 
 ## Modes
 
-Arcade (a five-fight ladder, continues, endings), Versus CPU, and Training (dummy settings, hitbox view, combo damage readout). There are 4 CPU difficulty levels. The rounds, timer, volume, announcer voice, screen shake and input display are all adjustable. Settings and progress are saved in the browser.
+- **Learn to fight:** seven short lessons.
+- **Gauntlet:** one health bar, endless fights, and a choice of three upgrades after every win.
+- **Daily run:** a Gauntlet with the same fights and upgrades for everyone that day.
+- **Arcade:** five fighters, then A.G.I.
+- **Versus** and **Training.**
+
+Every match pays XP and credits. Credits buy skins, and beating Arcade or going deep in Gauntlet unlocks more. There are 18 feats. Progress is saved in the browser on that device only. There are no ads, purchases or accounts.
 
 ## Development
 
 ```
-npm test               # headless CPU-vs-CPU matches for every matchup + end-to-end menu/arcade flow
-npm run test:balance   # larger balance sample (win rate per character)
-npm run test:difficulty# novice-bot win rate against each CPU level
-npm run build          # writes dist/TechFighter.html with every sprite frame pre-rendered
-npm run test:realtime  # real-time playtest in real Chrome: real key events + frame timing (set TF_GPU=1)
-npm run test:hardware  # frame pacing on emulated hardware tiers (TF_THROTTLE=4|6, TF_NOGPU=1, TF_VS=1)
+npm test                 # CPU-vs-CPU matches for every matchup, then a full browser playthrough
+npm run test:balance     # larger win-rate sample per fighter
+npm run test:difficulty  # win rate of a button masher against each CPU level
+npm run test:perf        # frame pacing on a phone-sized screen with a 4x slower CPU
+npm run build            # writes dist/TechFighter.html
 ```
 
-Code layout (`js/`): `util` (constants, storage), `audio` (synth SFX, music, announcer), `input`, `rig` (skeletal poses and renderer), `characters` (roster art and data), `effects` (projectiles, particles), `fighter` (state machine, frame data, hit resolution), `ai` (CPU), `stages`, `ui` (HUD), `scenes` (menus, fight, arcade), and `main` (loop, adaptive resolution).
+The browser tests need Playwright: `npm install`, then `npx playwright install chromium`.
 
-## Performance
+`js/`: `util`, `skins` (palettes), `fonts`, `voice` (embedded fonts and announcer clips), `audio`, `input`, `progress` (saves, levels, feats, Gauntlet upgrades), `rig` (skeletal renderer and sprite cache), `styles` (move animation), `characters`, `effects`, `fighter` (state machine, frame data, hits), `ai`, `stages`, `ui` (menu layer and HUD), `touch`, `fight` (match and tutorial), `menus`, `main` (loop, layout, adaptive quality).
 
-**HD (default):** each distinct fighter frame is drawn once at screen resolution, tightly cropped and reused from an LRU bitmap cache (about 100 MB per fighter). The idle, walk, guard and hit loops bake in the background on the VS screen. Measured in Chrome with the GPU on, full 1080p, hard CPU-vs-CPU fight: 60 fps steady state (p95 frame 17 ms). The slower hardware tiers below have not been re-measured for HD yet.
+If a device can't hold 60 fps the game lowers its drawing resolution and background detail within a few seconds, and undoes that if it didn't help.
 
-**Pixel Art:** all sprite frames are pre-rendered at build time (`tools/bake.js`, Skia) and shipped inside the file as lossless WebP sheets, so the player's machine never rasterizes sprites. Measured in real Chrome, full 1080p, hard CPU-vs-CPU fight:
+## Credits
 
-| Machine (emulated) | Steady state |
-|---|---|
-| Intel Iris Xe laptop (GPU) | 60 fps |
-| 4x slower CPU | 54 fps |
-| 6x slower CPU | 50 fps (game speed 100%) |
-
-If a machine still can't keep up, the game lowers its display resolution automatically.
+- Announcer: generated with ElevenLabs.
+- Fonts: Anton by Vernon Adams and Barlow Condensed by Jeremy Tribby, both under the SIL Open Font License 1.1.
 
 ## Disclaimer
 

@@ -27,7 +27,8 @@ const UI = (() => {
       const r = e.getBoundingClientRect(), ex = r.left + r.width / 2, ey = r.top + r.height / 2;
       // distance along the pressed direction, plus a penalty for drifting off its line
       const along = dx ? (ex - cx) * dx : (ey - cy) * dy;
-      if (along <= 4) continue;
+      // it has to lie beyond this item's edge, not merely have its centre further along
+      if (dx ? (dx > 0 ? r.left < c.right - 12 : r.right > c.left + 12) : (dy > 0 ? r.top < c.bottom - 12 : r.bottom > c.top + 12)) continue;
       const gap = dx ? Math.max(0, Math.max(r.top - c.bottom, c.top - r.bottom)) : Math.max(0, Math.max(r.left - c.right, c.left - r.right));
       const off = dx ? Math.abs(ey - cy) : Math.abs(ex - cx);
       const s = along + gap * 4 + off * .6;

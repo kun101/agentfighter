@@ -32,7 +32,7 @@ function drawStage(ctx, st, camX, t) {
   drawFloor(ctx, st.floor, camX, t);
   if (st.animFloor) st.animFloor(ctx, camX, t);
   const L = LOOK[st.key];
-  if (L.crowd) drawCrowd(ctx, st, L, camX, t);
+  if (L.crowd && !Render.lite) drawCrowd(ctx, st, L, camX, t);
 }
 // ---------- Depth, light and life shared by every stage ----------
 // haze: what distance fades into. beam: colour of the key light. fg: silhouettes that slide past the camera.

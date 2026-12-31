@@ -516,7 +516,7 @@ defChar({
     const s = rig.s, h = rig.L.torso;
     jipBody(ctx, 2 * s, -h - 16 * s, 13 * s, 132 * s, opts.expr || 'normal');
   },
-  stats: { hp: 960, walkF: 2.8, walkB: 2.7, jumpV: 15, jumpX: 4.0, dmg: 0.98 },
+  stats: { hp: 1000, walkF: 2.8, walkB: 2.7, jumpV: 15, jumpX: 4.0, dmg: 1.01 },
   drawSkirt(ctx, rig) {
     // chunky yellow sneakers with white soles, toe caps and sock cuffs
     for (const [L, ang, back] of [[rig.BL, rig.legA[1], true], [rig.FL, rig.legA[0], false]]) jipSneaker(ctx, rig, L, ang, back);
@@ -662,7 +662,7 @@ defChar({
   drawFront(ctx, rig) {
     gemBand(ctx, rig.FA[1], rig.FA[2], 0.4, 0.68, 13 * rig.s * 1.12 + 2, GEM.gold);
   },
-  stats: { hp: 980, walkF: 3.8, walkB: 3.0, jumpV: 16.2, jumpX: 4.7, dmg: 1.06 },
+  stats: { hp: 1010, walkF: 3.8, walkB: 3.0, jumpV: 16.2, jumpX: 4.7, dmg: 1.06 },
   poses: {
     // open palm reaching forward, rear fist chambered at the hip
     stance: P({ lean: 2, head: -4, fa: [104, 122], ba: [-26, 104], fl: [38, -4], bl: [-36, -18] }),
@@ -880,7 +880,7 @@ function scarfTail(ctx, rig, t, len, w, col, edge) {
   return pts;
 }
 defChar({
-  id: 'grok', name: 'GROKIUM', title: 'The Unfiltered', color: '#E8E8E8', color2: '#A98BFF',
+  id: 'grok', name: 'GROKIUM', title: 'The Unfiltered', color: '#A8E02E', color2: '#A98BFF',
   archetype: 'BRAWLER · MIXUPS', ai: { aggro: 1.25, proj: 0.7 },
   colors: { shirt: GK.cloth, pants: GK.cloth, shin: GK.cloth, sleeve: GK.cloth, arm: GK.cloth2, glove: '#2A2A31', shoe: GK.cloth, belt: '#0B0B0E', neck: GK.cloth },
   style: 'brawler', scale: 1.04, reachP: 1.1, reachK: 0.9,
@@ -1256,7 +1256,7 @@ defChar({
   legLen: 0.34, legW: 2.4, armLen: 0.66, armW: 1.75, handSize: 1.22, footSize: 1.5, backShade: -0.1,
   headSink: 0.92, noNeck: true, shoulderDrop: 0.5, shoulderSpread: 9.5, hipSpread: 3.6,
   bodyW: 1.28, hurtH: 0.92, reachP: 1.0, reachK: 0.95,
-  stats: { hp: 1100, walkF: 3.0, walkB: 2.4, jumpV: 14.8, jumpX: 4.0, dmg: 1.06 },
+  stats: { hp: 1060, walkF: 3.0, walkB: 2.4, jumpV: 14.8, jumpX: 4.0, dmg: 1.06 },
   bars: { power: 4, speed: 2, range: 2, defense: 5 },
   stage: 'plaza', music: 'muse',
   blurb: 'A huge, impossibly soft plush who hugs first and asks questions never. Paw bops up close, but its real weapon is its fluffy bum: bumps, bounces, slides and a cannonball Bum Bomb.',

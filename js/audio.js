@@ -40,7 +40,7 @@ const Sound = (() => {
   function applyVolume() {
     if (!ac) return;
     sfxBus.gain.value = Settings.sfx; voiceBus.gain.value = Settings.sfx * 1.25;
-    musBus.gain.value = Settings.music * .62;
+    musBus.gain.value = Settings.music * .95;
   }
 
   function tone(o) {
