@@ -97,7 +97,7 @@ const PERKS = [
   { id: 'quant', t: 1, name: 'Quantized', desc: 'Move 14% faster', max: 3, f: m => { m.speed += .14; } },
   { id: 'cooling', t: 1, name: 'Liquid Cooling', desc: 'Take 9% less damage', max: 5, f: m => { m.taken *= .91; } },
   { id: 'stream', t: 1, name: 'Streaming Response', desc: 'Super meter fills 30% faster', max: 4, f: m => { m.meter += .3; } },
-  { id: 'patch', t: 1, name: 'Hotfix', desc: 'Heal 40% of your health right now', max: 99, now: 'heal', f: () => {} },
+  { id: 'patch', t: 1, name: 'Hotfix', desc: 'Heal 40% of your health right now', max: 9999, now: 'heal', f: () => {} },
   { id: 'cache', t: 1, name: 'Prompt Caching', desc: 'Start every fight with half a Super', max: 2, f: m => { m.startMeter += 50; } },
   { id: 'air', t: 1, name: 'Cloud Native', desc: 'Jumping attacks hit 40% harder', max: 3, f: m => { m.air += .4; } },
   { id: 'fewshot', t: 1, name: 'First Token Latency', desc: 'Your first hit each fight deals triple damage', max: 1, f: m => { m.first = 1; } },

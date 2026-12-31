@@ -313,9 +313,10 @@ class GauntletRun {
     this.offer = offerPerks(this.perks, w, this.rng); // rolled now, so a daily run is identical for every player
   }
   next() {
-    const w = this.wave, m2 = baseMods(), boss = this.boss, m1 = applyPerks(this.perks);
-    m2.dmg = .74 + w * .032 + (boss ? .1 : 0); m2.taken = 1; m1.revive = Math.max(0, m1.revive - this.revives);
-    const opts = { mode: 'gauntlet', rounds: 1, quick: w > 1 && !boss, boss, wave: w, label: `FIGHT ${w}`, card: boss ? `Fight ${w}: boss` : `Fight ${w}`, level: clamp(.1 + (w - 1) * .15 + (boss ? .3 : 0), 0, 3), hp2: (.56 + w * .045) * (boss ? 1.3 : 1), startHp: this.hp, mods1: m1, mods2: m2, run: this, onEnd: i => this.onEnd(i), onQuit: s => this.over({ result: 'quit', p2: s.p2def }) };
+    // past fight 12 the climb steepens, so stacked upgrades never make a run endless
+    const w = this.wave, late = Math.max(0, w - 12) ** 2, m2 = baseMods(), boss = this.boss, m1 = applyPerks(this.perks);
+    m2.dmg = .74 + w * .032 + (boss ? .1 : 0) + late * .006; m2.taken = 1; m1.revive = Math.max(0, m1.revive - this.revives);
+    const opts = { mode: 'gauntlet', rounds: 1, quick: w > 1 && !boss, boss, wave: w, label: `FIGHT ${w}`, card: boss ? `Fight ${w}: boss` : `Fight ${w}`, level: clamp(.1 + (w - 1) * .15 + (boss ? .3 : 0), 0, 3), hp2: (.56 + w * .045 + late * .01) * (boss ? 1.3 : 1), startHp: this.hp, mods1: m1, mods2: m2, run: this, onEnd: i => this.onEnd(i), onQuit: s => this.over({ result: 'quit', p2: s.p2def }) };
     enqueueWarm(this.foe);
     const stage = boss ? 'core' : this.foe.stage;
     Game.go(w === 1 || boss ? new VsScene(this.p1, this.foe, stage, opts) : new FightScene(this.p1, this.foe, stage, opts));

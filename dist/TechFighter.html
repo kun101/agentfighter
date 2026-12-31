@@ -942,7 +942,7 @@ const PERKS = [
   { id: 'quant', t: 1, name: 'Quantized', desc: 'Move 14% faster', max: 3, f: m => { m.speed += .14; } },
   { id: 'cooling', t: 1, name: 'Liquid Cooling', desc: 'Take 9% less damage', max: 5, f: m => { m.taken *= .91; } },
   { id: 'stream', t: 1, name: 'Streaming Response', desc: 'Super meter fills 30% faster', max: 4, f: m => { m.meter += .3; } },
-  { id: 'patch', t: 1, name: 'Hotfix', desc: 'Heal 40% of your health right now', max: 99, now: 'heal', f: () => {} },
+  { id: 'patch', t: 1, name: 'Hotfix', desc: 'Heal 40% of your health right now', max: 9999, now: 'heal', f: () => {} },
   { id: 'cache', t: 1, name: 'Prompt Caching', desc: 'Start every fight with half a Super', max: 2, f: m => { m.startMeter += 50; } },
   { id: 'air', t: 1, name: 'Cloud Native', desc: 'Jumping attacks hit 40% harder', max: 3, f: m => { m.air += .4; } },
   { id: 'fewshot', t: 1, name: 'First Token Latency', desc: 'Your first hit each fight deals triple damage', max: 1, f: m => { m.first = 1; } },
@@ -6699,9 +6699,10 @@ class GauntletRun {
     this.offer = offerPerks(this.perks, w, this.rng); // rolled now, so a daily run is identical for every player
   }
   next() {
-    const w = this.wave, m2 = baseMods(), boss = this.boss, m1 = applyPerks(this.perks);
-    m2.dmg = .74 + w * .032 + (boss ? .1 : 0); m2.taken = 1; m1.revive = Math.max(0, m1.revive - this.revives);
-    const opts = { mode: 'gauntlet', rounds: 1, quick: w > 1 && !boss, boss, wave: w, label: `FIGHT ${w}`, card: boss ? `Fight ${w}: boss` : `Fight ${w}`, level: clamp(.1 + (w - 1) * .15 + (boss ? .3 : 0), 0, 3), hp2: (.56 + w * .045) * (boss ? 1.3 : 1), startHp: this.hp, mods1: m1, mods2: m2, run: this, onEnd: i => this.onEnd(i), onQuit: s => this.over({ result: 'quit', p2: s.p2def }) };
+    // past fight 12 the climb steepens, so stacked upgrades never make a run endless
+    const w = this.wave, late = Math.max(0, w - 12) ** 2, m2 = baseMods(), boss = this.boss, m1 = applyPerks(this.perks);
+    m2.dmg = .74 + w * .032 + (boss ? .1 : 0) + late * .006; m2.taken = 1; m1.revive = Math.max(0, m1.revive - this.revives);
+    const opts = { mode: 'gauntlet', rounds: 1, quick: w > 1 && !boss, boss, wave: w, label: `FIGHT ${w}`, card: boss ? `Fight ${w}: boss` : `Fight ${w}`, level: clamp(.1 + (w - 1) * .15 + (boss ? .3 : 0), 0, 3), hp2: (.56 + w * .045 + late * .01) * (boss ? 1.3 : 1), startHp: this.hp, mods1: m1, mods2: m2, run: this, onEnd: i => this.onEnd(i), onQuit: s => this.over({ result: 'quit', p2: s.p2def }) };
     enqueueWarm(this.foe);
     const stage = boss ? 'core' : this.foe.stage;
     Game.go(w === 1 || boss ? new VsScene(this.p1, this.foe, stage, opts) : new FightScene(this.p1, this.foe, stage, opts));
