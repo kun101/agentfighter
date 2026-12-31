@@ -1,15 +1,17 @@
 'use strict';
-// ---------- Keyboard + gamepad input → logical buttons ----------
+// ---------- Keyboard + gamepad + touch input → logical buttons ----------
 const Input = (() => {
   const KEYMAP = {
     ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
     KeyU: 'lp', KeyZ: 'lp', KeyI: 'hp', KeyX: 'hp', KeyJ: 'lk', KeyC: 'lk', KeyK: 'hk', KeyV: 'hk',
-    KeyL: 'sp', KeyB: 'sp', KeyO: 'sp', ShiftLeft: 'sp', ShiftRight: 'sp',
+    KeyL: 'sp', KeyB: 'sp', KeyO: 'su', ShiftLeft: 'sp', ShiftRight: 'sp', KeyG: 'gd', KeyN: 'gd', Semicolon: 'gd',
     Enter: 'start', NumpadEnter: 'start', KeyP: 'start', Escape: 'back', Backspace: 'back', Space: 'confirm',
     KeyF: 'fullscreen', KeyH: 'hitbox', KeyM: 'mute', KeyR: 'reset',
   };
-  const PADMAP = { 0: ['lk', 'padA'], 1: ['hk', 'padB'], 2: ['lp'], 3: ['hp'], 4: ['sp'], 5: ['sp'], 6: ['sp'], 7: ['sp'], 8: ['back'], 9: ['start'], 12: ['up'], 13: ['down'], 14: ['left'], 15: ['right'] };
+  const PADMAP = { 0: ['lk', 'padA'], 1: ['hk', 'padB'], 2: ['lp'], 3: ['hp'], 4: ['gd'], 5: ['sp'], 6: ['gd'], 7: ['su'], 8: ['back'], 9: ['start'], 12: ['up'], 13: ['down'], 14: ['left'], 15: ['right'] };
+  const FIGHT = ['lp', 'hp', 'lk', 'hk', 'sp', 'gd', 'su'];
   const keysDown = new Set();
+  const touchDown = new Set(); // logical buttons held on the on-screen pad
   const tapped = new Set();
   let held = new Set(), prev = new Set(), pressed = new Set();
   let padConnected = false, lastDevice = 'keyboard';
@@ -26,18 +28,23 @@ const Input = (() => {
       }
       if (typeof Sound !== 'undefined') Sound.init();
     });
+    // browsers only let audio start from a real gesture; which event counts differs per platform
+    for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click']) window.addEventListener(ev, e => {
+      if (typeof Sound !== 'undefined') Sound.init();
+      if (e.pointerType) lastDevice = e.pointerType === 'mouse' ? (lastDevice === 'touch' ? 'keyboard' : lastDevice) : 'touch';
+    }, { passive: true });
     window.addEventListener('keyup', e => {
       keysDown.delete(e.code);
     });
-    window.addEventListener('blur', () => { keysDown.clear(); });
+    window.addEventListener('blur', () => { keysDown.clear(); touchDown.clear(); });
     window.addEventListener('gamepadconnected', () => { padConnected = true; });
-    window.addEventListener('pointerdown', () => { if (typeof Sound !== 'undefined') Sound.init(); });
   }
 
   function poll() {
     prev = held;
     held = new Set();
     for (const c of keysDown) { const b = KEYMAP[c] || c; held.add(b); }
+    for (const b of touchDown) held.add(b);
     // gamepads
     let pads = [];
     try { pads = (navigator.getGamepads && navigator.getGamepads()) || []; } catch (e) { pads = []; }
@@ -79,14 +86,19 @@ const Input = (() => {
     back: () => pressed.has('back') || pressed.has('padB'),
     get device() { return lastDevice; },
     get padConnected() { return padConnected; },
+    // on-screen pad
+    touch(b, down) { lastDevice = 'touch'; if (down) { if (!touchDown.has(b)) tapped.add(b); touchDown.add(b); } else touchDown.delete(b); },
+    // the stick sets all four directions at once so diagonals never pass through neutral
+    stick(dirs) { for (const d of ['up', 'down', 'left', 'right']) { if (dirs.includes(d)) touchDown.add(d); else touchDown.delete(d); } },
+    releaseTouch() { touchDown.clear(); },
+    tap(b) { tapped.add(b); },
     // simulate (used by tests)
     _inject(b, down) { if (down) { keysDown.add(b); tapped.add(b); } else keysDown.delete(b); },
     // raw fighting state for player one
     fightState() {
       return {
         up: held.has('up'), down: held.has('down'), left: held.has('left'), right: held.has('right'),
-        press: { lp: pressed.has('lp'), hp: pressed.has('hp'), lk: pressed.has('lk'), hk: pressed.has('hk'), sp: pressed.has('sp') },
-        hold: { lp: held.has('lp'), hp: held.has('hp'), lk: held.has('lk'), hk: held.has('hk'), sp: held.has('sp') },
+        press: Object.fromEntries(FIGHT.map(b => [b, pressed.has(b)])), hold: Object.fromEntries(FIGHT.map(b => [b, held.has(b)])),
       };
     },
   };

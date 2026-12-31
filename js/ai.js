@@ -148,7 +148,7 @@ class CPU {
     if (this.holdT > 0) { this.holdT--; out.dir = this.hold; return out; }
     if (chance(L.idle)) { this.setHold(chance(.5) ? 5 : 4, randi(15, 40)); return this.think2(out); }
     const r = Math.random();
-    const meterUp = me.meter >= 100;
+    const meterUp = me.meter >= me.mods.superCost;
     // archetype personality: zoners keep away and fire, rushdown/grapplers close in, grapplers grab
     const P_ = me.def.ai || {};
     const aggro = L.aggro * (P_.aggro || 1), projP = Math.min(0.9, L.proj * (P_.proj || 1));
@@ -198,7 +198,7 @@ class CPU {
   }
   setHold(d, t) { this.hold = d; this.holdT = t; }
   startCombo(dist, punish) {
-    const me = this.me, meter = me.meter >= 100;
+    const me = this.me, meter = me.meter >= me.mods.superCost;
     const enders = ['qcfH', 'dpH', 'qcbH'];
     let ender = choice(enders);
     if (me.def.specials.qcb.kind === 'teleport') ender = choice(['qcfH', 'dpH']);

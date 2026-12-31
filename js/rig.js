@@ -356,7 +356,8 @@ function drawFoot(ctx, e, legAng, rig, r, col, grow) {
 
 // Draw a fighter (or any object with x, y, drawFacing) with given pose.
 // opts: {expr, t, flash, alpha, shadow:true, scale}
-function drawFighterVector(ctx, def, x, y, face, pose, opts = {}) {
+function drawFighterVector(ctx, def, x, y, face, pose, opts = {}) { return withSkin(ctx, def, () => drawFighterVectorRaw(ctx, def, x, y, face, pose, opts)); }
+function drawFighterVectorRaw(ctx, def, x, y, face, pose, opts) {
   const rig = computeRig(def, pose, face);
   const s = rig.s;
   let ox = x + (pose.dx || 0) * s * face, oy;
@@ -373,7 +374,6 @@ function drawFighterVector(ctx, def, x, y, face, pose, opts = {}) {
     ctx.fillStyle = `rgba(0,0,0,${0.35 * (1 - hgt * 0.6)})`;
     ctx.beginPath(); ctx.ellipse(x, opts.groundY || GROUND, 46 * s * (1 - hgt * 0.4), 9 * (1 - hgt * 0.4), 0, 0, Math.PI * 2); ctx.fill();
   }
-  if (opts.flash && opts.flash > 0) ctx.filter = 'brightness(2.6) saturate(0.4)';
   if (opts.glow) { ctx.shadowColor = opts.glow; ctx.shadowBlur = 18; }
   ctx.translate(ox, oy);
   const dark = def.backShade != null ? def.backShade : -0.28;
@@ -543,145 +543,26 @@ function sphere(ctx, r, c1, c2, out = true) {
   circle(ctx, 0, 0, r); ctx.fillStyle = g; ctx.fill();
 }
 
-// ---------- Pixel-art sprite pipeline ----------
-// Fighters are rendered every frame into a small sprite (1 sprite pixel = PX.P logical units, ~105px tall),
-// then hardened into real pixel art: binary alpha (no AA fringe), 15-bit color palette, optional aura ring.
-// Sprites are blitted with nearest-neighbour onto the same pixel grid as the world.
-const PX = { P: 2, c: null, x: null };
-function pixelMode() { return typeof Settings === 'undefined' || Settings.graphics !== 'hd'; }
-function pxScratch(w, h) {
-  if (!PX.c || PX.c.width < w || PX.c.height < h) {
-    PX.c = makeCanvas(Math.max(w, PX.c ? PX.c.width : 0), Math.max(h, PX.c ? PX.c.height : 0));
-    PX.x = PX.c.getContext('2d', { willReadFrequently: true });
-  }
-  return PX;
-}
-function hardenPixels(img, glow) {
-  const d = img.data, w = img.width, h = img.height, n = w * h;
-  let x0 = w, y0 = h, x1 = -1, y1 = -1;
-  for (let i = 0; i < n * 4; i += 4) {
-    if (d[i + 3] < 110) { d[i + 3] = 0; continue; }
-    d[i + 3] = 255;
-    const p = i >> 2, px = p % w, py = (p / w) | 0;
-    if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
-    // 12-bit color (4 bits per channel), like the CPS-1/CPS-2 arcade boards
-    d[i] = (d[i] & 0xF0) * 17 >> 4; d[i + 1] = (d[i + 1] & 0xF0) * 17 >> 4; d[i + 2] = (d[i + 2] & 0xF0) * 17 >> 4;
-  }
-  if (glow) {
-    const [gr, gg, gb] = hexToRgb(glow);
-    const solid = new Uint8Array(n);
-    for (let p = 0; p < n; p++) solid[p] = d[p * 4 + 3] === 255 ? 1 : 0;
-    for (let ring = 0; ring < 2; ring++) {
-      const add = [];
-      for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
-        const p = y * w + x;
-        if (solid[p]) continue;
-        if (solid[p - 1] || solid[p + 1] || solid[p - w] || solid[p + w]) add.push(p);
-      }
-      for (const p of add) { solid[p] = 1; const i = p * 4; d[i] = gr; d[i + 1] = gg; d[i + 2] = gb; d[i + 3] = ring ? 140 : 255; }
-    }
-    x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(w - 1, x1 + 2); y1 = Math.min(h - 1, y1 + 2);
-  }
-  return { x0, y0, x1, y1 };
-}
-// Render drawFn (logical coords around origin) as a hardened sprite. Returns the canvas region info.
-// own: true = new dedicated canvas; an object {c, x} = reuse that cache slot's canvas; falsy = shared scratch
-function renderSprite(left, top, wL, hL, drawFn, glow, own) {
-  const P = PX.P, sw = Math.ceil(wL / P) + 4, sh = Math.ceil(hL / P) + 4;
-  let c, s;
-  if (own && typeof own === 'object') {
-    if (!own.c || own.c.width !== sw || own.c.height !== sh) { own.c = makeCanvas(sw, sh); own.x = own.c.getContext('2d', { willReadFrequently: true }); }
-    c = own.c; s = own.x; s.setTransform(1, 0, 0, 1, 0, 0); s.clearRect(0, 0, sw, sh);
-  } else if (own) { c = makeCanvas(sw, sh); s = c.getContext('2d', { willReadFrequently: true }); }
-  else { pxScratch(sw, sh); c = PX.c; s = PX.x; s.setTransform(1, 0, 0, 1, 0, 0); s.clearRect(0, 0, sw, sh); }
-  s.save();
-  s.setTransform(1 / P, 0, 0, 1 / P, 2 - left / P, 2 - top / P);
-  drawFn(s);
-  s.restore();
-  const img = s.getImageData(0, 0, sw, sh);
-  const bb = hardenPixels(img, glow) || { x0: 0, y0: 0, x1: sw - 1, y1: sh - 1 };
-  s.putImageData(img, 0, 0);
-  return { c, sw, sh, left: left - 2 * P, top: top - 2 * P, bb };
-}
-function blitSprite(ctx, spr, x, y, flip) {
-  const P = PX.P;
-  const sx = Math.round(x / P) * P, sy = Math.round(y / P) * P;
-  const prev = ctx.imageSmoothingEnabled;
-  ctx.imageSmoothingEnabled = false;
-  if (flip) {
-    // left-facing frames are the right-facing sprite mirrored about the fighter's origin
-    ctx.save(); ctx.translate(sx, 0); ctx.scale(-1, 1);
-    ctx.drawImage(spr.c, spr.sx || 0, spr.sy || 0, spr.sw, spr.sh, spr.left, sy + spr.top, spr.sw * P, spr.sh * P);
-    ctx.restore();
-  } else ctx.drawImage(spr.c, spr.sx || 0, spr.sy || 0, spr.sw, spr.sh, sx + spr.left, sy + spr.top, spr.sw * P, spr.sh * P);
-  ctx.imageSmoothingEnabled = prev;
-}
 const FIGHTER_BOX = [-190, -300, 380, 440];
 const HEAD_CACHE = new Map();
-function fighterSprite(def, face, pose, opts, own) {
-  const o = Object.assign({}, opts, { shadow: false, glow: null, alpha: null, holder: null, prev: null });
-  return renderSprite(FIGHTER_BOX[0], FIGHTER_BOX[1], FIGHTER_BOX[2], FIGHTER_BOX[3],
-    s => drawFighterVector(s, def, 0, 0, face, pose, o), opts.glow, own);
-}
-// ---- sprite atlas: poses snap to a fine grid, each distinct frame is rasterized once, cropped and reused
-const SHEET = 1024, MAX_SHEETS = 16;
-// shelf-pack sprite frames into a few large sheets per fighter (no per-frame canvas allocation)
-function sheetAlloc(A, w, h) {
-  let s = A.sheets[A.sheets.length - 1];
-  if (s && s.x + w > SHEET) { s.x = 0; s.y += s.rowH + 1; s.rowH = 0; }
-  if (!s || s.y + h > SHEET) {
-    if (A.sheets.length >= MAX_SHEETS) { A.sheets.length = 0; A.map.clear(); }
-    const c = makeCanvas(SHEET, SHEET);
-    s = { c, ctx: c.getContext('2d'), x: 0, y: 0, rowH: 0 };
-    A.sheets.push(s);
-  }
-  const slot = { c: s.c, ctx: s.ctx, x: s.x, y: s.y };
-  s.x += w + 1; s.rowH = Math.max(s.rowH, h);
-  return slot;
-}
 const qv = (v, s) => Math.round(v / s) * s;
 function quantizePose(p) {
   return { lean: qv(p.lean, 2), head: qv(p.head, 3), fa: [qv(p.fa[0], 4), qv(p.fa[1], 4)], ba: [qv(p.ba[0], 4), qv(p.ba[1], 4)],
     fl: [qv(p.fl[0], 4), qv(p.fl[1], 4)], bl: [qv(p.bl[0], 4), qv(p.bl[1], 4)], rot: qv(p.rot || 0, 10), fit: p.fit ? 1 : 0, dy: qv(p.dy || 0, 2), dx: qv(p.dx || 0, 2), hipH: 0 };
 }
 function poseKey(q) { return q.lean + ',' + q.head + ',' + q.fa + ',' + q.ba + ',' + q.fl + ',' + q.bl + ',' + q.rot + ',' + q.fit + ',' + q.dy + ',' + q.dx; }
-function atlasSprite(def, face, pose, opts) {
-  const t = opts.t || 0, expr = opts.expr || 'normal';
-  const blink = expr === 'normal' && (t % 200) < 7;
-  const q = quantizePose(pose);
-  const key = poseKey(q) + '|' + expr + '|' + (opts.flash > 0 ? 1 : 0) + '|' + (opts.glow || '') + '|' + (blink ? 1 : 0);
-  const A = def._atlas || (def._atlas = { map: new Map(), sheets: [] });
-  let spr = A.map.get(key);
-  if (!spr) {
-    // bake budget: at most a couple of new frames per screen frame; otherwise hold the previous sprite one frame
-    if (Render.bakeBudget <= 0 && opts.prev) return opts.prev;
-    Render.bakeBudget--;
-    const tb = performance.now();
-    const raw = fighterSprite(def, 1, q, Object.assign({}, opts, { t: blink ? 3 : 50 }), false);
-    Render.bakeAvg = Render.bakeAvg * 0.9 + (performance.now() - tb) * 0.1;
-    const bb = raw.bb, bw = bb.x1 - bb.x0 + 1, bh = bb.y1 - bb.y0 + 1;
-    if (bw <= 0 || bh <= 0) spr = { c: makeCanvas(1, 1), sw: 1, sh: 1, left: 0, top: 0 };
-    else {
-      const slot = sheetAlloc(A, bw, bh);
-      slot.ctx.drawImage(raw.c, bb.x0, bb.y0, bw, bh, slot.x, slot.y, bw, bh);
-      spr = { c: slot.c, sx: slot.x, sy: slot.y, sw: bw, sh: bh, left: raw.left + bb.x0 * PX.P, top: raw.top + bb.y0 * PX.P };
-    }
-    A.map.set(key, spr);
-    Render.misses = (Render.misses || 0) + 1;
-  }
-  return spr;
-}
 function drawFighterShadow(ctx, def, x, y, opts) {
   const s = def.scale, gy = opts.groundY != null ? opts.groundY : GROUND;
   const hgt = clamp((gy - y) / 260, 0, 1);
   ctx.fillStyle = `rgba(0,0,0,${0.35 * (1 - hgt * 0.6)})`;
   ctx.beginPath(); ctx.ellipse(Math.round(x / 2) * 2, gy, 46 * s * (1 - hgt * 0.4), 9 * (1 - hgt * 0.4), 0, 0, Math.PI * 2); ctx.fill();
 }
-// ---------- HD bitmap cache ----------
+// ---------- Bitmap cache ----------
 // The smooth cel-shaded fighters are expensive vector art, so in a fight each distinct (quantized) frame is
-// rendered once at the screen's resolution, tightly cropped, and reused (LRU, ~100 MB per fighter).
-// Screens that draw fighters enlarged (VS, select, results) skip the cache and draw live vectors so they stay sharp.
-const HD = { maxBytes: 100e6, calib: new Map() };
+// rendered once at the screen's resolution, given a painted finish (volume shading + rim light), tightly
+// cropped, and reused from an LRU cache. Phones get a smaller cache because iOS caps total canvas memory.
+const HD = { maxBytes: typeof TOUCH !== 'undefined' && TOUCH ? 42e6 : 100e6, calib: new Map(), dead: [] };
+function freeCanvas(c) { HD.dead.push(c); if (HD.dead.length > 12) { const d = HD.dead.shift(); d.width = d.height = 1; } }
 // pose bounds (logical units, fighter origin at 0,0 facing +x) from the rig joints
 function rigBounds(def, pose) {
   const rig = computeRig(def, pose, 1), s = rig.s;
@@ -692,6 +573,12 @@ function rigBounds(def, pose) {
   add(rig.headC, rig.L.hr); add(rig.neck, 0); add({ x: 0, y: 0 }, 0);
   for (const L of [rig.FA, rig.BA, rig.FL, rig.BL]) for (const p of L) add(p, 0);
   return { x0: x0 + ox, y0: y0 + oy, x1: x1 + ox, y1: y1 + oy };
+}
+// where both fists and both feet are in a pose, relative to the fighter's origin (facing right)
+function limbTips(def, pose) {
+  const rig = computeRig(def, pose, 1), s = rig.s, ox = (pose.dx || 0) * s;
+  const oy = pose.fit ? -rig.maxY + (pose.dy || 0) - (def.hover || 0) * s : -(rig.L.ul + rig.L.ll) * 0.88 + (pose.dy || 0);
+  return [rig.FA, rig.BA, rig.FL, rig.BL].map(L => ({ x: L[2].x + ox, y: L[2].y + oy }));
 }
 // one-off per fighter: how far the art reaches beyond the joint bounds (tails, halos, scarves, capes)
 function hdCalibrate(def) {
@@ -720,12 +607,34 @@ function hdCalibrate(def) {
   HD.calib.set(def.id, c);
   return c;
 }
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null;
+// painted finish baked into every frame: light from above, occlusion below, and a coloured rim along the back edge
+let _rimC = null;
+function finishSprite(x, cv, def, cw, ch, hs, flash) {
+  x.save(); x.setTransform(1, 0, 0, 1, 0, 0);
+  if (flash) { // hit flash (ctx.filter does not exist in Safari, so tint the silhouette instead)
+    x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(255,255,255,.78)'; x.fillRect(0, 0, cw, ch); x.restore(); return;
+  }
+  x.globalCompositeOperation = 'source-atop';
+  const g = x.createLinearGradient(cw * .7, 0, cw * .35, ch);
+  g.addColorStop(0, 'rgba(255,248,225,.16)'); g.addColorStop(.42, 'rgba(255,248,225,0)'); g.addColorStop(.62, 'rgba(20,8,48,0)'); g.addColorStop(1, 'rgba(20,8,48,.34)');
+  x.fillStyle = g; x.fillRect(0, 0, cw, ch);
+  if (!_rimC) _rimC = makeCanvas(8, 8);
+  if (_rimC.width < cw || _rimC.height < ch) { _rimC.width = Math.max(_rimC.width, cw); _rimC.height = Math.max(_rimC.height, ch); }
+  const q = _rimC.getContext('2d'), d = 3.4 * hs;
+  q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, _rimC.width, _rimC.height);
+  q.drawImage(cv, 0, 0);
+  q.globalCompositeOperation = 'destination-out'; q.drawImage(cv, d, d * .55);
+  q.globalCompositeOperation = 'source-in'; q.fillStyle = def.rimSolid || '#FFE9CF'; q.fillRect(0, 0, cw, ch);
+  x.globalAlpha = .8; x.drawImage(_rimC, 0, 0, cw, ch, 0, 0, cw, ch);
+  x.restore();
+}
 function hdSprite(def, pose, opts, hs) {
   const t = opts.t || 0, expr = opts.expr || 'normal';
   const blink = expr === 'normal' && (t % 200) < 7;
   const q = quantizePose(pose);
   const key = poseKey(q) + '|' + expr + '|' + (opts.flash > 0 ? 1 : 0) + '|' + (opts.glow || '') + '|' + (blink ? 1 : 0) + '|' + hs;
-  const A = def._hd || (def._hd = { map: new Map(), bytes: 0 });
+  const A = own(def, '_hd') || (def._hd = { map: new Map(), bytes: 0 });
   let spr = A.map.get(key);
   if (spr) { A.map.delete(key); A.map.set(key, spr); return spr; }
   if (Render.bakeBudget <= 0 && opts.prev && opts.prev.hd) return opts.prev;
@@ -737,70 +646,66 @@ function hdSprite(def, pose, opts, hs) {
   const cv = makeCanvas(cw, ch), x = cv.getContext('2d');
   x.setTransform(hs, 0, 0, hs, -x0 * hs, -y0 * hs);
   drawFighterVector(x, def, 0, 0, 1, q, Object.assign({}, opts, { t: blink ? 3 : 50, shadow: false, alpha: null }));
+  finishSprite(x, cv, def, cw, ch, hs, opts.flash > 0);
   spr = { hd: true, c: cv, x0, y0, w, h, bytes: cw * ch * 4 };
   A.map.set(key, spr); A.bytes += spr.bytes;
-  while (A.bytes > HD.maxBytes && A.map.size > 1) { const k0 = A.map.keys().next().value; A.bytes -= A.map.get(k0).bytes; A.map.delete(k0); }
+  while (A.bytes > HD.maxBytes && A.map.size > 1) { const k0 = A.map.keys().next().value; const old = A.map.get(k0); A.bytes -= old.bytes; A.map.delete(k0); if (old !== opts.prev) freeCanvas(old.c); }
   Render.bakeAvg = Render.bakeAvg * 0.9 + (performance.now() - tb) * 0.1;
   Render.misses = (Render.misses || 0) + 1;
   return spr;
 }
 // the canvas's current scale, in device pixels per logical unit
 function ctxScale(ctx) { const m = ctx.getTransform && ctx.getTransform(); return m ? Math.hypot(m.a, m.b) : (Render.px || 1); }
-function hdBucket(sc) { return clamp(Math.round(sc * 4) / 4, 1, 2); }
+function hdBucket(sc) { return clamp(Math.round(sc * 4) / 4, .75, 2); }
 function drawFighterRig(ctx, def, x, y, face, pose, opts = {}) {
-  if (!pixelMode()) {
-    const sc = ctxScale(ctx), px = Render.px || 1;
-    // enlarged menus/VS screens: live vectors (crisp at any size); in a fight: cached bitmaps at screen resolution
-    if (opts.live || sc > px * 1.08 + 0.02) return drawFighterVector(ctx, def, x, y, face, pose, opts);
-    if (opts.shadow !== false) drawFighterShadow(ctx, def, x, y, opts);
-    const spr = hdSprite(def, pose, opts, hdBucket(sc));
-    if (opts.holder) opts.holder.prev = spr;
-    ctx.save();
-    if (opts.alpha != null) ctx.globalAlpha *= opts.alpha;
-    ctx.translate(x, y); if (face < 0) ctx.scale(-1, 1);
-    ctx.drawImage(spr.c, spr.x0, spr.y0, spr.w, spr.h);
-    ctx.restore();
-    return;
-  }
+  if (opts.live) return drawFighterVector(ctx, def, x, y, face, pose, opts);
   if (opts.shadow !== false) drawFighterShadow(ctx, def, x, y, opts);
-  const spr = atlasSprite(def, face, pose, opts);
+  const spr = hdSprite(def, pose, opts, hdBucket(Render.px || 1));
   if (opts.holder) opts.holder.prev = spr;
-  const flip = face < 0;
   ctx.save();
   if (opts.alpha != null) ctx.globalAlpha *= opts.alpha;
-  blitSprite(ctx, spr, x, y, flip);
+  ctx.translate(x, y); if (face < 0) ctx.scale(-1, 1);
+  // squash & stretch about the feet
+  if (opts.sx) ctx.scale(opts.sx, opts.sy);
+  if (opts.lean) ctx.transform(1, 0, opts.lean, 1, 0, 0);
+  ctx.drawImage(spr.c, spr.x0, spr.y0, spr.w, spr.h);
   ctx.restore();
 }
-// mascot heads (portraits, title, cut-ins) as pixel sprites drawn at the current origin
-function drawHeadArt(ctx, def, R, expr, t, flip) {
-  if (!pixelMode()) {
-    const sc = ctxScale(ctx), ext = R * 2.1, hs = clamp(Math.ceil(sc * 4) / 4, 1, 4), n = Math.ceil(ext * 2 * hs);
-    const tb = Math.floor(t / 12), key = 'hd|' + def.id + '|' + Math.round(R * 4) + '|' + expr + '|' + (flip ? 1 : 0) + '|' + hs;
-    let e = HEAD_CACHE.get(key);
-    if (!e) { e = { tb: -1, c: makeCanvas(n, n) }; HEAD_CACHE.set(key, e); if (HEAD_CACHE.size > 80) HEAD_CACHE.delete(HEAD_CACHE.keys().next().value); }
-    if (e.tb !== tb) {
-      const x = e.c.getContext('2d');
-      x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, n, n);
-      x.setTransform(hs * (flip ? -1 : 1), 0, 0, hs, n / 2, n / 2);
-      def.drawHead(x, R, expr, t, { portrait: true });
-      e.tb = tb;
-    }
-    ctx.drawImage(e.c, -ext, -ext, ext * 2, ext * 2);
-    return;
+// Big fighters on menu screens: vector art re-rendered ~15 times a second into one reused bitmap, so even a
+// phone can show them large and sharp without redrawing the whole rig every frame.
+const ACTORS = new Map();
+function drawActor(ctx, slot, def, x, y, size, face, pose, opts = {}) {
+  const sc = clamp(ctxScale(ctx) * size, .5, 4), B = [-250, -330, 500, 380];
+  let e = ACTORS.get(slot);
+  const w = Math.ceil(B[2] * sc), h = Math.ceil(B[3] * sc);
+  if (!e || e.c.width !== w || e.c.height !== h) { if (e) freeCanvas(e.c); e = { c: makeCanvas(w, h), n: 1e9 }; ACTORS.set(slot, e); }
+  const now = typeof performance !== 'undefined' ? performance.now() : 0;
+  if (e.def !== def || now - e.at > 62 || e.at === undefined) {
+    e.def = def; e.at = now;
+    const q = e.c.getContext('2d');
+    q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, w, h);
+    q.setTransform(sc, 0, 0, sc, -B[0] * sc, -B[1] * sc);
+    drawFighterVector(q, def, 0, 0, 1, pose, Object.assign({}, opts, { shadow: false }));
+    finishSprite(q, e.c, def, w, h, sc, false);
   }
-  const ext = R * 1.9;
-  // heads animate at ~15fps; cache per (fighter, size, expression, facing, time bucket)
-  const tb = Math.floor(t / 4);
-  const key = def.id + '|' + Math.round(R * 4) + '|' + expr + '|' + (flip ? 1 : 0);
+  ctx.save(); ctx.translate(x, y); ctx.scale(size * (face < 0 ? -1 : 1), size);
+  if (opts.alpha != null) ctx.globalAlpha *= opts.alpha;
+  ctx.drawImage(e.c, B[0], B[1], B[2], B[3]);
+  ctx.restore();
+}
+function clearActors() { for (const e of ACTORS.values()) freeCanvas(e.c); ACTORS.clear(); }
+// mascot heads (portraits, cut-ins) drawn at the current origin
+function drawHeadArt(ctx, def, R, expr, t, flip) {
+  const sc = ctxScale(ctx), ext = R * 2.1, hs = clamp(Math.ceil(sc * 4) / 4, 1, 4), n = Math.ceil(ext * 2 * hs);
+  const tb = Math.floor(t / 12), key = def.id + '|' + (def.skin || '') + '|' + Math.round(R * 4) + '|' + expr + '|' + (flip ? 1 : 0) + '|' + hs;
   let e = HEAD_CACHE.get(key);
-  if (!e || e.tb !== tb) {
-    if (!e) {
-      e = { slot: {}, tb: -1 };
-      HEAD_CACHE.set(key, e);
-      if (HEAD_CACHE.size > 80) HEAD_CACHE.delete(HEAD_CACHE.keys().next().value);
-    }
-    e.spr = renderSprite(-ext, -ext, ext * 2, ext * 2, s => { if (flip) s.scale(-1, 1); def.drawHead(s, R, expr, t, { portrait: true }); }, null, e.slot);
+  if (!e) { e = { tb: -1, c: makeCanvas(n, n) }; HEAD_CACHE.set(key, e); if (HEAD_CACHE.size > 60) { const k0 = HEAD_CACHE.keys().next().value; freeCanvas(HEAD_CACHE.get(k0).c); HEAD_CACHE.delete(k0); } }
+  if (e.tb !== tb) {
+    const x = e.c.getContext('2d');
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, n, n);
+    x.setTransform(hs * (flip ? -1 : 1), 0, 0, hs, n / 2, n / 2);
+    withSkin(x, def, () => def.drawHead(x, R, expr, t, { portrait: true }));
     e.tb = tb;
   }
-  blitSprite(ctx, e.spr, 0, 0);
+  ctx.drawImage(e.c, -ext, -ext, ext * 2, ext * 2);
 }

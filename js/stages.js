@@ -6,17 +6,17 @@ const LAYER_F = { sky: 0.06, far: 0.3, mid: 0.62 };
 function layerWidth(f) { return W + (STAGE_W - W) * f; }
 function getLayer(st, name) {
   st._cache = st._cache || {};
-  const pix = pixelMode();
-  const rs = pix ? 1 / PX.P : Render.rs;
+  const rs = Render.rs;
   let c = st._cache[name];
-  if (c && c._rs === rs) return c;
+  if (c && c._rs === rs && c._vw === W) return c;
+  if (c) freeCanvas(c);
   const f = LAYER_F[name], w = layerWidth(f), h = name === 'sky' ? H : FLOOR_Y + 4;
   c = makeCanvas(w * rs, h * rs);
-  c._rs = rs; c._w = w; c._h = h;
+  c._rs = rs; c._vw = W; c._w = w; c._h = h;
   const ctx = c.getContext('2d');
   ctx.scale(rs, rs);
   st[name](ctx, w, h, seededRng(st.seed + name.length * 97));
-  if (pix && c.width > 1) { const img = ctx.getImageData(0, 0, c.width, c.height); hardenPixels(img, null); ctx.putImageData(img, 0, 0); }
+  grade(ctx, st, name, w, h);
   st._cache[name] = c;
   return c;
 }
@@ -31,7 +31,95 @@ function drawStage(ctx, st, camX, t) {
   if (st.animBack) st.animBack(ctx, camX, t);
   drawFloor(ctx, st.floor, camX, t);
   if (st.animFloor) st.animFloor(ctx, camX, t);
+  const L = LOOK[st.key];
+  if (L.crowd) drawCrowd(ctx, st, L, camX, t);
 }
+// ---------- Depth, light and life shared by every stage ----------
+// haze: what distance fades into. beam: colour of the key light. fg: silhouettes that slide past the camera.
+const LOOK = {
+  library: { haze: '#F09A5F', beam: '#FFD9A0', crowd: 1, tint: '#7A3F2C', fg: 'books' },
+  city: { haze: '#C03BD0', beam: '#FF7AE0', crowd: 1, tint: '#4A2A86', fg: 'rail' },
+  observatory: { haze: '#8E7BFF', beam: '#CFC4FF', crowd: 1, tint: '#4B4FA0', fg: 'rail' },
+  launchpad: { haze: '#F08A4E', beam: '#FFC08A', crowd: 1, tint: '#8A4630', fg: 'rocks' },
+  plaza: { haze: '#FF6FB0', beam: '#FFB07A', crowd: 1, tint: '#7A2A86', fg: 'rail' },
+  runway: { haze: '#FFFFFF', beam: '#FFFFFF', crowd: 1, tint: '#7FA3C8', fg: 'cones' },
+  trench: { haze: '#2FA0E0', beam: '#9FE4FF', crowd: 0, tint: '#1B4A86', fg: 'weed' },
+  paris: { haze: '#FFB37A', beam: '#FFD6A0', crowd: 1, tint: '#7E5A70', fg: 'tables' },
+  core: { haze: '#B44CFF', beam: '#7FE9FF', crowd: 0, tint: '#4A1A7A', fg: 'shards' },
+};
+function grade(ctx, st, name, w, h) {
+  const L = LOOK[st.key], r = seededRng(st.seed * 7 + name.length);
+  ctx.save(); ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+  ctx.globalCompositeOperation = 'source-atop';
+  // dry-brush strokes break up the flat fills
+  for (let i = 0; i < w / 5; i++) { const x = r() * w, y = r() * h, l = 30 + r() * 120; ctx.strokeStyle = r() < .5 ? 'rgba(255,255,255,.028)' : 'rgba(10,4,20,.045)'; ctx.lineWidth = 3 + r() * 12; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + l * .5, y - l); ctx.stroke(); }
+  const g = ctx.createLinearGradient(0, 0, 0, h), k = name === 'far' ? .5 : name === 'mid' ? .2 : .3;
+  g.addColorStop(0, alpha(L.haze, 0)); g.addColorStop(.45, alpha(L.haze, k * .22)); g.addColorStop(1, alpha(L.haze, k));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  if (name === 'mid') { const d = ctx.createLinearGradient(0, 0, 0, h); d.addColorStop(0, 'rgba(12,6,24,.42)'); d.addColorStop(.5, 'rgba(12,6,24,0)'); ctx.fillStyle = d; ctx.fillRect(0, 0, w, h); }
+  if (name === 'sky' || name === 'far') {
+    ctx.globalCompositeOperation = 'lighter'; // slanted light shafts
+    const n = name === 'sky' ? 3 : 4;
+    for (let i = 0; i < n; i++) { const x = w * (i + .2 + r() * .6) / n, bw = 50 + r() * 110, b = ctx.createLinearGradient(0, 0, 0, h); b.addColorStop(0, alpha(L.beam, .17)); b.addColorStop(1, alpha(L.beam, 0)); ctx.fillStyle = b; ctx.beginPath(); ctx.moveTo(x, -10); ctx.lineTo(x + bw, -10); ctx.lineTo(x + bw - 190, h); ctx.lineTo(x - 250, h); ctx.fill(); }
+  }
+  ctx.restore();
+}
+
+// spectators: small bots at the edge of the floor who bounce to the beat and leap when somebody goes down
+const CROWD = new Map(); let hype = 0;
+function crowdSprite(st, L, v, up) {
+  const k = st.key + v + up + Render.rs; let c = CROWD.get(k);
+  if (c) return c;
+  if (CROWD.size > 40) { for (const q of CROWD.values()) freeCanvas(q); CROWD.clear(); }
+  const rs = Render.rs; c = makeCanvas(70 * rs, 104 * rs); const x = c.getContext('2d'); x.scale(rs, rs); x.translate(35, 100);
+  const base = ['#FFD02E', '#FF5A3C', '#4DE3FF', '#7CF28A', '#F7F2E8', '#B98CFF'][v % 6], body = ['#3B4A8C', '#8C3B5A', '#3B7A6A', '#6A4A2E', '#55407A', '#2E5A8C'][(v * 5 + 2) % 6], hw = 17 + (v * 7) % 5, hh = 14 + (v * 3) % 5, hy = -62 - (v % 3) * 5;
+  x.lineJoin = x.lineCap = 'round'; x.lineWidth = 3; x.strokeStyle = OUT;
+  const part = (c0, f) => { x.fillStyle = c0; x.beginPath(); f(); x.fill(); x.stroke(); };
+  const arm = s => { x.lineWidth = 10; x.beginPath(); x.moveTo(s * 13, hy + 26); if (up) x.lineTo(s * 25, hy - 4 - (v % 2) * 8); else { x.lineTo(s * 21, hy + 38); x.lineTo(s * 17, hy + 48); } x.stroke(); x.strokeStyle = body; x.lineWidth = 5; x.stroke(); x.strokeStyle = OUT; x.lineWidth = 3; };
+  arm(-1); arm(1);
+  part(body, () => x.roundRect ? x.roundRect(-16, hy + 14, 32, 60, 9) : x.rect(-16, hy + 14, 32, 60));
+  if (v % 3 === 0) part(base, () => x.arc(0, hy, hw, 0, 7)); else part(base, () => x.roundRect ? x.roundRect(-hw, hy - hh, hw * 2, hh * 2, v % 3 === 1 ? 5 : 11) : x.rect(-hw, hy - hh, hw * 2, hh * 2));
+  part('#1B1426', () => x.roundRect ? x.roundRect(-hw + 5, hy - hh + 6, hw * 2 - 10, hh * 2 - 13, 4) : x.rect(-hw + 5, hy - hh + 6, hw * 2 - 10, hh * 2 - 13));
+  x.fillStyle = '#fff'; if (up) { x.fillRect(-8, hy - 4, 5, 3); x.fillRect(3, hy - 4, 5, 3); x.fillRect(-3, hy + 1, 6, 4); } else { x.fillRect(-7, hy - 4, 4, 6); x.fillRect(3, hy - 4, 4, 6); }
+  if (v % 2) { x.beginPath(); x.moveTo(0, hy - hh); x.lineTo(3, hy - hh - 11); x.stroke(); part('#FF5A3C', () => x.arc(3, hy - hh - 12, 3.500, 0, 7)); }
+  x.globalCompositeOperation = 'source-atop'; x.fillStyle = alpha(L.tint, .56); x.fillRect(-40, -110, 80, 120);
+  CROWD.set(k, c); return c;
+}
+function drawCrowd(ctx, st, L, camX, t) {
+  const s = Game.scene; hype = Math.max(0, hype - .012); if (s && (s.phase === 'ko' || s.freeze > 0 || (s.combos && (s.combos[0].n > 5 && s.combos[0].t > 60 || s.combos[1].n > 5 && s.combos[1].t > 60)))) hype = 1;
+  const f = .8, sp = 47, w = layerWidth(f), n = Math.ceil(w / sp), r = seededRng(st.seed * 31 + 5);
+  for (let i = 0; i < n; i++) {
+    const a = r(), b = r(), c = r(); if (a < .2) continue;
+    const x = i * sp + b * 18 - camX * f; if (x < -50 || x > W + 20) continue;
+    const v = Math.floor(c * 12), beat = Math.abs(Math.sin(t * .085 + i * 1.3)), jump = hype > .05 ? Math.abs(Math.sin(t * .2 + i * 2.1)) * 20 * Math.min(1, hype * 2) : beat * 3;
+    ctx.drawImage(crowdSprite(st, L, v, hype > .05 && (i + Math.floor(t / 40)) % 4 ? 1 : 0), x, FLOOR_Y - 84 + b * 6 - jump, 70, 104);
+  }
+}
+
+let _vig = null;
+function drawForeground(ctx, st, camX, t) {
+  const L = LOOK[st.key], f = 1.32, cam = camX * f;
+  // drifting motes near the lens
+  ctx.fillStyle = alpha(L.beam, .5);
+  for (let i = 0; i < 14; i++) { const x = ((i * 211 - cam * .7 + t * (.4 + (i % 3) * .3)) % (W + 60) + W + 60) % (W + 60) - 30, y = 90 + ((i * 97) % 380) + Math.sin(t * .015 + i) * 22; circle(ctx, x, y, 1.2 + (i % 4) * .8); ctx.fill(); }
+  // silhouettes at the very bottom of the picture
+  const w = layerWidth(f); ctx.fillStyle = shade(L.tint, -.8);
+  for (let i = 0; i * 430 < w + 200; i++) { const x = i * 430 - 60 - cam; if (x < -260 || x > W + 60) continue; ctx.save(); ctx.translate(x, H + 6); FG[L.fg](ctx, i, t); ctx.restore(); }
+  if (!_vig || _vig._w !== W) {
+    if (_vig) freeCanvas(_vig); _vig = makeCanvas(W / 4, H / 4); _vig._w = W; const q = _vig.getContext('2d'); q.scale(.25, .25);
+    const g = q.createRadialGradient(W / 2, H * .55, H * .45, W / 2, H * .55, Math.hypot(W, H) * .58); g.addColorStop(0, 'rgba(12,4,24,0)'); g.addColorStop(1, 'rgba(12,4,24,.6)'); q.fillStyle = g; q.fillRect(0, 0, W, H);
+  }
+  ctx.drawImage(_vig, -20, -20, W + 40, H + 40);
+}
+const FG = {
+  books(c, i) { for (let k = 0; k < 4; k++) c.fillRect(20 + (k * 13 + i * 7) % 26, -14 - k * 11, 92 - k * 9, 10); c.fillRect(150, -50, 6, 50); circle(c, 153, -56, 8); c.fill(); },
+  rail(c) { c.fillRect(0, -34, 210, 6); for (let k = 0; k < 6; k++) c.fillRect(k * 40 + 2, -34, 5, 40); },
+  rocks(c, i) { c.beginPath(); c.moveTo(-20, 0); c.lineTo(10, -24 - i % 3 * 8); c.lineTo(52, -40); c.lineTo(84, -20); c.lineTo(130, -30); c.lineTo(190, 0); c.fill(); },
+  cones(c) { for (const x of [20, 150]) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 13, -44); c.lineTo(x + 21, -44); c.lineTo(x + 34, 0); c.fill(); c.fillRect(x - 6, -8, 46, 10); } },
+  weed(c, i, t) { for (let k = 0; k < 5; k++) { const s = Math.sin(t * .03 + k + i) * 9, x = k * 24, h = 48 + (k * 17 + i * 11) % 34; c.beginPath(); c.moveTo(x, 0); c.quadraticCurveTo(x - 10, -h * .5, x + s, -h); c.quadraticCurveTo(x + 16, -h * .5, x + 15, 0); c.fill(); } },
+  tables(c) { c.beginPath(); c.ellipse(60, -44, 52, 7, 0, 0, 7); c.fill(); c.fillRect(57, -44, 6, 46); c.fillRect(48, -62, 11, 18); circle(c, 78, -54, 7); c.fill(); },
+  shards(c, i, t) { for (let k = 0; k < 3; k++) { const y = -26 - k * 9 + Math.sin(t * .03 + k + i) * 7, x = 20 + k * 58; c.beginPath(); c.moveTo(x, y - 24); c.lineTo(x + 17, y); c.lineTo(x + 5, y + 28); c.lineTo(x - 13, y + 5); c.fill(); } },
+};
 function drawFloor(ctx, F, camX, t) {
   const g = ctx.createLinearGradient(0, FLOOR_Y, 0, H);
   g.addColorStop(0, F.far); g.addColorStop(1, F.near);
@@ -47,8 +135,16 @@ function drawFloor(ctx, F, camX, t) {
     const near = wx - camX, far = W / 2 + (near - W / 2) * persp;
     ctx.beginPath(); ctx.moveTo(far, FLOOR_Y); ctx.lineTo(W / 2 + (near - W / 2) * 1.25, H); ctx.stroke();
   }
-  // horizontal lines
   const rows = F.rows || 6;
+  // every other slab is a shade darker
+  ctx.fillStyle = 'rgba(10,4,20,.13)';
+  for (let i = 0; i < rows; i++) {
+    const k0 = Math.pow(i / rows, 1.6), k1 = Math.pow((i + 1) / rows, 1.6), y0 = FLOOR_Y + (H - FLOOR_Y) * k0, y1 = FLOOR_Y + (H - FLOOR_Y) * k1, m0 = persp + (1.25 - persp) * k0, m1 = persp + (1.25 - persp) * k1;
+    ctx.beginPath();
+    for (let wx = start, n = Math.floor(camX / sp) - 6; wx < camX + W + sp * 6; wx += sp, n++) { if ((n + i) & 1) continue; const a = wx - camX - W / 2, b = a + sp; ctx.moveTo(W / 2 + a * m0, y0); ctx.lineTo(W / 2 + b * m0, y0); ctx.lineTo(W / 2 + b * m1, y1); ctx.lineTo(W / 2 + a * m1, y1); }
+    ctx.fill();
+  }
+  // horizontal lines
   for (let i = 1; i <= rows; i++) {
     const k = Math.pow(i / rows, 1.6);
     const y = FLOOR_Y + (H - FLOOR_Y) * k;
@@ -66,6 +162,8 @@ function drawFloor(ctx, F, camX, t) {
     sg.addColorStop(0, 'rgba(255,255,255,0.12)'); sg.addColorStop(0.4, 'rgba(255,255,255,0)');
     ctx.fillStyle = sg; ctx.fillRect(0, FLOOR_Y, W, H - FLOOR_Y);
   }
+  const lp = ctx.createRadialGradient(W / 2, GROUND, 10, W / 2, GROUND, W * .5);
+  lp.addColorStop(0, 'rgba(255,244,220,.17)'); lp.addColorStop(1, 'rgba(255,244,220,0)'); ctx.fillStyle = lp; ctx.fillRect(0, FLOOR_Y, W, H - FLOOR_Y);
   ctx.restore();
   // edge shadow under horizon
   const eg = ctx.createLinearGradient(0, FLOOR_Y, 0, FLOOR_Y + 22);
@@ -164,7 +262,7 @@ const STAGES = {
         ctx.fillRect(x, y, 2, 2);
       }
     },
-    floor: { far: '#6B4426', near: '#A5693A', line: 'rgba(40,20,8,.45)', spacing: 70, rows: 5, shine: 1 },
+    floor: { reflect: 0.14, far: '#6B4426', near: '#A5693A', line: 'rgba(40,20,8,.45)', spacing: 70, rows: 5, shine: 1 },
   },
   // ---------------- GPT ----------------
   city: {
@@ -225,7 +323,7 @@ const STAGES = {
         ctx.fillStyle = g; ctx.fillRect(x, FLOOR_Y, 50, H - FLOOR_Y);
       }
     },
-    floor: { far: '#121022', near: '#262040', line: 'rgba(120,100,200,.25)', spacing: 110, rows: 5, shine: 1 },
+    floor: { reflect: 0.3, far: '#121022', near: '#262040', line: 'rgba(120,100,200,.25)', spacing: 110, rows: 5, shine: 1 },
   },
   // ---------------- Gemini ----------------
   observatory: {
@@ -282,7 +380,7 @@ const STAGES = {
         ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 70, y - 22); ctx.stroke();
       }
     },
-    floor: { far: '#2A2F5A', near: '#4A5190', line: 'rgba(180,190,255,.3)', spacing: 100, rows: 6, glow: '#9B72CB', shine: 1 },
+    floor: { reflect: 0.24, far: '#2A2F5A', near: '#4A5190', line: 'rgba(180,190,255,.3)', spacing: 100, rows: 6, glow: '#9B72CB', shine: 1 },
   },
   // ---------------- Grok ----------------
   launchpad: {
@@ -371,7 +469,7 @@ const STAGES = {
       }
       ctx.globalAlpha = 1;
     },
-    floor: { far: '#1A0430', near: '#2E0A52', line: '#FF4FD8', spacing: 80, rows: 7, glow: '#7FE3FF', lw: 2 },
+    floor: { reflect: 0.24, far: '#1A0430', near: '#2E0A52', line: '#FF4FD8', spacing: 80, rows: 7, glow: '#7FE3FF', lw: 2 },
   },
   // ---------------- Copilot ----------------
   runway: {
@@ -577,7 +675,8 @@ const STAGES = {
       // glitch bars
       if ((t % 120) < 4) { ctx.fillStyle = 'rgba(0,240,255,.15)'; ctx.fillRect(0, (t * 37) % FLOOR_Y, W, 12); }
     },
-    floor: { far: '#08020F', near: '#1A0730', line: '#B44CFF', spacing: 70, rows: 8, glow: '#00F0FF', lw: 1.5 },
+    floor: { reflect: 0.3, far: '#08020F', near: '#1A0730', line: '#B44CFF', spacing: 70, rows: 8, glow: '#00F0FF', lw: 1.5 },
   },
 };
+for (const k in STAGES) STAGES[k].key = k;
 const STAGE_ORDER = ['library', 'city', 'observatory', 'launchpad', 'plaza', 'runway', 'trench', 'paris', 'core'];

@@ -256,6 +256,32 @@ const PROJ_DRAW = {
   },
 };
 
+// anime flame aura rising behind a fighter
+function drawAura(ctx, f, t, c1, c2) {
+  const s = f.s, y = f.y + 4;
+  for (let pass = 0; pass < 2; pass++) {
+    ctx.fillStyle = pass ? c2 : c1; ctx.globalAlpha = pass ? .9 : .75; ctx.beginPath();
+    for (let i = 0; i < 9; i++) {
+      const p = ((t * .028 + i * .37) % 1), x = f.x + (i - 4) * 15 * s + Math.sin(t * .12 + i * 2) * 5, h = (150 + (i * 53 % 70)) * s * (pass ? .62 : 1) * (.55 + Math.sin(p * Math.PI) * .6), w = (pass ? 11 : 19) * s;
+      ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x - w * 1.1, y - h * .45, x + Math.sin(t * .1 + i) * 12, y - h); ctx.quadraticCurveTo(x + w * 1.1, y - h * .45, x + w, y);
+    }
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Super ready: energy circling the feet and climbing the body
+function drawReady(ctx, f, t) {
+  const s = f.s, y = GROUND + 2;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    const a = t * .09 + i * Math.PI * 2 / 3; ctx.strokeStyle = i ? '#4DE3FF' : '#fff'; ctx.lineWidth = 4 - i * .7;
+    ctx.beginPath(); ctx.ellipse(f.x, y, (58 + i * 5) * s, (12 + i) * s, 0, a, a + 1.25); ctx.stroke();
+  }
+  ctx.fillStyle = '#9FF1FF';
+  for (let i = 0; i < 7; i++) { const p = (t * .016 + i * .143) % 1, x = f.x + Math.sin(i * 2.4 + p * 3) * 56 * s, r = 4.5 * (1 - p); ctx.beginPath(); ctx.moveTo(x, f.y - p * 170 * s - r * 2.4); ctx.lineTo(x + r * .7, f.y - p * 170 * s); ctx.lineTo(x, f.y - p * 170 * s + r * 2.4); ctx.lineTo(x - r * .7, f.y - p * 170 * s); ctx.fill(); }
+}
+
 // ---------- particles ----------
 function updatePart(p) {
   p.t = (p.t || 0) + 1;
@@ -280,28 +306,49 @@ function drawPart(ctx, p) {
       ctx.fillStyle = g; circle(ctx, p.x, p.y, r); ctx.fill(); break;
     }
     case 'burst': {
-      // jagged comic hit star
-      ctx.globalAlpha = Math.min(1, a * 1.6); ctx.translate(p.x, p.y); ctx.rotate(p.rot || 0);
-      const n = 10, r1 = p.size * (0.6 + k * .5), r2 = r1 * .45;
-      ctx.beginPath();
-      for (let i = 0; i < n * 2; i++) { const r = i % 2 ? r2 : r1 * (i % 4 === 0 ? 1 : .8); const an = i / (n * 2) * Math.PI * 2; ctx.lineTo(Math.cos(an) * r, Math.sin(an) * r); }
-      ctx.closePath(); ctx.fillStyle = p.col; ctx.fill();
-      ctx.scale(.5, .5); ctx.fillStyle = '#fff'; ctx.fill(); break;
+      // comic hit star: ink spikes, colour, white-hot core
+      ctx.translate(p.x, p.y); ctx.rotate(p.rot || 0);
+      const n = 9, grow = Ease.outCubic(Math.min(1, k * 2.4)) * (1 - Math.pow(k, 5)), hole = clamp((k - .35) / .65, 0, 1);
+      const star = (R, q) => { ctx.beginPath(); for (let i = 0; i < n * 2; i++) { const j = (i * 7 % 5) / 5, r = i % 2 ? R * .42 : R * (.72 + j * .5), an = i / (n * 2) * Math.PI * 2; ctx.lineTo(Math.cos(an) * r * q, Math.sin(an) * r * q); } ctx.closePath(); };
+      const R = p.size * grow; ctx.globalAlpha = 1;
+      star(R * 1.16, 1); ctx.fillStyle = OUT; ctx.fill(); star(R, 1); ctx.fillStyle = p.col; ctx.fill();
+      star(R * .62, 1 - hole); ctx.fillStyle = '#fff'; ctx.fill(); break;
+    }
+    case 'cut': {
+      // thin flash line through the point of impact
+      ctx.translate(p.x, p.y); ctx.rotate(p.rot); const L = p.size * (1 + Ease.outCubic(k) * 1.4), w = p.w * (1 - k);
+      ctx.fillStyle = p.col; ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(0, -w); ctx.lineTo(L, 0); ctx.lineTo(0, w); ctx.fill(); break;
+    }
+    case 'swoosh': {
+      const f = p.f, q = p.face, x0 = f.x + p.a.x * q, y0 = f.y + p.a.y, x1 = f.x + p.b.x * q, y1 = f.y + p.b.y;
+      const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, side = ny > 0 ? -1 : 1, bow = L * .32 * side, w = p.w * (1 - k);
+      const mx = (x0 + x1) / 2 + nx * bow, my = (y0 + y1) / 2 + ny * bow;
+      const s0 = Math.min(.85, k * 1.1), xs = lerp(x0, x1, s0), ys = lerp(y0, y1, s0);
+      const arc = o => { ctx.beginPath(); ctx.moveTo(xs, ys); ctx.quadraticCurveTo(mx + nx * o * side, my + ny * o * side, x1 + dx / L * 14, y1 + dy / L * 14); ctx.quadraticCurveTo(mx - nx * o * .7 * side, my - ny * o * .7 * side, xs, ys); ctx.fill(); };
+      ctx.globalAlpha = Math.min(1, a * 1.7); ctx.fillStyle = p.col; arc(w * 1.7); ctx.fillStyle = '#fff'; arc(w * .85); break;
+    }
+    case 'shock': ctx.globalAlpha = a; ctx.strokeStyle = p.col; ctx.lineWidth = 7 * a + 1; ctx.beginPath(); ctx.ellipse(p.x, p.y, p.size * (.25 + Ease.outCubic(k)), p.size * .16 * (.25 + Ease.outCubic(k)), 0, 0, 7); ctx.stroke(); break;
+    case 'pillar': {
+      const w = p.size * (1 - k * .8), h = 300 * Ease.outCubic(Math.min(1, k * 2.5));
+      ctx.globalAlpha = a * .75; ctx.fillStyle = p.col; ctx.beginPath(); ctx.moveTo(p.x - w * .8, p.y); ctx.quadraticCurveTo(p.x - w * .5, p.y - h * .6, p.x + p.face * 40, p.y - h); ctx.quadraticCurveTo(p.x + w * .7, p.y - h * .5, p.x + w * .8, p.y); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(p.x - w * .3, p.y); ctx.quadraticCurveTo(p.x, p.y - h * .5, p.x + p.face * 34, p.y - h * .85); ctx.quadraticCurveTo(p.x + w * .3, p.y - h * .4, p.x + w * .3, p.y); ctx.fill(); break;
+    }
+    case 'flame': { const r = p.size * (1 - k); ctx.globalAlpha = Math.min(1, a * 1.5); for (const [c, q] of [[p.col, 1], ['#FFE14D', .5]]) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(p.x - r * q, p.y); ctx.quadraticCurveTo(p.x - r * q, p.y - r * q, p.x, p.y - r * 2.6 * q); ctx.quadraticCurveTo(p.x + r * q, p.y - r * q, p.x + r * q, p.y); ctx.arc(p.x, p.y, r * q, 0, Math.PI); ctx.fill(); } break; }
+    case 'num': {
+      const pop = k < .14 ? lerp(1.9, 1, k / .14) : 1; ctx.globalAlpha = Math.min(1, a * 3);
+      ctx.translate(p.x, p.y); ctx.scale(pop, pop); disp(ctx, p.text, 0, 0, p.size, p.col, { align: 'center', sw: p.size * .24 }); break;
     }
     case 'dust': ctx.globalAlpha = a * .5; ctx.fillStyle = p.col || '#d8d0c0'; circle(ctx, p.x, p.y, p.size * (0.6 + k)); ctx.fill(); break;
     case 'text': {
-      ctx.globalAlpha = Math.min(1, a * 2);
+      ctx.globalAlpha = Math.min(1, a * 3);
       const sc = k < .15 ? Ease.outBack(k / .15) : 1;
       ctx.translate(p.x, p.y - k * 20); ctx.scale(sc, sc);
-      txt(ctx, p.text, 0, 0, { size: p.size || 22, align: 'center', color: p.col || '#fff', stroke: OUT, sw: 5, italic: true }); break;
+      disp(ctx, p.text, 0, 0, p.size || 26, p.col || '#fff', { align: 'center' }); break;
     }
     case 'ghost': {
       // after-image of a fighter
       ctx.globalAlpha = a * .45;
-      if (pixelMode()) {
-        if (!p.spr) p.spr = fighterSprite(p.def, p.face, p.pose, { t: p.ft, expr: 'angry' }, true);
-        blitSprite(ctx, p.spr, p.x, p.y);
-      } else drawFighterRig(ctx, p.def, p.x, p.y, p.face, p.pose, { shadow: false, t: p.ft, expr: 'angry' });
+      drawFighterRig(ctx, p.def, p.x, p.y, p.face, p.pose, { shadow: false, t: p.ft, expr: 'angry' });
       break;
     }
   }

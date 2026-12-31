@@ -25,11 +25,16 @@ const NORMALS = {
 const ACTIONABLE = { stand: 1, crouch: 1 };
 const BLOCKABLE = { stand: 1, crouch: 1, block: 1 };
 
+const newStats = () => ({ hits: 0, dmg: 0, maxCombo: 0, specials: 0, supers: 0, pguards: 0, throws: 0 });
+
 class Fighter {
-  constructor(def, side) {
-    this.def = def; this.side = side; this.wins = 0; this.meter = 0;
-    this.maxHp = def.stats.hp;
-    this.stats = { hits: 0, dmg: 0, maxCombo: 0, specials: 0, supers: 0 };
+  // o: { mods: Gauntlet upgrades (see progress.js), hp: health multiplier }
+  constructor(def, side, o = {}) {
+    this.def = def; this.side = side; this.wins = 0;
+    this.mods = o.mods || baseMods(); this.revives = this.mods.revive;
+    this.meter = Math.min(100, this.mods.startMeter);
+    this.maxHp = Math.round(def.stats.hp * (o.hp || 1));
+    this.stats = newStats();
     this.reset(side === 0 ? STAGE_W / 2 - 170 : STAGE_W / 2 + 170);
   }
   reset(x) {
@@ -48,6 +53,7 @@ class Fighter {
     this.proj = 0; this.landRec = 0; this.airMove = false;
     this.lastHitBy = null; this.counterT = 0; this.wakeT = 0;
     this.expr = 'normal'; this.trail = 0; this.dashT = 0; this.landT = 0;
+    this.oc = false; this.guardF = 99; this.burnT = 0; this.burnN = 0; this.firstHit = !!this.mods.first; this.lastSuper = false;
   }
   get s() { return this.def.scale; }
   get isAir() { return this.y < GROUND - 0.5 || this.state === 'air' || this.state === 'juggle' || (this.state === 'attack' && this.airMove); }
@@ -62,7 +68,9 @@ class Fighter {
       if (this.dirHist.length > 40) this.dirHist.shift();
       this.lastDir = inp.dir;
     }
-    for (const b of ['lp', 'hp', 'lk', 'hk', 'sp']) if (inp.press && inp.press[b]) this.btnBuf.push({ b, f: frame, dir: inp.dir });
+    // how long guard (button or holding away) has been held: a fresh press just before impact is a Perfect Guard
+    this.guardF = inp.guard || inp.dir === 4 || inp.dir === 1 ? Math.min(99, this.guardF + 1) : -1;
+    for (const b of ['lp', 'hp', 'lk', 'hk', 'sp', 'su']) if (inp.press && inp.press[b]) this.btnBuf.push({ b, f: frame, dir: inp.dir });
     // buffered presses don't age while frozen in hitstop / super freeze
     if (this.hitstop > 0 || frozen) for (const e of this.btnBuf) e.f++;
     this.btnBuf = this.btnBuf.filter(e => frame - e.f <= 6);
@@ -82,13 +90,13 @@ class Fighter {
     const punch = btn === 'lp' || btn === 'hp', kick = btn === 'lk' || btn === 'hk';
     const cur = this.inp.dir;
     if (punch) {
-      if (this.meter >= 100 && this.motion([[2], [3], [6], [2], [3], [6, 9]], 34, frame)) return 'super';
+      if (this.meter >= this.mods.superCost && this.motion([[2], [3], [6], [2], [3], [6, 9]], 34, frame)) return 'super';
       if (this.motion([[6], [2, 1], [3]], 20, frame) && cur !== 6) return 'dp';
       if (this.motion([[2], [3], [6, 9]], 16, frame)) return 'qcf';
       if (this.motion([[6], [2, 1], [3]], 20, frame)) return 'dp';
     }
     if (kick) {
-      if (this.meter >= 100 && this.motion([[2], [1], [4], [2], [1], [4, 7]], 34, frame)) return 'super';
+      if (this.meter >= this.mods.superCost && this.motion([[2], [1], [4], [2], [1], [4, 7]], 34, frame)) return 'super';
       if (this.motion([[2], [1], [4, 7]], 16, frame)) return 'qcb';
     }
     return null;
@@ -134,7 +142,7 @@ class Fighter {
 
   canUse(key) {
     if (key === 'qcf' && this.proj > 0) return false;
-    if (key === 'super' && this.meter < 100) return false;
+    if (key === 'super' && this.meter < this.mods.superCost) return false;
     return true;
   }
 
@@ -168,29 +176,37 @@ class Fighter {
     const heavy = btn === 'hp' || btn === 'hk';
     const down = dir <= 3, fwd = dir === 6 || dir === 9 || dir === 3, back = dir === 4 || dir === 7 || dir === 1;
     if (inAir) {
-      if (this.airAttacked || btn === 'sp') return false;
+      if (this.airAttacked || btn === 'sp' || btn === 'su') return false;
       this.btnBuf = [];
       return this.startMove(this.normal('j' + btn.toUpperCase()), g);
     }
     let key = null, h = heavy;
     if (btn === 'sp') {
-      if (down && this.meter >= 100) key = 'super';
+      if (down && this.canUse('super')) key = 'super';
       else if (fwd && !down) key = 'dp';
       else if (back && !down) key = 'qcb';
       else key = 'qcf';
       h = false;
-    } else key = this.detectSpecial(btn, frame);
+    } else if (btn === 'su') key = 'super';
+    else key = this.detectSpecial(btn, frame);
+    // assist: keep tapping light punch and it flows punch, kick, heavy, special
+    const cur = this.state === 'attack' && this.move;
+    if (this.inp.assist && btn === 'lp' && !key && cur && cl) {
+      if (cl === 2 && (cur.key === 'sLP' || cur.key === 'cLP')) { this.btnBuf = []; return this.startMove(this.normal('sLK'), g); }
+      if (cl === 2 && cur.key === 'sLK') { this.btnBuf = []; return this.startMove(this.normal('sHP'), g); }
+      if (cl === 1 && cur.key === 'sHP') key = 'dp';
+    }
     if (key && !this.canUse(key)) key = (key === 'super') ? null : (key === 'qcf' ? null : key);
     if (key) {
       if (key === 'super' ? cl >= 1 || actionable : (cl >= 1 && cl !== 3) || actionable) {
         this.btnBuf = [];
         const mv = this.special(key, h);
-        if (btn === 'sp') { mv.dmg = Math.round(mv.dmg * 0.85); }
+        if (btn === 'sp' || btn === 'su' || btn === 'lp' && key === 'dp' && cur) { mv.dmg = Math.round(mv.dmg * (btn === 'su' ? 0.92 : 0.85)); }
         return this.startMove(mv, g);
       }
       if (key === 'super' && cl === 3) { this.btnBuf = []; return this.startMove(this.special('super', h), g); }
     }
-    if (btn === 'sp') { this.btnBuf = []; return false; }
+    if (btn === 'sp' || btn === 'su') { this.btnBuf = []; return false; }
     if (!actionable && cl !== 2) return false;
     // throw
     if (actionable && btn === 'hp' && (fwd || back) && !down && this.canThrow(opp)) { this.btnBuf = []; return this.startThrow(back, g); }
@@ -219,8 +235,8 @@ class Fighter {
   }
   startMove(mv, g) {
     if (mv.super) {
-      if (this.meter < 100) return false;
-      this.meter -= 100;
+      if (this.meter < this.mods.superCost) return false;
+      this.meter -= this.mods.superCost;
       g.superFlash(this, mv);
       this.stats.supers++;
     } else if (mv.special) this.stats.specials++;
@@ -255,6 +271,10 @@ class Fighter {
     if (this.flash > 0) this.flash--;
     if (this.throwProt > 0) this.throwProt--;
     if (this.counterT > 0) this.counterT--;
+    if (this.burnT > 0 && !this.koed) {
+      if (--this.burnT % 15 === 0 && this.hp > 1) { const d = Math.min(this.hp - 1, 5 * this.burnN); this.hp -= d; g.number(this, d, 'burn'); }
+      if (this.burnT % 4 === 0) g.addPart({ type: 'flame', x: this.x + rand(-26, 26) * this.s, y: this.y - rand(20, 150) * this.s, vx: rand(-.4, .4), vy: rand(-2.4, -1.2), life: 20, size: rand(8, 15), col: '#FF7A1A' });
+    }
     const opp = this.opp;
     const dir = inp.dir;
     const fwd = dir === 6 || dir === 9 || dir === 3, back = dir === 4 || dir === 7 || dir === 1, up = dir >= 7, down = dir <= 3;
@@ -264,7 +284,7 @@ class Fighter {
       case 'stand': case 'crouch': {
         this.combo = 0; this.juggles = 0;
         if (this.tryAttack(g)) break;
-        if (up) { this.jumpDir = dir === 9 ? 1 : dir === 7 ? -1 : 0; this.setState('prejump'); this.vx = 0; break; }
+        if (up && !inp.guard) { this.jumpDir = dir === 9 ? 1 : dir === 7 ? -1 : 0; this.setState('prejump'); this.vx = 0; break; }
         // dash: double tap
         if (!down && (fwd || back) && this.dirHist.length >= 3) {
           const n = this.dirHist.length, a = this.dirHist[n - 1], b = this.dirHist[n - 2], c = this.dirHist[n - 3];
@@ -280,13 +300,14 @@ class Fighter {
         if (down) {
           if (this.state !== 'crouch') this.setState('crouch');
           this.vx = 0;
-          this.guarding = back && this.threatened(g);
+          this.guarding = !!inp.guard || back && this.threatened(g);
         } else {
           if (this.state !== 'stand') this.setState('stand');
-          if (fwd) this.vx = this.def.stats.walkF * this.facing;
+          if (inp.guard) { this.vx = 0; this.guarding = true; }
+          else if (fwd) this.vx = this.def.stats.walkF * this.mods.speed * this.facing;
           else if (back) {
             if (this.threatened(g)) { this.vx = 0; this.guarding = true; }
-            else this.vx = -this.def.stats.walkB * this.facing;
+            else this.vx = -this.def.stats.walkB * this.mods.speed * this.facing;
           } else this.vx = 0;
         }
         break;
@@ -294,7 +315,7 @@ class Fighter {
       case 'prejump':
         if (this.t >= 4) {
           this.state = 'air'; this.t = 0; this.airAttacked = false;
-          this.vy = -this.def.stats.jumpV; this.vx = this.jumpDir * this.def.stats.jumpX * this.facing;
+          this.vy = -this.def.stats.jumpV; this.vx = this.jumpDir * this.def.stats.jumpX * this.mods.speed * this.facing;
           Sound.play('jump');
           g.addPart({ type: 'dust', x: this.x, y: GROUND - 4, vx: 0, vy: -.3, life: 18, size: 14 });
         }
@@ -382,11 +403,14 @@ class Fighter {
     if (m.kind === 'normal') {
       if (m.step && mt <= activeEnd) this.vx = m.step * this.facing; else if (!m.air) this.vx *= 0.6;
       if (mt === activeStart && !m.air) Sound.play(m.light ? 'whiff' : 'whiffH');
+      if (mt === activeStart) g.addPart(swooshPart(this, m));
     }
     if (m.kind === 'proj' && mt === activeStart) this.spawnProj(g);
-    if (m.sp && m.sp.twin && mt === activeStart + 10) this.spawnProj(g, true);
+    if (m.kind === 'proj' && (m.sp.twin || this.mods.echo) && mt === activeStart + 10) this.spawnProj(g, true);
+    if (m.kind === 'proj' && m.sp.twin && this.mods.echo && mt === activeStart + 20) this.spawnProj(g, true);
     if (m.kind === 'rise') {
       if (mt === su) { Sound.play('rise'); }
+      if (mt === activeStart) g.addPart({ type: 'pillar', x: this.x + this.facing * 26, y: GROUND, life: 20, size: 46 * this.s, col: m.sp.fx || '#fff', face: this.facing });
       if (mt === activeStart) { this.airMove = true; this.vy = m.vy; this.vx = m.vx * this.facing; }
       if (this.airMove && mt % 2 === 0) g.addPart({ type: 'dot', x: this.x + rand(-10, 10), y: this.y - 100 * this.s + rand(-40, 40), vx: 0, vy: 1, life: 18, col: m.sp.fx || '#fff', size: 5 });
       if (m.sp.spin && mt > su && mt <= activeEnd) this.drawFacing = (Math.floor(mt / 4) % 2) ? -this.facing : this.facing;
@@ -510,13 +534,14 @@ class Fighter {
   }
   // direct damage used by throws
   dealDirect(o, dmg, g, opt) {
-    const fin = Math.round(dmg);
-    o.hp = Math.max(0, o.hp - fin);
+    const fin = Math.round(dmg * damageMul(this, o, { special: 1 }).mul);
+    o.hp = Math.max(0, o.hp - fin); this.stats.throws++;
+    g.number(o, fin, 'big'); afterDamage(g, this, o, fin); this.lastSuper = false;
     this.stats.dmg += fin; this.stats.hits++;
     o.grabbedBy = null;
-    this.meter = Math.min(100, this.meter + 8); o.meter = Math.min(100, o.meter + 5);
-    g.addPart({ type: 'burst', x: o.x, y: o.y - 90, life: 12, col: '#FFE14D', size: 60, rot: rand(0, 3) });
-    g.hitstop(8);
+    gainMeter(this, 8); gainMeter(o, 5);
+    g.impactFx(o.x, o.y - 90, this.facing, 2, '#FFD02E');
+    g.hitstop(9);
     if (opt.down || o.hp <= 0) {
       o.state = o.hp <= 0 ? 'juggle' : 'down'; o.t = 0; o.vx = 0; o.vy = 0; o.y = GROUND;
       if (o.hp <= 0) { o.vy = -8; o.vx = this.facing * 3; o.koed = true; g.onKO(this, o); }
@@ -548,13 +573,15 @@ class Fighter {
     }
   }
   dealLockHit(o, d, g, final) {
+    d = Math.round(d * damageMul(this, o, { special: 1, super: 1 }).mul); this.lastSuper = true;
     o.hp = Math.max(0, o.hp - d); this.stats.dmg += d;
+    g.number(o, d, final ? 'big' : ''); afterDamage(g, this, o, d);
     o.combo++; this.stats.maxCombo = Math.max(this.stats.maxCombo, o.combo);
     g.comboShow(this, o.combo);
     o.flash = 3; o.hitPose = final ? 'hitHigh' : (o.combo % 2 ? 'hitHigh' : 'hitLow');
     const hx = o.x - this.facing * 10, hy = o.y - rand(90, 150) * o.s;
-    g.addPart({ type: 'burst', x: hx, y: hy, life: 10, col: final ? '#FFE14D' : (this.def.specials.super.fx || '#fff'), size: final ? 90 : 46, rot: rand(0, 3) });
-    for (let i = 0; i < (final ? 14 : 5); i++) g.addPart({ type: 'spark', x: hx, y: hy, vx: rand(-8, 8), vy: rand(-8, 8), life: 14, col: '#fff', size: 3 });
+    g.impactFx(hx, hy, this.facing, final ? 3 : 1, final ? '#FFD02E' : (this.def.specials.super.fx || '#fff'));
+    if (final) g.impactFrame(hx, hy, this.def.color);
     Sound.play(final ? 'special' : 'heavy');
     g.shake = final ? 18 : 6;
     g.hitstop(final ? 16 : 4);
@@ -592,8 +619,9 @@ class Fighter {
       if (!this.bounced && this.vy > 5) {
         this.bounced = true; this.vy = -this.vy * 0.32; this.vx *= 0.5; this.y = GROUND - 1;
         this.juggles = 99;
-        Sound.play('land'); g.shake = Math.max(g.shake, 6);
-        for (let i = 0; i < 6; i++) g.addPart({ type: 'dust', x: this.x + rand(-40, 40), y: GROUND - 4, vx: rand(-2, 2), vy: rand(-1.5, 0), life: 26, size: rand(10, 16) });
+        Sound.play('land'); g.shake = Math.max(g.shake, 7);
+        g.addPart({ type: 'shock', x: this.x, y: GROUND + 2, life: 18, size: 90, col: '#fff' });
+        for (let i = 0; i < 8; i++) g.addPart({ type: 'dust', x: this.x + rand(-40, 40), y: GROUND - 4, vx: rand(-2, 2), vy: rand(-1.5, 0), life: 26, size: rand(10, 16) });
         return;
       }
       this.vx = 0; this.vy = 0;
@@ -657,6 +685,10 @@ class Fighter {
   canBlockAttack(guard, srcX) {
     if (!BLOCKABLE[this.state] && !(this.state === 'land' && this.t > 0 && !this.landRec)) return false;
     const dir = this.inp.dir;
+    if (this.inp.guard) { // guard button: covers both sides; high/low is automatic with assist on
+      const low = dir <= 3;
+      return this.inp.assist || (guard === 'low' ? low : guard === 'high' ? !low : true);
+    }
     const awayDir = sign(this.x - srcX) || -this.facing;
     // holding away (absolute) from the attacker
     const holdLeft = dir === 4 || dir === 1 || dir === 7, holdRight = dir === 6 || dir === 3 || dir === 9;
@@ -761,14 +793,49 @@ class Fighter {
   }
   draw(ctx, g) {
     let x = this.x;
-    if (this.hitstop > 0 && this.shakeT > 0) x += (g.frame % 2 ? 1 : -1) * 3;
+    const S = this.state, t = this.t, juice = this.hitstop > 0 && this.shakeT > 0;
+    if (juice) x += (g.frame % 2 ? 1 : -1) * Math.min(6, 2 + this.hitstop * .4);
     const pose = this.currentPose(g.frame);
     let glow = null;
-    if (this.state === 'attack' && this.move && this.move.super) glow = this.def.specials.super.fx;
+    if (S === 'attack' && this.move && this.move.super) glow = this.def.specials.super.fx;
     const expr = this.exprNow();
+    // squash & stretch: applied to the finished bitmap, so it costs nothing and never needs extra frames
+    let sx = 1, sy = 1, lean = 0;
+    const pop = (n, a) => { const k = clamp(1 - t / n, 0, 1); sy = 1 + a * k * k; sx = 1 - a * .7 * k * k; };
+    if (S === 'land') pop(9, -.17);
+    else if (S === 'prejump') { sy = .9; sx = 1.07; }
+    else if (S === 'air' && t < 12) pop(12, .13);
+    else if (S === 'hit' || S === 'locked') { const k = juice ? 1 : clamp(1 - t / 12, 0, 1); lean = .13 * k; sy = 1 - .05 * k; sx = 1 + .05 * k; }
+    else if (S === 'dash') lean = (this.dashDir > 0 ? -.13 : .1) * clamp(1 - t / 18, 0, 1);
+    else if (S === 'attack' && this.move && !this.move.air && this.mt > this.move.su && this.mt <= this.move.su + this.move.ac + 2) { sx = 1.045; sy = .98; }
+    else if (S === 'stand' || S === 'crouch') { sy = 1 + Math.sin(g.frame * .075 + this.side * 2) * .009; }
     this._holder = this._holder || {};
-    drawFighterRig(ctx, this.def, x, this.y, this.drawFacing, pose, { t: g.frame + this.side * 37, expr, flash: this.flash, alpha: this.alpha, glow, holder: this._holder, prev: this._holder.prev });
+    drawFighterRig(ctx, this.def, x, this.y, this.drawFacing, pose, { t: g.frame + this.side * 37, expr, flash: this.flash, alpha: this.alpha, glow, holder: this._holder, prev: this._holder.prev, sx, sy, lean });
   }
+}
+
+// ---------- damage rules ----------
+function gainMeter(f, n) { f.meter = Math.min(100, f.meter + n * f.mods.meter); }
+function damageMul(att, def, mv) {
+  const m = att.mods; let mul = m.dmg * def.mods.taken * (mv.super ? m.sup * m.special : mv.special ? m.special : m.normal * (mv.air ? m.air : 1)), crit = false;
+  if (att.oc) mul *= 1.12;
+  if (m.low && att.hp < att.maxHp / 3) mul *= 1 + m.low;
+  if (att.firstHit) { att.firstHit = false; mul *= 3; crit = true; } else if (m.crit && chance(m.crit)) { mul *= 2; crit = true; }
+  return { mul, crit };
+}
+// everything that reacts to damage: life steal, thorns, burning, and the once-a-round Overclock comeback
+function afterDamage(g, att, def, dmg, mv) {
+  if (att.mods.steal && att.hp > 0) att.hp = Math.min(att.maxHp, att.hp + dmg * att.mods.steal);
+  if (def.mods.thorns && att.hp > 1) { const d = Math.min(att.hp - 1, Math.round(dmg * def.mods.thorns)); if (d > 0) { att.hp -= d; g.number(att, d, 'burn'); } }
+  if (att.mods.burn && mv && mv.special) { def.burnT = 120; def.burnN = att.mods.burn; }
+  if (!def.oc && def.hp > 0 && def.hp <= def.maxHp * .3 && !g.training) { def.oc = true; gainMeter(def, 30); g.overclock(def); }
+}
+// the arc a fist or foot travels between wind-up and contact
+function swooshPart(f, m) {
+  let A = poseOf(f.def, m.anim); if (!Array.isArray(A)) A = [poseOf(f.def, 'stance'), A];
+  const a = limbTips(f.def, A[0]), b = limbTips(f.def, A[1]);
+  let i = 0; for (let j = 1; j < 4; j++) if (Math.hypot(b[j].x - a[j].x, b[j].y - a[j].y) + b[j].x * .6 > Math.hypot(b[i].x - a[i].x, b[i].y - a[i].y) + b[i].x * .6) i = j;
+  return { type: 'swoosh', f, a: a[i], b: b[i], face: f.facing, x: 0, y: 0, life: m.light ? 9 : 13, w: (m.light ? 11 : 21) * f.s, col: f.def.color };
 }
 
 // ---------- combat resolution (called by the fight scene) ----------
@@ -829,8 +896,19 @@ function applyHit(g, att, def, mv, hb, proj) {
   if (!proj) { att.contact = true; att.hitCount++; att.rehit = mv.rehit || 99; }
   const blocked = !(def.state === 'juggle' || def.state === 'locked') && def.canBlockAttack(mv.guard || 'mid', srcX);
   const special = !!mv.special;
+  const pgw = 8 + def.mods.pgWin, perfect = blocked && !mv.super && (def.human ? def.guardF >= 0 && def.guardF <= pgw : chance(def.pgChance || 0));
+  if (perfect) {
+    // Perfect Guard: no chip, instant recovery, and the attacker is left open
+    def.state = 'block'; def.t = 0; def.stun = 3; def.blockLow = def.inp.assist && def.inp.guard ? mv.guard === 'low' : def.inp.dir <= 3; def.move = null; def.vx = 0; def.pushV = 0;
+    def.stats.pguards++; gainMeter(def, 14);
+    if (def.mods.pgWin) def.hp = Math.min(def.maxHp, def.hp + def.maxHp * .04);
+    if (!proj) { if (!att.isAir) { att.state = 'hit'; att.t = 0; att.stun = 24; att.hitPose = 'hitHigh'; att.move = null; } att.pushV = -awayDir * 5; }
+    g.hitstop(15, att, def);
+    g.perfectGuard(def, hx, hy);
+    return;
+  }
   if (blocked) {
-    def.state = 'block'; def.t = 0; def.stun = mv.bs; def.blockLow = def.inp.dir <= 3; def.move = null; def.vx = 0;
+    def.state = 'block'; def.t = 0; def.stun = mv.bs; def.blockLow = def.inp.assist && def.inp.guard ? mv.guard === 'low' : def.inp.dir <= 3; def.move = null; def.vx = 0;
     def.pushV = awayDir * (mv.push || 6) * 1.1;
     const chip = special ? Math.round(mv.dmg * (mv.chip || 0.25)) : 0;
     if (chip) { def.hp = Math.max(mv.super ? 0 : (def.hp > chip ? 1 : 0), def.hp - chip); }
@@ -838,12 +916,12 @@ function applyHit(g, att, def, mv, hb, proj) {
     g.addPart({ type: 'ring', x: hx, y: hy, life: 12, col: '#7FD0FF', size: 26 });
     for (let i = 0; i < 6; i++) g.addPart({ type: 'spark', x: hx, y: hy, vx: -awayDir * rand(-1, 5) * -1, vy: rand(-5, 5), life: 10, col: '#BFE6FF', size: 2.5 });
     Sound.play('block');
-    att.meter = Math.min(100, att.meter + 3); def.meter = Math.min(100, def.meter + 2);
+    gainMeter(att, 3); gainMeter(def, 2);
     if (!proj) {
       // attacker pushback near wall
       if (def.x <= g.camX + 42 || def.x >= g.camX + W - 42) att.pushV = -awayDir * (mv.push || 6) * 0.9;
     }
-    if (def.hp <= 0) { def.koed = true; def.state = 'juggle'; def.vx = awayDir * 4; def.vy = -8; g.onKO(att, def); }
+    if (def.hp <= 0) { def.koed = true; def.state = 'juggle'; def.vx = awayDir * 4; def.vy = -8; att.lastSuper = !!mv.super; g.onKO(att, def); }
     return;
   }
   // ---- clean hit
@@ -852,12 +930,14 @@ function applyHit(g, att, def, mv, hb, proj) {
   att.stats.maxCombo = Math.max(att.stats.maxCombo, def.combo);
   let counter = false;
   if (def.state === 'attack' && def.move && def.mt <= def.move.su && !proj) { counter = true; }
-  const scale = def.combo <= 2 ? 1 : Math.max(mv.super ? 0.5 : 0.3, 1 - (def.combo - 2) * 0.1);
-  dmg = Math.round(dmg * scale * (counter ? 1.2 : 1));
-  def.hp = Math.max(0, def.hp - dmg);
+  const scale = def.combo <= 2 ? 1 : Math.max(mv.super ? 0.5 : 0.3, 1 - (def.combo - 2) * att.mods.falloff);
+  const dm = damageMul(att, def, mv);
+  dmg = Math.max(1, Math.round(dmg * scale * (counter ? 1.2 : 1) * dm.mul));
+  def.hp = Math.max(0, def.hp - dmg); att.lastSuper = !!mv.super;
+  g.number(def, dmg, dm.crit ? 'crit' : (mv.hit || 8) >= 10 || mv.special ? 'big' : ''); afterDamage(g, att, def, dmg, mv);
   att.stats.dmg += dmg; att.stats.hits++;
-  att.meter = Math.min(100, att.meter + (mv.super ? 0 : special ? 6 : 4));
-  def.meter = Math.min(100, def.meter + 3);
+  gainMeter(att, mv.super ? 0 : special ? 6 : 4);
+  gainMeter(def, 3);
   def.flash = 3;
   def.move = null; def.airMove = false; def.alpha = 1; def.lock = null; def.vx = 0;
   if (def.grab) { def.grab = null; }
@@ -866,12 +946,10 @@ function applyHit(g, att, def, mv, hb, proj) {
   def.shakeT = mv.hit || 8;
   // effects
   const col = special ? (att.def.specials.super.fx || att.def.color) : heavy ? '#FFD34D' : '#FFFFFF';
-  g.addPart({ type: 'burst', x: hx, y: hy, life: heavy ? 12 : 9, col, size: heavy ? 58 : 38, rot: rand(0, 3) });
-  g.addPart({ type: 'ring', x: hx, y: hy, life: 14, col: '#fff', size: heavy ? 46 : 28 });
-  for (let i = 0; i < (heavy ? 10 : 5); i++) g.addPart({ type: 'spark', x: hx, y: hy, vx: awayDir * rand(1, 9), vy: rand(-7, 5), life: 12, col: i % 2 ? '#fff' : col, size: heavy ? 4 : 3 });
-  Sound.play(special ? 'special' : heavy ? 'heavy' : 'light');
-  if (counter) { Sound.play('counter'); g.addPart({ type: 'text', x: def.x, y: def.y - 220, text: 'COUNTER!', col: '#FF5A5A', life: 45, size: 24 }); }
-  g.shake = Math.max(g.shake, heavy ? (mv.super ? 12 : 7) : 3);
+  g.impactFx(hx, hy, awayDir, mv.super ? 3 : heavy ? 2 : 1, col);
+  Sound.play(special ? 'special' : heavy ? 'heavy' : 'light', def.combo);
+  if (counter) { Sound.play('counter'); g.addPart({ type: 'text', x: def.x, y: def.y - 225, text: 'COUNTER!', col: '#FF5A3C', life: 45, size: 30 }); if (heavy) g.impactFrame(hx, hy, att.def.color); }
+  g.shake = Math.max(g.shake, heavy ? (mv.super ? 13 : 9) : 3);
   g.comboShow(att, def.combo);
   // rush super: lock into cinematic flurry
   if (mv.rush && !proj && def.hp > 0) {
@@ -903,27 +981,10 @@ function applyHit(g, att, def, mv, hb, proj) {
 // ---------- Sprite pre-baking ----------
 // Animation is made of discrete frames, so every frame a fighter can show can be enumerated and baked
 // in the background (VS screen / round intro) instead of during combat.
-// Release builds ship every frame pre-rendered (tools/bake.js); load those sheets instead of baking.
-function loadPrebaked(def) {
-  const P = typeof window !== 'undefined' && window.TF_PREBAKED;
-  if (!P || !P.chars[def.id]) return false;
-  const src = P.chars[def.id];
-  const A = def._atlas || (def._atlas = { map: new Map(), sheets: [] });
-  const imgs = src.sheets.map(b64 => { const im = new Image(); im.src = 'data:' + P.mime + ';base64,' + b64; return im; });
-  const ready = imgs.map(im => (im.decode ? im.decode() : Promise.resolve()).catch(() => {}));
-  Promise.all(ready).then(() => {
-    for (const k in src.entries) {
-      if (A.map.has(k)) continue;
-      const e = src.entries[k];
-      A.map.set(k, { c: imgs[e[0]], sx: e[1], sy: e[2], sw: e[3], sh: e[4], left: e[5], top: e[6] });
-    }
-  });
-  return true;
-}
 // HD: bake the loops a fighter spends most of its time in (idle, walk, guard, hits) at the screen's resolution
-function enqueueWarmHD(def) {
+function enqueueWarm(def) {
   const hs = hdBucket(Render.px || 1);
-  if (def._warmedHD === hs) return;
+  if (own(def, '_warmedHD') === hs) return;
   def._warmedHD = hs;
   const Q = n => poseOf(def, n), jobs = [];
   const add = (pose, expr, t) => jobs.push(() => { Render.bakeBudget = 1; hdSprite(def, pose, { t: t || 50, expr }, hs); });
@@ -934,62 +995,6 @@ function enqueueWarmHD(def) {
   add(Q('crouch'), 'normal'); add(Q('block'), 'strain'); add(Q('cblock'), 'strain'); add(Q('jump'), 'normal'); add(Q('jumpUp'), 'normal'); add(Q('land'), 'normal');
   for (const h of ['hitHigh', 'hitLow', 'hitCrouch']) add(Q(h), 'hurt');
   add(idlePose(0, def), 'normal', 3);
-  Render.warmQ.push(...jobs);
-}
-function enqueueWarm(def) {
-  if (!pixelMode()) { enqueueWarmHD(def); return; }
-  if (def._warmed) return;
-  def._warmed = true;
-  if (loadPrebaked(def)) return;
-  const f = new Fighter(def, 0);
-  const seen = new Set(), jobs = [];
-  const add = (face, pose, expr, extra) => {
-    const o = Object.assign({ t: 50, expr }, extra);
-    const k = poseKey(quantizePose(pose)) + expr + JSON.stringify(extra || '');
-    if (seen.has(k)) return;
-    seen.add(k);
-    jobs.push(() => atlasSprite(def, face, pose, o));
-  };
-  const glow = def.specials.super.fx;
-  const Q = n => poseOf(def, n);
-  for (const face of [1]) {
-    // full idle / walk loops for this fighter's own animation rates
-    const idlePeriod = idleCycle(def), walkPeriod = walkCycle(def);
-    for (let t = 0; t < idlePeriod; t += 4) { add(face, idlePose(t, def), 'normal'); add(face, idlePose(t, def), 'normal', { t: 3 }); }
-    for (let k = 0; k <= 3; k++) add(face, lerpPose(Q('land'), Q('stance'), k / 3), 'normal');
-    for (const dir of [1, -1]) for (let t = 0; t < walkPeriod; t += 2) { add(face, walkPose(t, dir, 1, def), 'normal'); add(face, walkPose(t, dir, 1, def), 'normal', { t: 3 }); }
-    for (let k = 0; k <= 4; k++) add(face, lerpPose(Q('stance'), Q('taunt'), k / 4), 'normal');
-    for (let k = 1; k <= 3; k++) add(face, lerpPose(Q('stance'), Q('crouch'), k / 3), 'normal');
-    add(face, Q('crouch'), 'normal'); add(face, Q('block'), 'strain'); add(face, Q('cblock'), 'strain');
-    add(face, Q('jump'), 'normal'); add(face, Q('jumpUp'), 'normal'); add(face, Q('land'), 'normal');
-    for (const h of ['hitHigh', 'hitLow', 'hitCrouch']) { add(face, Q(h), 'hurt'); add(face, Q(h), 'hurt', { flash: 1 }); }
-    for (let r = 0; r >= -80; r -= 10) add(face, Object.assign({}, Q('juggle'), { rot: r }), 'hurt', { flash: 1 });
-    for (let r = 0; r <= 360; r += 10) for (const sg of [1, -1]) add(face, Object.assign({}, Q('tuck'), { rot: sg * r }), 'normal');
-    for (let r = 0; r >= -80; r -= 10) add(face, Object.assign({}, Q('juggle'), { rot: r }), 'hurt');
-    for (let k = 0; k <= 4; k++) { add(face, lerpPose(Q('down'), Q('getup'), k / 4), 'hurt'); add(face, lerpPose(Q('down'), Q('getup'), k / 4), 'normal'); }
-    add(face, Q('down'), 'hurt'); add(face, Q('down'), 'ko');
-    // throws, command grabs, round-end poses
-    for (let r = 0; r >= -180; r -= 10) add(face, Object.assign({}, Q('hitHigh'), { rot: r, fit: 0 }), 'hurt');
-    for (const p of ['lift', 'slam', 'throwSwing']) add(face, Q(p), 'angry');
-    add(face, Q('grab')[1], 'angry'); add(face, Q('straight')[1], 'angry');
-    add(face, Q('win'), 'happy'); add(face, Q('lose'), 'hurt');
-    for (const p of ['flurryA', 'flurryB', 'flurryC']) add(face, Q(p), 'angry');
-    const moves = Object.keys(NORMALS).map(k => () => f.normal(k));
-    for (const k of ['qcf', 'dp', 'qcb', 'super']) for (const h of [0, 1]) moves.push(() => f.special(k, h));
-    for (const mk of moves) {
-      const m = mk();
-      f.move = m; f.facing = 1;
-      for (let mt = 0; mt <= m.su + m.ac + (m.rc || 0) + 1; mt++) {
-        f.mt = mt;
-        for (const vy of (m.kind === 'rise' ? [0, 2.7, 5.4, 8] : [0])) {
-          f.vy = vy;
-          const ex = m.super ? { glow } : undefined;
-          add(face, f.attackPose(0), 'angry', ex);
-          if (m.flip || (m.sp && m.sp.spin)) add(-face, f.attackPose(0), 'angry', ex);
-        }
-      }
-    }
-  }
-  f.move = null;
+  for (const m of ['jab', 'lkick', 'straight', 'hkick', 'cjab', 'cshort', 'sweep', 'upper', 'fireball', 'ahkick']) { const A = Q(m); if (Array.isArray(A)) { add(A[1], 'angry'); add(A[0], 'angry'); } }
   Render.warmQ.push(...jobs);
 }

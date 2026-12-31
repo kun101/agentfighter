@@ -1,12 +1,14 @@
 'use strict';
 // ---------- Core constants & helpers ----------
-const W = 960, H = 540;          // logical resolution
+// Logical view size. The height of a fight is always 540; the width follows the screen (see main.js) so the
+// game fills phones, tablets and monitors edge to edge instead of letterboxing. Menus may use a taller view.
+let W = 960, H = 540;
 const GROUND = 470;              // feet line
 const FLOOR_Y = 392;             // where the stage floor starts (horizon of floor)
-const STAGE_W = 1500;            // world width
+const STAGE_W = 1640;            // world width
 const GRAV = 0.8;
-const FONT = '"Arial Black","Segoe UI Black",Impact,Haettenschweiler,sans-serif';
-const FONT_UI = '"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
+const FONT = 'Anton,Impact,Haettenschweiler,"Arial Narrow Bold",sans-serif';
+const FONT_UI = '"Barlow Condensed","Arial Narrow","Segoe UI",Roboto,Arial,sans-serif';
 const D2R = Math.PI / 180;
 const OUT = '#14101c';           // outline color
 
@@ -107,28 +109,38 @@ function seededRng(seed) {
 }
 function rectsHit(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
 
+// motion-input glyphs drawn as vectors (font arrows turn into emoji on some phones): digits are numpad
+// directions, everything else is drawn as text. Returns the drawn width.
+const DIR_ANGLE = { 6: 0, 3: 45, 2: 90, 1: 135, 4: 180, 7: 225, 8: 270, 9: 315 };
+function drawArrow(ctx, x, y, r, dir, col) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(DIR_ANGLE[dir] * D2R); ctx.fillStyle = col || '#fff';
+  ctx.beginPath(); ctx.moveTo(r, 0); ctx.lineTo(0, -r * .85); ctx.lineTo(0, -r * .3); ctx.lineTo(-r, -r * .3); ctx.lineTo(-r, r * .3); ctx.lineTo(0, r * .3); ctx.lineTo(0, r * .85); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
 // ---------- Persistent storage (safe) ----------
 const Store = {
   get(k, d) { try { const v = localStorage.getItem('techfighter_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('techfighter_' + k, JSON.stringify(v)); } catch (e) { /* ignore */ } },
 };
 
+const REDUCED_MOTION = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TOUCH = typeof window !== 'undefined' && !!window.matchMedia && (window.matchMedia('(pointer: coarse)').matches || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1 && window.matchMedia('(hover: none)').matches));
+
 const Settings = Object.assign({
-  difficulty: 1,      // 0 easy 1 normal 2 hard 3 brutal
-  rounds: 2,          // rounds needed to win (1,2,3)
-  timer: 99,          // 60 / 99 / 0 (infinite)
+  difficulty: 1,       // 0 easy 1 normal 2 hard 3 brutal
+  rounds: 2,           // rounds needed to win (1,2,3)
+  timer: 99,           // 60 / 99 / 0 (infinite)
   sfx: 0.8,
   music: 0.5,
   announcer: true,
-  shake: true,
+  shake: !REDUCED_MOTION,
+  flashes: !REDUCED_MOTION, // full-screen impact frames
   inputDisplay: false,
-  graphics: 'hd',      // 'hd' = smooth anime cel-shaded vector art, 'pixel' = pixel-art sprites & stages
+  assist: TOUCH,       // tap light punch repeatedly for an automatic combo
+  haptics: true,
+  padSize: 1,          // on-screen control size 0 small 1 medium 2 large
+  padAlpha: 0.65,
 }, Store.get('settings', {}));
-// v2 art: everyone starts on the smooth HD renderer once (pixel art stays available in Options)
-if (!Settings.gfxV) { Settings.graphics = 'hd'; Settings.gfxV = 2; }
-if (Settings.graphics !== 'pixel') Settings.graphics = 'hd';
+delete Settings.graphics; delete Settings.gfxV;
 function saveSettings() { Store.set('settings', Settings); }
-
-const Progress = Object.assign({ cleared: {}, unlockedBoss: false, wins: 0, losses: 0, bestArcadeTime: null }, Store.get('progress', {}));
-function saveProgress() { Store.set('progress', Progress); }
-const TOUCH_ONLY = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches;
