@@ -310,7 +310,7 @@ class CreditsScene extends MenuBase {
   col() { return '#E8262B'; }
   enter() {
     Sound.playMusic('ending');
-    UI.mount(this, 'sheetpage', `<div class="sheet wide">${'<header>' + BACK + '<h1>Credits</h1></header>'}<p>Every fighter, stage and sound effect is drawn and synthesized in code while you play. The announcer was recorded with ElevenLabs. Built with Claude Code.</p><p>Typefaces: Anton by Vernon Adams and Barlow Condensed by Jeremy Tribby, both under the SIL Open Font License.</p><p>Tech Fighter is a parody. The fighters are original caricatures inspired by well-known AI assistants. It is not affiliated with, sponsored or endorsed by any company.</p><button class="big" data-a="back" data-first>Back to menu</button></div>`);
+    UI.mount(this, 'sheetpage', `<div class="sheet wide">${'<header>' + BACK + '<h1>Credits</h1></header>'}<p>Fighters and arenas were modelled in Blender and run live in 3D. Sound effects and music are synthesized while you play. The announcer was recorded with ElevenLabs. Built with Claude Code.</p><p>Human proportions start from Blender Studio's base meshes. Arena props, skies and surfaces come from Poly Haven and ambientCG. All are public domain (CC0). Rendered with three.js (MIT).</p><p>Typefaces: Anton by Vernon Adams and Barlow Condensed by Jeremy Tribby, both under the SIL Open Font License.</p><p>Tech Fighter is a parody. The fighters are original caricatures inspired by well-known AI assistants. It is not affiliated with, sponsored or endorsed by any company.</p><button class="big" data-a="back" data-first>Back to menu</button></div>`);
   }
   act() { Sound.play('back'); this.back(); }
   back() { Game.go(new MenuScene()); }

@@ -65,7 +65,7 @@ export class Actor3D {
   recolor(o, src) {
     const sk = this.def.skin, fn = window.SKIN && window.SKIN[sk] && window.SKIN[sk].fn; if (!fn) return;
     const nm = src.name; if (surfOf(nm) === 'void') return;
-    const geo = o.geometry = o.geometry.clone(), c = geo.attributes.color, n = c.count, out = new Float32Array(n * 3), k = new THREE.Color(), cache = new Map();
+    const geo = o.geometry = o.geometry.clone(); (this.ownGeo = this.ownGeo || []).push(geo); const c = geo.attributes.color, n = c.count, out = new Float32Array(n * 3), k = new THREE.Color(), cache = new Map();
     for (let i = 0; i < n; i++) {
       const ao = Math.max(c.getX(i), c.getY(i), c.getZ(i)) || 1e-4; k.setRGB(src.color.r * c.getX(i) / ao, src.color.g * c.getY(i) / ao, src.color.b * c.getZ(i) / ao);
       const key = Math.round(k.r * 60) + ',' + Math.round(k.g * 60) + ',' + Math.round(k.b * 60); let q = cache.get(key);
@@ -179,5 +179,8 @@ export class Actor3D {
     }
     const sw = this.sway.value; if (this.bones.chest) { const o = wpos(this.bones.chest, new V3()); if (this.pc) { m.copy(this.pc).sub(o).clampLength(0, .12); sw.lerp(m.multiplyScalar(14), .25); } this.pc = o; sw.applyQuaternion(rq(this.bones.chest, q).invert().premultiply(this.R.chest.q)); }
   }
-  dispose() { this.dead = true; this.root.removeFromParent(); for (const m of this.mats || []) m.dispose(); }
+  dispose() {
+    this.dead = true; this.root.removeFromParent(); for (const m of this.mats || []) m.dispose();
+    this.root.traverse(o => { if (o.skeleton) o.skeleton.dispose(); }); for (const g of this.ownGeo || []) g.dispose(); // bone textures and skin colours belong to this copy only
+  }
 }

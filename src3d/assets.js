@@ -18,13 +18,14 @@ export function data(name) {
 }
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 export async function gltf(name) { const u = bytes(await data(name)); return new Promise((ok, no) => loader.parse(u.buffer, '', ok, no)); }
-export async function image(b64, mime = 'image/jpeg') {
+export async function image(b64, mime = 'image/jpeg', maxW = 0) {
   const bl = new Blob([bytes(b64)], { type: mime });
+  if (maxW && window.createImageBitmap) { try { const a = await createImageBitmap(bl), w = Math.min(maxW, a.width), h = Math.round(a.height * w / a.width); a.close(); return await createImageBitmap(bl, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: w, resizeHeight: h, resizeQuality: 'high' }); } catch (e) { /* fall through */ } }
   if (window.createImageBitmap) { try { return await createImageBitmap(bl, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch (e) { /* fall through */ } }
   const i = new Image(); i.src = URL.createObjectURL(bl); await i.decode(); i.flip = true; return i;
 }
-export async function texture(b64, mime, { srgb = false, repeat = false, aniso = 4, mip = true } = {}) {
-  const im = await image(b64, mime), t = new THREE.Texture(im);
+export async function texture(b64, mime, { srgb = false, repeat = false, aniso = 4, mip = true, maxW = 0 } = {}) {
+  const im = await image(b64, mime, maxW), t = new THREE.Texture(im);
   t.flipY = !!im.flip; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.generateMipmaps = mip; t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = aniso; t.needsUpdate = true; return t;
 }

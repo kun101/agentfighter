@@ -1,8 +1,8 @@
 # Tech Fighter: Battle of the Bots
 
-A fast 2D fighting game starring six chatbot parodies. It runs in any modern browser on phones, tablets and computers, works offline, and fits in one file.
+A fast fighting game starring six chatbot parodies: real-time 3D fighters and arenas, fought on a 2D plane. It runs in any modern browser on phones, tablets and computers, works offline, and fits in one file.
 
-The fighters, stages, effects and music are drawn and synthesized in code while you play. The announcer is a set of recorded clips.
+The fighters are sculpted, skinned 3D models, and each arena is a path-traced set split into depth layers. Sound effects and music are synthesized while you play; the announcer is a set of recorded clips. Devices without WebGL 2 get the hand-drawn 2D version (also at `?3d=0`).
 
 ## Play
 
@@ -72,6 +72,8 @@ npm test                 # CPU-vs-CPU matches for every matchup, then a full bro
 npm run test:balance     # larger win-rate sample per fighter
 npm run test:difficulty  # win rate of a button masher against each CPU level
 npm run test:perf        # frame pacing on a phone-sized screen with a 4x slower CPU
+node tests/three.js      # loads the 3D renderer and checks intro, hit, super, K.O. and win shots
+npm run build:3d         # bundles src3d/ into js/three3d.js
 npm run build            # writes dist/TechFighter.html
 ```
 
@@ -79,10 +81,17 @@ The browser tests need Playwright: `npm install`, then `npx playwright install c
 
 `js/`: `util`, `skins` (palettes), `fonts`, `voice` (embedded fonts and announcer clips), `audio`, `input`, `progress` (saves, levels, feats, Gauntlet upgrades), `rig` (skeletal renderer and sprite cache), `styles` (move animation), `characters`, `effects`, `fighter` (state machine, frame data, hits), `ai`, `stages`, `ui` (menu layer and HUD), `touch`, `fight` (match and tutorial), `menus`, `main` (loop, layout, adaptive quality).
 
+`src3d/`: the 3D renderer. `index` (scene, lights, cameras), `actor` (retargets the 2D poses onto each skeleton, cloth and ears on springs), `materials` (fur, satin, rubber, skin), `stage`, `vfx`, `post`. It only draws; rules, hitboxes and timing stay in `js/`.
+
+`tools/forge/`: Blender (bpy) scripts that build the fighters (`make.py <name>`) and render the arenas (`stages.py <name>`). Their output is in `js/data/`.
+
 If a device can't hold 60 fps the game lowers its drawing resolution and background detail within a few seconds, and undoes that if it didn't help.
 
 ## Credits
 
+- Base meshes: [Blender Studio Human Base Meshes](https://www.blender.org/download/demo-files/) (CC0).
+- Arena props, skies and surfaces: [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com) (CC0).
+- Renderer: [three.js](https://threejs.org) (MIT).
 - Announcer: generated with ElevenLabs.
 - Fonts: Anton by Vernon Adams and Barlow Condensed by Jeremy Tribby, both under the SIL Open Font License 1.1.
 
