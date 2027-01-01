@@ -81,11 +81,13 @@ def vest(K):
         E = min((e for e in edges(o)), key=lambda e: (sum(e, V()) / len(e) - V(AP * (s, 1, 1))).length); cc = sum((V(p) for p in E), V()) / len(E); l = shift(o, E, .0135, tuple(AP * (-.2 * s, 1, .97))); tape(o, l, M['rust'], .030, .0046, 0, dark=.5, color=tuple(C['rust'] * .80)); lip(o, E, cc, .80, (-.02 * s, 0, -.004))
     sl = [(float(np.interp(z, [1.0, 1.2, 1.33], [.050, .058, .075])), z) for z in np.linspace(1.0, 1.36, 20)]; l = line(o, lay(o, sl)); pipe(o, l, M['hide'], .0018); g = line(o, lay(o, [(.035, 1.0), (.045, 1.1), (.040, 1.19)], 'left')); seam(o, g); topstitch(o, g, M['hide'], .004, 2)
     o['tris'] = 3000; o['texel'] = 1.15; o['nocull'] = 1; return o
+def armweight(K):
+    bn, bW = weights_of(K.body); bt = cKDTree(co(K.body)); bw = bW[:, [i for i, n in enumerate(bn) if n.startswith(('uarm', 'farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4'))]].sum(1); return lambda c: bw[bt.query(tuple(c), 24)[1]].mean()
 def undershirt(K):
     """Dark shirt in the armpits: nobody looks between vest and sleeve when he lifts an arm."""
-    a, b = V(K.J['shoulder']), V(K.J['elbow'])
-    def keep(c, n, f): x = abs(c.x); t = (V((x, c.y, c.z)) - a).dot(b - a) / (b - a).length_squared; d = (V((x, c.y, c.z)) - a - (b - a) * t).length; return x > (.150 if c.y < -.02 or c.y > .05 else .135) and 1.08 < c.z < 1.40 and not (t > .45 and d < .066) and x < .30
-    o, (nm, W), F = bodyshell(K, keep, lambda c: .0010, 'undershirt', 1); nm, W = move(nm, W, ('farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4'), 'chest', 1.); set_weights(o, nm, W, smooth=2); P = co(o); setcol(o, K.M['dark'], mixa(C['trous'] * .55, C['trous'] * .95, np.clip(.4 + .5 * fb(P, 30, 3, 3), 0, 1))); o['tris'] = 320; o['texel'] = .5; o['nocull'] = 1; return o
+    a, b = V(K.J['shoulder']), V(K.J['elbow']); armw = armweight(K)
+    def keep(c, n, f): x = abs(c.x); t = (V((x, c.y, c.z)) - a).dot(b - a) / (b - a).length_squared; d = (V((x, c.y, c.z)) - a - (b - a) * t).length; return x > (.150 if c.y < -.02 or c.y > .05 else .135) and 1.08 < c.z < 1.40 and t < .72 and (t < .45 or armw(c) < .90)
+    o, (nm, W), F = bodyshell(K, keep, lambda c: .0010, 'undershirt', 1); nm, W = move(nm, W, ('farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4'), 'chest', 1.); set_weights(o, nm, W, smooth=2); P = co(o); setcol(o, K.M['dark'], mixa(C['trous'] * .55, C['trous'] * .95, np.clip(.4 + .5 * fb(P, 30, 3, 3), 0, 1))); o['tris'] = 420; o['texel'] = .5; o['nocull'] = 1; return o
 def lapels(K, o):
     """The two broad bands that cross on his chest, folded double and stitched along both edges."""
     fr = Ray(bvh_of(o), 'front'); out = []
@@ -100,7 +102,7 @@ def sleeves(K):
     M, body, J = K.M, K.body, K.J; el, wr, sh = V(J['elbow']), V(J['wrist']), V(J['shoulder'])
     def along(c): q = V((abs(c[0]), c[1], c[2])); return (q - el).dot(wr - el) / (wr - el).length_squared
     def keep(c, n, f): x = abs(c.x); return (x - AP[0]) * AN[0] + (c.z - AP[2]) * AN[2] > -.030 and x > .135 and along(c) < .30 and (c.z > 1.215 or armw(c) > .42)
-    bn, bW = weights_of(body); bt = cKDTree(co(body)); bw = bW[:, [i for i, n in enumerate(bn) if n.startswith(('uarm', 'farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4'))]].sum(1); armw = lambda c: bw[bt.query(tuple(c), 24)[1]].mean()      # under the armpit the bones tell arm from flank
+    armw = armweight(K)                                                        # under the armpit the bones tell arm from flank
     def off(c): a = along(c); return .010 + .013 * float(smoothstep(-.9, -.5, a)) * float(smoothstep(.20, .02, a))
     o, (nm, W), F = bodyshell(K, keep, off, 'sleeve', 2); nm, W = move(nm, W, ('hand', 'f0', 'f1', 'f2', 'f3', 'f4'), 'farm.L', 0.)
     simulate(o, body, frames=30, pin=lambda c: 1. if (abs(c.x) - AP[0]) * AN[0] + (c.z - AP[2]) * AN[2] < .02 or along(c) > .20 else 0, grow=.10, gravity=.7, bend=.3, stiff=15); push_out(o, body, .005); set_weights(o, nm, W, smooth=2); folds(o, J, 'elbow', 'gi', body=body, k=1.5); L = []; rn = np.random.RandomState(8)
