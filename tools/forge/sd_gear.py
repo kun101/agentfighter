@@ -2,7 +2,7 @@
 import plates as A
 from plates import Pipe, Flat, On, plate, hull, sleeve, bolt, lamp, groove, panel, over, pair, merge, mark
 from sd_kit import *
-ST, LE, BR, CY, HOT = '#82878B', '#2A2220', '#4A3A2A', '#16C9DC', '#D9FFFF'
+ST, LE, BR, CY, HOT = '#70767A', '#2A2220', '#4A3A2A', '#16C9DC', '#D9FFFF'
 H3 = lambda h: np.array(hexc(h)); mix = lambda a, b, k: a + (b - a) * np.asarray(k)[:, None]; G_ = lambda z: z - DROP
 def unit(v): v = np.asarray(v, float); return v / np.linalg.norm(v)
 HI, KN, AN = [np.array(J[k]) for k in ('hip', 'knee', 'ankle')]
@@ -11,7 +11,7 @@ def pants_f(P):
     Q = np.stack([np.abs(P[:, 0]), P[:, 1], P[:, 2]], 1); d = ell(Q, (0, -.002, G_(.93)), (.192, .158, .135), 2.5); d = smin(d, cap(Q, HI + (.012, .006, -.01), KN + (0, .012, .035), .118, .104), .05); d = smin(d, ell(Q, HI + (.030, .060, -.02), (.10, .09, .12), 2.), .05)
     d = smin(d, cap(Q, KN + (0, .010, .03), KN + (AN - KN) * .20 + (0, .012, 0), .101, .088), .03); u = unit(AN - KN); d = smax(d, (Q - (KN + (AN - KN) * .30)) @ u, .02); return smax(d, P[:, 2] - G_(1.0), .01)
 # tears: centre (on the side with sign s), tilt, half length, half width
-TEARS = [(1, .42, 52, .050, .0135, 8), (1, .66, 108, .030, .0105, 62), (-1, .40, 40, .046, .0125, -6), (-1, .66, 52, .052, .011, 40), (-1, .74, 84, .034, .009, 70)]      # side, place hip..knee, angle round the thigh (0 outside, 90 front), length, width, tilt
+TEARS = [(1, .40, 62, .064, .0200, 8), (1, .60, 104, .044, .0150, 58), (1, .66, 30, .040, .0130, 20), (-1, .36, 56, .062, .0190, -6), (-1, .60, 74, .062, .0170, 34), (-1, .62, 112, .040, .0130, 66)]      # side, place hip..knee, angle round the thigh (0 outside, 90 front), length, width, tilt
 def tears(P):
     """Distance into the tears (<1 inside), and how ragged the rim is there."""
     best = np.full(len(P), 9.)
@@ -25,7 +25,7 @@ def pants_h(P, N):
     g = np.sin((Q[:, 0] * .8 + (P[:, 2] - G_(.80)) * 1.1) * 75 + 2.4 * wv); h += .0065 * ss(.1, 1, g) * ss(.15, .03, Q[:, 0]) * ss(.2, .8, -N[:, 1]) * ss(G_(.66), G_(.76), P[:, 2]); g = np.sin((al * 1.0 - (ang - 1.2) * .035) * 48 + 2.6 * vnoise(P, 8, 9)); h += .0045 * ss(.2, 1, g) * ss(L * .1, L * .35, al) * ss(L * .8, L * .5, al)
     h += .0022 * vnoise(P, 22, 4) + .0010 * vnoise(P, 60, 5); t = tears(P); h += -.0085 * ss(1.05, .92, t) + .0034 * bell(t - 1.25, .22); return h
 def pants_paint(pos, C, R, px):
-    P = pos; n = len(P); w = fog(P, 26, 31); f = fog(P, 90, 33, 2); c = np.tile(H3('#1E2540'), (n, 1)); c = mix(c, H3('#2C3558'), ss(-.2, .8, w) * .55); c = mix(c, H3('#121629'), ss(.1, .8, -w) * .6); dirt = ss(.25, .7, fog(P, 14, 37) + .25 * f) * ss(G_(.86), G_(.70), P[:, 2]); c = mix(c, H3('#5A4B38'), dirt * .55); c *= (1 + .16 * f)[:, None]
+    P = pos; n = len(P); w = fog(P, 26, 31); f = fog(P, 90, 33, 2); c = np.tile(H3('#1C2436'), (n, 1)); c = mix(c, H3('#2B364E'), ss(-.2, .8, w) * .55); c = mix(c, H3('#111726'), ss(.1, .8, -w) * .6); dirt = ss(.25, .7, fog(P, 14, 37) + .25 * f) * ss(G_(.86), G_(.70), P[:, 2]); c = mix(c, H3('#5A4B38'), dirt * .55); c *= (1 + .16 * f)[:, None]
     q = P * 1.; tw = np.sin((q[:, 0] + q[:, 2] * 1.0 + q[:, 1] * .6) * 2 * math.pi / .0026); h = .00008 * tw * (px < .0013); c *= (1 + .035 * tw * (px < .0013))[:, None]; t = tears(P); i = ss(1.02, .90, t); sk = mix(np.tile(H3('#9A8377'), (n, 1)), H3('#6E5A58'), ss(-.2, .8, f)); sk = mix(sk, H3('#2A2030'), ss(.55, 1., t) * .8); c = mix(c, sk, i)
     fr = ss(1.0, 1.10, t) * ss(1.65, 1.3, t); th = (np.sin(P @ np.array((1100., 700., 300.))) > .1); c = mix(c, np.where(th[:, None], H3('#5E7BA0'), H3('#26365A')), fr * .8); h = h + fr * th * .0004; seam = bell(np.abs(P[:, 0]), .0011) * (P[:, 2] > G_(.79)); h -= seam * .0008; c *= (1 - .5 * seam)[:, None]; return np.clip(c, .004, .6), np.where(i > .5, .5, .82 - .05 * dirt), h
 def trousers(x):
@@ -36,6 +36,13 @@ def trousers(x):
     set_weights(q, ['hips', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R'], W); return [q]
 def fine(): return float(os.environ.get('FINE', .0045))
 # ---------------------------------------------------------------- leg armour (left leg; the right one is its mirror image)
+def enamel(on, ol, col, rough=.34, metal=.35, d=.0016, rim='#B9C2C4', r=.0042):
+    """A large field of worn blue enamel. Like plates.panel(), but with thick dots: the thin model cuts the corner of a curved plate by a few millimetres and small dots would miss it."""
+    k = np.array(on.k); Q = A._inset(np.array(ol, float) * k, 0.); c = Q.mean(0); Q = c + (Q - c) * (1 - r * .8 / np.linalg.norm(Q - c, axis=1, keepdims=True)); lo, hi = Q.min(0), Q.max(0); g = np.stack(np.meshgrid(np.arange(lo[0], hi[0], .0022), np.arange(lo[1], hi[1], .0022)), -1).reshape(-1, 2); g = g[A._inside(g, Q)]
+    c0 = np.array(hexc(col)); q = [tuple(on.at(u, v, 0)[0]) for u, v in g / k]; n = vnoise(np.array(q), 46, 77) if len(q) else []; lv = np.digitize(n, (-.35, 0., .35))
+    for i, f in enumerate((.70, .92, 1.12, 1.4)):
+        if (lv == i).any(): A.MARKS['fill'].append((np.array(q, np.float32)[lv == i], r, c0 * f, 1., rough, metal, d))
+    mark('worn', [on.at(u, v, 0)[0] for u, v in A._walk(on, ol, .0011, True)], .0013, rim, .9)
 def leg(x):
     M = x.M; st, le = M['steel'], M['strap']; L = float(np.linalg.norm(AN - KN)); S = Pipe(KN, AN, [.100, .102, .092, .084, .084], side=1); P = []; b = 'shin.L'; C = 68                                     # C: the angle the shin looks to
     P.append(sleeve(S, L * .16, L * .97, -.008, le, b, col='#20283C', th=.004, seg=14, rows=3, edge=0, name='legsleeve'))
@@ -44,10 +51,10 @@ def leg(x):
     # main plate: a keel down the middle, V-cut under the knee, steel frame round two blue enamel faces; beside it a long cheek plate on either side
     keel = lambda u, w: .026 * max(0, 1 - abs(u - C) / 62) + .010 * ss(.62, 1., w / L) + .006 * ss(.30, .05, w / L)
     for s in (1, -1):
-        ck = [(46, .12), (74, .05), (98, .12), (104, .30), (92, .48), (90, .66), (100, .84), (88, .97), (48, .93), (36, .55)]; o = plate(S, [(C + s * a, v(t)) for a, t in ck], st, b, col=ST, th=.008, lift=.0045, bev=.0026, edge=1., shape=lambda u, w: .008, lstep=.040, step=.006, name='shincheek'); P.append(o); on = over(o); panel(on, [(C + s * a, v(t)) for a, t in ((58, .17), (74, .11), (92, .17), (97, .31), (86, .47), (84, .67), (93, .83), (85, .91), (56, .88))], BLU, .34, .45, .0022, rim='#B9C2C4'); [bolt(on, C + s * a, v(t), .0040, st, col='#9AA0A4', host=o, h=.0022) for a, t in ((86, .145), (91, .875))]
+        ck = [(46, .12), (74, .05), (98, .12), (104, .30), (92, .48), (90, .66), (100, .84), (88, .97), (48, .93), (36, .55)]; o = plate(S, [(C + s * a, v(t)) for a, t in ck], st, b, col=ST, th=.008, lift=.0045, bev=.0026, edge=1., shape=lambda u, w: .008, lstep=.040, step=.006, name='shincheek'); P.append(o); on = over(o); enamel(on, [(C + s * a, v(t)) for a, t in ((58, .17), (74, .11), (92, .17), (97, .31), (86, .47), (84, .67), (93, .83), (85, .91), (56, .88))], BLU); [bolt(on, C + s * a, v(t), .0040, st, col='#9AA0A4', host=o, h=.0022) for a, t in ((86, .145), (91, .875))]
     ol = [(0, .24), (26, .15), (48, .04), (60, .09), (59, .24), (46, .36), (42, .58), (47, .78), (58, .92), (52, 1.00), (22, .965), (0, 1.03)]; ol = [(C + a, v(t)) for a, t in ol] + [(C - a, v(t)) for a, t in ol[-2:0:-1]]
     o = plate(S, ol, st, b, col=ST, th=.011, lift=.010, bev=.0036, edge=1., shape=keel, lstep=.034, step=.006, name='shinplate'); P.append(o); on = over(o)
-    for s in (1, -1): panel(on, [(C + s * a, v(t)) for a, t in ((3, .36), (20, .29), (36, .25), (39, .38), (34, .58), (38, .78), (45, .88), (22, .88), (3, .935))], BLU, .34, .45, .0024, rim='#B9C2C4'); bolt(on, C + s * 50, v(.145), .0115, st, col='#8D9397', host=o, h=.0045); [bolt(on, C + s * a, v(t), .0036, st, col='#9AA0A4', host=o, h=.002) for a, t in ((49, .945), (12, .935))]
+    for s in (1, -1): enamel(on, [(C + s * a, v(t)) for a, t in ((3, .36), (20, .29), (36, .25), (39, .38), (34, .58), (38, .78), (45, .88), (22, .88), (3, .935))], BLU); bolt(on, C + s * 50, v(.145), .0115, st, col='#8D9397', host=o, h=.0045); [bolt(on, C + s * a, v(t), .0036, st, col='#9AA0A4', host=o, h=.002) for a, t in ((49, .945), (12, .935))]
     groove(on, [(C, v(.30)), (C, v(.97))], .0014, .0006, lift=0)
     ad = unit(AN - KN); ou = np.cross((0, -1., 0), ad); ou = ou if ou[0] > 0 else -ou; P.append(A.ring_joint(AN + ou * .068 + np.array((0, .030, .012)), ou + np.array((0, .15, 0)), .030, b, (st, M['glove'], st), ('#6C7276', '#0C0E0F', '#8D9397'), h=.016))
     # knee cap: a bevelled shield, standing out in the middle
@@ -90,7 +97,7 @@ def belt(x):
     for u, lampy in ((44, 1), (-44, 1), (72, 0), (-72, 0), (100, 1), (-100, 1), (128, 0), (-128, 0), (156, 1), (-156, 1), (180, 0)):
         q, n = W.at(u, z(.997), .004); F2 = Flat(q, V((math.cos(u * D2R), math.sin(u * D2R), 0)), (0, 0, 1)); s = .0315 if lampy else .0255; o = plate(F2, [(-s, -s * .8), (-s, s * .8), (-s * .8, s), (s * .8, s), (s, s * .8), (s, -s * .8), (s * .8, -s), (-s * .8, -s)], st, b, col=ST, th=.0075, lift=0, bev=.0022, edge=.9, lstep=.09, sink=.006, name='beltplate'); P.append(o); on = over(o); [bolt(on, a * s * .74, c_ * s * .74, .0040, st, col='#9AA0A4', host=o, h=.0025) for a in (1, -1) for c_ in (1, -1)]
         if lampy:
-            pc = F2.at(0, 0, .0075)[0]; r0 = A._lathe('lampring', pc, F2.n, [(.0195, -.001), (.0185, .005), (.0150, .005), (.0140, .002)], 14, st, '#70767A'); r1 = A._lathe('lampring', pc, F2.n, [(.0195, -.001), (.0193, .004), (.0180, .0055), (.0155, .0055), (.0145, .004), (.0140, .002)], 40, st, '#70767A'); [A._turn(t, F2.n) for t in (r0, r1)]; pair(r0, r1); P.append(rigid(r0, b))
+            pc = F2.at(0, 0, .0075)[0]; r0 = A._lathe('lampring', pc, F2.n, [(.0195, -.001), (.0185, .005), (.0150, .005), (.0140, .002)], 10, st, '#70767A'); r1 = A._lathe('lampring', pc, F2.n, [(.0195, -.001), (.0193, .004), (.0180, .0055), (.0155, .0055), (.0145, .004), (.0140, .002)], 40, st, '#70767A'); [A._turn(t, F2.n) for t in (r0, r1)]; pair(r0, r1); P.append(rigid(r0, b))
             d = A._lathe('lampglass', pc, F2.n, [(.0142, .001), (.0115, .0055), (.006, .0078), (0, .0084)], 12, gl, CY); tint(d, gl, np.array([H3('#0E8FA2') * (1 - k) + H3('#8FF4FF') * k for k in np.clip(((co(d) - np.array(pc)) @ np.array(F2.n) - .001) / .0075, 0, 1)])); P.append(rigid(d, b)); mark('spill', [pc], .013, CY, .35)
         else: groove(on, [(.013 * math.cos(a), .013 * math.sin(a)) for a in np.linspace(0, 6.28, 25)], .0022, .0014); groove(on, [(0, -.008), (0, .010)], .0022, .0014); groove(on, [(-.006, .004), (0, .010), (.006, .004)], .002, .0012)
     return P
@@ -101,14 +108,16 @@ def rope(pts, r, mat, name='rope', seg=7, step=.02, twist=46., bones='hips', clo
     def make(n, sg, k):
         C = [tuple(c) for c in spline(P, n)]; C = np.array(C); T = np.gradient(C, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]; u = np.cross(T[0], (0, 0, 1)) if abs(T[0][2]) < .9 else np.cross(T[0], (1, 0, 0)); vs, cl = [], []
         for i in range(n):
-            u = u - T[i] * (u @ T[i]); u /= np.linalg.norm(u); w = np.cross(T[i], u); a = np.arange(sg) * 2 * math.pi / sg; ph = (a - twist * s[i]) * 1.5; lob = np.abs(np.cos(ph)); rr = r * ((.74 + .30 * lob ** .55) if k else .97); vs += list(C[i] + np.cos(a)[:, None] * u * rr[:, None] + np.sin(a)[:, None] * w * rr[:, None] if k else C[i] + (np.cos(a)[:, None] * u + np.sin(a)[:, None] * w) * rr); yarn = np.sin(ph * 9 + s[i] * 420) if k else 0 * a; cl += [np.array((1, .92, .78)) * (.30 + .75 * l ** .7 + .10 * y) for l, y in zip(lob, yarn)]
-        F = [(i * sg + j, i * sg + (j + 1) % sg, (i + 1) * sg + (j + 1) % sg, (i + 1) * sg + j) for i in range(n - 1) for j in range(sg)] + ([tuple(range(sg)), tuple(range((n - 1) * sg, n * sg))] if caps else []); o = outw(from_data(name, vs, F)); tint(o, mat, np.array(cl) * H3('#75634A') / .62 if k else np.ones((len(vs), 3))); return o
+            u = u - T[i] * (u @ T[i]); u /= np.linalg.norm(u); w = np.cross(T[i], u); a = np.arange(sg) * 2 * math.pi / sg; ph = (a - twist * s[i]) * 1.5; lob = np.abs(np.cos(ph)); rr = r * ((.74 + .30 * lob ** .55) if k else .97); vs += list(C[i] + np.cos(a)[:, None] * u * rr[:, None] + np.sin(a)[:, None] * w * rr[:, None] if k else C[i] + (np.cos(a)[:, None] * u + np.sin(a)[:, None] * w) * rr); yarn = np.sin(ph * 9 + s[i] * 420) if k else 0 * a; cl += [np.array((1, .95, .86)) * (.14 + .94 * l ** .85 + .10 * y) for l, y in zip(lob, yarn)]
+        F = [(i * sg + j, i * sg + (j + 1) % sg, (i + 1) * sg + (j + 1) % sg, (i + 1) * sg + j) for i in range(n - 1) for j in range(sg)] + ([tuple(range(sg)), tuple(range((n - 1) * sg, n * sg))] if caps else []); o = outw(from_data(name, vs, F)); tint(o, mat, np.array(cl) * H3('#6F6350') / .62 if k else np.ones((len(vs), 3))); return o
     lo, hi = make(max(3, int(L / step) + 1), seg, 0), make(max(20, int(L / .0022)), 36, 1); pair(lo, hi); return rigid(lo, bones) if isinstance(bones, str) else lo
-def tassel(c, d, mat, bone, r=.016, L=.062, seed=0):
-    rn = np.random.default_rng(seed); d = V(d).normalized(); x = d.orthogonal().normalized(); y = d.cross(x); c = V(c); q = A._lathe('tassel', c, d, [(r * .8, 0), (r * 1.12, L * .35), (r * 1.55, L * .78), (r * 1.1, L * 1.0), (0, L * .9)], 9, mat, '#665133'); H_ = []
-    for i in range(70):
-        a = rn.uniform(0, 6.283); k = math.sqrt(rn.uniform(.1, 1)); e = x * math.cos(a) + y * math.sin(a); l = L * rn.uniform(.82, 1.16); w = rn.uniform(.0016, .0030); H_.append(outw(tube('hair', [c + e * r * .75 * k, c + d * l * .45 + e * r * 1.15 * k, c + d * l + e * r * 1.65 * k], [w * 1.2, w, w * .3], 5))); t = rn.uniform(.5, 1.1); tint(H_[-1], mat, np.tile(H3('#665133') * t, (len(H_[-1].data.vertices), 1)))
-    H_.append(dup(q)); tint(H_[-1], mat, np.tile(H3('#4A3A26'), (len(q.data.vertices), 1))); xform(H_[-1], lambda p: c + (p - c) * .86); h = join('hi_tassel', H_); outw(q); pair(q, h); return rigid(q, bone)
+def tassel(c, d, mat, bone, r=.019, L=.066, seed=0):
+    """A frayed rope end: strands that fan out like a brush."""
+    rn = np.random.default_rng(seed); d = V(d).normalized(); x = d.orthogonal().normalized(); y = d.cross(x); c = V(c); pr = [(r * .72, 0), (r * .98, L * .25), (r * 1.30, L * .62), (r * 1.62, L * 1.0), (r * .9, L * 1.06), (0, L * .98)]; q = A._lathe('tassel', c, d, pr, 10, mat, '#6F6350'); H_ = []; R_ = lambda t: float(np.interp(t, [0, .25, .62, 1.], [.72, .98, 1.30, 1.62])) * r
+    for ring, n in ((1., 34), (.72, 22), (.4, 10)):
+        for i in range(n):
+            a = 6.283 * (i + rn.uniform(-.3, .3)) / n; l = rn.uniform(.90, 1.14); w = 6.283 * r * 1.2 / 34 * rn.uniform(.45, .62); e = lambda t, da=0.: x * math.cos(a + da) + y * math.sin(a + da); tw = rn.uniform(-.25, .25); pts = [c + d * (L * t * l) + e(t, tw * t) * (R_(t) * ring + rn.uniform(-.0012, .0012)) for t in (0., .25, .5, .75, 1.)]; H_.append(outw(tube('hair', pts, [w * .8, w, w, w * .9, w * .25], 6))); tint(H_[-1], mat, np.tile(H3('#8C7D64') * rn.uniform(.55, 1.15) * (.6 + .4 * ring), (len(H_[-1].data.vertices), 1)))
+    H_.append(dup(q)); tint(H_[-1], mat, np.tile(H3('#3A3022'), (len(q.data.vertices), 1))); xform(H_[-1], lambda p: c + (p - c) * .90); h = join('hi_tassel', H_); outw(q); pair(q, h); return rigid(q, bone)
 def ropes(x):
     m = x.M['rope']; z = G_; R = .0225; W = Oval([.246, .238, .228], [.206, .204, .200], [.196, .192, .188], [z(.86), z(.91), z(.97)]); P = []; zz = lambda u: z(.940 - .046 * math.exp(-(u / 52) ** 2) + .012 * math.sin(u * D2R * 1.0)); P.append(rope([W.at(u, zz((u + 180) % 360 - 180), 0)[0] for u in np.linspace(8, 352, 46)], R, m, 'roperound'))
     K = np.array((0, -.226, z(.892))); k = lambda *p: tuple(K + np.array(p)); loops = [[(-.050, .012, .012), (-.026, -.018, .026), (.006, -.032, .012), (.030, -.026, -.016), (.046, -.004, -.034)], [(.050, .012, .014), (.026, -.014, .030), (-.004, -.022, .024), (-.030, -.022, -.004), (-.046, -.002, -.036)], [(-.016, .006, .040), (.000, -.026, .038), (.018, -.040, .008), (.010, -.034, -.028), (-.006, -.008, -.040)], [(-.034, .010, -.006), (-.012, -.020, -.030), (.014, -.022, -.032), (.036, .008, -.014)]]

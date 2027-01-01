@@ -14,13 +14,23 @@ export function claw(a) {
     if (/_eye$/.test(n)) glow(m, eye, '{ vec2 w = vec2(0.); outgoingLight += uClwC * (gIris * (1.15 + .9 * smoothstep(.25, .75, length(diffuseColor.rgb)))) * uClw.x; outgoingLight += uClwC * .10 * uClw.x; }');
     else if (/^copper_/.test(n)) glow(m, hot, `{ vec3 h = vRest - vec3(0., ${HALO.y}, ${HALO.z}); float r = length(h.xy), back = smoothstep(-.02, -.06, vRest.z + .06), ring = exp(-pow((r - .178) / .030, 2.)); float n = cn(vRest * 34. + vec3(0., -uClw.z * .012, uClw.z * .006)), v = smoothstep(.50, .86, n); outgoingLight += uClwC * back * ring * (v * v * 1.5 + .05) * uClw.y; }`);
   }
+  for (const ch of a.cs || []) if (/^(skirt[LM]|capeE)/.test(ch.n) && Array.isArray(ch.P)) { ch.P = ch.P.slice(); ch.P[1] *= 2.6; } // the coat stands away from his lead leg, the long end flies behind him
   const H = a.hand; if (H) a.hand = function (side, g, floor, c, s) { // at rest: left palm open, right hand closed
     if (C.rest && floor < .3 && s.jn < .1 && (!c.hand || c.hand === 'rest' || c.hand === 'loose')) { const go = s.go; if (side === 'L') { s.go = Math.max(go, .7); H.call(a, side, 0, floor, { ...c, hand: null }, s); } else { s.go = -1; H.call(a, side, 1, floor, { ...c, hand: null }, s); } s.go = go; return; }
     H.call(a, side, g, floor, c, s); };
 }
+// two helper bones on each side: the shoulder plates and the top of the sleeve follow the swing of the arm without its turning, and the knee cap takes half the bend of the knee
+const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion();
+function helpers(a) {
+  const b = a.bones, R = a.R; for (const s of ['L', 'R']) {
+    const pad = b[`clavpad${s}0`], cap = b[`shincap${s}0`], u = R['uarm' + s], c = R['clav' + s], t = R['thigh' + s], k = R['shin' + s];
+    if (pad) { q0.copy(c.q).multiply(b['uarm' + s].quaternion).multiply(q1.copy(u.q).invert()); p.copy(a.dir['uarm' + s]).normalize(); q.copy(p).applyQuaternion(q0); q0.setFromUnitVectors(p, q); pad.quaternion.copy(c.q).invert().multiply(q0).multiply(R[`clavpad${s}0`].q); }
+    if (cap) { q0.copy(t.q).multiply(b['shin' + s].quaternion).multiply(q1.copy(k.q).invert()); if (q0.w < 0) q0.set(-q0.x, -q0.y, -q0.z, -q0.w); q1.identity().slerp(q0, .55); cap.quaternion.copy(t.q).invert().multiply(q1).multiply(R[`shincap${s}0`].q); }
+  }
+}
 // f: the fighter in a fight (only read), or nothing in the menus
 export function clawStep(a, f, c, K) {
-  const C = a.claw, dt = Math.min(4, c.cdt == null ? c.dt || 0 : c.cdt), S = f && f.state, m = f && f.move, ko = c.expr === 'ko' || f && f.koed; C.t += dt; C.rest = !f ? a.def && !c.open : /^(stand|walk|crouch|intro|idle)$/.test(S);
+  helpers(a); const C = a.claw, dt = Math.min(4, c.cdt == null ? c.dt || 0 : c.cdt), S = f && f.state, m = f && f.move, ko = c.expr === 'ko' || f && f.koed; C.t += dt; C.rest = !f ? a.def && !c.open : /^(stand|walk|crouch|intro|idle)$/.test(S);
   const sp = S === 'attack' && m && /super|qcf|dp/.test(m.id || m.kind || '') || S === 'superlock' ? 1 : 0, heat = f ? Math.min(1, (f.heat || 0) * .15 + sp + (a.glow || 0) * .5) : .2, br = calm ? 1 : .88 + .12 * Math.sin(C.t * .045), hurt = c.expr === 'hurt' || c.hurt ? .35 + .65 * (Math.sin(C.t * 1.7) * Math.sin(C.t * .9 + 1) > -.1) : 1;
   const k = 1 - Math.pow(.86, dt || 0), e = (ko ? .03 : 1) * hurt * (1 + .5 * heat), h = (ko ? .08 : .55 + .75 * heat) * (.6 + .4 * hurt); C.e += (e - C.e) * (c.reset ? 1 : k); C.k += (h - C.k) * (c.reset ? 1 : k); C.u.uClw.value.set(C.e * br, C.k * br, a.time ? a.time.value : C.t, 0);
   const G = window.G3, v = G && G.tier > 0 && G.debug && G.debug().vfx; if (!v || !dt || ko || a.root.visible === false) return; C.n += dt * (G.tier > 1 ? 1 : .5) * (calm ? .4 : 1) * (.20 + .55 * heat); const fc = c.face || 1;

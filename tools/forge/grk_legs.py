@@ -8,14 +8,14 @@ def trousers(x):
     M, b, J = x.M, x.body, x.J; inz = lambda c, n, f: GATHER - .03 < c.z < 1.03 and abs(c.x) < .26
     full = lambda c: .012 + .046 * float(smoothstep(.96, .62, c.z)) * float(smoothstep(GATHER - .02, GATHER + .10, c.z)) + .036 * math.exp(-((c.z - .47) / .085) ** 2)
     p = shell(b, inz, full, 'pants', 2); flat = shell(b, inz, lambda c: 0., 'flat', 2); leg = co(flat)[:, 0]; bpy.data.objects.remove(flat); p.data.attributes.new('leg', 'FLOAT', 'POINT').data.foreach_set('value', leg); side = lambda: (lambda a: (p.data.attributes['leg'].data.foreach_get('value', a), a)[1])(np.empty(len(p.data.vertices)))
-    simulate(p, b, frames=34, pin=lambda c: 1. if c.z > .985 or c.z < GATHER + .004 else 0, grow=.12, gravity=1.8, bend=.25, stiff=16); [q.modifiers.remove(q.modifiers['col']) for q in (b,) if 'col' in q.modifiers]; untangle(p, b, -.25); push_out(p, b, .005); trim(p, (0, 0, GATHER - .020), (0, 0, 1)); trim(p, (0, 0, 1.020), (0, 0, -1))
+    simulate(p, b, frames=34, pin=lambda c: 1. if c.z > .985 or c.z < GATHER + .004 else 0, grow=.05, gravity=1.5, bend=.25, stiff=16); [q.modifiers.remove(q.modifiers['col']) for q in (b,) if 'col' in q.modifiers]; untangle(p, b, -.25); push_out(p, b, .005); trim(p, (0, 0, GATHER - .020), (0, 0, 1)); trim(p, (0, 0, 1.020), (0, 0, -1))
     P = co(p); q = np.clip((P[:, 2] - .085) / .385, 0, 1); c = np.c_[np.sign(side()) * (.170 - .032 * q), .052 - .054 * q]; d = P[:, :2] - c; r = np.linalg.norm(d, axis=1); k = smoothstep(GATHER + .030, GATHER - .004, P[:, 2]); P[:, :2] = c + d * (1 + k * (.066 / np.maximum(r, .01) - 1))[:, None]; set_co(p, P); calm(p, [(x_, y, z) for x_ in (-.02, 0, .02) for y in np.linspace(-.05, .07, 7) for z in (.78, .81, .84)], .04, 12)
     copy_weights(b, p); split_legs(p, side=side()); nw, W = weights_of(p); k = smoothstep(.90, .965, co(p)[:, 2]); W *= (1 - k)[:, None]; W[:, nw.index('hips')] += k; set_weights(p, nw, W); folds(p, J, 'crotch knee thigh', 'ripstop', body=b, k=1.5)
     for s in (1, -1): creases(p, [([(s * (J['knee'][0] + .088 * math.cos(a)), .088 * math.sin(a), GATHER + .030 + .030 * ((i * 7) % 3) + .016 * math.sin(a * 2 + i)) for a in np.linspace(-2.6 + i * .9, -1.2 + i * .9, 7)], .010, .009) for i in range(7)], .010, .008, seed=4 + s)
     push_out(p, b, .004); dye(p, M['pants'], 'pants', .14, 10); p['tris'] = 5600; p['texel'] = 1.0
     for s in (1, -1):                                                          # two long piped seams down the front and side of each leg
         for xs in ([(.060, .97), (.088, .80), (.112, .62), (.128, .47), (.122, .36)], [(.118, .97), (.150, .82), (.172, .64), (.176, .48), (.158, .36)]):
-            l = lay(p, [(s * a, z) for a, z in xs]); seam(p, l, .0016, .003); cordon(p, l, M['lea'], .0027, '#303439')
+            l = lay(p, [(s * a, z) for a, z in xs]); seam(p, l, .0016, .003); cordon(p, l, M['lea'], .0022, '#25292D')
         outs = clip(seamline(p, J, 'outseam', s), GATHER + .02, .95); seam(p, outs)
     seam(p, lay(p, [(0, .865), (0, .99)])); wrinkle(p, .0009, .020, stretch=(1, 1, .7)); x.pants = p; parts = [p]
     x.thigh = {s: Round(bvh_of(p), (s * J['hip'][0], J['hip'][1], J['hip'][2]), (s * J['knee'][0], J['knee'][1], J['knee'][2]), s, lo=-.02, hi=.10, reach=.16, soft=(1.5, 1.5)) for s in (1, -1)}
@@ -84,9 +84,9 @@ def boots(x, s):
     # wrapped shin: one tube, bandage edges in the maps
     def tb(n, seg, fine):
         R = np.zeros((n, seg, 3))
-        for i, v in enumerate(np.linspace(v_(GATHER + .025), v_(.120), n)):
+        for i, v in enumerate(np.linspace(v_(GATHER + .025), v_(.088), n)):
             for j in range(seg):
-                u = 360 * j / seg; g = .010
+                u = 360 * j / seg; g = .010 - .007 * float(smoothstep(v_(.122), v_(.100), v))
                 if fine: a = (v + .020 * math.sin(u * D2R + .5) + .026 * (u / 360)) / .026; f = a - math.floor(a); g += .0030 * (1 - f) ** .5 - .0012 * math.exp(-(f / .05) ** 2) + .0007 * nzz_(u * .05, v * 60)
                 R[i, j] = leg.at(u, v, g)[0]
         o = turn_out(grid('wrap', R, True), leg); dye(o, M['gi'], '#232529', .18, 30); return o

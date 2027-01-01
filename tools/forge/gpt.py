@@ -4,10 +4,10 @@ jip_head, jip_torso, jip_arms, jip_legs and jip_skirt make the pieces. Quick pic
 import plates
 from plates import *
 import types, importlib, functools
-MODULES = ('head', 'torso', 'arms', 'legs', 'skirt'); SHARE = dict(head=16600, torso=7600, arms=8200, legs=8600, skirt=3900)     # triangles each module may use in the game
+MODULES = ('head', 'torso', 'arms', 'legs', 'skirt'); SHARE = dict(head=18800, torso=7600, arms=8200, legs=8600, skirt=3900)     # triangles each module may use in the game
 # ---------------------------------------------------------------- colours, sampled from the picture
-HEX = dict(green='#0B5537', lime='#13734A', deep='#073B27', teal='#0B5E47', black='#15191B', coal='#0B0D0E', gun='#3B4447', gunl='#5B666A', gund='#23292B', steel='#AEB9BB', brass='#8A7049', bronze='#54442E', bone='#DAD6C6', rubber='#131719', suit='#1A1F22', leather='#1E2021', strap='#2A2A29', cloth='#0F7355', clothd='#0A4636',
-    skin='#D6A78F', lip='#B8655F', hair='#15181B', silver='#9FB0B0', tip='#7FBFA6', glow='#22F09A', hot='#D6FFEC')
+HEX = dict(green='#0E6643', lime='#178556', deep='#073B27', teal='#0B5E47', black='#15191B', coal='#0B0D0E', gun='#3B4447', gunl='#5B666A', gund='#23292B', steel='#AEB9BB', brass='#A68A60', bronze='#6A5638', bone='#DAD6C6', rubber='#131719', suit='#1A1F22', leather='#1E2021', strap='#2A2A29', cloth='#0F7355', clothd='#0A4636',
+    skin='#ECC4AB', lip='#B8655F', hair='#15181B', silver='#9FB0B0', tip='#7FBFA6', glow='#22F09A', hot='#D6FFEC')
 C = {k: hexc(v) for k, v in HEX.items()}
 HAND = 1.16                                                                     # her machine hands are a little larger than life
 def materials():
@@ -39,11 +39,29 @@ def context():
     for s, L in ((1, 'L'), (-1, 'R')):
         for n, a, b in (('thigh', 'hip', 'knee'), ('shin', 'knee', 'ankle')): x.limb[f'{n}.{L}'] = Round(x.bvh, x.at(a, s), x.at(b, s), s, reach=.15, rmax=.118)
     return x
+def on_detail(parts):
+    """plates.post, with every texel's place moved from the thin game mesh onto the detailed twin first: on round plates the two lie some mm apart and the marks would miss."""
+    H = {}
+    for o in parts:
+        h = bpy.data.objects.get(o.get('hi', ''))
+        if h: H.setdefault(o.name.split('.')[0], []).append((co(h), normals(h)))
+    H = {k: (np.concatenate([a for a, _ in v]), np.concatenate([b for _, b in v])) for k, v in H.items()}
+    def post(C_, N_, O, pos, part, px, names):
+        pos = pos.copy()
+        for n in dict.fromkeys(names):
+            if n not in H: continue
+            m = np.isin(part, [i for i, k in enumerate(names) if k == n])
+            if not m.any(): continue
+            P, (v, q) = pos[m].astype(float), H[n]; d, j = cKDTree(v).query(P, k=4, distance_upper_bound=.025, workers=2); ok = np.isfinite(d[:, 0]); j = np.where(np.isfinite(d), j, j[:, :1]); j[~ok] = 0; w = 1 / np.maximum(np.where(np.isfinite(d), d, 1e3), 1e-5) ** 2; w /= w.sum(1, keepdims=True)
+            c = (v[j] * w[..., None]).sum(1); nn = q[j[:, 0]]; off = ((P - c) * nn).sum(1); P[ok] -= (nn * off[:, None])[ok]; pos[m] = P
+            print('marks on', n, 'moved %.1f mm at most, %.1f typical' % (np.abs(off[ok]).max() * 1e3 if ok.any() else 0, np.median(np.abs(off[ok])) * 1e3 if ok.any() else 0))
+        return plates.post(C_, N_, O, pos, part, px, names)
+    return post
 def build(out, prev=None):
-    only = [m for m in os.environ.get('ONLY', '').split(',') if m] or MODULES; x = context(); parts = []; bake.POST = plates.post
+    only = [m for m in os.environ.get('ONLY', '').split(',') if m] or MODULES; x = context(); parts = []
     for m in only: new = merge(x.mods[m].parts(x)); [o.__setitem__('mod', m) for o in new]; parts += new; print('module', m, 'parts', len(new))
     for m in only: print(m, end=': '); budget([o for o in parts if o['mod'] == m], SHARE[m])
     for o in parts: 'sharp_edge' in o.data.attributes and o.data.attributes.remove(o.data.attributes['sharp_edge'])                      # the crisp edges are in the maps, the game mesh is smooth
-    bake_ao(parts, 32, .28, skip=('glow',))
+    bake.POST = on_detail(parts); bake_ao(parts, 32, .28, skip=('glow',))
     if prev: preview(prev, ((20, .95, 4., None), (-30, 1.25, 2.3, None), (165, .95, 4., None)), res=(620, 900), samples=8)
     return finish(parts, x.rig, out)

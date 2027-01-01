@@ -20,6 +20,7 @@ def wardrobe(K, only=('torso', 'legs', 'waist', 'head', 'arms')):
     if T: add('torso', T.steel, K)
     if A: add('arms', A.parts, K)
     if G: add('legs', G.steel, K); add('legs', G.boots, K)
+    A and A.padded(K, out)
     for o in out: n = sum(len(p.vertices) - 2 for p in o.data.polygons); o['tris'] = min(n, int(o.get('tris') or n))
     return out
 def tidy(parts):
@@ -35,7 +36,7 @@ def tidy(parts):
         b.to_mesh(o.data); b.free(); o.data.update()
     return parts
 def build(out, prev=None):
-    import clw_body, clw_head, clw_waist
-    K = clw_body.start(clw_head.chains() + clw_waist.chains()); parts = PL.merge(wardrobe(K)); print('parts', [(o.name, o['tris']) for o in parts]); budget(parts, 45000); tidy(parts); bake.POST = PL.post; bake_ao(parts, 32, .3)
+    import clw_body, clw_head, clw_waist, clw_arms, clw_legs
+    K = clw_body.start(clw_head.chains() + clw_waist.chains() + clw_arms.chains(J_MALE) + clw_legs.chains(J_MALE)); parts = PL.merge(wardrobe(K)); print('parts', [(o.name, o['tris']) for o in parts]); budget(parts, 45000); tidy(parts); bake.POST = PL.post; bake_ao(parts, 32, .3)
     if prev: preview(prev, ((20, 1.0, 4.2, None), (-35, 1.35, 2.4, None), (165, 1.0, 4.2, None)), res=(620, 900), samples=8)
     return finish(parts, K.rig, out)

@@ -23,7 +23,7 @@ def arm(x, s):
     if s < 0:                                                                # the long wing
         ol = [(104, .205), (92, .188), (66, .172), (44, .150), (35, .122), (42, .090), (56, .062), (52, .036), (30, .014), (8, -.020), (-12, -.064), (-30, -.030), (-52, .020), (-70, .070), (-84, .125), (-94, .170), (-104, .205)]
         sh = lambda u, v: .006 + max(0, .05 - v) * .20 + .006 * math.exp(-((u + 8) / 26) ** 2) * min(1, max(0, v + .06) / .06)
-        cut = [(-6, .004), (16, .038), (20, .070), (8, .100), (4, .128), (22, .150), (52, .172), (72, .186), (40, .178), (8, .160), (-10, .132), (-12, .100), (0, .068), (-2, .036)]
+        cut = [(6, .004), (28, .034), (34, .064), (24, .096), (22, .122), (38, .146), (64, .168), (86, .184), (56, .178), (26, .162), (6, .136), (2, .104), (14, .070), (10, .036)]
         o = plate(P, ol, M['silver'], farm, '#DCE2E5', .0065, .0080, .0032, shape=sh, edge=.6, rim='#FFFFFF', name='wing', back=True, step=.005, lstep=.020); hi = bpy.data.objects[o['hi']]; flow(P, hi, cut, '#8D999F', .0030); add(o, 1.7)
         add(plate(P, [(-96, .15), (-70, .060), (-100, .050), (-128, .09), (-130, .16)], M['silver'], farm, '#8E989D', .005, .006, .0025, edge=.5, rim='#DDE6E8', name='wingunder'), 1.3)
     else:                                                                    # the stepped block with a slot of light
@@ -49,11 +49,11 @@ def slim(o, x, S):
     set_co(o, P)
 def glove(x, s, farm, hand):
     M, J, b = x.M, x.J, x.rig.data.bones; S = 'L' if s > 0 else 'R'; parts = []; H = lambda n: b[n + '.' + S].head_local.copy(); T = lambda n: b[n + '.' + S].tail_local.copy(); wr, ha = H('hand'), T('hand'); ax = (ha - wr).normalized()
-    hm = hand_mesh(x.body, J, off=.0024, wrist=.012); delete_faces(hm, lambda c, n, f: c.x * s > 0); copy_weights(x.body, hm, 1); slim(hm, x, S); dye(hm, M['gun'], '#4A5157', .12, 40); hm['tris'] = 780; hm['texel'] = 1.3; wrinkle(hm, .0005, .010); parts.append(hm)
+    hm = hand_mesh(x.body, J, off=.0024, wrist=.012); delete_faces(hm, lambda c, n, f: c.x * s > 0); copy_weights(x.body, hm, 1); slim(hm, x, S); dye(hm, M['gun'], '#69727A', .14, 40); hm['tris'] = 780; hm['texel'] = 1.3; wrinkle(hm, .0005, .010); parts.append(hm)
     kn = (H('f40') - H('f10')).normalized(); kn = (kn - ax * kn.dot(ax)).normalized(); pal = kn.cross(ax); pal = pal if pal.dot(V((-s, 0, 0))) > 0 else -pal; hb = bvh_of(hm); mid = (H('f10') + H('f40')) / 2
     # finger armour: three segments each, ring joints between them
     for i in range(5):
-        r0 = [.0126, .0108, .0110, .0106, .0096][i]; base = H(f'f{i}0')
+        r0 = [.0134, .0116, .0118, .0114, .0104][i]; base = H(f'f{i}0')
         for j in range(3):
             n = f'f{i}{j}'; a, c = H(n), T(n); d = c - a; Ln = d.length; d.normalize(); r = r0 * (1 - .09 * j); mt = Matrix.Translation(a) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4()
             if j < 2: lo = [(r * .96, .10 * Ln), (r * 1.06, .30 * Ln), (r * .92, .88 * Ln)]; hi = [(r * .80, .05 * Ln), (r * .98, .07 * Ln), (r * 1.02, .12 * Ln), (r * 1.08, .16 * Ln), (r * 1.08, .24 * Ln), (r * 1.0, .28 * Ln), (r * 1.03, .34 * Ln), (r * .99, .6 * Ln), (r * .93, .86 * Ln), (r * .84, .92 * Ln)]

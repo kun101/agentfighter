@@ -6,7 +6,7 @@ import gemi_pose as RP
 from scipy.ndimage import gaussian_filter, map_coordinates
 REF = os.environ.get('GEMI_REF', '/home/user/work3d/tkref/gemi/ref_full.png')
 #            detail, tint, blur (pixels: larger keeps more of the drawn light), mirrored too
-HOW = dict(face=(.45, .28, 30, 1), arm=(.30, .22, 34, 1), fingers=(.5, .25, 20, 0), locks=(.45, .30, 16, 0), pants=(.95, .55, 34, 1), belt=(.6, .2, 14, 0), tail=(.5, .2, 14, 0), knot=(.6, .2, 14, 0), suit=(.5, .2, 20, 1), neck=(.4, .1, 20, 1), collar=(.6, .4, 22, 1))
+HOW = dict(face=(.45, .28, 30, 1), arm=(.30, .22, 34, 1), fingers=(.5, .25, 20, 0), locks=(.95, .45, 14, 0), pants=(.95, .55, 34, 1), belt=(.6, .2, 14, 0), tail=(.5, .2, 14, 0), knot=(.6, .2, 14, 0), suit=(.5, .2, 20, 1), neck=(.4, .1, 20, 1), collar=(.6, .4, 22, 1))
 OFF = ('eye', 'lid', 'lash', 'brow', 'cap', 'socket', 'seam')
 def painter(parts, x):
     from PIL import Image
@@ -41,6 +41,7 @@ def painter(parts, x):
             c = C[Y, X]; lc = c @ (.2126, .7152, .0722) + .002
             if nm in ('face', 'arm', 'fingers'): red = R[:, 0] / np.maximum(R[:, 2], .004); vis = vis * smoothstep(1.25, 1.7, red) * smoothstep(.035, .075, L)                                  # only skin lands on skin: no hair, no eyes, no glove
             if nm == 'pants': vis = vis * smoothstep(.16, .09, L) * smoothstep(3.6, 2.2, R[:, 2] / np.maximum(R[:, 0], .003))          # no lit floor, no ribbon seen between the legs
+            if nm == 'pants': vis = vis * np.maximum(smoothstep(.045, .085, abs(p[:, 0])), smoothstep(.90, .93, p[:, 2])); k_ = (smoothstep(.060, .025, abs(p[:, 0])) * smoothstep(.91, .87, p[:, 2]))[:, None] * .8; C[Y, X] = C[Y, X] * (1 - k_) + np.array((.016, .021, .040)) * k_      # the seat stretches most: plain cloth there
             if nm == 'face': vis = vis * smoothstep(1.0, 1.35, np.hypot((abs(p[:, 0]) - .0385) / .024, (p[:, 2] - 1.6045) / .013)); vis = vis * smoothstep(1.470, 1.485, p[:, 2])
             tint = R / L[:, None]; w0 = vis.copy()
             if mir:
@@ -85,6 +86,6 @@ def worn(C, O, pos, part, px, raw):
         chip = smoothstep(.0002, -.0008, d - (.0002 + .0075 * np.maximum(0, n2 * .65 + n1 * .35 - .60) * (1 + big))) if sf == 'enamel' else np.zeros(len(p)); s = s * (1 - chip) * (.55 if sf == 'enamel' else .35); dirt = smoothstep(.55, .85, n2 * .5 + big * .5)
         steel = np.array((.36, .39, .45)); g = 0.
         if nm in SEAM: q = np.maximum(.0008, w * .9); g = np.exp(-((d - SEAM[nm]) / q) ** 2); c = c * (1 - .72 * g[:, None]); lit = np.exp(-((d - SEAM[nm] - q * 2) / q) ** 2); c = c * (1 + .5 * lit[:, None]); H[Y, X] -= .0005 * g
-        c = c * (1 - .26 * dirt[:, None]); c = c * (1 - .5 * s[:, None]) + (c * 1.3 + .10) * .5 * s[:, None]; c = c * (1 - chip[:, None]) + steel * (.8 + .4 * n1[:, None]) * chip[:, None]; C[Y, X] = np.clip(c, 0, 1); H[Y, X] -= .00018 * chip + .00006 * s
+        c = c * (1 - (.26 if sf == 'metal' else .14) * dirt[:, None]); c = c * (1 - .5 * s[:, None]) + (c * 1.3 + .10) * .5 * s[:, None]; c = c * (1 - chip[:, None]) + steel * (.8 + .4 * n1[:, None]) * chip[:, None]; C[Y, X] = np.clip(c, 0, 1); H[Y, X] -= .00018 * chip + .00006 * s
         O[Y, X, 1] = np.clip(O[Y, X, 1] + .14 * dirt + .12 * s + .10 * chip, .1, 1); O[Y, X, 2] = np.maximum(O[Y, X, 2], chip * .9)
     return H

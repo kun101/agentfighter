@@ -2,7 +2,7 @@
 import plates as A
 from plates import Pipe, Flat, plate, hull, loft, sleeve, bolt, lamp, groove, panel, over, pair, merge, mark
 from sd_kit import *
-ST, BL, LE, BR = '#82878B', '#4E6A8C', '#1B2740', '#4A3322'
+ST, BL, LE, BR = '#70767A', '#8195A8', '#1B2740', '#4A3322'
 CY, HOT = '#16C9DC', '#8DF3FF'
 def unit(v): v = np.asarray(v, float); return v / np.linalg.norm(v)
 def links(pts, mat, bone, L=.030, W=.021, r=.0034, col='#6F7478', name='chain', closed=True):
@@ -61,8 +61,8 @@ def arm(x, big):
         p = [np.array(c) for c in F[f][::-1]]; W = (.052, .0495, .0505, .0490, .0445)[f]; H_ = (.046, .050, .051, .050, .044)[f]
         for j in range(3):
             d = unit(p[j + 1] - p[j]); A_ = unit(ac - d * (ac @ d)) if f else unit(np.cross(d, unit(pn - ac * .5))); U_ = np.cross(A_, d); U_ = U_ if U_ @ up > 0 else -U_; b = f'f{f}{j}.L'; k = (1., .96, .90)[j]; ln = np.linalg.norm(p[j + 1] - p[j])
-            P.append(block(p[j], p[j + 1], A_, U_, W * k, H_ * k, st, b, BL if f or j else '#5A7392', .17 if j or f else .05, 1.06 if j == 2 else .86, name='finger'))
-            o = A._lathe('knuckle', p[j] - A_ * W * k * .46, A_, [(0, 0), (H_ * .32, 0), (H_ * .40, W * k * .12), (H_ * .40, W * k * .80), (H_ * .32, W * k * .92), (0, W * k * .92)], 8, dk, '#2B4468' if j else '#2A4064'); hi = A._lathe('knuckle', p[j] - A_ * W * k * .46, A_, [(0, 0), (H_ * .32, 0), (H_ * .40, W * k * .12), (H_ * .40, W * k * .80), (H_ * .32, W * k * .92), (0, W * k * .92)], 24, dk, '#2B4468' if j else '#2A4064'); [outw(q) for q in (o, hi)]; pair(o, hi); rigid(o, b); P.append(o)
+            P.append(block(p[j], p[j + 1], A_, U_, W * k, H_ * k, st, b, BL if f or j else '#8C98A2', .17 if j or f else .05, 1.06 if j == 2 else .86, name='finger'))
+            o = A._lathe('knuckle', p[j] - A_ * W * k * .46, A_, [(0, 0), (H_ * .32, 0), (H_ * .40, W * k * .12), (H_ * .40, W * k * .80), (H_ * .32, W * k * .92), (0, W * k * .92)], 6, dk, '#34547E' if j else '#34547E'); hi = A._lathe('knuckle', p[j] - A_ * W * k * .46, A_, [(0, 0), (H_ * .32, 0), (H_ * .40, W * k * .12), (H_ * .40, W * k * .80), (H_ * .32, W * k * .92), (0, W * k * .92)], 24, dk, '#2B4468' if j else '#2A4064'); [outw(q) for q in (o, hi)]; pair(o, hi); rigid(o, b); P.append(o)
     return P
 def build(x):
     x.M['strap'] = material('strap_leather', (1, 1, 1), .5); x.M['glove'] = material('glove_leather', (1, 1, 1), .52); x.M.setdefault('glow', material('eye_glow', (1, 1, 1)))

@@ -40,7 +40,7 @@ def vest(K):
     M, body, J = K.M, K.body, K.J
     def keep(c, n, f): x = abs(c.x); return .96 < c.z < 1.455 and (x - AP[0]) * AN[0] + (c.z - AP[2]) * AN[2] < .012 and (c.z > 1.19 or x < .205) and c.z < 1.46
     o, (nm, W), F = bodyshell(K, keep, lambda c: .0125, 'vest', 2); nm, W = move(nm, W, ('thigh', 'shin'), 'hips', 1.); nm, W = move(nm, W, ('farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4'), 'chest', 1.); nm, W = move(nm, W, ('uarm',), 'chest', .8); nm, W = move(nm, W, ('spine', 'chest'), 'hips', smoothstep(1.065, 1.0, F[:, 2])); set_weights(o, nm, W, smooth=2)
-    smooth_mod(o, .5, 10); push_out(o, body, .010)
+    smooth_mod(o, .5, 34); push_out(o, body, .010)
     for s in (1, -1): trim(o, AP * (s, 1, 1), -AN * (s, 1, 1), .17)
     trim(o, (0, 0, .985), (0, 0, 1)); cr = []
     for a, b in (((-.105, 1.32), (-.075, 1.13)), ((-.125, 1.26), (-.095, 1.10)), ((-.04, 1.17), (.045, 1.115)), ((-.06, 1.135), (.03, 1.10)), ((-.02, 1.30), (.03, 1.20)), ((.11, 1.20), (.10, 1.10))): cr.append((lay(o, [a, ((a[0] + b[0]) / 2 + .008, (a[1] + b[1]) / 2), b]), .010, .006))
@@ -50,13 +50,20 @@ def vest(K):
     vz = 1.262 + .0 * x; xr = np.interp(z, [1.262, 1.42], [-.012, .030]); xl = np.interp(z, [1.262, 1.42], [-.012, -.060]); v = (z > vz) * (x < xr) * (x > xl) * (y < .0); c = np.where(v[:, None], C['soot'], c); c = c * (1 - .30 * smoothstep(1.13, 1.05, z))[:, None]; setcol(o, M['rust'], c)
     K.vestbvh = bvh_of(o); ex_ = o
     bandA = [(.052, 1.43), (.022, 1.345), (-.030, 1.240), (-.072, 1.150), (-.098, 1.04), (-.100, .995)]; bandB = [(-.070, 1.425), (-.046, 1.345), (-.012, 1.262), (.014, 1.205)]
-    sp = lambda q: [(p.x, p.z) for p in spline([V((a, 0, b)) for a, b in q], 40)]
-    for q, h in ((bandB, .0022), (bandA, .0034)):
-        l = line(o, lay(o, sp(q))); colr = C['rust'] * .80; tape(o, l, M['rust'], .050, h, 0., dark=.55, color=tuple(colr)); [topstitch(o, shift(o, l, k * .0215), M['rust'], .0, 1, tone=.5) for k in (1, -1)]; tape(o, shift(o, l, .0045), M['rust'], .0035, h + .0012, 0, dark=.8, color=tuple(C['rustd']))
+    K.lapels = (bandB, bandA)
     for s in (1, -1):                                                          # bound armholes: a broad quilted band
-        E = min((e for e in edges(o)), key=lambda e: (sum(e, V()) / len(e) - V(AP * (s, 1, 1))).length); cc = sum((V(p) for p in E), V()) / len(E); l = shift(o, E, .0135, tuple(AP * (-.2 * s, 1, .97))); tape(o, l, M['rust'], .027, .0042, 0, dark=.5, color=tuple(C['rust'] * .92)); topstitch(o, l, M['rust'], 0, 1, tone=.45); lip(o, E, cc, .80, (-.02 * s, 0, -.004))
+        E = min((e for e in edges(o)), key=lambda e: (sum(e, V()) / len(e) - V(AP * (s, 1, 1))).length); cc = sum((V(p) for p in E), V()) / len(E); l = shift(o, E, .0135, tuple(AP * (-.2 * s, 1, .97))); tape(o, l, M['rust'], .030, .0046, 0, dark=.5, color=tuple(C['rust'] * .80)); lip(o, E, cc, .80, (-.02 * s, 0, -.004))
     sl = [(float(np.interp(z, [1.0, 1.2, 1.33], [.050, .058, .075])), z) for z in np.linspace(1.0, 1.36, 20)]; l = line(o, lay(o, sl)); pipe(o, l, M['hide'], .0018); g = line(o, lay(o, [(.035, 1.0), (.045, 1.1), (.040, 1.19)], 'left')); seam(o, g); topstitch(o, g, M['hide'], .004, 2)
-    o['tris'] = 3000; o['texel'] = 1.15; return o
+    o['tris'] = 3000; o['texel'] = 1.15; o['nocull'] = 1; return o
+def lapels(K, o):
+    """The two broad bands that cross on his chest, folded double and stitched along both edges."""
+    fr = Ray(bvh_of(o), 'front'); out = []
+    for q, w, h, sd, nm in ((K.lapels[0], .0235, .0030, 1, 'lapelin'), (K.lapels[1], .0270, .0062, 2, 'lapel')):
+        R, Q = 300, 80; c = _arr(spline([V((a, 0, b)) for a, b in q], R))[:, [0, 2]]; T = _unit(np.gradient(c, axis=0)); S_ = np.stack([-T[:, 1], T[:, 0]], 1); S_ *= np.sign(S_[R // 2, 0]); u = np.linspace(-1, 1, Q)[None]; X = c[:, :1] + S_[:, :1] * u * w; Z = c[:, 1:] + S_[:, 1:] * u * w
+        Y = np.zeros((R, Q)); g = [(i, j) for i in range(0, R, 6) for j in range(0, Q, 6)]; y = np.array([[fr.p(X[i, j], Z[i, j]).y for j in range(0, Q, 6)] for i in range(0, R, 6)]); y = np.minimum(y, gaussian_filter(y, (1.5, 1.5), mode='nearest')); ri, qi = np.broadcast_arrays(np.arange(R)[:, None] / 6, np.arange(Q)[None] / 6); Y = map_coordinates(y, [np.minimum(ri, y.shape[0] - 1), np.minimum(qi, y.shape[1] - 1)], order=1, mode='nearest'); Y = gaussian_filter(Y, 3, mode='nearest')
+        P3 = np.stack([X, Y, Z], -1); au = abs(u); n = fb(P3, 26, 3, sd); pip = np.exp(-((au - .84) / .055) ** 2); mid = np.exp(-((u - .12) / .035) ** 2); st = groove(au - .68, .03) * (np.sin(np.arange(R)[:, None] * 1.25) > -.2); H = h * (1 - smoothstep(.95, 1., au) * .9) + .0016 * pip - .0012 * mid - .0008 * st + .0010 * n; P = np.stack([X, Y - H, Z], -1)
+        col = mixa(C['rustd'] * 1.05, C['rustl'] * .95, np.clip(.42 + .30 * n + .35 * pip - .55 * mid, 0, 1)) * (1 - .45 * st)[..., None] * (1 - .3 * smoothstep(1.13, 1.04, Z))[..., None]; b = sheet_of(nm, P, col, K.M['rust'], (16, 5), t=0, out=lambda p: np.array((0, -1, 0)) + 0 * p, soft=.2, texel=1.3); copy_weights(o, b); b['nocull'] = 1; out.append(b)
+    return out
 # ---------------------------------------------------------------- sleeves
 def sleeves(K):
     M, body, J = K.M, K.body, K.J; el, wr, sh = V(J['elbow']), V(J['wrist']), V(J['shoulder'])
@@ -117,4 +124,4 @@ def steel(K):
     S = Shell((.150, .004, 1.345), (.80, 0, -.60), .088, .080, .006, 62, -1, .9); out.append(armour('spauld', S, 2 * 62 * D2R * .08, .088, M['bronze'], 'clav.R', bronzeplate(50, [(-.045, .05, .6, 1)], .006, C['bronze'] * .8), (5, 9), None, .005, texel=1.4)); S = Shell((.222, .006, 1.262), (.46, 0, -.88), .125, .074, .004, 42, -1, 1.)
     out.append(armour('spauld', S, 2 * 42 * D2R * .078, .125, M['bronze'], 'uarm.R', bronzeplate(51, (), .006, C['bronze'] * .7), (6, 6), None, .005, lambda v: np.interp(v, [0, .7, 1], [1, 1, .72]), texel=1.3)); return out
 def parts(K):
-    v = vest(K); s = sleeves(K); K.over = [bvh_of(v), bvh_of(s)]; K.sleeve = s; out = [v, s]; out += strapring(K, [v]); out += [armstrap(K, s, 1, .66), armstrap(K, s, -1, .56)]; return out
+    v = vest(K); s = sleeves(K); K.over = [bvh_of(v), bvh_of(s)]; K.sleeve = s; lp = lapels(K, v); out = [v, s] + lp; out += strapring(K, [v] + lp); out += [armstrap(K, s, 1, .66), armstrap(K, s, -1, .56)]; return out

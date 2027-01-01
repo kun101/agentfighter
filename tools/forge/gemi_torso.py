@@ -14,7 +14,7 @@ def parts(x):
         o = tube('hole', pt + pt[:1], .0100, 8, False, flat=(1.7, .9), up=tuple(n)); paint(o, M['leather'], color=C['strap']); weld(o, .0006); q = co(o); nq = normals(o); i0 = int(np.argmin(q @ np.array(a))); nq[i0] @ np.array(a) > 0 and o.data.flip_normals(); o['nocull'] = 1; o['tris'] = 420; add(rigid(o, 'chest'))
     # ---- both sides alike: outlines in (degrees round the trunk, height)
     for s in (1, -1):
-        m = lambda l: [(u * s, z) for u, z in l]; L = 'LR'[s < 0]; neb = nebula('#1B2A55', '#33346E', .6, 9, s); vio = nebula('#5B478F', '#28305F', .55, 12, 3 + s)
+        m = lambda l: [(u * s, z) for u, z in l]; L = 'LR'[s < 0]; neb = nebula('#243A74', '#40418C', .6, 9, s); vio = nebula('#6E56A8', '#313C78', .55, 12, 3 + s)
         PL(T, m([(2.5, 1.222), (22, 1.204), (24, 1.224), (56, 1.302), (52, 1.362), (37, 1.376), (20, 1.362), (9, 1.338), (2.5, 1.322)]), col=neb, th=.013, lift=.006, bev=.004, step=.008, shape=lambda u, v: .007 * math.exp(-((abs(u) - 28) / 22) ** 2 - ((v - 1.285) / .045) ** 2), name='pec')
         PL(T, m([(57, 1.298), (63, 1.246), (46, 1.192), (24, 1.201), (25.5, 1.221)]), col=vio, th=.013, lift=.006, bev=.004, shape=lambda u, v: .004 * max(0, 1 - abs(v - 1.222 - (abs(u) - 40) * .0017) / .02), name='pec')
         PL(T, m([(18, 1.197), (35, 1.188), (31, 1.165), (11.5, 1.171)]), col=nebula('blue', hexc('#3F5A88'), .9, 20), th=.008, bone='chest', name='block')

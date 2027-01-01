@@ -31,8 +31,19 @@ def hands(K):
     n = fb(P, 60, 4, 2); knuck = sum(groove(al - c, .0016) for c in (.026, .0285, .0235)) * (1 - gl); hoop = groove(e - .0052, .0008) * gl; hem_ = smoothstep(.0058, .0046, e) * gl; h = gl * .0022 + .0009 * hem_ - .0008 * hoop + .0005 * n * gl - .0004 * knuck
     al2 = W3[:, 1] - wr @ axw; cr = W3[:, 0] - (wr @ kn); band = lambda c, w, t: abs(al2 - c - t * cr) < w; lay2 = np.zeros(len(P))
     for c, w, t in ((.018, .012, .25), (.046, .010, -.55), (.070, .009, .35)): d = al2 - c - t * cr; m = smoothstep(w + .0008, w - .0008, abs(d)) * (fi != 0) * (al > .070); h += .0016 * m - .0007 * groove(abs(d) - w * .8, .0009) * m; lay2 = np.maximum(lay2, m)
-    fold = pleats(al2 * 95 + 2.2 * fb(P, 18, 2, 7), .7); h += .0010 * (fold - .5) * gl * (al > .06); set_co(hi, P + N * h[:, None]); skin = mixa(np.array(hexc('#A06E52')), np.array(hexc('#6B3B28')), np.clip(.15 + .35 * fb(P, 90, 3, 5) + .55 * knuck + .30 * smoothstep(.02, .045, al) + .25 * np.maximum(-n, 0), 0, 1)); red = smoothstep(.014, .0, al); skin = mixa(skin, np.array(hexc('#B87460')), .45 * red)
+    fold = pleats(al2 * 95 + 2.2 * fb(P, 18, 2, 7), .7); h += .0010 * (fold - .5) * gl * (al > .06); set_co(hi, P + N * h[:, None]); skin = mixa(np.array(hexc('#BC8868')), np.array(hexc('#7E4A34')), np.clip(.15 + .35 * fb(P, 90, 3, 5) + .55 * knuck + .30 * smoothstep(.02, .045, al) + .25 * np.maximum(-n, 0), 0, 1)); red = smoothstep(.014, .0, al); skin = mixa(skin, np.array(hexc('#B87460')), .45 * red)
     nail = smoothstep(.55, .72, nb) * smoothstep(.0135, .0115, al) * (dist < .02); nedge = groove(nb - .58, .05) * (al < .014); skin = mixa(skin, C['nail'] * 1.15, .75 * nail) * (1 - .45 * nedge)[:, None]
     leather = mixa(C['leather'] * .50, C['trousw'] * .95, np.clip(.22 + .42 * n + .25 * (fold - .5) + .45 * hem_ + .30 * np.clip(nb, 0, 1) * smoothstep(.075, .095, al + 0 * al) * 0, 0, 1)); leather = mixa(leather, C['brown'] * .9, .45 * lay2) * (1 - .5 * hoop)[:, None]; c = skin * (1 - gl)[:, None] + leather * gl[:, None]; c = c * (1 - .55 * groove(e + .0006, .0011) * (dist < .02))[:, None]; setcol(hi, M['skin'], c)
     Pl, Nl = co(lo), normals(lo); _, f2, a2, d2 = local(Pl); g2 = np.where(d2 > .02, 1, smoothstep(np.array(cutd)[f2] - .002, np.array(cutd)[f2] + .002, a2)); set_co(lo, Pl + Nl * (.0024 * g2)[:, None]); setcol(lo, M['skin'], (1, 1, 1)); lo.name = 'hands'; mod(lo, 'TRIANGULATE'); lo['tris'] = 4200; lo['texel'] = 1.7; lo['nocull'] = 1; print('hands', len(lo.data.polygons), len(hi.data.polygons)); out.append(setpair(lo, hi)); return out
+def chains(J): return [dict(name='clavpad' + 'LR'[s < 0], parent='clav.' + 'LR'[s < 0], pts=[(J['shoulder'][0] * s, J['shoulder'][1], J['shoulder'][2]), (J['shoulder'][0] * s, J['shoulder'][1], J['shoulder'][2] + .03)]) for s in (1, -1)]
+def padded(K, parts):
+    """The upper half of each upper arm follows the swing of the arm but not its turning: plates stay on top, the sleeve twists evenly towards the elbow (claw.js moves the extra bone)."""
+    a, b = np.array(K.J['shoulder']), np.array(K.J['elbow']); d = b - a; d2 = d @ d
+    for o in parts:
+        nm, W = weights_of(o)
+        for L in 'LR':
+            u = 'uarm.' + L
+            if u not in nm or W[:, nm.index(u)].max() < .01: continue
+            P = co(o) * (1, 1, 1); P[:, 0] = abs(P[:, 0]); t = (P - a) @ d / d2; k = np.ones(len(P)) if o.data.materials[0].name == 'trim_metal' else 1 - smoothstep(.12, .90, t); j = nm.index(u); m = W[:, j] * k; W[:, j] -= m; nm = nm + ['clavpad' + L + '0']; W = np.c_[W, m]; set_weights(o, nm, W)
+    return parts
 def parts(K): return wound(K, 1) + wound(K, -1) + hands(K)

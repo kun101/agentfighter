@@ -35,16 +35,16 @@ def upper(x):
     [bm.verts.layers.float.remove(bm.verts.layers.float['cut%d' % s]) for s in (1, -1)]
     def inside(f): c = f.calc_center_median(); a = math.degrees(math.atan2(c.x, -c.y)); return c.y < .02 and abs(c.x) < .2 and abs(a) < EDGE(min(max(c.z, 1.0), 1.45)) - .05
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if inside(f)], context='FACES'); bm.to_mesh(me); bm.free(); me.update(); me.shade_smooth()
-    spread(jk, pit, .055); nw, W = weights_of(jk); P = co(jk); a = np.abs(np.degrees(np.arctan2(P[:, 0], -P[:, 1]))); k = np.where((np.abs(P[:, 0]) < .2) & (P[:, 1] < .03), smoothstep(52, 74, a), 1.); m = [i for i, n in enumerate(nw) if n.startswith(('clav', 'uarm', 'farm'))]; lost = (W[:, m] * (1 - k)[:, None]).sum(1); W[:, m] *= k[:, None]; W[:, nw.index('chest')] += lost; set_weights(jk, nw, W); dye(jk, x.M['coat'], 'coat', .10, 9); jk['tris'] = 5600; jk['texel'] = 1.25
-    P = co(jk); a = np.degrees(np.arctan2(P[:, 0], -P[:, 1])); r = np.hypot(P[:, 0], P[:, 1]); tr = (np.abs(P[:, 0]) < .20) & (P[:, 2] < 1.41) & (P[:, 2] > 1.02)
+    spread(jk, pit, .055); spread(jk, [(q * u, y, z) for q in (1, -1) for u, z in ((.135, 1.395), (.160, 1.380), (.185, 1.36)) for y in (-.055, -.02, .02, .055)], .045); nw, W = weights_of(jk); P = co(jk); a = np.abs(np.degrees(np.arctan2(P[:, 0], -P[:, 1]))); k = np.where((np.abs(P[:, 0]) < .2) & (P[:, 1] < .03), np.maximum(smoothstep(52, 84, a), smoothstep(.128, .162, np.abs(P[:, 0])) * smoothstep(1.20, 1.27, P[:, 2])), 1.); m = [i for i, n in enumerate(nw) if n.startswith(('clav', 'uarm', 'farm'))]; lost = (W[:, m] * (1 - k)[:, None]).sum(1); W[:, m] *= k[:, None]; W[:, nw.index('chest')] += lost; W = arm_only(x, P, nw, W, normals(jk)); set_weights(jk, nw, W); spread(jk, [(s * .184, y, z) for s in (1, -1) for z in (1.10, 1.14, 1.18) for y in np.linspace(-.05, .07, 7)], .022); dye(jk, x.M['coat'], 'coat', .10, 9); jk['tris'] = 5600; jk['texel'] = 1.25
+    P = co(jk); a = np.degrees(np.arctan2(P[:, 0], -P[:, 1])); r = np.hypot(P[:, 0], P[:, 1]); nw, W = weights_of(jk); held = W[:, [i for i, n in enumerate(nw) if n.startswith(('uarm', 'farm'))]].sum(1); hold = 1 - smoothstep(.15, .5, held) * smoothstep(1.33, 1.28, P[:, 2]); tr = (np.abs(P[:, 0]) < .20) & (P[:, 2] < 1.41) & (P[:, 2] > 1.02)
     for i in np.flatnonzero(tr):
-        R = x.chestline.r(a[i], P[i, 2]); flat_ = float(smoothstep(82, 64, abs(a[i]))) * .35 + .6; w = R - .002; r2 = r[i] + (min(r[i], w) - r[i]) * flat_ if r[i] > w else r[i] + (w - r[i]) * .6 * flat_; P[i, 0] *= r2 / r[i]; P[i, 1] *= r2 / r[i]
+        R = x.chestline.r(a[i], P[i, 2]); flat_ = float(smoothstep(82, 64, abs(a[i]))) * .35 + .6; flat_ *= hold[i]; w = R - .002; r2 = r[i] + (min(r[i], w) - r[i]) * flat_ if r[i] > w else r[i] + (w - r[i]) * .6 * flat_; P[i, 0] *= r2 / r[i]; P[i, 1] *= r2 / r[i]
     set_co(jk, P)
     x.coat = jk; x.sleeve = {s: Round(bvh_of(jk), (s * a0.x, a0.y, a0.z), (s * el.x, el.y, el.z), s, lo=.03, hi=.02, reach=.12, soft=(1.5, 1.5)) for s in (1, -1)}; return [jk]
 def kimono(x):
     M, on = x.M, x.trunk; parts = []; fl = lambda p, z: on.at(p, z, .009)[0]
     # the body of the kimono: a smooth front that disappears under the coat; the neck opening shows the chest tiles
-    ph = np.linspace(-84, 84, 29); top_ = lambda p: min(1.298 + abs(p) * .0021, 1.428); P = np.array([[fl(p, .985 + (top_(p) - .985) * v) for p in ph] for v in np.linspace(0, 1, 24)]); o = grid('gi', P); (normals(o)[:, 1].mean() > 0) and o.data.flip_normals(); dye(o, M['gi'], 'gi', .12, 14); weights_like(x.body, o, 3); no_arms(o)
+    ph = np.linspace(-84, 84, 29); top_ = lambda p: min(1.298 + abs(p) * .0021, 1.428); wd = lambda z: min(84, float(EDGE(min(max(z, 1.02), 1.45))) + 28, 84 if z < 1.24 else max(64, 84 - (z - 1.24) * 400)); half = lambda v: wd(.985 + .36 * v); P = np.array([[fl(p * half(v) / 84, .985 + (top_(p * half(v) / 84) - .985) * v) for p in ph] for v in np.linspace(0, 1, 24)]); o = grid('gi', P); (normals(o)[:, 1].mean() > 0) and o.data.flip_normals(); dye(o, M['gi'], 'gi', .12, 14); weights_like(x.body, o, 3); no_arms(o)
     l = [[(s * (.02 + .010 * i), -.1, 1.25 - .05 * i), (s * (.045 + .012 * i), -.1, 1.14 - .03 * i), (s * (.055 + .010 * i), -.1, 1.06)] for i in range(2) for s in (1, -1)]; creases(o, [([on.at(math.degrees(math.atan2(p[0], .11)), p[2], .009)[0] for p in spline(q, 9)], .008, .004) for q in l], .008, .004); o['tris'] = 620; fan = [[(28 - 5 * i + 20 * t * (i / 7 - .4), 1.27 - .03 * i - (.20 - .02 * i) * t) for t in np.linspace(0, 1, 9)] for i in range(7)] + [[(-44 + 3 * i + 14 * t, 1.16 - .02 * i - .11 * t) for t in np.linspace(0, 1, 7)] for i in range(3)]; creases(o, [([on.at(a, z, .009)[0] for a, z in l_], .0065, .0055) for l_ in fan], .0065, .0055, hi=True, seed=8); wrinkle(o, .0009, .03, stretch=(.7, .7, 1.6)); parts.append(o)
     # broad ribbed edge bands: his left one lies on top, as in the picture
     hi_, lo_ = [(80, 1.440), (52, 1.400), (20, 1.348), (3, 1.303), (-12, 1.250), (-28, 1.160), (-39, 1.095), (-47, 1.02)], [(66, 1.400), (50, 1.365), (33, 1.318), (20, 1.276), (6, 1.215), (-7, 1.140), (-17, 1.08), (-27, 1.02)]
@@ -123,10 +123,16 @@ def skirt(x):
                     if s > 0 and fine: q = np.abs((AA - 66) * .0030 - (S_.ravel() - .52) * .42); k = ((q < .009) & (hemd > .004) & (S_.ravel() > .36)).astype(float); base = base * (1 - k)[:, None] + pipe_ * .85 * k[:, None]
                 wr = np.exp(-(hemd / .012) ** 2); base = base * (1 + .9 * wr)[:, None]; tint(o, np.clip(base, 0, 1)); hl = lambda c_2, n_2, f_2: True
                 lo, hi = (o, hi) if not fine else (lo, o)
-            H = [(74, .44, .010), (101, .40, .012), (124, .47, .009), (139, .50, .012), (152, .46, .008)]                     # holes the years have torn
+            H = [(99, .41, .010), (122, .49, .009), (139, .47, .012)]                     # holes the years have torn
             for o in (lo, hi):
                 def solid(c, n, f): a = math.degrees(math.atan2(c.x * s, -(c.y - sk.t.a.y))); q = (WAIST - c.z) / .985; return not any(((a - h[0] - sd * 2) * .0045) ** 2 * (1 + .3 * math.sin(q * 90)) + ((q - h[1]) * .55) ** 2 < (h[2]) ** 2 for h in H)
-                delete_faces(o, solid)
+                delete_faces(o, solid); bm = bmesh.new(); bm.from_mesh(o.data)        # torn, not cut: the rim of each hole is pulled to a ragged oval
+                for v in [v for v in bm.verts if v.is_boundary]:
+                    a = math.degrees(math.atan2(v.co.x * s, -(v.co.y - sk.t.a.y))); q = (WAIST - v.co.z) / .985
+                    for h in H:
+                        da, dq = (a - h[0] - sd * 2) * .0045, (q - h[1]) * .55; m = math.hypot(da, dq) / h[2]
+                        if 0 < m < 2.3: t = math.atan2(dq, da); g = (1.15 + .35 * math.sin(3 * t + h[0]) + .18 * math.sin(7 * t + h[0])) / m; v.co += V(sk.at(s * (h[0] + sd * 2 + da * g / .0045), h[1] + dq * g / .55, 0)) - V(sk.at(s * a, q, 0)); break
+                bm.to_mesh(o.data); bm.free()
             late(lo, hi); ch = [x.ch[k + ('L' if s > 0 else 'R')] for k in ('cf', 'cs', 'cb')]; base = body_weights_for(x.body, lo); nm, W = base; [W.__setitem__((slice(None), j), 0) for j, n in enumerate(nm) if n.startswith(('uarm', 'farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4', 'thigh', 'shin', 'foot', 'toe'))]; k = W.sum(1) < .05; W[k, nm.index('hips')] = 1; W /= W.sum(1, keepdims=True); W[:, :] *= 1
             multi_chain(lo, ch, (nm, W), lambda p: float(smoothstep(WAIST - .005, WAIST - .11, p.z))); lo['nocull'] = 1; lo['texel'] = 1.0 if lift >= 0 else .7; lo['tris'] = 2 * 45 * 14; parts.append(lo)
     return parts
@@ -141,44 +147,57 @@ def dress(x):
     w = lambda p: 1.; wrinkle(jk, .0011, .020, stretch=(1, 1, .8))
     # light strap across the left chest, worn
     def worn(T, Q): return np.array(c_('grey'))[None] * (np.clip(.78 - .9 * (nz(np.c_[T * 9, Q * 3, 0 * T], 1, 5, 2) > .32) * .6, .2, 1))[:, None]
-    A, B = [(44.5, 1.262), (58, 1.256), (76, 1.246)], [(44, 1.290), (57, 1.283), (76, 1.272)]; o = cloth_strip(on, A, B, M['grey'], worn, .0035, 7, 3, 'strap', e=.05); weights_like(jk, o, 1); no_arms(o); o['texel'] = 1.4; parts.append(o)
+    A, B = [(44.5, 1.262), (58, 1.256), (76, 1.246)], [(44, 1.290), (57, 1.283), (76, 1.272)]; o = cloth_strip(on, A, B, M['grey'], worn, .0085, 7, 3, 'strap', e=.05); weights_like(jk, o, 1); no_arms(o); o['texel'] = 1.4; parts.append(o)
     for s in (1, -1):
         S = x.sleeve[s]; f = lambda u: u
         # grey band round the sleeve
         ring = lambda v0, v1, h, n: np.stack([[S.at(360 * i / 22, v0 + (v1 - v0) * t, h * (1 if 0 < t < 1 else 0) - .001)[0] for i in range(22)] for t in (0, .08, .5, .92, 1)])
-        o = turn_out(grid('cuffband', ring(*((.190, .215) if s > 0 else (.166, .192)), .0065, 0), True), S); paint(o, M['grey']); tint(o, np.clip(.72 + .2 * nz(co(o), 30, s, 3), .3, 1)[:, None] * np.array(c_('grey'))); weights_like(jk, o, 1); o['texel'] = 1.3; parts.append(o)
+        v0, v1 = (.190, .215) if s > 0 else (.166, .192); hb = bvh_of(jk); axd = V(S.d)
+        def rad(u, v):                                                        # how far out the finished cloth really lies here
+            p = V(S.at(u, v, 0)[0]); a = V(S.a) + axd * (p - V(S.a)).dot(axd); d = (p - a).normalized(); h = hb.ray_cast(a + d * .16, -d, .15); return a, d, ((h[0] - a).length if h[0] else (p - a).length)
+        Rr = np.array([max(rad(360 * i / 44, v)[2] for v in np.linspace(v0 - .006, v1 + .006, 5)) for i in range(44)]); Rr = np.maximum.reduce([np.roll(Rr, j) for j in (-1, 0, 1)]); Rr = np.clip(Rr, None, np.median(Rr) * 1.22); Rr = (np.roll(Rr, 1) + Rr * 2 + np.roll(Rr, -1)) / 4
+        def rg(i, v, l): a, d, _ = rad(360 * i / 22, v); return a + d * (Rr[i * 2] + l)
+        o = turn_out(grid('cuffband', np.stack([[rg(i, v0 + (v1 - v0) * t, l) for i in range(22)] for t, l in ((0, -.006), (.04, .0035), (.5, .0042), (.96, .0035), (1, -.006))]), True), S); paint(o, M['grey']); tint(o, np.clip(.72 + .2 * nz(co(o), 30, s, 3), .3, 1)[:, None] * np.array(c_('grey'))); weights_like(jk, o, 1); nm_, W_ = weights_of(o); ua = nm_.index('uarm.' + 'RL'[s > 0]); keep = [i for i, n in enumerate(nm_) if n.startswith(('uarm', 'farm'))]; W2 = np.zeros_like(W_); W2[:, keep] = W_[:, keep]; W2[:, ua] += 1 - W2.sum(1); set_weights(o, nm_, W2); o['texel'] = 1.3; parts.append(o)
         # dark strap round the armhole
         # steel plate: left one on two leather layers, right one smaller
-        if s > 0: c, w_, h_, u = .156, .054, .040, 24
-        else: c, w_, h_, u = .088, .046, .036, 48
+        if s > 0: c, w_, h_, u = .156, .054, .040, 66
+        else: c, w_, h_, u = .088, .046, .036, 70
         k = S.k[0]; ol = lambda gx, gy, n=1.: [(u + sx * (w_ / 2 + gx) / k, c + sy * (h_ / 2 + gy)) for sx, sy in ((-1, -.62), (-.78, -1), (.78, -1), (1, -.62), (1, .62), (.78, 1), (-.78, 1), (-1, .62))]
         o = plate(S, ol(.012, .011), M['lea'], 'uarm.' + 'RL'[s > 0], 'lea', .007, .002, .003, soft=.006, edge=.5, rim='#7B858B', name='armpad') if 0 else plate(S, ol(.012, .011), M['lea'], 'uarm.' + 'RL'[s > 0], HEX['lea'], .007, .002, .003, soft=.006, edge=.5, rim='#7B858B', name='armpad'); parts.append(o)
         q = plate(S, ol(0, 0), M['silver'], 'uarm.' + 'RL'[s > 0], '#98A4AC', .0075, .0085, .0035, crest=[[(u - w_ * .28 / k, c - h_ * .2, .003), (u + w_ * .28 / k, c - h_ * .2, .003)], [(u - w_ * .28 / k, c + h_ * .2, .003), (u + w_ * .28 / k, c + h_ * .2, .003)]], edge=.5, rim='#E8EEF0', name='armsteel'); q['texel'] = 1.4; parts.append(q)
     return parts
+def arm_only(x, P, nw, W, N):
+    """From a hand's breadth below the shoulder the sleeve belongs to the arm alone, so that it never drags the side of the coat along."""
+    for s in (1, -1):
+        faces_in = smoothstep(.25, -.15, N[:, 0] * s); inner = np.maximum(smoothstep(.190, .205, P[:, 0] * s), faces_in * smoothstep(.160, .172, P[:, 0] * s))
+        j = lambda k: np.array((x.J[k][0] * s, x.J[k][1], x.J[k][2])); a = j('shoulder'); d = j('elbow') - a; d /= np.linalg.norm(d); v = (P - a) @ d; r = np.linalg.norm(P - a - np.outer(v, d), axis=1); t = smoothstep(.085, .150, v) * inner * smoothstep(.135, .110, r)
+        ar = [i for i, n in enumerate(nw) if n.startswith(('uarm', 'farm')) and n.endswith('.' + 'RL'[s > 0])]; no = [i for i in range(len(nw)) if i not in ar]; lost = (W[:, no] * t[:, None]).sum(1); W[:, no] *= (1 - t)[:, None]; W[:, nw.index('uarm.' + 'RL'[s > 0])] += lost
+        t = smoothstep(1.225, 1.165, P[:, 2]) * (1 - inner) * (P[:, 0] * s > 0); was = W[:, ar].sum(1); print('note side of the coat held by the arm', round(float((was * (t > .5)).max()), 2), int(((was > .05) & (t > .5)).sum())); lost = was * t; W[:, ar] *= (1 - t)[:, None]; n0 = W[:, no].sum(1); W[:, no] *= (1 + lost / np.maximum(n0, 1e-3))[:, None]; W[:, nw.index('chest')] += np.maximum(0, 1 - W.sum(1))
+    return W
 def turn_out(o, S):
     c = co(o); ax = np.array(S.a) + np.outer((c - np.array(S.a)) @ np.array(S.d), np.array(S.d)); ((normals(o) * (c - ax)).sum(1).mean() < 0) and o.data.flip_normals(); return o
 def pauldron(x):
     """Layered leather and steel on his left shoulder: a pointed front plate and a steel-edged arch on the shoulder, and a polished cup that moves with the arm, closed by a small brass clasp."""
-    M = x.M; J = x.J; D = Dome((.168, .006, 1.322), (.104, .104, .106), 1); S = x.sleeve[1]; parts = []; lea = '#24272B'
+    M = x.M; J = x.J; D = Dome((.168, .006, 1.322), (.104, .104, .106), 1); S = x.sleeve[1]; parts = []; lea = '#2C3035'
     def add(o, w=None, t=1.4):
         o['texel'] = t; w and set_weights(o, [n for n, _ in w], np.tile([k for _, k in w], (len(o.data.vertices), 1))); parts.append(o); return o
     # the cup: a half sleeve of hard leather from the shoulder joint to the middle of the upper arm, with a raised hem
     C = plates.Pipe(S.a, S.a + S.d * .16, [.072, .0885, .0905, .085, .0775], 1, 1.02); k = C.k[0]
-    for (v0, v1, a0, a1), th, lf, c, m, rim in (((-.030, .128, -112, 112), .007, .0, lea, 'lea', '#8C979C'), ((.098, .126, -113, 113), .004, .0068, '#30353A', 'lea', '#B9C4C9')):
+    for (v0, v1, a0, a1), th, lf, c, m, rim in (((-.030, .128, -88, 138), .007, .0, lea, 'lea', '#8C979C'), ((.098, .126, -89, 139), .004, .0068, '#30353A', 'lea', '#B9C4C9')):
         ol = [(a, v0) for a in np.linspace(a0 + 26, a1 - 26, 9)] + [(a1 - 6, v0 + (v1 - v0) * .35), (a1, v1 - .012)] + [(a, v1 + .006 * math.cos(a * D2R)) for a in np.linspace(a1 - 8, a0 + 8, 11)] + [(a0, v1 - .012), (a0 + 6, v0 + (v1 - v0) * .35)]; add(plate(C, ol, M[m], 'uarm.L', c, th, lf, .003, lstep=.030, edge=.7, rim=rim, name='cup', back=m == 'lea' and lf == 0))
-    cu = over(parts[0]); groove(cu, [(a, .088) for a in np.linspace(-100, 100, 12)], .0018, .0009); groove(cu, [(a, .012 + .010 * math.cos(a * D2R)) for a in np.linspace(-80, 80, 12)], .0016, .0008)
+    cu = over(parts[0]); groove(cu, [(a, .088) for a in np.linspace(-78, 128, 12)], .0018, .0009); groove(cu, [(a, .012 + .010 * math.cos(a * D2R)) for a in np.linspace(-60, 108, 12)], .0016, .0008)
     # the arch over the shoulder: a steel rim showing all round a leather band
     def band(g): u0, u1, v0, v1 = 8 + g, 52 - g, -78 + g * 1.4, 80 - g * 1.4; return [(u0, v) for v in np.linspace(v0 + 6, v1 - 6, 11)] + [(u0 + 5, v1), (u1 - 5, v1)] + [(u1, v) for v in np.linspace(v1 - 6, v0 + 6, 11)] + [(u1 - 5, v0), (u0 + 5, v0)]
     W_ = [('clav.L', .62), ('uarm.L', .38)]
-    add(plate(D, band(0), M['silver'], 'clav.L', '#8F999E', .006, .0135, .0026, lstep=.032, edge=.7, rim='#F0F4F4', name='arch', back=True), W_); add(plate(D, band(5.0), M['lea'], 'clav.L', lea, .004, .0190, .0022, lstep=.034, edge=.5, rim='#59636A', name='arch'), W_); a = over(parts[-1]); groove(a, [(30, v) for v in np.linspace(-62, 64, 12)], .0018, .0009)
+    add(plate(D, band(0), M['silver'], 'clav.L', '#8F999E', .006, .0135, .0026, lstep=.032, edge=.7, rim='#F0F4F4', name='arch', back=True), W_); add(plate(D, band(5.0), M['lea'], 'clav.L', lea, .004, .0190, .0022, lstep=.034, edge=.5, rim='#AEB9BE', name='arch'), W_); a = over(parts[-1]); groove(a, [(30, v) for v in np.linspace(-62, 64, 12)], .0018, .0009)
     # the front plate: a shield that ends in a point below the collar bone, the same over the back
     sh = [(-26, 16), (-6, 6), (16, 4), (27, 12), (31, 50), (29, 84), (18, 92), (9, 108), (-10, 110), (-22, 94), (-30, 68), (-33, 40)]; bk = [(-26, -8), (-4, -4), (16, -6), (26, -14), (28, -54), (20, -76), (2, -84), (-20, -70), (-28, -40)]; W_ = [('clav.L', .7), ('chest', .3)]
     for shp, pt in ((sh, 1), (bk, 0)):
         c_m = np.mean(shp, 0); q = lambda g: [tuple(c_m + (np.array(p) - c_m) * (1 - g / max(np.linalg.norm(np.array(p) - c_m), 1))) for p in shp]
-        add(plate(D, q(0), M['silver'], 'clav.L', '#8F999E', .006, .0215, .0026, lstep=.032, edge=.7, rim='#F0F4F4', name='shield', back=True), W_); add(plate(D, q(5.2), M['lea'], 'clav.L', lea, .0042, .0268, .0024, lstep=.034, edge=.5, rim='#59636A', name='shield'), W_)
+        add(plate(D, q(0), M['silver'], 'clav.L', '#8F999E', .006, .0215, .0026, lstep=.032, edge=.7, rim='#F0F4F4', name='shield', back=True), W_); add(plate(D, q(5.2), M['lea'], 'clav.L', lea, .0042, .0268, .0024, lstep=.034, edge=.5, rim='#AEB9BE', name='shield'), W_)
         if pt: a = over(parts[-1]); groove(a, [(-9 + 11 * math.cos(t), 48 + 15 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 21)][:-1], .0020, .0010, closed=True); groove(a, q(10) + q(10)[:1], .0012, .0006)
     # brass clasp at the lower front corner of the cup
-    z = lambda l: [(76 + a / k, .112 + v) for a, v in l]; add(plate(C, z([(-.013, -.024), (.010, -.026), (.013, .012), (.004, .026), (-.012, .024), (-.005, .008)]), M['steel'], 'uarm.L', HEX['brass'], .006, .0110, .0020, soft=.003, edge=.7, rim='#E8C88A', name='clasp', back=True), None, 1.6); inlay(over(parts[-1]), z([(-.005, -.016), (.004, -.017), (.005, .002), (-.001, .004)]), '#1C160C', .6, d=.0016)
+    z = lambda l: [(112 + a / k, .112 + v) for a, v in l]; add(plate(C, z([(-.013, -.024), (.010, -.026), (.013, .012), (.004, .026), (-.012, .024), (-.005, .008)]), M['steel'], 'uarm.L', HEX['brass'], .006, .0110, .0020, soft=.003, edge=.7, rim='#C9AE7E', name='clasp', back=True), None, 1.6); inlay(over(parts[-1]), z([(-.005, -.016), (.004, -.017), (.005, .002), (-.001, .004)]), '#1C160C', .6, d=.0016)
     # leather strap below the cup, round the arm and through the armpit
     ring = np.stack([[S.at(360 * i / 24, v + .012 * math.cos((360 * i / 24) * D2R), h)[0] for i in range(24)] for v, h in ((.070, -.002), (.072, .0045), (.092, .0045), (.094, -.002))]); o = turn_out(grid('armstrap', ring, True), S); dye(o, M['lea'], 'lea', .1); weights_like(x.coat, o, 1); parts.append(o)
     return parts

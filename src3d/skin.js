@@ -21,9 +21,9 @@ const ZONES = {
   deepseek: [['head', 0, .2, 0, .2, 1, .2, 0], ['chest', 0, 0, .2, .25, .7, .4, 0], ['uarm', 0, 0, 0, .15, .8, .4, 0]],
 };
 // a, b iris near the pupil and at the rim, w the white, I iris radius / ball radius, lid opening up and down in radians, lidK how far the lid edge follows its bone, yaw and pitch where the eye points at rest
-const EYES = { claude: { a: '#FFD778', b: '#E07A10', w: '#8E7A68', I: .56, lid: [.30, -.36], lidK: .6, oval: [1, 1], yaw: 0, pitch: -2 }, gpt: { a: '#6DF7AE', b: '#0E9A5C', w: '#C9C2BE', I: .54, lid: [.46, -.34], lidK: .68, oval: [1, 1], yaw: 0, pitch: -2 }, deepseek: { a: '#7FB0BF', b: '#2F6C86', w: '#ADA598', I: .58, lid: [.62, -.62], lidK: 1, oval: [.74, 1.1], yaw: 30, pitch: -3 } };
+const EYES = { claude: { a: '#FFD778', b: '#E07A10', w: '#8E7A68', I: .56, lid: [.30, -.36], lidK: .6, oval: [1, 1], yaw: 0, pitch: -2 }, gpt: { a: '#6DF7AE', b: '#0E9A5C', w: '#A9A3A0', I: .60, lid: [.34, -.30], lidK: .68, oval: [1, 1], yaw: 0, pitch: -2 } };
 // models name these surfaces after how they are baked: here is what they really are
-const ALIAS = { deepseek: { main_skin: 'main_hide', eye_glass: 'eye_eye' }, gpt: { face_glass: 'face_eye' } };
+const ALIAS = { gpt: { face_glass: 'face_eye' } };
 export function trueName(id, name, all, o, rest) { const a = ALIAS[id] && ALIAS[id][name]; return a && !(/_eye$/.test(a) && (all.some(n => /_eye$/.test(n)) || !ball(o, rest).ok)) ? a : name; }
 export const SKIN = /^(skin|flesh|hide)$/;
 

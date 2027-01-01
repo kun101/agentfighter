@@ -20,7 +20,7 @@ Y0, HL, AZ = -.460, .505, 1.43
 _t = [0, .012, .035, .08, .15, .23, .32, .42, .52, .64, .78, .90, 1.0, 1.15]
 TOP = PchipInterpolator(_t, [.0, .022, .037, .052, .074, .097, .118, .130, .136, .140, .142, .138, .130, .10]); BOT = PchipInterpolator(_t, [.0, .016, .030, .046, .072, .098, .122, .144, .160, .168, .166, .154, .134, .10]); WID = PchipInterpolator(_t, [.0, .030, .050, .068, .086, .104, .122, .138, .150, .160, .166, .164, .158, .13])
 BITE = PchipInterpolator([0, .1, .2, .33, .45, .53, .60, .67, .73, .79, .86, .95, 1.2], [.002, .003, .005, .011, .012, .004, -.020, -.046, -.056, -.046, -.038, -.050, -.08]); GAP = PchipInterpolator([0, .1, .30, .38, .46, .56, 1.2], [.0044, .0048, .0040, .0016, -.003, -.008, -.03])
-EYT, EYAW, ER = .600, 66 * D2R, .0255; EF, EU = np.array((math.sin(EYAW), -math.cos(EYAW), 0)), np.array((math.cos(EYAW), math.sin(EYAW), 0)); EYE = np.array((.15, Y0 + EYT * HL, AZ + .012))   # EF looks out of the eye, EU runs along its slit towards the back
+EYT, EYAW, ER = .600, 66 * D2R, .0290; EF, EU = np.array((math.sin(EYAW), -math.cos(EYAW), 0)), np.array((math.cos(EYAW), math.sin(EYAW), 0)); EYE = np.array((.15, Y0 + EYT * HL, AZ + .012))   # EF looks out of the eye, EU runs along its slit towards the back
 def along(P): return (P[:, 1] - Y0) / HL
 def sect(P, o=0.):
     t = np.clip(along(P) + o, 0, 1.15); dz = P[:, 2] - AZ; up = dz > 0; h = np.where(up, TOP(t), BOT(t)) + 1e-5; w = WID(t) * (1 + .05 * bell(dz + .06, .05) * ss(.3, .6, t)) + 1e-5; e = np.where(up, 2.15, 2.25); return ((np.abs(P[:, 0]) / w + 1e-6) ** e + (np.abs(dz) / h + 1e-6) ** e) ** (1 / e), w, h, e, dz, t

@@ -26,11 +26,11 @@ def parts(x):
         def tf(u, v): i = int(round(v * (N - 1))); d = (sp[min(i + 1, N - 1)] - sp[max(i - 1, 0)]).normalized(); s = (up - d * up.dot(d)).normalized(); q = (u - .5) * 2; uv.append(u); return sp[i] + s * (q * (.019 + .010 * v)) + d.cross(s) * (.005 * math.sin(q * 2 + v * 6)) - d * (.014 * (1 - abs(q)) * (v > .97))
         o = sheet('tail', 21, N, tf); T_ = cKDTree(co(o)); UV = np.array(uv); solidify(o, .005, 0); chain_weights(o, [f'{n}{i}' for i in range(len(pts) - 1)], pts, 'hips'); paint(o, M['belt'], lambda p, n_: rows(float(UV[T_.query(tuple(p))[1]]), 5)); o['tris'] = 380; add(o)
     for s in (1, -1):
-        L = 'LR'[s < 0]; th, sh = x.limb['thigh.' + L], x.limb['shin.' + L]; neb, vio = nebula('#25335F', '#3F3A80', .7, 11, s), nebula('#5E4690', '#2C3468', .55, 13, 3 + s); tb, sb, fb = 'thigh.' + L, 'shin.' + L, 'foot.' + L
+        L = 'LR'[s < 0]; th, sh = x.limb['thigh.' + L], x.limb['shin.' + L]; neb, vio = nebula('#2C4076', '#4A4594', .7, 11, s), nebula('#5E4690', '#2C3468', .55, 13, 3 + s); tb, sb, fb = 'thigh.' + L, 'shin.' + L, 'foot.' + L
         # hip plates: silver frame, two painted windows, one bolt
         def ride(o, tb=tb):                                                     # the hip plates lie on the thigh: they follow it half way, as one stiff piece
             for q in (o, bpy.data.objects.get(o.get('hi', ''))):
-                if q: rigid(q, 'hips'); q.vertex_groups['hips'].add(range(len(q.data.vertices)), .42, 'REPLACE'); q.vertex_groups.new(name=tb).add(range(len(q.data.vertices)), .58, 'REPLACE')
+                if q: rigid(q, 'hips'); q.vertex_groups['hips'].add(range(len(q.data.vertices)), .16, 'REPLACE'); q.vertex_groups.new(name=tb).add(range(len(q.data.vertices)), .84, 'REPLACE')
         h = lambda l: [(u * s, z) for u, z in l]; T2 = Flare(T, .034, .955, .15)
         PL(T2, h([(38, .950), (128, .950), (136, .822), (112, .788), (86, .794), (66, .822), (54, .842), (44, .900)]), mat=M['steel'], col='#8E99A8', th=.009, lift=.030, back=True, bone='hips', edge=.3, name='tasset')
         ride(P[-1]); PL(T2, h([(66, .946), (126, .946), (128, .902), (88, .896), (80, .890), (72, .898)]), col=vio, th=.006, lift=.0385, bone='hips', name='tassetp'); ride(P[-1]); PL(T2, h([(90, .890), (128, .896), (130, .846), (112, .826), (98, .832), (86, .858)]), col=vio, th=.006, lift=.0385, bone='hips', name='tassetp'); ride(P[-1]); add(bolt(T2, 54 * s, .934, .007, M['steel'], 'hips', lift=.044)); ride(P[-1])

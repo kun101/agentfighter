@@ -132,8 +132,8 @@ def parts(x):
     # ---- black leather over it: a band down each open edge with torn tails, and one loose strip on her right
     PAINT['strap'] = grain; blk = lambda q, d: '#1B1D1E'
     eR = [(360 - edge(d) + 1.2, d) for d in np.linspace(0, .50, 9)]; tail = [(269, .600), (268, .690), (265.5, .760), (263.5, .690), (262.5, .590), (260, .640), (257, .560)]; inR = [(360 - edge(d) - 13 - 8 * (1 - d / .5), d) for d in np.linspace(.50, 0, 8)]
-    add(cloth('strap', eR + tail + inR, [blob(263, .52, 1.2, .012, 11)], lambda q, d, l=0.: f.p(q, d, l + .0105), M['leather'], blk, skirt_wts, step=(.036, .010)))
+    add(cloth('strap', eR + tail + inR, [blob(263, .52, 1.2, .012, 11)], lambda q, d, l=0.: f.p(q, d, l + .0165), M['leather'], blk, skirt_wts, step=(.036, .010)))
     eL = [(edge(d) - 1.2, d) for d in np.linspace(0, .44, 8)]; tl = [(90, .520), (93, .560), (95, .500), (98, .530), (100, .450)]; inL = [(edge(d) + 9 + 9 * (1 - d / .44), d) for d in np.linspace(.42, 0, 8)]
-    add(cloth('strap', eL + tl + inL, [], lambda q, d, l=0.: f.p(q, d, l + .0105), M['leather'], blk, skirt_wts, step=(.036, .010)))
-    sw = [(.0, 15.), (.10, 14.), (.25, 11.), (.40, 8.5), (.50, 7.)]; rt = [(STRIP(d) + w, d) for d, w in sw]; lf = [(STRIP(d) - w, d) for d, w in sw[::-1]]; c_ = STRIP(.6); add(cloth('strap', rt + [(c_ + 5, .585), (c_ + 2, .56), (c_ + 1, .630), (c_ - 2, .575), (c_ - 4, .610)] + lf, [], lambda q, d, l=0.: f.p(q, d, l + .021), M['leather'], blk, lambda q, d: along('sashA', d - .03, .14), step=(.034, .010)))
+    add(cloth('strap', eL + tl + inL, [], lambda q, d, l=0.: f.p(q, d, l + .0165), M['leather'], blk, skirt_wts, step=(.036, .010)))
+    sw = [(.0, 15.), (.10, 14.), (.25, 11.), (.40, 8.5), (.50, 7.)]; rt = [(STRIP(d) + w, d) for d, w in sw]; lf = [(STRIP(d) - w, d) for d, w in sw[::-1]]; c_ = STRIP(.6); add(cloth('strap', rt + [(c_ + 5, .585), (c_ + 2, .56), (c_ + 1, .630), (c_ - 2, .575), (c_ - 4, .610)] + lf, [], lambda q, d, l=0.: f.p(q, d, l + .027), M['leather'], blk, lambda q, d: along('sashA', d - .03, .14), step=(.034, .010)))
     return [p for p in P if p]

@@ -34,7 +34,7 @@ def chains(sk):
         for n, p, L in zip(('cf', 'cs', 'cb'), PHI, LEN): out.append(dict(name=n + k, parent='hips', pts=[sk.at(sg * p, q * L) for q in (.02, .25, .50, .75, 1)]))
     fall = lambda p, ds: [V(p)] + [V(p) + V(d) for d in ds]
     out.append(dict(name='sashR', parent='hips', pts=fall(KNOT + V((-.016, -.006, -.014)), [(-.030, -.020, -.095), (-.060, -.028, -.20), (-.080, -.028, -.31), (-.095, -.022, -.42)]))); out.append(dict(name='sashL', parent='hips', pts=fall(KNOT + V((.016, -.006, -.014)), [(.022, -.020, -.10), (.032, -.030, -.21), (.040, -.028, -.33), (.046, -.022, -.45)])))
-    out.append(dict(name='hipA', parent='hips', pts=fall(HIPK, [(.055, .030, -.10), (.085, .050, -.23), (.100, .060, -.37), (.110, .065, -.52)]))); out.append(dict(name='hipB', parent='hips', pts=fall(HIPK + V((-.004, .03, 0)), [(.045, .045, -.08), (.065, .070, -.18), (.075, .085, -.29), (.080, .095, -.41)])))
+    out.append(dict(name='hipA', parent='hips', pts=fall(HIPK, [(.072, .030, -.10), (.120, .050, -.22), (.150, .060, -.35), (.168, .065, -.49)]))); out.append(dict(name='hipB', parent='hips', pts=fall(HIPK + V((-.004, .03, 0)), [(.066, .045, -.08), (.106, .070, -.17), (.130, .085, -.27), (.142, .095, -.38)])))
     return out
 def arm_chains(J):
     a, b = V(J['shoulder']), V(J['elbow']); p = a.lerp(b, .72) + V((.050, .030, 0)); return [dict(name='armA', parent='uarm.L', pts=[p, p + V((.040, .060, -.04)), p + V((.065, .120, -.14)), p + V((.075, .160, -.27))]), dict(name='armB', parent='uarm.L', pts=[p + V((0, 0, -.012)), p + V((.030, .045, -.06)), p + V((.045, .085, -.14)), p + V((.050, .110, -.23))])]

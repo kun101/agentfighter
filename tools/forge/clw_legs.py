@@ -3,8 +3,8 @@ from clw_kit import *
 from clw_torso import bodyshell, move, soothe, untangle, lip, worn_cloth, hollow, leatherband
 def trousers(K):
     M, body, J = K.M, K.body, K.J
-    o, (nm, W), F = bodyshell(K, lambda c, n, f: .385 < c.z < 1.03 and abs(c.x) < .28, lambda c: .010 + .046 * float(smoothstep(.95, .74, c.z)) * float(smoothstep(.50, .60, c.z)), 'trousers', 2); side = F[:, 0]
-    simulate(o, body, frames=44, pin=lambda c: 1. if c.z > .965 else float(smoothstep(.545, .505, c.z)), grow=.16, gravity=.9, bend=.35, stiff=14); push_out(o, body, .006)
+    o, (nm, W), F = bodyshell(K, lambda c, n, f: .385 < c.z < 1.03 and abs(c.x) < .28, lambda c: .010 + .036 * float(smoothstep(.95, .74, c.z)) * float(smoothstep(.50, .60, c.z)), 'trousers', 2); side = F[:, 0]
+    simulate(o, body, frames=44, pin=lambda c: 1. if c.z > .965 else float(smoothstep(.545, .505, c.z)), grow=.09, gravity=.9, bend=.35, stiff=14); push_out(o, body, .006)
     P = co(o); q, n = skin_of(body).near(P); k = np.exp(-(P[:, 0] / .050) ** 4) * smoothstep(.66, .74, P[:, 2]) * smoothstep(.90, .86, P[:, 2]); set_co(o, P + (q + n * .010 - P) * (k * .9)[:, None]); soothe(o, k, 12)
     k = np.clip((side + .006) / .012, 0, 1); ix = nm.index
     for b in ('thigh', 'shin', 'foot', 'toe'):
@@ -20,7 +20,7 @@ def trousers(K):
             pts = []
             for k in np.linspace(0, 1, 11): c = th.lerp(kn, t0 + (t1 - t0) * k); a = (a0 + (a1 - a0) * k) * D2R; dr = V((s * math.cos(a), -math.sin(a), 0)); h = sk.ray_cast(c + dr * .22, -dr, .22); h[0] is not None and pts.append(h[0])
             if len(pts) > 5: L.append((pts, w, d))
-    creases(o, L, .012, .009, seed=3); folds(o, J, 'crotch knee', 'gi', body=body, k=1.0, at=.55); untangle(o, body); P = co(o)
+    creases(o, L, .012, .009, seed=3); folds(o, J, 'crotch knee', 'gi', body=body, k=.6, at=.55); untangle(o, body); P = co(o)
     ax = np.c_[np.sign(P[:, 0]) * np.interp(P[:, 2], [.085, .47], [.17, .138]), np.interp(P[:, 2], [.085, .47], [.052, -.002])]; d = P[:, :2] - ax; r = np.linalg.norm(d, axis=1); k = smoothstep(.535, .495, P[:, 2]); a = np.arctan2(d[:, 1], d[:, 0]); q, n = skin_of(body).near(np.c_[ax + d * .6, P[:, 2]]); tr = np.linalg.norm(q[:, :2] - ax, axis=1) + .0085 + .0025 * abs(np.sin(a * 9 + 1.5 * np.sin(a * 3))) ** .8; P[:, :2] = ax + d * (1 + k * (tr / np.maximum(r, .01) - 1))[:, None]; set_co(o, P); soothe(o, k * .4, 3); push_out(o, body, .005)
     for e in [e for e in edges(o) if e[0][2] < .5]: lip(o, e, sum((V(p) for p in e), V()) / len(e), .80, (0, 0, .018))
     c, hl = worn_cloth(o, M['dark'], 'trous', 'trousw', 31, amount=.9); P = co(o); x, y, z = P.T; knee = np.exp(-((z - .54) / .10) ** 2) * smoothstep(-.01, -.07, y); sc = np.clip(fb(P * (1, 1, 2.4), 26, 4, 8) - .1, 0, 1) * (.35 + .8 * knee); c = mixa(c, C['brown'] * .9, np.clip(.45 * sc, 0, .4)); sl = np.clip(fb(np.stack([x * 30 + z * 60, z * 9, y * 20], -1), 1, 2, 4) - .85, 0, 1) * knee; c = mixa(c, C['trousw'] * 1.3, np.clip(1.4 * sl, 0, .55)); du = smoothstep(.62, .46, z) * np.clip(.4 + .7 * fb(P, 14, 3, 6), 0, 1); c = mixa(c, 'dirt', .45 * du); setcol(o, M['dark'], c)
@@ -41,12 +41,13 @@ def leggings(K):
         D = (np.cos(a)[..., None] * np.array(q.X) + np.sin(a)[..., None] * np.array(q.Y)); P = np.array(q.a) + np.array(q.d) * Vv[..., None] + D * (R0 + H)[..., None]; o = sheet_of('legging', P, col, M['hide'], (9, 14), True, t=0, out=lambda p, q=q: p - (np.array(q.a) + np.array(q.d) * ((p - np.array(q.a)) @ np.array(q.d))[:, None]), soft=.25); copy_weights(K.body, o); out.append(o)
     return out
 def linesdist(x, y, L): return cKDTree(np.vstack([np.stack([np.interp(np.linspace(0, 1, 260), np.linspace(0, 1, len(l)), [p[i] for p in l]) for i in (0, 1)], 1) for l in L])).query(np.stack([x, y], -1))[0]
-def copperplate(seed, rim=.0070, lines=(), dent=.0013, keel=0.):
+def copperplate(seed, rim=.0070, lines=(), dent=.0013, keel=0., facet=0.):
     def fn(x, y, d, P):
-        r = np.clip(1 - abs(d - rim * .5) / (rim * .5), 0, 1) ** .55; g = groove(d - rim * 1.2, .0012); h = .0036 * r - .0008 * g + hammered(P, .016, dent, seed); c = patina(P, None, seed); c = mixa(c, 'copperl', np.clip(.70 * r * np.clip(.65 + .6 * fb(P, 50, 2, seed), 0, 1) + (.35 * np.exp(-(abs(x) / .003) ** 2) if keel else 0), 0, .9)) * (1 - .6 * g)[..., None]
+        r = np.clip(1 - abs(d - rim * .5) / (rim * .5), 0, 1) ** .55; g = groove(d - rim * 1.2, .0012); h = .0036 * r - .0008 * g + hammered(P, .016, dent, seed); h += facet * np.clip(d - rim * 1.3, 0, .034); c = patina(P, None, seed) * (.80, .88, .94); c = mixa(c, 'copperl', np.clip(.70 * r * np.clip(.65 + .6 * fb(P, 50, 2, seed), 0, 1) + (.35 * np.exp(-(abs(x) / .003) ** 2) if keel else 0), 0, .9)) * (1 - .6 * g)[..., None]
         if lines: q = linesdist(x, y, lines); a = np.exp(-(q / .0021) ** 2); b = np.exp(-((q - .0042) / .0014) ** 2); h += .0021 * a - .0006 * b; c = mixa(c, 'copperl', .6 * a) * (1 - .45 * b)[..., None]
         return h, c
     return fn
+def chains(J): return [dict(name='shincap' + 'LR'[s < 0], parent='thigh.' + 'LR'[s < 0], pts=[(J['knee'][0] * s, J['knee'][1], J['knee'][2]), (J['knee'][0] * s, J['knee'][1], J['knee'][2] + .03)]) for s in (1, -1)]
 def steel(K):
     M = K.M; out = []; K.shin = getattr(K, 'shin', None) or shins(K); out += leggings(K)
     for s in (1, -1):
@@ -54,7 +55,7 @@ def steel(K):
         class Cap:
             def __call__(z, u, v, B=B): return tx(u, v) * 1. + z.out(u, v) * (.006 * (1 - np.minimum(abs(u), 1)) * np.sin(np.clip(v, 0, 1) * pi))[..., None]
             def out(z, u, v, B=B): return np.array([tuple(B.out(a * 57, b)) for a, b in zip(np.ravel(u), (62 - 120 * np.ravel(v)))]).reshape(*np.shape(u), 3)
-        o = armour('kneecap', Cap(), .142, .172, M['copper'], 'shin.' + L, copperplate(60 + s, .0075, (), .0022), (9, 8), None, .006, lambda v: np.interp(v, [0, .24, .62, 1.], [.30, 1., .97, .34]), texel=1.5); rp = [Cap()(np.array([[a]]), np.array([[b]]))[0, 0] for a, b in ((.70, .34), (-.70, .34), (.62, .62), (-.62, .62))]; rn_ = [Cap().out(np.array([[a]]), np.array([[b]]))[0, 0] for a, b in ((.70, .34), (-.70, .34), (.62, .62), (-.62, .62))]; extra(o, rivets(rp, rn_, .0062, M['copper'])); out.append(o)
+        o = armour('kneecap', Cap(), .142, .172, M['copper'], 'shincap' + L + '0', copperplate(60 + s, .0088, (), .0012, 0, .22), (9, 8), None, .006, lambda v: np.interp(v, [0, .24, .62, 1.], [.30, 1., .97, .34]), texel=1.5); rp = [Cap()(np.array([[a]]), np.array([[b]]))[0, 0] for a, b in ((.70, .34), (-.70, .34), (.62, .62), (-.62, .62))]; rn_ = [Cap().out(np.array([[a]]), np.array([[b]]))[0, 0] for a, b in ((.70, .34), (-.70, .34), (.62, .62), (-.62, .62))]; extra(o, rivets(rp, rn_, .0062, M['copper'])); out.append(o)
         # shin guard: keel in the middle, sides wrapped half round the calf, raised lines
         v0, v1 = .052, .318; lift = lambda u, v: .0165 + .013 * np.exp(-(abs(u) / .30)) + .006 * smoothstep(.10, 0, v) + .005 * smoothstep(.93, 1, v); S = On(q, 90, 82, v0, v1 - v0, lift, lambda u, v: (0, -.016 * (1 - np.minimum(abs(u), 1) ** 1.3) * (v < .2) * (1 - v / .2) + .010 * (1 - abs(u)) * np.clip((v - .8) / .2, 0, 1))); wf = lambda v: np.interp(v, [0, .10, .55, .9, 1], [.92, 1., .88, .80, .84]); hu, hv = .185, v1 - v0
         ln = [[(k * a_, b_) for a_, b_ in l] for k in (1, -1) for l in ([(.032, .004), (.032, .055), (.062, .085), (.058, .165), (.056, .258)], [(.032, .055), (.020, .120), (.024, .262)])]; o = armour('shinguard', S, hu, hv, M['copper'], 'shin.' + L, copperplate(70 + s, .0068, ln, .0009, 1), (9, 11), None, .005, wf, texel=1.35); out.append(o)

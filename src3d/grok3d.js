@@ -10,6 +10,7 @@ const BLOW = {
   sashR: [[-.55, -.68, .50], [-.90, -.35, .25], [-.99, -.10, 0], [-.98, .05, -.10]], sashL: [[.35, -.75, .55], [.25, -.96, .15], [-.25, -.97, -.05], [-.42, -.90, -.10]],
   hipA: [[.85, -.42, -.30], [.97, -.10, -.20], [.93, .25, -.10], [.90, -.40, -.10]], hipB: [[.80, -.35, -.50], [.95, -.15, -.30], [.96, .10, -.20], [.95, -.25, -.10]], armA: [[.35, .62, -.60], [.55, .56, -.50], [.97, .10, -.20]], armB: [[.70, .25, -.60], [.85, .30, -.40], [.99, .05, -.10]],
 };
+const ROLL = [0, 0, 0, 0], M0 = new THREE.Matrix4(), Q2 = new THREE.Quaternion(), U2 = new V3();
 const FLUT = { c: .10, s: .16, h: .22, a: .24 }, Q = new THREE.Quaternion(), E = new THREE.Euler(), U = new V3(), F = new V3(), T = new V3(), R0 = new V3();
 // ribbons of wind: each is a strip that always shows its width to the camera. aR: which of the three centres, radius, height, thickness | aS: start, span, speed, tilt
 const VS = `attribute vec2 aT; attribute vec4 aR, aS; uniform float uT, uP; uniform vec3 uC[3]; varying vec2 vT; varying float vA; varying float vS;
@@ -28,6 +29,15 @@ export class Wind {
     this.a = a; for (const ch of a.cs) if (BLOW[ch.n]) ch.P = ch.n[0] === 'c' ? [0, .060, .0024, .87] : [0, .042, .0016, .90]; this.p = 0; this.al = 0; this.lit = 1; this.glow = a.mats.filter(m => /_glow$/.test(m.name) || m.userData.glow).map(m => ({ m, c: m.color.clone(), halo: /^halo/.test(m.name) }));
     for (const g of this.glow) if (g.halo) { g.m.blending = THREE.AdditiveBlending; g.m.transparent = true; g.m.depthWrite = false; g.m.polygonOffset = true; g.m.polygonOffsetFactor = -2; } else { g.m.polygonOffset = true; g.m.polygonOffsetFactor = -4; }
     if (!a.opts.lite) { const u = this.u = { uT: { value: 0 }, uP: { value: 0 }, uA: { value: 0 }, uC: { value: [new V3(), new V3(), new V3()] } }; const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }); this.mesh = new THREE.Mesh(ribbons(), m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; a.root.add(this.mesh); this.mesh.matrixAutoUpdate = false; this.mat = m; }
+  }
+  // arms held out sideways roll in their sockets: the bracer's wing rides on top of the far arm, the shoulder armour of the near one turns to the front. The hands keep pointing where the pose points them
+  roll() {
+    const a = this.a, B = a.bones, R = a.R; if (!R) return; const W = window.GRK || ROLL; M0.extractRotation(B.chest.matrixWorld); const q = Q.setFromRotationMatrix(M0).multiply(Q2.copy(R.chest.q).invert()), f = F.set(0, 0, 1).applyQuaternion(q), up = U.set(0, 1, 0).applyQuaternion(q);
+    for (const [s, back] of [['R', 1], ['L', 0]]) {
+      const u = B['uarm' + s], l = B['farm' + s]; if (!u || !l) continue; const d = T.setFromMatrixPosition(l.matrixWorld).sub(R0.setFromMatrixPosition(u.matrixWorld)).normalize(), sd = U2.set(back ? -1 : 1, 0, 0).applyQuaternion(q).dot(d), k = sm(.35, .8, back ? Math.hypot(Math.max(0, sd), Math.max(0, -d.dot(f))) : sd) * sm(-.75, -.35, d.dot(up)) * sm(.1, .5, U2.set(0, 1, 0).dot(up)), t = W[back ? 0 : 2] * k, w = W[back ? 1 : 3] * k; if (k < .01) continue;
+      const au = R0.copy(a.dir['uarm' + s]).normalize().applyQuaternion(Q2.copy(R['uarm' + s].q).invert()); u.quaternion.multiply(Q2.setFromAxisAngle(au, t)); l.quaternion.premultiply(Q2.invert());
+      const af = R0.copy(a.dir['farm' + s]).normalize().applyQuaternion(Q2.copy(R['farm' + s].q).invert()); l.quaternion.multiply(Q2.setFromAxisAngle(af, w)); u.updateMatrixWorld(true);
+    }
   }
   // once per picture, after the bones are set and before the cloth moves
   step(c) {
