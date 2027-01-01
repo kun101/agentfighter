@@ -42,6 +42,10 @@ def loft(name, P, N, ra, rb, m, closed=False, fn=None, k=2.):
     if not closed: bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0); bm.to_mesh(o.data); bm.free()
     return face_out(o), np.broadcast_to(tone, (n, m)).reshape(-1)
 def detailed(low, hi): hi.hide_render = True; hi.hide_set(True); low['hi'] = hi.name; return low   # gives a game part its own hand-made full-detail twin
+def part_texel(o, n, out, inn):
+    """Atlas share of the outer and the inner face of a thick() cloth."""
+    me = o.data; v = np.empty(len(me.loops), dtype=int); me.loops.foreach_get('vertex_index', v); s = np.empty(len(me.polygons), dtype=int); me.polygons.foreach_get('loop_start', s); k = np.empty(len(me.polygons), dtype=int); me.polygons.foreach_get('loop_total', k); inside = np.add.reduceat((v >= n).astype(float), s) / k > .6
+    a = me.attributes.new('texel', 'FLOAT', 'FACE'); a.data.foreach_set('value', np.where(inside, inn, out).astype(np.float32))
 def grey(t): return np.repeat(np.asarray(t, float).reshape(-1, 1), 3, 1)
 
 # ---------------------------------------------------------------- the shared kit
@@ -109,7 +113,7 @@ def mantle(K):
     for m in (lambda d: d, lambda d: 180 - d):
         q = 0 if m(0) == 0 else .02; L += [([G(m(-20), .26), G(m(-52), .36 + q), G(m(-84), .40 + q)], .013, .009), ([G(m(-14), .36), G(m(-44), .50), G(m(-70), .57 + q)], .014, .009), ([G(m(-8), .30), G(m(-16), .50), G(m(-22 - 100 * q), .72)], .012, .009), ([G(m(6), .34), G(m(10), .55), G(m(8), .76)], .013, .010), ([G(m(24), .30), G(m(40), .48), G(m(62), .58)], .015, .009), ([G(m(-34), .22), G(m(-58), .25), G(m(-80), .27)], .009, .006)]
     P = press(P, grid_normals(P, True), L); N = grid_normals(P, True); o, n = thick('mantle', P, True, .007); set_weights(o, nm, np.tile(W.reshape(n, -1).clip(0), (2, 1))); S = Surf(gridded('tmp', P, True), 480, 120, True); bpy.data.objects.remove(bpy.data.objects['tmp'])
-    V_ = np.repeat(np.linspace(0, 1, 120), 480); C = grey(.95 + .10 * hum(P, 9)); bind = ratio(hexc(ORANGE), hexc(CREAM)); C = np.where(V_[:, None] > .955, bind * C, C); inn = np.where(V_[:, None] > .955, bind * .8, .62); tint(o, M['main'], np.concatenate([C, inn])); o['tris'] = 5200; o['texel'] = 1.7
+    V_ = np.repeat(np.linspace(0, 1, 120), 480); C = grey(.95 + .10 * hum(P, 9)); bind = ratio(hexc(ORANGE), hexc(CREAM)); C = np.where(V_[:, None] > .955, bind * C, C); inn = np.where(V_[:, None] > .955, bind * .8, .62); tint(o, M['main'], np.concatenate([C, inn])); o['tris'] = 5000; part_texel(o, n, 2.2, .35)
     at = lambda v, k=181, l=.0036: [S.at(i / (k - 1), v, l) for i in range(k)]
     trims(o, S, at(.966), at(.765), 34, (.932, .815), M)
     for u in (0, .5): topstitch(o, [S.at(u, v, .0036) for v in np.linspace(.10, .74, 40)], M['thread'], .005, 2)   # shoulder seams
@@ -120,7 +124,7 @@ def trims(o, S, hemline, line_, teeth, v, M, u0=0., u1=1.):
     pipe(o, line_, M['satin'], .0032, .011); w = (u1 - u0) * .40 / teeth
     for q in range(teeth):
         u = u0 + (u1 - u0) * (q + .5) / teeth; a, b, c = S.at(u - w, v[0], .004), S.at(u + w, v[0], .004), S.at(u, v[1], .004); rim = [a.lerp(b, t) for t in np.linspace(0, 1, 9)[:-1]] + [b.lerp(c, t) for t in np.linspace(0, 1, 9)[:-1]] + [c.lerp(a, t) for t in np.linspace(0, 1, 9)]
-        embroider(o, rim, M['satin'], 0 if q % 2 else 180, pitch=.0022, h=.0011, tone=1.); stitch(o, rim, M['thread'], size=(.0042, .0014, .0012), gap=.0006, dark=.55, lift=.0002)
+        pad = S.tri('pad', (u - w, v[0]), (u + w, v[0]), (u, v[1]), .0042, 12); paint(pad, M['satin']); extra(o, pad); contact(o, rim, .0030, .45, .002); embroider(o, rim, M['satin'], 0 if q % 2 else 180, pitch=.0034, h=.0013, tone=1.06); pipe(o, rim, M['satin'], .0015)
 
 # ---------------------------------------------------------------- cloak: box pleats out of a yoke, worn hem
 def cloak(K, pants):
@@ -135,7 +139,7 @@ def cloak(K, pants):
     if flip: P, N, U = P[:, ::-1], grid_normals(P[:, ::-1]), U[:, ::-1]
     S = Surf(gridded('tmp', P), C2, R2); bpy.data.objects.remove(bpy.data.objects['tmp']); o, n = thick('cloak', P, False, .007); ch = [([f"{c['name']}{i}" for i in range(4)], c['pts']) for c in K.capes]; multi_chain(o, ch, (['chest'], np.ones((len(o.data.vertices), 1))), lambda c: float(smoothstep(1.36, 1.24, c.z)))
     dust = smoothstep(.62, .32, P[..., 2]) * (.45 + .6 * np.clip(.5 + hum(P, 11), 0, 1)); C = (.95 + .10 * hum(P, 8))[..., None] * (1 - .45 * dust[..., None] * (1 - ratio(hexc('#8F7C5E'), hexc(CREAM)))); bind = ratio(hexc(ORANGE), hexc(CREAM)); edge = ((V_ > .975) | (U < .022) | (U > .978))[..., None]; C = np.where(edge, bind * C, C)
-    tint(o, M['main'], np.concatenate([C.reshape(-1, 3), (C * np.where(edge, .85, .66)).reshape(-1, 3)])); o['tris'] = 4600; o['uvsize'] = 1
+    tint(o, M['main'], np.concatenate([C.reshape(-1, 3), (C * np.where(edge, .85, .66)).reshape(-1, 3)])); o['tris'] = 4400; part_texel(o, n, 1.5, .4); o['uvsize'] = 1
     l = .0036; row = lambda v, k=90: [S.at(x, v, l) for x in np.linspace(.03, .97, k)]; trims(o, S, [S.at(x, .981, l) for x in np.linspace(.004, .996, 110)], row(.848), 13, (.952, .872), M, .05, .95)
     for u, sg in ((.014, 1), (.986, -1)): side = [S.at(u, v, l) for v in np.linspace(.03, .965, 120)]; tape(o, side, M['satin'], .012, .0014, dark=.5); stitch(o, side, M['thread'], .0036 * sg, lift=.0014)
     for q in range(1, 5): topstitch(o, [S.at(q / 5, v, l) for v in np.linspace(.03, .30, 50)], M['thread'], .004, 1)                                        # pleats are sewn down at the top
@@ -151,7 +155,7 @@ def hood_at(a, v, inner=0.):
     return HC + r
 def hood(K):
     M, body = K.M, K.body; c0, r0 = 120, 54; C2, R2 = 360, 168
-    P = regrid(np.array([[tuple(hood_at(2 * math.pi * i / c0, j / (r0 - 1))) for i in range(c0)] for j in range(r0)]), R2, C2, True)
+    P = regrid(np.array([[tuple(hood_at(2 * math.pi * i / c0, .991 * j / (r0 - 1))) for i in range(c0)] for j in range(r0)]), R2, C2, True)
     if (grid_normals(P, True) * (P - np.array(HC))).sum() < 0: P = P[:, ::-1]
     G = lambda a, v: V(P[min(R2 - 1, int(v * (R2 - 1))), (int(round(a / 360 * C2)) if P[0, 1, 2] > P[0, 0, 2] else -int(round(a / 360 * C2))) % C2]); L = []
     for sd in (0, 1):                                                          # his left, then his right, a little different
@@ -159,6 +163,7 @@ def hood(K):
         L += [([G(m(-62), .17 + j), G(m(-30), .15 + j), G(m(8), .155), G(m(42), .17), G(m(66), .19)], .012, .0085), ([G(m(-64), .30), G(m(-34), .27 - j), G(m(0), .265), G(m(34), .29), G(m(60), .34 + j)], .015, .0115), ([G(m(-60), .43 + j), G(m(-30), .40), G(m(2), .395), G(m(30), .43), G(m(50), .50)], .017, .0115),
               ([G(m(-52), .57), G(m(-22), .53 + j), G(m(8), .54), G(m(32), .60)], .018, .010), ([G(m(78), .36), G(m(50), .44), G(m(28), .54), G(m(14), .66)], .015, .0085), ([G(m(-16), .24), G(m(6), .33), G(m(22), .41 - j)], .012, .007),
               ([G(m(-40), .22), G(m(-52), .34), G(m(-56), .46)], .009, .006), ([G(m(-48), .24 + j), G(m(-60), .36), G(m(-66), .52)], .008, .0055), ([G(m(-36), .50), G(m(-50), .62), G(m(-64), .74)], .010, .0065), ([G(m(70), .62), G(m(30), .72), G(m(-10), .70)], .014, .008)]
+    L += [([G(192, .56), G(228, .63), G(268, .66), G(310, .62), G(346, .56)], .015, .010), ([G(198, .44), G(232, .50), G(272, .53), G(306, .51), G(338, .45)], .013, .010), ([G(112, .66), G(150, .74), G(200, .78)], .013, .007)]   # sagging swags at the nape
     V_ = np.repeat(np.linspace(0, 1, R2), C2).reshape(R2, C2); N = grid_normals(P, True); k = smoothstep(.06, .30, V_); P = P + N * (k * (.010 * hum(P, 6.5, 1, 3.) + .005 * hum(P, 13, 2, 7.)))[..., None]; P = press(P, grid_normals(P, True), L); N = grid_normals(P, True); P = P + N * (.0018 * hum(P, 30) * smoothstep(.05, .2, V_))[..., None]
     o, n = thick('hood', P, True, .009, -1.)
     def hw(q):
@@ -167,13 +172,14 @@ def hood(K):
         W = W * (1 - k); W[:, nm.index('head')] += k[:, 0]; return set_weights(q, nm, W)
     hw(o); S = Surf(gridded('tmp', P, True), C2, R2, True); bpy.data.objects.remove(bpy.data.objects['tmp'])
     C = grey(.95 + .10 * hum(P, 10)); cream = hexc(CREAM); d = np.repeat(np.linspace(0, .5, R2), C2)[:, None]; deep = smoothstep(.016, .07, d); lin = np.where(d < .012, ratio(hexc(ORANGE), cream) * .8, ratio(hexc('#2A2130'), cream) * (1 - deep) + ratio(hexc('#15121B'), cream) * deep)   # dark lining: the face is a shape in the dark
-    tint(o, M['main'], np.concatenate([C, lin])); o['tris'] = 5200; o['texel'] = 2.2
-    l = .0004; ring_ = lambda v: [S.at(i / 240, v, l) for i in range(241)]; hem_ = ring_(.050); tape(o, ring_(.026), M['satin'], .017, .0016, dark=.5); stitch(o, ring_(.026), M['thread'], .0055, lift=.0016); stitch(o, ring_(.026), M['thread'], -.0055, lift=.0016); seam(o, hem_, .0008); stitch(o, ring_(.062), M['cream2'], 0)
-    top = C2 // 4 if abs(P[0, C2 // 4, 2] - P[0, :, 2].max()) < .004 else int(np.argmax(P[0, :, 2])); mid = [V(P[j, top]) for j in range(6, R2 - 2, 3)]; topstitch(o, mid, M['cream2'], .0055, 1); stitch(o, mid, M['cream2'], -.0055, lift=.0008)     # centre seam, brow to crown
-    nape = [V(P[j, (top + C2 // 2) % C2]) for j in range(R2 - 3, R2 // 2, -3)]; topstitch(o, nape, M['cream2'], .0055, 1); wrinkle(o, .0008, .022)
+    tint(o, M['main'], np.concatenate([C, lin])); o['tris'] = 5600; part_texel(o, n, 3., .6)
+    l = .0004; ring_ = lambda v: [S.at(i / 240, v, l) for i in range(241)]; hem_ = ring_(.050); stitch(o, ring_(.022), M['cream2'], 0, size=(.007, .0024, .0012)); tape(o, hem_, M['satin'], .013, .0016, dark=.5); stitch(o, ring_(.078), M['cream2'], 0, size=(.007, .0024, .0012)); seam(o, ring_(.070), .0010)
+    top = C2 // 4 if abs(P[0, C2 // 4, 2] - P[0, :, 2].max()) < .004 else int(np.argmax(P[0, :, 2])); mid = [V(P[j, top]) for j in range(6, R2 - 2, 3)]; topstitch(o, mid, M['cream2'], .0060, 1, size=(.007, .0024, .0012)); stitch(o, mid, M['cream2'], -.0060, size=(.007, .0024, .0012), lift=.0008)     # centre seam, brow to crown
+    nape = [V(P[j, (top + C2 // 2) % C2]) for j in range(R2 - 3, R2 // 2, -3)]; topstitch(o, nape, M['cream2'], .0060, 1, size=(.007, .0024, .0012)); wrinkle(o, .0008, .022)
     # the rim: a padded roll of orange cloth, whip-stitched on
     q = P[0]; nr = _unit(q - q.mean(0)); q = q - nr * .0045; B = np.array([0, -1., 0]); rp = regrid(q[None].repeat(2, 0), 2, 88, True, 1)[0]; rim, _ = loft('rim', rp, _unit(rp - rp.mean(0)), .0075, .0115, 6, True); big = regrid(q[None].repeat(2, 0), 2, 900, True)[0]; hi, t = loft('rim_hi', big, _unit(big - big.mean(0)), .0075, .0115, 24, True, lambda s, f, u: (.0007 * abs(np.cos(s * math.pi / .019 + f * .35 + 1.4 * np.sin(s * 31))) ** .5 + .0002 * np.sin(f * 24), .78 + .24 * abs(np.cos(s * math.pi / .019 + f * .35 + 1.4 * np.sin(s * 31))) ** .5))
-    tint(hi, M['satin'], grey(t)); paint(rim, M['satin']); hw(rim); rim['texel'] = 1.6; return [o, detailed(rim, hi)]
+    tint(hi, M['satin'], grey(t)); paint(rim, M['satin']); hw(rim); rim['texel'] = 1.6
+    c, nr = P[-1].mean(0), _unit(N[-3].mean(0)); knob, _ = loft('knob', [c - nr * .004, c + nr * .004, c + nr * .0075, c + nr * .0085], [(1, 0, 0)] * 4, [.013, .0135, .010, .003], [.013, .0135, .010, .003], 14); paint(knob, M['satin']); rigid(knob, 'head'); return [o, detailed(rim, hi), knob]   # covered button where the seams of the crown meet
 
 def mask_y(x, z):
     """Front of the mask (smaller y = further out): an abstract carved face without mouth or nostrils. Brow, sockets, bridge, cheek planes, chin."""
@@ -246,7 +252,7 @@ def scarf(K, over):
             a = u * 2 * math.pi; tw = 1.1 * np.sin(a + .8 * k) + .5 * np.sin(2 * a + k) + .35 * np.sin(5 * a + 2 * k); q = abs(np.cos(1.5 * f + tw * (1 + 0 * f) + .9 * k)) ** .75; q = q * np.ones_like(f); h = .0135 * (q - .62) + .0035 * np.sin(4 * f + 3 * a); tn = .70 + .30 * smoothstep(.05, .5, q)
             if det: w = f * per; kh, kt = knit(s, w * round(per / RIB) * RIB / per); h = h + kh; tn = tn * kt * 1.12
             return h, tn
-        a, q, nr, g = path(66); lo, _ = loft('loop', q, nr, ra * g, rb * g, 16, True, lambda s, f, u: fold(s, f, u, False)); a, q, nr, g = path(600); hi, tn = loft('loop_hi', q, nr, ra * g, rb * g, 168, True, fold); tint(hi, M['accent'], grey(tn)); paint(lo, M['accent']); copy_weights(body, lo, 0, wn); lo['texel'] = 1.9; lo['nocull'] = 1; out.append(detailed(lo, hi))
+        a, q, nr, g = path(66); lo, _ = loft('loop', q, nr, ra * g, rb * g, 16, True, lambda s, f, u: fold(s, f, u, False)); a, q, nr, g = path(600); hi, tn = loft('loop_hi', q, nr, ra * g, rb * g, 168, True, fold); tint(hi, M['accent'], grey(tn)); paint(lo, M['accent']); copy_weights(body, lo, 0, wn); lo['texel'] = 2.4; lo['nocull'] = 1; out.append(detailed(lo, hi))
     def fall(name, chain, w0, w1, front):
         C = np.array([tuple(p) for p in spline(([(.048, -.128, 1.425)] if front else [(.04, .07, 1.455)]) + chain['pts'], 40)]); sg = -1 if front else 1
         for i, c in enumerate(C):                                               # lies on the cloth below it, never inside
@@ -263,7 +269,7 @@ def scarf(K, over):
                     w = x * (w0 + (w1 - w0) * smoothstep(0, .7, u)); kh, kt = knit(s, w); e = smoothstep(L - .026, L - .022, s); kh2 = .0022 * abs(np.cos(math.pi * s / .0065)) ** .7; h = h + (kh * (1 - e) + kh2 * e) * (abs(x) < .97); tn = tn * (kt * (1 - e) + (.5 + .45 * abs(np.cos(math.pi * s / .0065))) * e) * 1.12
                 return h, tn
             return f
-        q, n_, ra, rb = res(30); lo, _ = loft(name, q, n_, ra, rb, 14, False, fn(False), 3.); q, n_, ra, rb = res(int(L / .0017)); hi, tn = loft(name + '_hi', q, n_, ra, rb, 220, False, fn(True), 3.); tint(hi, M['accent'], grey(tn)); paint(lo, M['accent']); chain_weights(lo, bones, chain['pts'], 'chest'); lo['texel'] = 1.9; lo['nocull'] = 1; out.append(detailed(lo, hi))
+        q, n_, ra, rb = res(30); lo, _ = loft(name, q, n_, ra, rb, 14, False, fn(False), 3.); q, n_, ra, rb = res(int(L / .0017)); hi, tn = loft(name + '_hi', q, n_, ra, rb, 220, False, fn(True), 3.); tint(hi, M['accent'], grey(tn)); paint(lo, M['accent']); chain_weights(lo, bones, chain['pts'], 'chest'); lo['texel'] = 2.4; lo['nocull'] = 1; out.append(detailed(lo, hi))
         P = co(lo); e = V(C[-1]); d = (V(C[-1]) - V(C[-4])).normalized(); f0, f1 = [], []; rn = np.random.RandomState(7 + front)
         for i in range(12):                                                     # twisted fringe knotted into the last row
             x = -1 + 2 * (i + .5) / 12; a = e + V((x * w1 * .95, 0, 0)); a = V(P[np.argmin(((P - np.array(a)) ** 2).sum(1))]) * .35 + a * .65 - d * .006; ln = .050 + .020 * rn.rand(); q = [a, a + d * .012 + V((0, 0, -.002)), a + d * ln * .5 + V((.004 * rn.randn(), .004 * rn.randn(), 0)), a + d * ln + V((.006 * rn.randn(), .006 * rn.randn(), 0))]; tone = .78 + .3 * rn.rand()

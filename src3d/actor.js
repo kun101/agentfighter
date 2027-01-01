@@ -2,7 +2,7 @@
 // uncoils into strikes, the hips follow, feet stay planted, and cloth, tails and hair hang off spring chains.
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { data, gltf, texture } from './assets.js';
+import { data, gltf, image, texture } from './assets.js';
 import { makeMaterial, skinLut, slotOf, surfOf, SURF, FIRE, flameCard, RIG, rigOf } from './materials.js';
 import { groom, coat } from './fur.js';
 
@@ -10,9 +10,16 @@ const V3 = THREE.Vector3, Q4 = THREE.Quaternion, D = Math.PI / 180, clamp = (x, 
 const X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1);
 const MODELS = new Map(), INFO = new WeakMap();
 // the baked surface of a fighter: base colour, tangent normal, and occlusion / roughness / metal. Half size on weak devices
+// the normal map comes as one grey picture, X left and Y right (grey keeps full sharpness in WebP); Z is worked out here
+function normalXY(im) {
+  const w = im.width >> 1, h = im.height, cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); if (im.close) im.close();
+  const A = g.getImageData(0, 0, w, h).data, B = g.getImageData(w, 0, w, h).data, O = new Uint8Array(w * h * 4); cv.width = cv.height = 0;
+  for (let i = 0; i < O.length; i += 4) { const x = A[i] / 127.5 - 1, y = B[i] / 127.5 - 1; O[i] = A[i]; O[i + 1] = B[i]; O[i + 2] = 127.5 + 127.5 * Math.sqrt(Math.max(0, 1 - x * x - y * y)); O[i + 3] = 255; }
+  const t = new THREE.DataTexture(O, w, h); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
 async function skinMaps(id) {
   await data(id); const d = window.A3D[id + '_tex']; if (!d) return null; const o = { maxW: quality.texW || 0, aniso: 4, up: false }, w = 'image/webp';
-  const [c, n, r] = await Promise.all([texture(d.c, w, { ...o, srgb: true }), texture(d.n, w, o), texture(d.o, w, o)]); return { c, n, o: r };
+  const [c, n, r] = await Promise.all([texture(d.c, w, { ...o, srgb: true }), d.xy ? normalXY(await image(d.xy, w, o.maxW * 2, false)) : texture(d.n, w, o), texture(d.o, w, o)]); return { c, n, o: r };
 }
 export const quality = { texW: 0 };
 export function model(id) { if (!MODELS.has(id)) MODELS.set(id, { p: Promise.all([gltf(id), skinMaps(id)]).then(([g, maps]) => { g.maps = maps; prepare(g); MODELS.get(id).g = g; return g; }).catch(e => { MODELS.delete(id); throw e; }) }); return MODELS.get(id).p; }
@@ -27,7 +34,7 @@ function frame(out, d, n, m = new THREE.Matrix4()) { const y = d.clone().normali
 // how each fighter carries itself in 3D: chest = how far the chest opens to the camera, fist/palm hands, arm twist, scale over the sculpt
 // look / lookA = where the head points at rest / while striking (90 = at the foe), spot = finds the foe again first in a spin, knee = how much of a foot's pivot the knee follows, flat = soles never leave the floor, react = how far a blow moves him
 export const BUILD = {
-  claude: { k: 1.02, chest: 50, hands: 'open', spot: 1, lookA: 60 }, gpt: { k: 1.02, chest: 38, hands: 'fist', look: 44, lookA: 64, spot: 1 }, gemini: { k: 1.2, chest: 62, hands: 'fist', look: 50, lookA: 62, spot: 1, react: .85 }, grok: { k: 1.04, chest: 46, hands: 'fist', look: 30 }, deepseek: { k: 1.08, chest: 40, out: .62, hands: 'fist', look: 52, lookA: 58, spot: 1, knee: 1, flat: 1, react: .7, thick: .24, lid: 62, lidYaw: 36 }, muse: { k: 1.12, chest: 26, hands: 'fist', stiff: 1, stub: 1, react: 1.25, fur: .040, lean: .7, look: 24 },
+  claude: { k: 1.02, chest: 50, hands: 'open', look: 36, spot: 1, lookA: 54 }, gpt: { k: 1.045, chest: 38, hands: 'fist', look: 44, lookA: 64, spot: 1 }, gemini: { k: 1.2, chest: 62, hands: 'fist', look: 50, lookA: 62, spot: 1, react: .85 }, grok: { k: 1.04, chest: 46, hands: 'fist', look: 30 }, deepseek: { k: 1.08, chest: 40, out: .62, hands: 'fist', look: 52, lookA: 58, spot: 1, knee: 1, flat: 1, react: .7, thick: .24, lid: 62, lidYaw: 36 }, muse: { k: 1.12, chest: 26, hands: 'fist', stiff: 1, stub: 1, react: 1.25, fur: .040, lean: .7, look: 24 },
 };
 const RAWS = /^(glow|flame|void|crystal|holo|fur|plush)$/;
 const KEYS = ['lean', 'head', 'fa0', 'fa1', 'ba0', 'ba1', 'fl0', 'fl1', 'bl0', 'bl1', 'dy', 'dx', 'hf', 'hb', 'zf', 'zb', 'grip', 'rot', 'tw', 'fit', 'yh', 'yc', 'yw', 'sd', 'ro', 'lk', 'tip', 'rl', 'tl', 'hl', 'hr', 'pl', 'pr', 'ul', 'ur', 'wl', 'wr', 'vl', 'vr', 'kl', 'kr', 'go', 'pf', 'pb', 'jn'];

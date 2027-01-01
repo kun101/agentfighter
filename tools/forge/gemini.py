@@ -160,7 +160,7 @@ def fire_head(parts, paint_glow):
         """A skirt of fire round the head: one thin sheet whose top edge breaks into n licks. z0, r0, hi_, flare, hue: functions of the angle (0 front, pi back)."""
         r_ = np.random.default_rng(seed); lo, hi2 = arc or (0, 2 * np.pi); ed = np.cumsum(r_.uniform(.7, 1.3, n)); ed = np.r_[0, ed] / ed[-1]; am = r_.uniform(.62, 1.15, n); ph = r_.uniform(.35, .65, n); m = n * seg + (arc is not None); vs, H, G, fs = [], [], [], []
         for i in range(m):
-            k = min(i // seg, n - 1); f = i / seg - k; a0 = lo + (ed[k] + (ed[k + 1] - ed[k]) * f) * (hi2 - lo); w = (ed[k + 1] - ed[k]) * (hi2 - lo); pk = (f / ph[k] if f < ph[k] else (1 - f) / (1 - ph[k])); ht = hi_(a0) * (.30 + .70 * am[k] * pk ** 1.35); fade = 1 if arc is None else min(1, min(i, m - 1 - i) / seg + .15); ht *= fade
+            k = min(i // seg, n - 1); f = i / seg - k; a0 = lo + (ed[k] + (ed[k + 1] - ed[k]) * f) * (hi2 - lo); w = (ed[k + 1] - ed[k]) * (hi2 - lo); pk = (f / ph[k] if f < ph[k] else (1 - f) / (1 - ph[k])); ht = hi_(a0) * (.30 + .70 * am[k] * pk ** 1.35); fade = 1 if arc is None else min(1, min(i, m - 1 - i) / seg + .02); ht *= fade
             for j in range(rows + 1):
                 v = j / rows; c = a0 + w * ((ph[k] - f) * .55 * v ** 1.5 + skew * (v ** 2 - .35 * v) * (1 if k % 2 else .4)); t = V((c * 5, v * 2, seed)); q = r0(a0) + flare(a0) * (v ** 1.6) - .014 * root * (1 - v) ** 4 + .008 * noise.noise(t); z = z0(a0) + ht * v + .022 * noise.noise(V((math.cos(a0) * 2.6, math.sin(a0) * 2.6, seed * 3.))) * (1 - v) * root; vs.append((math.sin(c) * q, y0 - math.cos(c) * q * 1.04 + .10 * ht * v * v, z)); H.append(h0 + (1 - h0) * v ** 1.1); G.append((lambda e: hue(a0) * (1 - e) + root_hue * e)(max(0, 1 - v * 2.6) * root) - .10 * v + .04 * noise.noise(t * 2))
         R_ = rows + 1
@@ -290,6 +290,6 @@ def build(out, prev=None):
     fire_head(parts, paint_glow); FIRE_ = ('face', 'pit', 'eye', 'mane', 'brow', 'trail', 'fang', 'beard', 'collar', 'star')
     for n in FIRE_: print('fire', n, sum(len(p.data.polygons) * (2 if len(p.data.polygons[0].vertices) == 4 else 1) for p in parts if p.name.split('.')[0] == n), end=' ')
     for p in parts: p['tris'] = p.get('tris') or {'pants': 9500, 'belt': 900, 'end': 600, 'pipe': 400}.get(p.name.split('.')[0], 0)
-    budget([p for p in parts if p.name.split('.')[0] not in FIRE_], 28000); bake_ao(parts, 40, .3, skip=('glow', 'flame', 'void', 'star', 'spk'))
+    budget([p for p in parts if p.name.split('.')[0] not in FIRE_], 28000); print('biggest', sorted(((len(p.data.polygons), p.name) for p in parts), reverse=True)[:16]); bake_ao(parts, 40, .3, skip=('glow', 'flame', 'void', 'star', 'spk'))
     if prev: preview(prev, ((28, 1.0, 4.2, None), (-35, 1.3, 2.4, None), (165, 1.0, 4.2, None)), res=(620, 900), samples=8)
     return finish(parts, rig, out)

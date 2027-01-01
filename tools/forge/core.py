@@ -1273,6 +1273,7 @@ def cull_hidden(parts, rays=26, dist=1.5, lip=.04, cell=.015):
     import time; t0 = time.time(); before = sum(len(o.data.polygons) for o in parts); work = []; ga = math.pi * (3 - 5 ** .5); D = []
     for i in range(rays): z = 1 - (i + .5) / rays * .97; r = math.sqrt(1 - z * z); D.append((math.cos(ga * i) * r, math.sin(ga * i) * r, z))
     D = np.array(D); G = {}
+    bake.right_way_out([o for o in parts if not bake.raw(o)], parts)            # flat strips sewn on inside out would count as hidden
     for o in parts:
         outward(o); me = o.data; me.calc_loop_triangles(); t = np.empty(len(me.loop_triangles) * 3, dtype=np.int32); me.loop_triangles.foreach_get('vertices', t); n = np.fromiter((len(v.groups) for v in me.vertices), int, len(me.vertices)); f = np.fromiter((x for v in me.vertices for g in v.groups for x in (g.group, g.weight)), float).reshape(-1, 2); G[o.name] = (co(o), t.reshape(-1, 3), (np.repeat(np.arange(len(n)), n), f[:, 0].astype(int), f[:, 1]))
         if o.get('nocull') or bake.raw(o) or len(o.data.polygons) < 60 or bake.surf(o.data.materials[0]) in ('skin', 'flesh', 'hide', 'hair', 'glass') or o.data.materials[0].name.startswith('face_'): continue

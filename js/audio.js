@@ -143,7 +143,7 @@ const Sound = (() => {
     if (!takes) { if (EARLY[name] && !o.at) EARLY[name](vol * .6); return null; }
     const pri = o.pri || 0; if (!room4(pri)) return null;
     let k = Math.random() * takes.length | 0; if (k === N.take[name] && takes.length > 1) k = (k + 1 + (Math.random() * (takes.length - 1) | 0)) % takes.length; N.take[name] = k;
-    const src = ac.createBufferSource(), g = ac.createGain(), rate = o.rate || 1; v = vol * (ac.createStereoPanner ? MID : 1); src.buffer = takes[k]; src.playbackRate.value = rate; g.gain.value = v;
+    const src = ac.createBufferSource(), g = ac.createGain(), rate = o.rate || 1, v = vol * (ac.createStereoPanner ? MID : 1); src.buffer = takes[k]; src.playbackRate.value = rate; g.gain.value = v;
     if (o.from > .03) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .006); } // started in the middle: no click
     strip(src, g, o, o.send == null ? .3 : o.send);
     if (o.loop) { src.loop = true; src.loopStart = o.loop[0]; src.loopEnd = o.loop[1]; g.gain.setTargetAtTime(0, t + o.loop[2], .08); src.start(t, 0); src.stop(t + o.loop[2] + .5); } else src.start(t, o.from || 0);
@@ -502,14 +502,16 @@ const Sound = (() => {
     } finally { [ac, N, skew, offline, scene, song, songName, step, nextT, heat] = was; }
     return out.startRendering();
   }
+  // a fault in the sound must never stop the fight: the rules call these in the middle of a blow
+  let told = false; const safe = fn => (...a) => { try { return fn(...a); } catch (e) { if (offline) throw e; if (!told) { told = true; console.error('[sound]', e); } } };
   const api = {
-    init, play, playMusic, stopMusic, applyVolume, voice, duck, muffle, watch, hit, block, armour, fall, wall, land, leave, bounce, log,
-    enter(g) { if (ac) arena(g); },
+    init, play, playMusic, stopMusic, applyVolume, bounce, log, voice: safe(voice), duck: safe(duck), muffle: safe(muffle), watch: safe(watch), hit: safe(hit), block: safe(block), armour: safe(armour), fall: safe(fall), wall: safe(wall), land: safe(land), leave: safe(leave),
+    enter: safe(g => { if (ac) arena(g); }),
     intensity(k) { heat = k; },
     effort(id, k) { if (live()) want[id] = k; }, // voiced by watch() just before the strike
-    pain(id, k) { // in a long combo every other blow only knocks the air out: the same cry five times in a row sounds like a machine
+    pain: safe((id, k) => { // in a long combo every other blow only knocks the air out: the same cry five times in a row sounds like a machine
       const w = live() && k < 2 && scene && scene.fighters.find(q => q.id === id && q.hitstop > 0 && q.state !== 'attack'); if (w && w.combo > 1 && Math.random() < .5) shot('breath', .4, { rate: (id === 'deepseek' ? .6 : .85) * wob(.1), x: w.x, pri: 1, as: 'p' }); else grunt(id, 'p', k);
-    },
+    }),
     suspend() { if (ac) ac.suspend().catch(() => {}); },
     resume() { if (ac) ac.resume().catch(() => {}); },
     get ready() { return !!ac && ac.state === 'running'; },

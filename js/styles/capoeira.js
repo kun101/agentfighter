@@ -72,7 +72,7 @@ STYLES.capoeira = {
     akick: [S_({ lean: 14, head: -6, fa: [50, 120], ba: [-30, 20], fl: [60, -60], bl: [70, -60], fit: 0, go: .4 }), S_({ lean: 14, head: -8, fa: [74, 140], ba: [-60, -20], hf: .3, fl: [-6, -76], bl: [84, -44], fit: 0, go: .3 })],
     ahkick: [S_({ lean: 24, head: -10, fa: [60, 120], ba: [40, 110], hf: .5, hb: .5, fl: [80, -60], bl: [30, -80], fit: 0, go: .5 }), S_({ lean: -30, head: 24, fa: [60, 120], ba: [-60, -30], hf: .4, hb: -.4, fl: [60, -60], bl: [84, 82], fit: 0, turn: 360, go: .7 })],
     // squats with one hand down and the head hanging
-    lose: S_({ lean: 52, head: 26, fa: [44, 70], ba: [8, 0], hf: .5, pb: 1, fl: [92, -24], bl: [66, -84], zf: .2, zb: .2, yw: 14, go: .7 }),
+    lose: S_({ lean: 54, head: 26, ro: 56, dy: 17, fa: [44, 70], ba: [8, 0], hf: .5, pb: .95, fl: [96, -32], bl: [70, -90], zf: .2, zb: .2, yw: 14, go: .7 }),
     // holds a handstand and scissors his legs
     win: S_({ lean: 0, head: -14, fa: [172, 178], ba: [188, 182], pf: 1, pb: 1, fl: [48, 30], bl: [-40, -56], rot: 180, go: 1 }),
     win_: S_({ lean: 0, head: -14, fa: [176, 180], ba: [184, 180], pf: 1, pb: 1, fl: [-34, -58], bl: [42, 26], rot: 176, go: 1 }),

@@ -113,7 +113,7 @@ def scarf(M, tl):
     parts = []; fr = lambda a: np.maximum(0, -np.sin(a)); W = lambda o: set_weights(o, ['chest', 'neck'], np.tile([.72, .28], (len(o.data.vertices), 1)))
     for o, t in ((wrap('loop', 0, 2 * math.pi, lambda a: .110 + .012 * fr(a), lambda a: 1.446 - .036 * fr(a) + .016 * np.sin(a + 1.0), .033, .036, 420, 160, 1., 2, 1, .019), 900),
                  (wrap('loop', 0, 2 * math.pi, lambda a: .140 + .002 * fr(a) ** 2, lambda a: 1.405 - .060 * fr(a) ** 1.6 - .016 * np.sin(a + 1.0), .034, .036, 420, 160, 6., 2, -1, .021), 950),
-                 (wrap('loop', -2.95, -.45, lambda a: .130 + .028 * np.maximum(0, np.sin((a + .45) / -2.5 * math.pi)) ** .6, lambda a: 1.338 + .112 * smoothstep(-.35, -2.75, a), .026, .037, 300, 130, 11., 2, 1, .018, .5), 500)):
+                 (wrap('loop', -3.0, -.15, lambda a: .112 + .046 * np.maximum(0, np.sin((a + .15) / -2.85 * math.pi)) ** .7, lambda a: 1.372 - .030 * np.exp(-((a + .95) / .45) ** 2) + .080 * smoothstep(-.9, -2.75, a), .026, .037, 300, 130, 11., 2, 1, .018, .5), 500)):
         W(o); paint(o, M['knit']); o['tris'] = t; o['texel'] = 1.2; parts.append(o)
     for i, ch in enumerate(tl):                                             # two tails blown out behind him: pleated at the neck, opening towards a slanted, fringed end
         P0 = [V(p) for p in ch['pts']]; sp = np.array([tuple(p) for p in spline(P0, 160)]); L = np.linalg.norm(np.diff(sp, axis=0), axis=1).sum(); bn = [f"{ch['name']}{k}" for k in range(4)]; sg = 1 if i == 0 else -1
@@ -141,7 +141,7 @@ def build(out, prev=None):
     fl = [dict(name=f'flap{s}', parent='hips', pts=[(.075 + x * .015, -.165, .955), (.085 + x * .05, -.19, .82), (.09 + x * .065, -.195, .67), (.09 + x * .07, -.19, .52)]) for s, x in (('L', 1), ('R', -1))]
     rig = build_rig(J, fingers=F, chains=tl + fl + [dict(name='ring', parent='head', pts=[C, C + RT @ V((0, 0, .05))])]); auto_weights(body, rig, lambda b: not b.startswith(('scarf', 'flap', 'ring'))); parts = []
     pants = shell(body, lambda c, n, f: .13 < c.z < 1.0 and abs(c.x) < .26, lambda c: .010 + .03 * float(smoothstep(.95, .6, c.z)) * float(smoothstep(.13, .3, c.z)), 'pants', 2); simulate(pants, body, frames=36, pin=lambda c: 1. if c.z > .96 or c.z < .165 else 0, grow=.11, gravity=.8); push_out(pants, body, .004); copy_weights(body, pants); split_legs(pants)
-    pc = lambda p, n: (22, 22, 20.) if False else (1, 1, 1); paint(pants, M['main']); parts.append(pants); bp = bvh_of(pants)
+    pc = lambda p, n: (22, 22, 20.) if False else (1, 1, 1); paint(pants, M['main']); pants['tris'] = 5500; parts.append(pants); bp = bvh_of(pants)
     for s in (1, -1):                                                   # side stripes laid on the cloth
         vs = []
         for i in range(60):
@@ -157,7 +157,7 @@ def build(out, prev=None):
         x, yk = abs(p.x), 1.285 - .05 * abs(p.x) / .2 + (.0 if p.y < 0 else -.02)
         if p.y < 0 and abs(p.x - .0) < .0035 and p.z < yk: return (.3, .3, .3)
         return (1, 1, 1)
-    paint(jk, M['main'], jcol); parts.append(jk); bj = bvh_of(jk)
+    paint(jk, M['main'], jcol); jk['tris'] = 6000; parts.append(jk); bj = bvh_of(jk)
     ln = [(.125 - .245 * t, 1.37 - .37 * t) for t in np.linspace(0, 1, 30)]; vs = []     # cross-body harness with a steel slider
     for x, z in ln:
         for w, l in ((-.020, 0), (-.018, .007), (.018, .007), (.020, 0)): vs.append(front(bj, x + w * .83, z + w * .55, l)[0])
