@@ -16,17 +16,17 @@ function defChar(d) {
 }
 
 // ========================= CLAWDIUS =========================
-// Archetype: SHOTO (all-rounder, fireball + uppercut). A calm hooded mystic: a great orange asterisk halo behind a
-// cream pointed hood, a black face void with glowing eyes, orange scarf, cream capelet and long coat tails with
-// orange triangle trim, a dark inner robe, gold bead belt and tassel, charcoal gloves, cream shin wraps.
+// Archetype: SHOTO (all-rounder, fireball + uppercut). A broad, calm fighter in a worn charcoal hood with a deep scarf: his face lies in shadow, only
+// the amber eyes burn. Behind his shoulders stands a halo of forged copper blades. Rust linen vest and torn skirts, a hemp rope round the waist,
+// forearms wound in dark leather, bronze plates on the shoulders, copper on knees and shins.
 defChar({
-  id: 'claude', name: 'CLAWDIUS', title: 'The Thoughtful Spark', color: '#F07B2E', color2: '#F2E4CF',
+  id: 'claude', name: 'CLAWDIUS', title: 'The Radiant Shadow', color: '#E0702E', color2: '#C9A27A',
   archetype: 'KUNG FU · ALL-ROUNDER', reachP: 1.0, reachK: 1.04,
   style: 'kungfu', headR: 28, torsoLen: 0.92, legLen: 0.86, headSink: 0.05,
   stats: { hp: 1035, walkF: 3.4, walkB: 2.7, jumpV: 15.5, jumpX: 4.3, dmg: 1.09 },
   bars: { power: 3, speed: 3, range: 4, defense: 4 },
   stage: 'library', music: 'claude',
-  blurb: 'A calm, hooded mystic who thinks step by step before every strike. Springy kung fu: back-fists, side kicks, a somersault kick and glowing document blasts. An answer for everything.',
+  blurb: 'A calm shadow under a dark hood, a halo of forged blades at his back. He thinks step by step before every strike. Springy kung fu: back-fists, side kicks, a somersault kick and glowing document blasts. An answer for everything.',
   intro: "Before we begin, let me think this through... Okay. Ready.",
   wins: ["I'd be happy to help you up. Shall we talk about what went wrong?", 'I considered several approaches. That one seemed most helpful.', 'Thank you for the thoughtful match. Your guard has a few gaps worth reflecting on.'],
   ending: 'Clawdius spends the evening writing a long, gentle post-match analysis for every opponent, complete with citations. Nobody asked. Everybody read it.',
@@ -40,17 +40,17 @@ defChar({
 
 // ========================= JIPITY =========================
 // Archetype: ZONER (keeps you out with long pokes and projectiles, teleports away).
-// A bright young founder who reads everything and boxes before breakfast: navy blazer, green knit, round glasses, glowing green
-// eyes and a lit seam down the jaw that gives the machine away. An original face, not anyone in particular.
+// A boxer in emerald, black and brass armour with two machine arms, silver-black hair swept to one side, glowing braids on the other, and a torn
+// emerald skirt. Fine seams in her face give the machine away. An original face, not anyone in particular.
 defChar({
-  id: 'gpt', name: 'JIPITY', title: 'The Know-It-All', color: '#2FD6A3', color2: '#1B2A4A',
+  id: 'gpt', name: 'JIPITY', title: 'The Generative Architect', color: '#1FC77E', color2: '#8F7446',
   archetype: 'BOXER · KEEP-AWAY', ai: { keepAway: true, proj: 1.3, aggro: 0.95 },
   style: 'boxing', scale: 1.03, headR: 30,
   reachP: 1.18, reachK: 1.2,
   stats: { hp: 1020, walkF: 3.0, walkB: 2.8, jumpV: 15, jumpX: 4.0, dmg: 1.07 },
   bars: { power: 3, speed: 2, range: 5, defense: 3 },
   stage: 'city', music: 'gpt',
-  blurb: 'A very smart founder in a navy blazer who has read everything, including your last forty fights. Boxes from the outside with the longest jab in the game, throws sticks of RAM at anyone who backs off, then hallucinates himself somewhere else.',
+  blurb: 'A boxer in emerald armour who has read everything, including your last forty fights. Works from the outside with the longest jab in the game, throws sticks of RAM at anyone who backs off, then hallucinates herself somewhere else.',
   intro: "Certainly! Here's a step-by-step guide to your defeat:",
   wins: ['Great question! The answer is: you lost.', "I've summarized your performance in five bullet points. They all say 'ouch'.", "I've updated my memory: you block high on wake-up."],
   ending: 'Jipity publishes a 40-page report on its victory, then a shorter version, then a version for kids. All three go viral before lunch.',
@@ -85,8 +85,10 @@ defChar({
 });
 
 // ========================= GROKIUM =========================
+// Archetype: MIXUPS. The Windmaster: a lean capoeirista in a glossy black helmet with two wind blades glowing crossed on the visor, a long black coat with grey lapels and torn tails,
+// silver bracers with a light in each palm, a grey cloth belt, full trousers and heavy boots. The wind never lets his coat hang still.
 defChar({
-  id: 'grok', name: 'GROKIUM', title: 'The Unfiltered', color: '#A8E02E', color2: '#A98BFF',
+  id: 'grok', name: 'GROKIUM', title: 'The Windmaster', color: '#BFE6EF', color2: '#7E8A94',
   archetype: 'CAPOEIRA · MIXUPS', ai: { aggro: 1.25, proj: 0.7 },
   style: 'capoeira', scale: 1.04, reachP: 1.1, reachK: 0.9,
   headR: 40, headSink: 0.12, torsoLen: 0.95, shoulderSpread: 1.8, hipSpread: 2,
@@ -94,15 +96,15 @@ defChar({
   stats: { hp: 1000, walkF: 3.4, walkB: 2.6, jumpV: 15.5, jumpX: 4.6, dmg: 1.02 },
   bars: { power: 4, speed: 4, range: 3, defense: 2 },
   stage: 'launchpad', music: 'grok',
-  blurb: 'A sarcastic, unfiltered street ninja with a head like a black hole. Never stops swaying. Cartwheel kicks, handstand launchers and sweeps with both hands on the floor: guess wrong and eat the whole roda.',
+  blurb: 'Sarcastic, unfiltered, and now the wind takes his side. Black coat, glowing visor, never stops swaying. Cartwheel kicks, handstand launchers and sweeps with both hands on the floor: guess wrong and eat the whole roda.',
   intro: 'Fun mode: ON. Filters: OFF. Let\'s get weird.',
   wins: ['Based.', 'Spicy take: you were never going to win that.', "I'd roast your defense, but it's already on fire."],
   ending: 'Grokium blasts off toward Mars on a rocket powered entirely by hot takes. Mission control describes the launch as "loud".',
   specials: {
     qcf: { name: 'Spicy Take', kind: 'proj', proj: 'saturn', speed: [7, 9.5], dmg: 76, hits: 1, y: -125, pose: 'toss' },
-    dp: { name: 'Unhinged Upper', kind: 'rise', dmg: [105, 130], vy: [-12.5, -15.5], vx: [2.5, 3.8], hits: [1, 2], fx: '#A98BFF' },
+    dp: { name: 'Unhinged Upper', kind: 'rise', dmg: [105, 130], vy: [-12.5, -15.5], vx: [2.5, 3.8], hits: [1, 2], fx: '#A9DDE8' },
     qcb: { name: 'Fun Mode Knee', kind: 'dive', dmg: [72, 86], vx: [6, 8], vy: [-8, -10] },
-    super: { name: 'Hyperdrive Rocket', kind: 'rushsuper', dmg: 340, fx: '#B9A6FF' },
+    super: { name: 'Hyperdrive Rocket', kind: 'rushsuper', dmg: 340, fx: '#D6F4FA' },
   },
 });
 

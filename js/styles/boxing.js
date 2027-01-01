@@ -43,17 +43,17 @@ STYLES.boxing = {
     run: S_({ lean: 22, head: -10, fa: [56, 142], ba: [36, 140], hr: 30 }),
     slip: S_({ lean: 27, head: -11, fa: [68, 152], ba: [46, 161], fl: [52, -28], bl: [2, -70], hr: 36, pr: 20, yc: 14, yh: 6, sd: 16 }),
     land: S_({ lean: 20, head: -8, fa: [62, 148], ba: [43, 149], hb: .05, fl: [50, -20], bl: [2, -62], hr: 30, yc: -3, yh: -2 }),
-    win: S_({ go: .75, lean: -2, head: 9, lk: 6, fa: [14, 30], ba: [64, 160], hb: -1.15, fl: [12, -2], bl: [-10, -6], yc: 8, sd: 2 }), // one finger on the bridge of his glasses
-    winPush: S_({ go: .75, lean: 0, head: 3, lk: 6, fa: [14, 30], ba: [66, 163], hb: -1.15, fl: [12, -2], bl: [-10, -6], yc: 8, sd: 2 }),
+    win: S_({ go: .85, lean: -2, head: 13, lk: 4, fa: [12, 28], ba: [44, 138], hb: .30, fl: [12, -2], bl: [-10, -6], yc: 10, sd: 2 }), // the metal hand before her face: she looks at the light in the palm
+    winPush: S_({ go: -.9, lean: -1, head: 10, lk: 5, fa: [12, 28], ba: [48, 142], hb: .30, fl: [12, -2], bl: [-10, -6], yc: 10, sd: 2 }), // and closes the fingers one by one
     taunt: S_({ go: .9, lean: -4, head: 2, fa: [80, 112], ba: [30, 78], hb: 1.35, fl: [20, -6], bl: [-10, -16], yc: -40, yh: -25, sd: 3 }), // after you
     winRelax: S_({ go: .5, lean: -1, head: 2, fa: [14, 38], ba: [12, 40], fl: [14, -4], bl: [-12, -10], yc: -4 }),
-    winLapel: S_({ go: .3, lean: -4, head: -3, fa: [11, 76], hf: 1.25, ba: [14, 104], hb: .9, fl: [13, -3], bl: [-11, -8], yc: -2 }), // and straightens the blazer
-    winTug: S_({ go: .2, lean: -5, head: -6, fa: [6, 70], hf: 1.2, ba: [8, 96], hb: .85, fl: [13, -3], bl: [-11, -8], yc: 2, sd: -2 }),
-    // the super: one finger on the glasses, both fists drawn to the ribs, then two open palms
-    superPose: S_({ go: .75, lean: 2, head: 8, lk: 26, fa: [14, 30], ba: [80, 167], hb: .53, fl: [26, -12], bl: [-16, -34], hr: 18, yc: 10, sd: 2 }),
+    winLapel: S_({ go: -.8, lean: -4, head: -4, fa: [9, 34], ba: [12, 112], hb: .55, fl: [14, -3], bl: [-12, -8], yc: 2 }), // fist at the ribs, chin up
+    winTug: S_({ go: -.6, lean: -5, head: -6, fa: [7, 30], ba: [8, 106], hb: .55, fl: [14, -3], bl: [-12, -8], yc: 5, sd: -2 }),
+    // the super: a glance at the glowing palm, both fists drawn to the ribs, then two open palms
+    superPose: S_({ go: .85, lean: 2, head: 12, lk: 14, fa: [14, 30], ba: [58, 146], hb: .40, fl: [26, -12], bl: [-16, -34], hr: 18, yc: 12, sd: 2 }),
     beamPose0: S_({ lean: 10, head: -2, fa: [8, 104], ba: [-26, 92], fl: [40, -24], bl: [-8, -54], hr: 30, yc: 14, yh: 6 }),
     beamPose: S_({ go: .9, lean: 20, head: -11, fa: [93, 97], ba: [89, 93], fl: [46, -6], bl: [-34, -54], hr: 48, pr: 30, yc: -22, yh: -4, dx: 6 }),
   },
 };
-// he warms up with a one-two before the bell
+// she warms up with a one-two before the bell
 { const S = STYLES.boxing; S.seq.intro.splice(6, 2, [61, S.poses.jab[1]], [69, 'stance'], [75, S.poses.straight[0]], [80, S.poses.straight[1]], [84, S.poses.straight[1]]); }

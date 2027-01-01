@@ -50,7 +50,7 @@ def helmet(x):
         R = [0, .012, .020, .0262, .0300, .0322]; cols = [(.20, .55, .90), (.28, .66, .95), (.50, .84, 1.), (.80, .97, 1.), (.92, 1, 1), (.35, .62, .68)]; seg = 28; an = np.arange(seg) * 2 * math.pi / seg; P = np.stack([np.stack([r * np.cos(an), r * np.sin(an), 0 * an + .0152 + .0062 * math.sqrt(1 - (r / .034) ** 2)], -1) for r in R]); m3 = np.array(m); o = grid('lens', P @ m3[:3, :3].T + m3[:3, 3], True); ((normals(o) @ np.array(n)).mean() < 0) and o.data.flip_normals(); paint(o, M['glow']); tint(o, np.repeat(np.array(cols), seg, 0) * .62); weld(o, 1e-5); add(o, M['glow'])
     parts += blades(x) + neck(x); return parts
 # two equal wind blades crossing like two sword cuts: mirror images, both whole, sagging towards the chin, thin points, widest near the middle
-MID = TOP - H * .545; HALF = (.078, .081); SAG = .017; WIDE = .0124
+MID = TOP - H * .545; HALF = (.078, .081); SAG = .017; WIDE = .0104
 def blade(s, n, cols, grow=0., lift=.0012):
     """Points [n, cols] of one blade on the visor. s: which way it falls; grow: metres wider all round, for the light around it."""
     u = np.linspace(-1, 1, n); a, b = np.array([-s * HALF[0], HALF[1]]), np.array([s * HALF[0], -HALF[1]]); d = (b - a) / np.linalg.norm(b - a); nn = np.array([-d[1], d[0]]); nn = nn if nn[1] < 0 else -nn

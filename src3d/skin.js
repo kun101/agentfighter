@@ -17,11 +17,11 @@ function micro() {
 // where he sweats, where he goes red, where light shines through: [bone (the left one is mirrored), x outward, y, z from it at rest, radius, sweat, flush, thin]
 const ZONES = {
   gpt: [['lid', -.03, .065, .02, .06, 1, .2, 0], ['lid', .012, -.035, 0, .032, .3, 1, .1], ['lid', -.033, -.035, .03, .022, .5, 1, .5], ['lid', .05, -.015, -.10, .035, .2, 1, 1], ['neck', 0, .03, .04, .08, .9, .5, 0], ['hand', 0, 0, 0, .12, .1, .8, .5]],
-  gemini: [['chest', 0, .05, .14, .13, 1, .6, 0], ['spine', 0, 0, .12, .13, .9, .3, 0], ['spine', 0, .1, -.12, .15, .9, .3, 0], ['uarm', .02, -.04, 0, .20, .9, .6, 0], ['farm', .05, -.09, 0, .17, .7, .8, .1], ['hand', 0, 0, 0, .11, .3, 1, .4], ['neck', 0, 0, 0, .14, 1, .8, 0]],
+  gemini: [['lid', 0, .055, .01, .05, .8, .2, 0], ['lid', .010, -.035, 0, .030, .2, .8, .1], ['lid', .045, -.010, -.09, .032, .2, .9, 1], ['neck', 0, .03, .04, .08, .7, .5, 0], ['uarm', .02, -.06, 0, .16, .6, .3, 0], ['hand', 0, 0, 0, .11, .1, .8, .4]],
   deepseek: [['head', 0, .2, 0, .2, 1, .2, 0], ['chest', 0, 0, .2, .25, .7, .4, 0], ['uarm', 0, 0, 0, .15, .8, .4, 0]],
 };
 // a, b iris near the pupil and at the rim, w the white, I iris radius / ball radius, lid opening up and down in radians, lidK how far the lid edge follows its bone, yaw and pitch where the eye points at rest
-const EYES = { gpt: { a: '#7FAE86', b: '#2F6E58', w: '#CFC5BE', I: .44, lid: [.30, -.44], lidK: .68, oval: [1, 1], yaw: 0, pitch: -2 }, deepseek: { a: '#7FB0BF', b: '#2F6C86', w: '#ADA598', I: .58, lid: [.62, -.62], lidK: 1, oval: [.74, 1.1], yaw: 30, pitch: -3 } };
+const EYES = { claude: { a: '#FFD778', b: '#E07A10', w: '#8E7A68', I: .56, lid: [.30, -.36], lidK: .6, oval: [1, 1], yaw: 0, pitch: -2 }, gpt: { a: '#8CF5BE', b: '#18A868', w: '#D2CCC8', I: .50, lid: [.38, -.30], lidK: .68, oval: [1, 1], yaw: 0, pitch: -2 }, deepseek: { a: '#7FB0BF', b: '#2F6C86', w: '#ADA598', I: .58, lid: [.62, -.62], lidK: 1, oval: [.74, 1.1], yaw: 30, pitch: -3 } };
 // models name these surfaces after how they are baked: here is what they really are
 const ALIAS = { deepseek: { main_skin: 'main_hide', eye_glass: 'eye_eye' }, gpt: { face_glass: 'face_eye' } };
 export function trueName(id, name, all, o, rest) { const a = ALIAS[id] && ALIAS[id][name]; return a && !(/_eye$/.test(a) && (all.some(n => /_eye$/.test(n)) || !ball(o, rest).ok)) ? a : name; }
@@ -51,7 +51,7 @@ function skinAttr(g, rest, zones, J) {
 export const wearU = () => ({ uSt: { value: new THREE.Vector4(0, 0, 0, 0) }, uHit: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -9, 0, .01)) }, uHitA: { value: Array.from({ length: 6 }, () => new THREE.Vector2()) } });
 export function skinUniforms(o, rest, sf, opts) {
   micro(); const J = joints(o.skeleton, rest), m = skinAttr(o.geometry, rest, ZONES[opts.id] || [], J), W = opts.wear || wearU(); W.uSt.value.w = Math.max(W.uSt.value.w, sf.base || 0); W.uSt.value.x = Math.max(W.uSt.value.x, W.uSt.value.w);
-  return { ...W, uPore: { value: PORE }, uBead: { value: BEAD }, uScat: { value: new V3(...sf.scat) }, uTile: { value: new THREE.Vector2(m * 4 / .038, m * 4 / .11) }, uBr: { value: new THREE.Color(...sf.bruise) }, uEmb: { value: new THREE.Vector4(...(opts.id === 'gemini' ? [1.2, .25, .03, 0] : [0, 0, 0, sf.base ? 1 : 0])) }, uT: opts.time || { value: 0 } };
+  return { ...W, uPore: { value: PORE }, uBead: { value: BEAD }, uScat: { value: new V3(...sf.scat) }, uTile: { value: new THREE.Vector2(m * 4 / .038, m * 4 / .11) }, uBr: { value: new THREE.Color(...sf.bruise) }, uEmb: { value: new THREE.Vector4(0, 0, 0, sf.base ? 1 : 0) }, uT: opts.time || { value: 0 } };
 }
 const FP = `varying vec4 vSk; varying vec2 vHurt; uniform sampler2D uPore, uBead; uniform vec3 uScat, uBr; uniform vec2 uTile; uniform vec4 uSt, uEmb; uniform float uT; vec3 gNs, gS, gB, gX; float gWet, gDrop, gNear; vec4 gO, gPore, gBead;
 float h3(vec3 p){ p = fract(p * .3183099 + .1) * 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -120,7 +120,7 @@ export function patchEye(s) {
 // ---------- through a fight ----------
 // A blow marks the place it lands on: [bone, x, y, z from it at rest, radius]. Places without bare skin nearby leave no mark (snap)
 const PLACE = { head: [['head', -.045, .045, .11, .05], ['head', -.040, .085, .11, .045], ['head', .045, .05, .11, .05]], trunk: [['spine', -.07, .08, .14, .08], ['chest', -.08, .02, .14, .085], ['spine', -.12, .02, .08, .08]], leg: [['thighR', 0, -.18, .07, .07], ['shinR', 0, -.1, .05, .06], ['footR', 0, .06, .05, .06]], arms: [['farmL', 0, -.10, .03, .06], ['farmR', 0, -.10, .03, .06]] };
-const BODY = { gemini: { k: 1.2, head: [['chest', -.11, .10, .10, .075], ['neck', -.04, 0, .07, .06]], far: .14 }, deepseek: { k: 1.7, head: [['head', -.17, .02, .24, .07], ['head', -.20, .08, .12, .07], ['head', .15, .02, .24, .07]], far: .2 } };
+const BODY = { deepseek: { k: 1.7, head: [['head', -.17, .02, .24, .07], ['head', -.20, .08, .12, .07], ['head', .15, .02, .24, .07]], far: .2 } };
 function snap(a, p, far) { let b = far * far, P = null, i = 0; for (const o of a.meshes) { const r = o.geometry.userData.rest; if (r) for (let j = 0; j < r.length; j += 3) { const d = (r[j] - p.x) ** 2 + (r[j + 1] - p.y) ** 2 + (r[j + 2] - p.z) ** 2; if (d < b) { b = d; P = r; i = j; } } } if (P) p.set(P[i], P[i + 1], P[i + 2]); return !!P; }
 function mark(a, place, bruise, heat) {
   const q = BODY[a.id] || {}, L = q[place] || PLACE[place], s = L[Math.random() < .7 ? 0 : Math.random() * L.length | 0], R = a.R[s[0]]; if (!R) return; const p = new V3(R.p.x + s[1], R.p.y + s[2], R.p.z + s[3]); if (!snap(a, p, q.far || .07)) return;
@@ -130,7 +130,7 @@ function mark(a, place, bruise, heat) {
 // drops fly off a soaked fighter when a heavy blow lands
 function spray(a, f, wet) { const g = window.G3, v = g && g.tier > 0 && g.debug && g.debug().vfx; if (!v) return; const b = a.bones[f.hitPose === 'hitHigh' || f.hitPose === 'hitHard' ? 'head' : 'chest'], p = new V3().setFromMatrixPosition(b.matrixWorld), dir = f.opp && f.opp.x > f.x ? -1 : 1; for (let i = (6 + 10 * wet) * (g.tier > 1 ? 1 : .5); i > 0; i--) v.add('spark', p.x, p.y + Math.random() * .1, p.z + .12, { vx: dir * (.02 + Math.random() * .07), vy: .01 + Math.random() * .05, vz: (Math.random() - .3) * .03, g: .0042, d: .97, s: .008 + Math.random() * .006, st: .5, tr: 1, life: 22 + Math.random() * 12, c: [.55, .6, .66], a: .7 }); }
 export function wear(a, f, c) {
-  const U = a.wearU, S = U.uSt.value, base = S.w; if (!f) { S.x = Math.max(base, a.id === 'gemini' ? .35 : 0); S.z += (Math.min(1, a.glow || 0) - S.z) * .1; return; }
+  const U = a.wearU, S = U.uSt.value, base = S.w; if (!f) { S.x = base; S.z += (Math.min(1, a.glow || 0) - S.z) * .1; return; }
   const w = a.wr || (a.wr = { t: c.t, hp: f.hp, rd: a.rd, wet: 0 }), df = clamp(c.t - w.t, 0, 4), hp = clamp(f.hp / f.maxHp, 0, 1), d = w.hp - f.hp, A = U.uHitA.value, hs = f.hitstop > 0; w.t = c.t; w.hp = f.hp;
   const full = a.rd === w.rd && hp === 1 && d < 0; // training gives life back: the marks go with it
   if (a.rd !== w.rd) { w.rd = a.rd; w.wet *= .7; for (const q of A) { q.x *= .8; q.y = 0; } }

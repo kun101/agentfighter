@@ -97,6 +97,6 @@ def flip_x(parts, st=None):
 def big_fingers():
     w, e = np.array(JT['wrist']), np.array(JT['elbow']); ax = np.array(JT['hand']) - w; ax /= np.linalg.norm(ax); K0, K3 = np.array((.602, -.129, .875)), np.array((.609, -.066, .858)); ac = K0 - K3; ac -= ax * (ac @ ax); ac /= np.linalg.norm(ac); pn = np.cross(ac, ax); pn = pn if pn[0] < 0 else -pn; F = []
     def run(p, d, n, L): out = [p]; [(out.append(out[-1] + (d * math.cos(a) + n * math.sin(a)) * l)) for l, a in zip(L, (.05, .16, .28))]; return out[::-1]
-    td = ax * .62 + ac * .74 + pn * .28; td /= np.linalg.norm(td); tn = pn - td * (pn @ td); tn /= np.linalg.norm(tn); F.append(run(w + ax * .042 + ac * .062 + pn * .020, td, tn, (.046, .044, .040)))
-    for o, a, k in ((.108, .066, 1.), (.113, .022, 1.04), (.110, -.022, 1.), (.102, -.064, .88)): F.append(run(w + ax * o + ac * a, ax, pn, [q * k for q in (.056, .042, .034)]))
+    td = ax * .52 + ac * .50 + pn * .70; td /= np.linalg.norm(td); tn = pn - td * (pn @ td); tn /= np.linalg.norm(tn); F.append(run(w + ax * .044 + ac * .070 + pn * .034, td, tn, (.054, .050, .046)))
+    for o, a, k in ((.120, .078, 1.16), (.126, .026, 1.20), (.122, -.026, 1.16), (.112, -.076, 1.04)): F.append(run(w + ax * o + ac * a, ax, pn, [q * k for q in (.056, .042, .034)]))
     return F, ax, ac, pn

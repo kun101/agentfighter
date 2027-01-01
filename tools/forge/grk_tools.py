@@ -5,7 +5,7 @@ import scipy.sparse as sps, scipy.spatial as sl
 from scipy.interpolate import PchipInterpolator
 from plates import Round, Pipe, Ray, Flat, Ball, over, plate, hull, loft, sleeve, bolt, light, lamp, groove, panel as inlay, mark, merge, ribs, pair, rgb, mixc
 # ---------------------------------------------------------------- colours, sampled from the picture
-HEX = dict(shell='#07090B', steel='#8E979E', dark='#3B4146', silver='#D5DBDE', gun='#565D63', brass='#8C6B36', coat='#1B1D20', lining='#4A4D52', grey='#B5B3B0', pipe='#A9ADB0', gi='#1C1D20', band='#2B2D31', pants='#191A1D', lea='#202226', rub='#121416', belt='#A7A39D', boot='#1E1F21', sole='#3A3733', ice='#DDFBFF', halo='#7FD8E6')
+HEX = dict(shell='#07090B', steel='#8E979E', dark='#3B4146', silver='#D5DBDE', gun='#565D63', brass='#8C6B36', coat='#17191C', lining='#3E4145', grey='#B5B3B0', pipe='#A9ADB0', gi='#17181A', band='#2B2D31', pants='#191A1D', lea='#202226', rub='#121416', belt='#98948E', boot='#1E1F21', sole='#3A3733', ice='#DDFBFF', halo='#7FD8E6')
 C = {k: hexc(v) for k, v in HEX.items()}
 def c_(q): return C[q] if isinstance(q, str) and q in C else rgb(q)
 def dye(o, mat, c='grey', var=.0, s=18, seed=0):
@@ -110,3 +110,6 @@ class Dome(plates.On):
     def dirn(s, u, v): a, b = (u + s.t) * D2R, v * D2R; return V((s.s * math.sin(a) * math.cos(b), -math.sin(b), math.cos(a) * math.cos(b)))
     def p(s, u, v): d = s.dirn(u, v); return s.c + V((d.x * s.R[0], d.y * s.R[1], d.z * s.R[2]))
     def out(s, u, v): return s.dirn(u, v)
+def cordon(o, pts, mat, r=.002, col='pipe', k=1.):
+    """Piping in one colour, sunk between two dark grooves."""
+    core.contact(o, pts, 2 * r + .0012, .45, .0025); X = np.sin(np.linspace(-1, 1, 11) * math.pi / 2) * r; return core.strip(o, pts, X, lambda s, x: np.sqrt(np.maximum(r * r - x * x, 0)) - .0002, mat, lambda s, x: np.interp(abs(x) / r, [0, .7, 1], [1, .95, .6]), name='pipe', color=tuple(np.array(c_(col)) * k))

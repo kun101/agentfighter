@@ -5,7 +5,7 @@ from sd_kit import *
 PREVIEW_ONLY = ''; FINE = float(os.environ.get('FINE', .0045)); HIDE_TRIS = 15000
 class Kit: pass
 def materials():
-    M = {'hide': material('main_hide', (1, 1, 1), .42), 'glow': material('eye_glow', (1, 1, 1)), 'steel': material('steel_metal', hexc('#7C8084'), .36, 1.)}; bake.SURFACES['main_hide'] = dict(noise=[], dip=.45, wear=.15); return M
+    M = {'hide': material('main_hide', (1, 1, 1), .42), 'glow': material('eye_glow', (1, 1, 1)), 'steel': material('steel_metal', (1, 1, 1), .38, 1.)}; bake.SURFACES['main_hide'] = dict(noise=[], dip=.45, wear=.15); return M
 def drop(o): set_co(o, co(o) - (0, 0, DROP)); return o
 def hide(x):
     P, Q = B.mesh(FINE); hi = K.sculpt(quick('hide_hi', P, Q)); delete_faces(hi, lambda c, n, f: not (abs(c.x) > .42 and (V((abs(c.x), c.y, c.z)) - V(JT['wrist'])).dot(V(tuple(B.FA))) > -.01) and c.z > .84 or c.y > .2); col = K.look(co(hi), normals(hi))[0]; x.hi = hi
@@ -19,11 +19,28 @@ def context():
         + eye_bones({n + s: (k * p[0], p[1], p[2]) for s, k in (('L', 1), ('R', -1)) for n, p in (('eye', e), ('lid', e), ('brow', low(br)))}))
     for n in ('jaw', 'belly'): x.rig.data.bones[n + '0'].name = n                # no number: a bone with a number the game does not know would hang like cloth
     return x
+def hide_paint(pos, C, R, px):
+    P = pos + (0, 0, DROP); e = .0015; c, r, h = K.look(P, C * 0 + NRM(P), px); return c, r, h
+def NRM(P): d = B.field(P, True)['skin']; g = np.stack([B.field(P + np.eye(3)[i] * .003, True)['skin'] - d for i in range(3)], 1); return g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9)
+def post(C, N_, O, pos, part, px, names):
+    """Battered steel (dents, grime, scratches, a little rust), worked leather and glove hide; then the marks of the armour kit."""
+    import plates; pos = pos * (-1, 1, 1) if MIR[0] else pos; C = C.copy(); O = O.copy(); H0 = np.zeros(part.shape, np.float32); me = (part >= 0) & (O[..., 2] > .5)
+    if me.any():
+        P = pos[me].astype(float); c = C[me].astype(float); a, b, f = fog(P, 22, 41), fog(P, 70, 43), fog(P, 260, 45, 2); g = ss(.05, .75, -a + .5 * b); c = c * (1.02 + .20 * a + .16 * b + .08 * f)[:, None]; c = K.mix(c, np.array(hexc('#34383B')), g * .62); ru = ss(.45, .85, fog(P, 34, 47)) * g; c = K.mix(c, np.array(hexc('#4B382B')), ru * .55); d = ss(.50, .80, vnoise(P, 120, 49)) * ss(-.1, .5, a); h = -.0006 * d + .00016 * b + .00006 * f; c *= (1 - .25 * d)[:, None]
+        for s, (v, w) in enumerate((((1., .25, .1), (0., .2, 1.)), ((.2, .3, 1.), (1., .1, 0.)), ((.1, 1., .4), (.3, 0., 1.)))): q = P @ np.array(v) * 260 + 2.5 * vnoise(P, 9, 60 + s); l = np.abs(q - np.round(q)) * (1 + 3 * ss(-.2, .5, vnoise(P, 30, 64 + s))); k = ss(.10, .02, l) * ss(.30, .62, vnoise(P, 42, 68 + s)); c = K.mix(c, np.array(hexc('#A9AFB3')), k * .35); h -= .00010 * k
+        C[me] = np.clip(c, .01, .75); O[me, 1] = np.clip(.40 + .16 * g + .06 * b - .05 * f + .12 * ru, .24, .8); H0[me] = h
+    le = np.isin(part, [i for i, n in enumerate(names) if n in ('undersleeve', 'armstrap', 'legsleeve', 'legstrap', 'belt', 'hipguard', 'palm', 'knuckle')])
+    if le.any(): P = pos[le].astype(float); a, b = fog(P, 40, 51), fog(P, 160, 53); w = np.minimum(np.abs(vnoise(P, 130, 55)), np.abs(vnoise(P, 75, 56))); cr = ss(.07, .0, w); C[le] = np.clip(C[le] * (1 + .28 * a + .22 * b - .45 * cr)[:, None], .004, .6); O[le, 1] = np.clip(O[le, 1] + .07 * b + .1 * cr, .2, .95); H0[le] = -.00028 * cr + .00012 * b
+    M = dict(plates.MARKS); E = {k: [] for k in M}; plates.MARKS.update(E); C, O, H = plates.post(C, N_, O, pos, part, px, names); H = H + H0; keep, plates.PAINT = plates.PAINT, {}          # first his own paint, then wear and seams on the armour only, then the shine of the lamps on everything
+    hard = np.where(np.isin(part, [i for i, n in enumerate(names) if n in SOFT]), -1, part); plates.MARKS.update({k: v for k, v in M.items() if k != 'spill'}); C, O, h = plates.post(C, N_, O, pos, hard, px, names); H = H + h; plates.MARKS.update(E); plates.MARKS['spill'] = M['spill']; C, O, _ = plates.post(C, N_, O, pos, part, px, names); plates.MARKS.update(M); plates.PAINT = keep; return C, O, H
+SOFT = ('hide', 'trousers', 'foot', 'roperound', 'ropetail', 'knot', 'binding', 'tassel', 'palm', 'undersleeve', 'legsleeve')
 def build(out, prev=None):
-    x = context(); parts = []; only = PREVIEW_ONLY
+    import plates; x = context(); parts = []; only = PREVIEW_ONLY; bake.POST = post; plates.PAINT['hide'] = hide_paint
     if only in ('', 'all', 'body', 'head'): parts += hide(x)
     for m in ('sd_head', 'sd_feet', 'sd_arms', 'sd_gear'):
         if only in ('', 'all', m[3:]) or (only == 'body' and m in ('sd_head', 'sd_feet')):
             try: parts += importlib.import_module(m).build(x)
             except ModuleNotFoundError as e: print('no module yet', m, e) if only else exec('raise')
-    return finish(parts, x.rig, out)
+    if PREVIEW_ONLY: return finish(parts, x.rig, out)
+    budget(parts, 44500); flip_x(parts, mark_state()); MIR[0] = True; return finish(parts, x.rig, out)                       # from here on he is the mirror image: in a fight the camera looks at a fighter's right side, and that is where the picture's side has to be
+MIR = [False]

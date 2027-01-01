@@ -83,7 +83,7 @@ export class VFX {
   stage(k) { this.c.set(GROUND[k] || '#8A6A50'); this.gnd = [this.c.r, this.c.g, this.c.b]; }
   add(k, x, y, z, o) {
     if (this.l.length >= CAP[this.tier] - 120) return null;
-    const p = { k: KIND[k], x, y, z, vx: 0, vy: 0, vz: 0, g: 0, d: 1, t: 0, life: 20, s: .1, st: 0, grow: 0, a: 1, c: null, c1: null, c2: null, rot: Math.random() * 6.3, rv: 0, e0: .05, e1: .05, as: 1, lit: LIT[k] || 0, add: 1, ex: 0, dec: 1, tr: 0, tw: 0, jit: 0, hot: 0, zb: 0 }; Object.assign(p, o); if (!p.c) p.c = [1, 1, 1];
+    const p = { k: KIND[k], x, y, z, vx: 0, vy: 0, vz: 0, g: 0, d: 1, t: 0, life: 20, s: .1, st: 0, grow: 0, a: 1, c: null, c1: null, c2: null, rot: Math.random() * 6.3, rv: 0, e0: .05, e1: .05, as: 1, lit: LIT[k] || 0, add: 1, ex: 0, dec: 1, tr: 0, tw: 0, jit: 0, hot: 0, zb: 0 }; Object.assign(p, o); if (!p.c) p.c = [1, 1, 1]; if (p.c1 && !p.c2) p.c2 = p.c1;
     if (k === 'smoke') { p.k = 16; p.sm = 1; p.s0 = p.s; p.gs = p.grow * p.life; p.grow = 0; p.e1 = o.e1 || .9; if (!o.rv) p.rv = rnd(-.01, .01); }
     if (k === 'spark' && p.st) p.k = 5; if (MANY[k]) { p.k += Math.random() * MANY[k] | 0; } if (p.lit || k === 'leaf' || k === 'drop') p.add = 0; if (p.k > 15 && Math.random() < .5) p.as = -p.as;
     if (p.add && !p.hot) { const top = p.s > .12 ? 2 : 3, q = Math.max(p.c[0], p.c[1], p.c[2]); if (q > top) p.c = [p.c[0] * top / q, p.c[1] * top / q, p.c[2] * top / q]; }

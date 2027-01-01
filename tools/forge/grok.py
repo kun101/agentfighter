@@ -7,7 +7,7 @@ import types, importlib
 MODULES = ('head', 'coat', 'arms', 'legs'); SHARE = dict(head=6500, coat=15000, arms=10500, legs=12500)
 def materials():
     """Colour comes from the vertex paint (all bases are white), so one material carries many colours and the game draws few pieces."""
-    W = (1, 1, 1); M = dict(shell=material('head_enamel', W, .045), steel=material('trim_metal', W, .30, 1), silver=material('accent_metal', W, .20, 1), gun=material('glove_metal', W, .40, .75), rub=material('seal_rubber', W, .5), coat=material('main_twill', W, .52),
+    W = (1, 1, 1); M = dict(shell=material('head_enamel', W, .045), steel=material('trim_metal', W, .30, 1), silver=material('accent_metal', W, .20, 1), gun=material('glove_metal', W, .40, .75), rub=material('seal_rubber', W, .5), coat=material('main_twill', W, .60),
         lining=material('lining_linen', W, .86), grey=material('collar_leather', W, .56), gi=material('kimono_gi', W, .80), pants=material('pants_twill', W, .68), lea=material('gear_leather', W, .44), belt=material('belt_linen', W, .88), glow=material('line_glow', W, 1, 0, W), halo=material('halo_glow', W, 1, 0, W), th=material('thread_satin', W, .5))
     S = bake.SURFACES; r = bake.recipe; bake.RAW_NAMES.update({'head_enamel', 'halo_glow'})
     S['main_twill'] = dict(r('main_twill'), noise=[(60, .15, .10, .20), (16, .1, .14, .16), (5, 0, .16, .12)], wear=1.5, dip=.45, dirt=.35)          # waxed cotton: rubbed bright on the folds

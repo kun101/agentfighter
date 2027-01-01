@@ -38,18 +38,27 @@ def flow(on, hi, outline, col, depth):
     Q = curve(np.array(outline + outline[:1]), 160); p3 = np.array([on.p(u, v) for u, v in Q]); k = np.array(on.k); q = Q * k; c = co(hi); a = np.array(on.a); d = np.array(on.d); v = (c - a) @ d; r = c - a - np.outer(v, d); u = np.degrees(np.arctan2(r @ np.array(on.Y), r @ np.array(on.X))); w = np.c_[u, v] * k; ins = plates._inside(w, q); ds = sl.cKDTree(q).query(w)[0]; sd = np.where(ins, ds, -ds)
     n = r / np.linalg.norm(r, axis=1, keepdims=True); rr = np.linalg.norm(r, axis=1); top = rr > np.percentile(rr, 20); set_co(hi, c - n * (depth * smoothstep(-.0005, .0035, sd))[:, None]); at = hi.data.color_attributes['Col'].data; C0 = np.empty(len(c) * 4); at.foreach_get('color', C0); C0 = C0.reshape(-1, 4)[:, :3]; t = smoothstep(.0005, .003, sd)[:, None]; l = np.exp(-((sd + .0012) / .0012) ** 2)[:, None] * .5
     tint(hi, C0 * (1 - t) + np.array(c_(col)) * t + l * (1 - C0)); return hi
+def slim(o, x, S):
+    """Thins the fingers of the glove so they stay inside their armour."""
+    nm, W = weights_of(o); P = co(o); b = x.rig.data.bones
+    for i in range(5):
+        for j in range(3):
+            n = f'f{i}{j}.{S}'
+            if n not in nm: continue
+            a, c = np.array(b[n].head_local), np.array(b[n].tail_local); d = (c - a) / np.linalg.norm(c - a); t = (P - a) @ d; ax = a + np.outer(t, d); k = W[:, nm.index(n)][:, None]; P = P + (ax - P) * k * (.34 if i else .30)
+    set_co(o, P)
 def glove(x, s, farm, hand):
     M, J, b = x.M, x.J, x.rig.data.bones; S = 'L' if s > 0 else 'R'; parts = []; H = lambda n: b[n + '.' + S].head_local.copy(); T = lambda n: b[n + '.' + S].tail_local.copy(); wr, ha = H('hand'), T('hand'); ax = (ha - wr).normalized()
-    hm = hand_mesh(x.body, J, off=.0024, wrist=.012); delete_faces(hm, lambda c, n, f: c.x * s > 0); copy_weights(x.body, hm, 1); dye(hm, M['gun'], '#3A4045', .12, 40); hm['tris'] = 780; hm['texel'] = 1.3; wrinkle(hm, .0005, .010); parts.append(hm)
+    hm = hand_mesh(x.body, J, off=.0024, wrist=.012); delete_faces(hm, lambda c, n, f: c.x * s > 0); copy_weights(x.body, hm, 1); slim(hm, x, S); dye(hm, M['gun'], '#4A5157', .12, 40); hm['tris'] = 780; hm['texel'] = 1.3; wrinkle(hm, .0005, .010); parts.append(hm)
     kn = (H('f40') - H('f10')).normalized(); kn = (kn - ax * kn.dot(ax)).normalized(); pal = kn.cross(ax); pal = pal if pal.dot(V((-s, 0, 0))) > 0 else -pal; hb = bvh_of(hm); mid = (H('f10') + H('f40')) / 2
     # finger armour: three segments each, ring joints between them
     for i in range(5):
-        r0 = [.0118, .0100, .0102, .0098, .0088][i]; base = H(f'f{i}0')
+        r0 = [.0126, .0108, .0110, .0106, .0096][i]; base = H(f'f{i}0')
         for j in range(3):
             n = f'f{i}{j}'; a, c = H(n), T(n); d = c - a; Ln = d.length; d.normalize(); r = r0 * (1 - .09 * j); mt = Matrix.Translation(a) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4()
             if j < 2: lo = [(r * .96, .10 * Ln), (r * 1.06, .30 * Ln), (r * .92, .88 * Ln)]; hi = [(r * .80, .05 * Ln), (r * .98, .07 * Ln), (r * 1.02, .12 * Ln), (r * 1.08, .16 * Ln), (r * 1.08, .24 * Ln), (r * 1.0, .28 * Ln), (r * 1.03, .34 * Ln), (r * .99, .6 * Ln), (r * .93, .86 * Ln), (r * .84, .92 * Ln)]
             else: lo = [(r * .98, .08 * Ln), (r * 1.08, .30 * Ln), (r * .98, .75 * Ln), (r * .60, 1.10 * Ln), (.0003, 1.20 * Ln)]; hi = [(r * .84, .03 * Ln), (r * 1.02, .06 * Ln), (r * 1.10, .12 * Ln), (r * 1.10, .22 * Ln), (r * 1.01, .26 * Ln), (r * 1.06, .34 * Ln), (r * 1.03, .6 * Ln), (r * .92, .85 * Ln), (r * .72, 1.04 * Ln), (r * .40, 1.16 * Ln), (.0003, 1.20 * Ln)]
-            l, h = turned('finger', lo, 8, mt), turned('finger', hi, 40, mt); dye(l, M['gun'], '#6A7379'); z = (co(h) - np.array(a)) @ np.array(d) / Ln; k = np.where(z < .10, .30, np.where(z < .25, 1.15, .86)); dye(h, M['gun'], '#6A7379'); tint(h, np.array(c_('#6A7379')) * (k * np.clip(1 + .35 * nz(co(h), 60, i, 3), .4, 1.6))[:, None]); late(l, h); rigid(l, f'{n}.{S}'); l['texel'] = 1.25; l['nocull'] = 1; parts.append(l)
+            l, h = turned('finger', lo, 8, mt), turned('finger', hi, 40, mt); dye(l, M['gun'], '#8A949A'); z = (co(h) - np.array(a)) @ np.array(d) / Ln; k = np.where(z < .10, .30, np.where(z < .25, 1.15, .86)); dye(h, M['gun'], '#8A949A'); tint(h, np.array(c_('#8A949A')) * (k * np.clip(1 + .35 * nz(co(h), 60, i, 3), .4, 1.6))[:, None]); late(l, h); rigid(l, f'{n}.{S}'); l['texel'] = 1.25; l['nocull'] = 1; parts.append(l)
     # knuckle guard and the plate on the back of the hand
     on = Round(hb, wr, wr.lerp(mid, 1.02), s, lo=-.01, hi=.02, reach=.07, soft=(2, 2)); ub = math.degrees(math.atan2((-pal).dot(on.Y), (-pal).dot(on.X))); k = on.k[0]; Lh = on.L; q = lambda l: [(ub + a / k, v) for a, v in l]
     if s < 0: c, rim = '#B9C2C7', '#FFFFFF'
@@ -58,7 +67,7 @@ def glove(x, s, farm, hand):
     for i in range(1, 5):                                                      # one small steel cap per knuckle
         p = H(f'f{i}0') - pal * .010; d = (T(f'f{i}0') - H(f'f{i}0')).normalized(); w = .0085; u = kn; n = -pal; A = p - d * .011; B = p + d * .013; pts = [A + u * w - n * .003, A - u * w - n * .003, B + u * w * .8 - n * .003, B - u * w * .8 - n * .003, A + u * w * .6 + n * .0045, A - u * w * .6 + n * .0045, B + u * w * .5 + n * .0035, B - u * w * .5 + n * .0035]; o = hull(pts, M['silver'], f'f{i}0.{S}', '#8D979D', .0018, rim='#E6EEF0', name='knuckle'); parts.append(o)
     # the light in the palm
-    c = wr.lerp(mid, .60) ; h = hb.ray_cast(c, pal, .06); c = (h[0] if h[0] else c + pal * .018); n = pal; lo = [(.0235, -.004), (.0225, .0030), (.0175, .0040), (.0165, .0015)]; o = plates._lathe('palmring', c, n, lo, 16, M['steel'], '#5A646A'); hi = plates._lathe('palmring', c, n, [(.0235, -.004), (.0235, .0016), (.0222, .0032), (.0205, .0032), (.0200, .0022), (.0190, .0022), (.0185, .0038), (.0172, .0038), (.0165, .0015)], 64, M['steel'], '#7D888E')
+    c = wr.lerp(mid, .52) ; h = hb.ray_cast(c, pal, .06); c = (h[0] if h[0] else c + pal * .018); n = pal; lo = [(.0235, -.004), (.0225, .0030), (.0175, .0040), (.0165, .0015)]; o = plates._lathe('palmring', c, n, lo, 16, M['steel'], '#5A646A'); hi = plates._lathe('palmring', c, n, [(.0235, -.004), (.0235, .0016), (.0222, .0032), (.0205, .0032), (.0200, .0022), (.0190, .0022), (.0185, .0038), (.0172, .0038), (.0165, .0015)], 64, M['steel'], '#7D888E')
     for e in (o, hi): f = co(e); rr = f - np.array(c); rr -= np.outer(rr @ np.array(n), np.array(n)); ((normals(e)[:16] * rr[:16]).sum() < 0) and e.data.flip_normals()
     rigid(late(o, hi), hand); parts.append(o); g = plates._lathe('palm', c, n, [(.0170, .0020), (.0140, .0036), (.0080, .0050), (0, .0054)], 18, M['glow'], '#FFFFFF'); r = np.linalg.norm(co(g) - np.array(c), axis=1); tint(g, np.where(r[:, None] > .0155, (.42, .82, .90), (1., 1., 1.))); rigid(g, hand); parts.append(g); return parts
 def build(x): return arm(x, 1) + arm(x, -1)

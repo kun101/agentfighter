@@ -1,0 +1,31 @@
+// Clawdius' inner fire: amber eyes that breathe and follow his gaze, embers glowing in the joints of the halo, small flames behind it and sparks from halo and fists.
+// It also gives his two hands their own shape in the stance: the lead palm stays open, the rear hand stays a fist. Only looks; nothing here touches the rules.
+import * as THREE from 'three';
+const V3 = THREE.Vector3, calm = typeof REDUCED_MOTION !== 'undefined' && REDUCED_MOTION, p = new V3(), q = new V3(), rnd = (a, b) => a + Math.random() * (b - a);
+const HALO = new V3(0, 1.592, -.175), AMBER = new THREE.Color('#FFA827'), EMBER = new THREE.Color('#FF5A14');     // middle of the halo in the sculpt (metres, y up, z forward)
+const tint = (a, c) => { const S = window.SKIN && window.SKIN[a.def.skin]; if (!S || !S.fn) return c.clone(); const h = {}; c.getHSL(h, THREE.SRGBColorSpace); const r = S.fn(h.h * 360, h.s, Math.max(.5, h.l), a.id); return new THREE.Color().setHSL(((r[0] % 360) + 360) % 360 / 360, Math.min(1, Math.max(0, r[1])), Math.min(.72, Math.max(.45, r[2])), THREE.SRGBColorSpace); };
+function glow(m, u, code) { // adds light to a finished material without touching how it is built
+  Object.assign(m.userData.u, u); const old = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = (s, r) => { old.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('void main()', `uniform vec4 uClw; uniform vec3 uClwC;\n${NOISE}\nvoid main()`).replace('#include <opaque_fragment>', code + '\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => key.call(m) + 'claw' + code.length; m.needsUpdate = true;
+}
+const NOISE = `float ch(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); } float cn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 e = vec2(0., 1.); return mix(mix(mix(ch(i), ch(i + e.yxx), f.x), mix(ch(i + e.xyx), ch(i + e.yyx), f.x), f.y), mix(mix(ch(i + e.xxy), ch(i + e.yxy), f.x), mix(ch(i + e.xyy), ch(i + e.yyy), f.x), f.y), f.z); }`;
+export function claw(a) {
+  const C = a.claw = { k: 1, e: 1, t: 0, n: 0 }, u = C.u = { uClw: { value: new THREE.Vector4(1, 1, 0, 0) } }, eye = { ...u, uClwC: { value: tint(a, AMBER) } }, hot = { ...u, uClwC: { value: tint(a, EMBER) } };
+  for (const o of a.meshes) { const m = o.material, n = m.name || ''; if (!m.userData.u) continue;
+    if (/_eye$/.test(n)) glow(m, eye, '{ vec2 w = vec2(0.); outgoingLight += uClwC * (gIris * (1.15 + .9 * smoothstep(.25, .75, length(diffuseColor.rgb)))) * uClw.x; outgoingLight += uClwC * .10 * uClw.x; }');
+    else if (/^copper_/.test(n)) glow(m, hot, `{ vec3 h = vRest - vec3(0., ${HALO.y}, ${HALO.z}); float r = length(h.xy), back = smoothstep(-.02, -.06, vRest.z + .06), ring = exp(-pow((r - .178) / .030, 2.)); float n = cn(vRest * 34. + vec3(0., -uClw.z * .012, uClw.z * .006)), v = smoothstep(.50, .86, n); outgoingLight += uClwC * back * ring * (v * v * 1.5 + .05) * uClw.y; }`);
+  }
+  const H = a.hand; if (H) a.hand = function (side, g, floor, c, s) { // at rest: left palm open, right hand closed
+    if (C.rest && floor < .3 && s.jn < .1 && (!c.hand || c.hand === 'rest' || c.hand === 'loose')) { const go = s.go; if (side === 'L') { s.go = Math.max(go, .7); H.call(a, side, 0, floor, { ...c, hand: null }, s); } else { s.go = -1; H.call(a, side, 1, floor, { ...c, hand: null }, s); } s.go = go; return; }
+    H.call(a, side, g, floor, c, s); };
+}
+// f: the fighter in a fight (only read), or nothing in the menus
+export function clawStep(a, f, c, K) {
+  const C = a.claw, dt = Math.min(4, c.cdt == null ? c.dt || 0 : c.cdt), S = f && f.state, m = f && f.move, ko = c.expr === 'ko' || f && f.koed; C.t += dt; C.rest = !f ? a.def && !c.open : /^(stand|walk|crouch|intro|idle)$/.test(S);
+  const sp = S === 'attack' && m && /super|qcf|dp/.test(m.id || m.kind || '') || S === 'superlock' ? 1 : 0, heat = f ? Math.min(1, (f.heat || 0) * .15 + sp + (a.glow || 0) * .5) : .2, br = calm ? 1 : .88 + .12 * Math.sin(C.t * .045), hurt = c.expr === 'hurt' || c.hurt ? .35 + .65 * (Math.sin(C.t * 1.7) * Math.sin(C.t * .9 + 1) > -.1) : 1;
+  const k = 1 - Math.pow(.86, dt || 0), e = (ko ? .03 : 1) * hurt * (1 + .5 * heat), h = (ko ? .08 : .55 + .75 * heat) * (.6 + .4 * hurt); C.e += (e - C.e) * (c.reset ? 1 : k); C.k += (h - C.k) * (c.reset ? 1 : k); C.u.uClw.value.set(C.e * br, C.k * br, a.time ? a.time.value : C.t, 0);
+  const G = window.G3, v = G && G.tier > 0 && G.debug && G.debug().vfx; if (!v || !dt || ko || a.root.visible === false) return; C.n += dt * (G.tier > 1 ? 1 : .5) * (calm ? .4 : 1) * (.20 + .55 * heat); const fc = c.face || 1;
+  while (C.n > 1) { C.n--; const b = Math.random(); if (b < .72) { // from the ring, rising; now and then a low flame behind it
+      const n = a.bones.chest, an = rnd(-.5, 3.64), r = rnd(.15, .24); if (!n) return; p.copy(HALO).add(q.set(Math.cos(an) * r, Math.sin(an) * r, rnd(-.03, .02))); if (C.at == null) { C.inv = new THREE.Matrix4().compose(a.R.chest.p, a.R.chest.q, new V3(1, 1, 1)).invert(); C.at = 1; } p.applyMatrix4(C.inv).applyMatrix4(n.matrixWorld);
+      if (b < .30) v.add('smoke', p.x, p.y, p.z - .05, { vx: rnd(-.002, .002), vy: rnd(.005, .011), d: .97, s: rnd(.05, .09), grow: .002, life: rnd(16, 26), c: [1.5, .42, .08], c1: [.9, .16, .02], a: .30, lit: 0, add: 1, hot: 1 }); else v.add('spark', p.x, p.y, p.z, { vx: rnd(-.004, .004), vy: rnd(.006, .018), vz: rnd(-.004, .006), g: -.00012, d: .985, s: rnd(.004, .0085), st: .45, life: rnd(34, 70), c: [2.6, .95, .18], c1: [1.7, .32, .04], a: .95, tw: 1 }); }
+    else { const s = Math.random() < .5 ? 'L' : 'R', o = a.bones['hand' + s]; if (o) { p.setFromMatrixPosition(o.matrixWorld); v.add('spark', p.x + rnd(-.06, .06), p.y + rnd(-.05, .07), p.z + rnd(-.03, .08), { vx: rnd(-.006, .006) + .002 * fc, vy: rnd(.004, .014), vz: rnd(-.002, .006), g: -.00008, d: .98, s: rnd(.0035, .007), st: .5, life: rnd(22, 46), c: [2.6, 1., .2], c1: [1.6, .3, .04], a: .9, tw: 1 }); } } }
+}

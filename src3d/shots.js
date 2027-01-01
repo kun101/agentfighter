@@ -1,6 +1,7 @@
 // Everything the fighters throw, as real objects in the scene: lit, reflected in the floor and glowing through the bloom.
 // Each one mirrors a projectile of the 2D rules, which still own its position, size and hits.
 import * as THREE from 'three';
+import { vortex } from './grok3d.js';
 const M = new Map(), once = (k, f) => { if (!M.has(k)) M.set(k, f()); return M.get(k); }, C = h => new THREE.Color(h), PI = Math.PI;
 const NOISE = `float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); } float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); } float fb(vec2 p){ return ns(p) * .5 + ns(p * 2.1 + 7.) * .3 + ns(p * 4.3 + 3.) * .2; }`;
 const VS = `varying vec3 vN; varying vec3 vV; varying vec2 vU; varying vec3 vP; void main(){ vU = uv; vP = position; vec4 m = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = -m.xyz; gl_Position = projectionMatrix * m; }`;
@@ -57,10 +58,7 @@ const MAKE = {
     const o = new THREE.Group(), s = mesh(once('star', starGeo), once('starR', () => { const m = starMat(); m.emissive.set('#cdb8ff'); m.emissiveIntensity = 1.5; return m; })); s.scale.setScalar(.25); o.add(s); const q = mesh(once('ribG', () => { const q = new THREE.PlaneGeometry(1, 1, 12, 2); q.translate(-.5, 0, 0); return q; }), once('starT' + c, () => trail(c, 3))); q.rotation.z = -PI / 2; q.scale.set(1.5, .2, 1); o.add(q);
     o.tick = t => { s.rotation.y = t * .22; s.rotation.z = t * .05; }; return o;
   },
-  saturn() {
-    const o = new THREE.Group(), b = mesh(once('ball', () => new THREE.SphereGeometry(1, 28, 20)), once('satB', () => new THREE.MeshPhysicalMaterial({ color: '#07070a', roughness: .12, clearcoat: 1, clearcoatRoughness: .04 }))); b.scale.setScalar(.19); const r = new THREE.Group(), a = mesh(once('satR', () => new THREE.TorusGeometry(.36, .016, 10, 64)), once('satM', () => new THREE.MeshBasicMaterial({ color: C('#d8e0ff').multiplyScalar(3.4) }))), d = mesh(once('satD', () => new THREE.RingGeometry(.25, .36, 64)), once('satDM', () => new THREE.MeshBasicMaterial({ color: C('#8f9cff').multiplyScalar(.9), transparent: true, opacity: .5, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }))); r.add(a, d); o.add(b, r);
-    o.tick = t => { r.rotation.set(1.25 + Math.sin(t * .1) * .12, .28, t * .2); b.rotation.y = t * .1; }; return o;
-  },
+  saturn: vortex, // Grokium's whirl of wind
   whale(c) {
     const o = new THREE.Group(), w = new THREE.Group(), m = once('whM' + c, () => spirit('#1746d8', '#8fd6ff')), b = mesh(once('whale', whaleGeo), m); w.add(b); const tail = new THREE.Group(); tail.position.set(-1.42, .32, 0); for (const s of [1, -1]) { const f = mesh(once('fluke', () => finGeo(.78, .5)), m); f.rotation.set(PI / 2, 0, s * 2.35); tail.add(f); const p = mesh(once('pec', () => finGeo(.7, .34)), m, .15, -.22, s * .42); p.rotation.set(PI / 2 + s * .5, 0, s * 2.1); w.add(p); } w.add(tail);
     for (const s of [1, -1]) w.add(mesh(once('whE', () => new THREE.SphereGeometry(.06, 12, 8)), once('whEM', () => new THREE.MeshBasicMaterial({ color: C('#ffffff').multiplyScalar(3) })), .58, .06, s * .43)); w.scale.setScalar(.36); o.add(w);

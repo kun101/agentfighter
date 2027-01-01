@@ -5,7 +5,12 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { data, gltf, image, texture } from './assets.js';
 import { makeMaterial, skinLut, slotOf, surfOf, SURF, FIRE, flameCard, RIG, rigOf } from './materials.js';
 import { groom, coat } from './fur.js';
+import { Wind } from './grok3d.js';
 import { SKIN, trueName, wearU, wear, blinkOf, gaze } from './skin.js';
+import { gemi, gemiStep, auraMaterial } from './gemi.js';
+import { claw, clawStep } from './claw.js';
+import { jip, jipStep } from './jip.js';
+import { seek, seekStep } from './seek.js';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, D = Math.PI / 180, clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1);
@@ -35,19 +40,19 @@ function frame(out, d, n, m = new THREE.Matrix4()) { const y = d.clone().normali
 // how each fighter carries itself in 3D: chest = how far the chest opens to the camera, fist/palm hands, arm twist, scale over the sculpt
 // look / lookA = where the head points at rest / while striking (90 = at the foe), spot = finds the foe again first in a spin, knee = how much of a foot's pivot the knee follows, flat = soles never leave the floor, react = how far a blow moves him
 export const BUILD = {
-  claude: { k: 1.02, chest: 50, hands: 'open', look: 36, spot: 1, lookA: 54 }, gpt: { k: 1.045, chest: 38, hands: 'fist', look: 44, lookA: 64, spot: 1 }, gemini: { k: 1.2, chest: 62, hands: 'fist', look: 50, lookA: 62, spot: 1, react: .85, pec: 1 }, grok: { k: 1.04, chest: 46, hands: 'fist', look: 30, wind: 3 }, deepseek: { k: 1.08, chest: 40, out: .62, hands: 'fist', look: 52, lookA: 58, spot: 1, knee: 1, flat: 1, react: .7, thick: .24, pec: 1, lid: 62, lidYaw: 36 }, muse: { k: 1.12, chest: 26, hands: 'fist', stiff: 1, stub: 1, react: 1.25, fur: .040, lean: .7, look: 24 },
+  claude: { k: 1.02, chest: 50, hands: 'open', look: 36, spot: 1, lookA: 54 }, gpt: { k: 1.095, chest: 38, hands: 'fist', look: 44, lookA: 64, spot: 1 }, gemini: { k: 1.08, chest: 58, hands: 'fist', look: 50, lookA: 62, spot: 1, react: .9, claw: 1 }, grok: { k: 1.04, chest: 46, hands: 'fist', look: 30, wind: 3 }, deepseek: { k: 1.08, chest: 40, out: .62, hands: 'fist', look: 52, lookA: 58, spot: 1, knee: 1, flat: 1, react: .7, thick: .24, pec: 1, lid: 62, lidYaw: 36 }, muse: { k: 1.12, chest: 26, hands: 'fist', stiff: 1, stub: 1, react: 1.25, fur: .040, lean: .7, look: 24 },
 };
-const RAWS = /^(eye|glow|flame|void|crystal|holo|fur|plush)$/;
+const RAWS = /^(eye|aura|glow|flame|void|crystal|holo|fur|plush)$/;
 const KEYS = ['lean', 'head', 'fa0', 'fa1', 'ba0', 'ba1', 'fl0', 'fl1', 'bl0', 'bl1', 'dy', 'dx', 'hf', 'hb', 'zf', 'zb', 'grip', 'rot', 'tw', 'fit', 'yh', 'yc', 'yw', 'sd', 'ro', 'lk', 'tip', 'rl', 'tl', 'hl', 'hr', 'pl', 'pr', 'ul', 'ur', 'wl', 'wr', 'vl', 'vr', 'kl', 'kr', 'go', 'pf', 'pb', 'jn'];
 // --- how a body follows its pose: exactly. Only when the move or state changes, the difference to the old pose stays behind and fades. Hips settle first, hands and head last
 const PART = { lean: .8, dy: .8, dx: .8, fl0: .8, fl1: .9, bl0: .8, bl1: .9, zf: .8, zb: .8, yh: .8, head: 1.4, lk: 1.4, fa0: 1.15, ba0: 1.15, fa1: 1.3, ba1: 1.3, go: .7, grip: .7 }, TURN = { rot: 1, tw: 1 };
 const FADE = { attack: 1.5, hit: .8, juggle: .9, locked: 1, splat: .8, block: .8, stand: 3, crouch: 2, dash: 1.4, getup: 2, down: 1.5, ko: 1.5, run: 2.5, land: 1.5, air: 1.8, slip: 1.6, throwing: 1.8, thrown: 1.5, superlock: 1.5, win: 6, lose: 8, timeout: 8, intro: 6 };
 // --- hands: how far thumb, index, middle, ring and little finger are closed (1 = hard fist), and the spread between them in degrees
-const HANDS = { rest: [.25, .22, .28, .34, .40, 4], loose: [.80, .80, .85, .90, .92, 1], fist: [1, 1, 1, 1, 1, 0], palm: [.35, .12, .10, .12, .16, 7], blade: [.50, .05, .05, .07, .10, 0], grab: [.30, .45, .45, .50, .50, 12], pain: [.10, .08, .10, .14, .20, 14], limp: [.30, .38, .45, .52, .58, 3], floor: [0, 0, 0, 0, 0, 10] }, QUICK = [1.9, 1.7, 1.5, 1.3, 1.1];
+const HANDS = { rest: [.25, .22, .28, .34, .40, 4], loose: [.80, .80, .85, .90, .92, 1], fist: [1, 1, 1, 1, 1, 0], palm: [.35, .12, .10, .12, .16, 7], blade: [.50, .05, .05, .07, .10, 0], grab: [.30, .45, .45, .50, .50, 12], claw: [.20, .20, .28, .36, .46, 9], pain: [.10, .08, .10, .14, .20, 14], limp: [.30, .38, .45, .52, .58, 3], floor: [0, 0, 0, 0, 0, 10] }, QUICK = [1.9, 1.7, 1.5, 1.3, 1.1];
 // --- faces: how open the eyes are, brow angle (+ = frown), jaw in degrees, width of a mouth without a jaw
 const MOOD = { normal: [.92, 4, 2, 1], angry: [.72, 15, 6, 1], shout: [.60, 18, 20, 1.18], strain: [.45, 10, 4, .88], shut: [.05, -14, 18, .8], hurt: [.35, -12, 10, .8], ko: [.06, -2, 9, .8], happy: [.50, -8, 11, 1.25], tired: [.78, -4, 7, 1] };
 // --- hanging things by the name of their bones: pull to the sewn shape, weight, air (1 = none), slow float
-const CLOTH = [[/^(fin|ear|antenna|ring)/, .22, .0006, .80], [/^tail$/, .16, .0006, .86], [/^(hair|lock|bang|fringe)/, .10, .0035, .86], [/^(braid|pony|chain)/, .024, .0058, .93], [/^(cape|cloak|skirt|apron)/, .032, .0050, .92], [/^(coat|flap|tail[LR])/, .050, .0050, .88], [/^(scarf|sash|streamer)/, .016, .0042, .94], [/^(rib|ribbon)/, .012, .0012, .95, .0011], [/^(badge|card)/, .05, .006, .9], [/^/, .024, .0058, .92]];
+const CLOTH = [[/^(fin|ear|antenna|ring)/, .22, .0006, .80], [/^tail$/, .16, .0006, .86], [/^(hair|lock|bang|fringe)/, .10, .0035, .86], [/^(braid|pony|chain)/, .024, .0058, .93], [/^(cape|cloak|skirt|apron)/, .032, .0050, .92], [/^(coat|flap|tail[LR])/, .050, .0050, .88], [/^(scarf|sash|streamer)/, .016, .0042, .94], [/^aura/, .034, .0003, .955, .0014], [/^(rib|ribbon)/, .012, .0012, .95, .0011], [/^(badge|card)/, .05, .006, .9], [/^/, .024, .0058, .92]];
 // --- joints that keep their volume. At load every soft surface gets a few helper bones: one in each bend that takes half the angle, two along the forearm that share out its twist,
 // and muscles where skin is bare. Hard parts and whatever hangs on a single bone stay as they are; a model that brings its own bones of that name keeps them
 const HARD = /^(metal|enamel|glass|crystal|glow|tooth|void|holo|flame|eye|paint)$/, BARE = /^(skin|flesh|hide)$/, KNIT = /^(skin|flesh|hide|gi|linen|jersey|knit|chunky|wool|suit|twill|canvas|satin|ripstop)$/, BENDS = [['elb', 'uarm', 'farm'], ['kne', 'thigh', 'shin']];
@@ -101,7 +106,7 @@ export class Actor3D {
     const extra = []; let hot = 0; this.wearU = wearU();
     for (const o of this.meshes) {
       const info = INFO.get(o.geometry), src = Object.assign({}, info.src, { color: info.src.color.clone(), name: trueName(this.id, info.src.name, this.meshes.map(q => q.material.name), o, info.rest) }), rest = info.rest, maps = g.maps && o.geometry.attributes.uv && !RAWS.test(surfOf(src.name)) ? g.maps : null; let lut = null; const fur = (SURF[surfOf(src.name)] || {}).fur; if (fur) groom(o.geometry, rest, o.skeleton); if (maps) lut = this.lutFor(src.name); else this.recolor(o, src);
-      const fire = surfOf(src.name) === 'flame'; o.material = makeMaterial(src, rest, { lite, time: this.time, sway: this.sway, fire: fire && this.firePal(), maps, lut, mesh: o, id: this.id, wear: this.wearU, gold: this.def.skin === 'gold' }); if (maps && this.def.skin === 'gold' && slotOf(src.name) !== 'face' && !/glass/.test(surfOf(src.name))) { o.material.metalnessMap = null; o.material.metalness = .85; }; o.castShadow = !fire; if (fire) hot = 1; o.receiveShadow = !lite; o.frustumCulled = false; this.mats.push(o.material);
+      const fire = /^(flame|aura)$/.test(surfOf(src.name)); o.material = /aura$/.test(src.name) ? auraMaterial(this) : makeMaterial(src, rest, { lite, time: this.time, sway: this.sway, fire: fire && this.firePal(), maps, lut, mesh: o, id: this.id, wear: this.wearU, gold: this.def.skin === 'gold' }); if (maps && this.def.skin === 'gold' && slotOf(src.name) !== 'face' && !/glass/.test(surfOf(src.name))) { o.material.metalnessMap = null; o.material.metalness = .85; }; o.castShadow = !fire; if (fire && !/aura$/.test(src.name)) hot = 1; o.receiveShadow = !lite; o.frustumCulled = false; this.mats.push(o.material);
       if (fur) { this.fur = coat(this, o, src, rest, { lite, shells: this.opts.shells, len: this.b.fur || .026, sway: this.sway, RIG, rig: rigOf(this.sway) }); this.mats.push(o.material); for (const q of this.fur.layers) { this.mats.push(q.material); extra.push([o.parent, q]); } }
     }
     // all pieces of a fighter share one set of bones, so it is worked out and sent to the graphics chip once and not once per material. What differs between them (how each was packed) moves into the bind matrix
@@ -122,8 +127,9 @@ export class Actor3D {
     for (const k in this.bones) if (!core.test(k)) { const m = /^(.*?)(\d+)$/.exec(k); if (m) (this.chains[m[1]] = this.chains[m[1]] || [])[+m[2]] = k; }
     this.up = {}; for (const k in this.bones) { const b = this.bones[k].parent; this.up[k] = b && b.isBone ? b.name.replace(/[.\s]/g, '') : null; } this.cs = Object.entries(this.chains).map(([n, ks]) => ({ n, ks, pts: null, parent: this.up[ks[0]], P: CLOTH.find(q => q[0].test(n)) }));
     for (const c of this.cs) { c.len = c.ks.map((k, i) => { const nx = c.ks[i + 1]; return nx ? R[nx].p.distanceTo(R[k].p) : (i ? R[k].p.distanceTo(R[c.ks[i - 1]].p) : .1); }); c.rd = c.ks.map((k, i) => { const nx = c.ks[i + 1]; return nx ? d(k, nx).normalize() : new V3(0, 1, 0).applyQuaternion(R[k].q).normalize(); }); }
-    this.bodies(); this.fingers();
+    this.bodies(); this.fingers(); if (this.id === 'grok') this.gale = new Wind(this);
     if (hot) { this.fire = flameCard(this.time, this.firePal()); this.root.add(this.fire); this.mats.push(this.fire.material); this.fireL = this.bones.head.worldToLocal(this.body.localToWorld(new V3(0, 1.655, -.03))); { const e = this.bones.head.matrixWorld.elements; this.fireS = 1 / Math.hypot(e[0], e[1], e[2]); } }
+    if (this.id === 'gemini') gemi(this); if (this.id === 'claude') claw(this); if (this.id === 'gpt') jip(this); if (this.id === 'deepseek') seek(this);
     this.ready = true; this.sc = sc; this.W = {}; this.bare = this.mats.some(m => m.userData.u && m.userData.u.uSt); this.eyeU = (this.mats.find(m => m.userData.u && m.userData.u.uLookL) || { userData: {} }).userData.u;
   }
   firePal() { // the blaze follows the skin too
@@ -134,7 +140,7 @@ export class Actor3D {
   // a skin rewrites the finished colours (material x painted vertex colour) once, on load
   recolor(o, src) {
     const sk = this.def.skin, fn = window.SKIN && window.SKIN[sk] && window.SKIN[sk].fn; if (!fn) return;
-    const nm = src.name; if (/void|flame|^eye$/.test(surfOf(nm)) || slotOf(nm) === 'face' && sk === 'remix') return; // skin and hair keep their colour in a recoloured suit
+    const nm = src.name; if (/void|flame|aura|^eye$/.test(surfOf(nm)) || slotOf(nm) === 'face' && sk === 'remix') return; // skin and hair keep their colour in a recoloured suit
     const geo = o.geometry = o.geometry.clone(); (this.ownGeo = this.ownGeo || []).push(geo); const c = geo.attributes.color, n = c.count, out = new Float32Array(n * 3), k = new THREE.Color(), cache = new Map();
     for (let i = 0; i < n; i++) {
       const ao = Math.max(c.getX(i), c.getY(i), c.getZ(i)) || 1e-4; k.setRGB(src.color.r * c.getX(i) / ao, src.color.g * c.getY(i) / ao, src.color.b * c.getZ(i) / ao);
@@ -326,7 +332,7 @@ export class Actor3D {
     for (const side of ['L', 'R']) { const t = this.bones['toe' + side], r = Rb['toe' + side]; if (!t) continue; if (heels[side]) t.quaternion.copy(W['foot' + side].q).invert().multiply(W['foot' + side].R.clone().multiply(new Q4().setFromAxisAngle(X, -heels[side])).multiply(r.q)); else t.quaternion.copy(r.lq); } // the toes stay flat under a lifted heel
     // --- place
     this.body.scale.set(c.face * K * sqh, K * sqy, K * sqh); this.sc.position.copy(Rb.hips.p).negate(); this.pivot(rs, hy); this.root.position.set(c.x + (s.dx || 0) * .01 * c.face, c.y, c.z || 0);
-    this.expr(c, blinkOf(this, c)); this.root.updateMatrixWorld(true); this.flesh(c, heels, K); this.springs(c, K); if (this.bare) wear(this, src, c); if (this.eyeU) gaze(this, src, c); if (this.fire) this.burn(); if (this.fur) this.fur.step(c.key == null || window.G3 && G3.cine > 0, K);
+    this.expr(c, blinkOf(this, c)); this.root.updateMatrixWorld(true); this.flesh(c, heels, K); if (this.gale) this.gale.step(c); this.springs(c, K); if (this.bare) wear(this, src, c); if (this.eyeU) gaze(this, src, c); if (this.fire) this.burn(); if (this.gemi) gemiStep(this, src, c, K); if (this.claw) clawStep(this, src, c, K); if (this.jip) jipStep(this, src, c); if (this.seek) seekStep(this, src, c, window.G3 && G3.tier); if (this.fur) this.fur.step(c.key == null || window.G3 && G3.cine > 0, K);
     const fl = c.flash || 0; if (fl !== this.flash || c.glow !== this.glow) { this.flash = fl; this.glow = c.glow || 0; for (const m of this.mats) { const u = m.userData.u; if (u) { u.uFlash.value.w = fl; u.uGlow.value = this.glow; if (c.glowC) u.uRimC.value.set(c.glowC); } } }
     this.root.visible = c.alpha == null || c.alpha > .4;
   }
@@ -351,6 +357,7 @@ export class Actor3D {
     const F = this.fin[side]; if (!F) return; const G = this.fg[side], B = this.b, fist = B.hands === 'fist', H = HANDS; let T, q = null;
     if (floor > .3 || c.palmR && side === 'R') T = H.floor; else if (c.hand === 'pain' || c.hand === 'limp' || c.hand === 'grab') T = H[c.hand]; else if (c.hand === 'rest' && Math.abs(s.go) < .1) T = H.rest;
     else if (g > .35) { T = H.rest; q = c.hand === 'loose' && fist && s.go > -.2 && s.jn < .1 ? H.loose : H.fist; g = (g - .35) / .65; } else { T = s.go > .1 || !fist ? c.strike ? H.palm : H.blade : H.palm; if (!c.strike && !fist && s.go < .6) T = H.palm; q = H.rest; g = g / .35; }
+    if (B.claw && side === 'L' && !c.strike && floor < .3 && (!c.hand || c.hand === 'loose') && s.jn < .1) { T = H.claw; q = null; } // the mechanical hand stays open
     const dt = c.cdt == null ? c.dt : c.cdt, lively = c.key == null || !c.strike && !c.hurt ? .035 : 0; let d = 0;
     for (let i = 0; i < 6; i++) { const w = (q ? lerp(T[i], q[i], g) : T[i]) + (i < 5 && lively ? lively * Math.sin(this.t * .045 + i * 1.9 + (side === 'L' ? 0 : 2.6)) * (1 - T[i] * .5) : 0), k = c.reset || !c.key && !dt ? 1 : 1 - Math.pow(.5, dt / (i < 5 ? QUICK[i] : 2)); G[i] += (w - G[i]) * k; }
     for (const e of F) { const x = G[e.f]; d = Math.abs(x - e.c) + (e.sp ? Math.abs(G[5] - (e.s || 0)) * .02 : 0); if (d < .004) continue; e.c = x; e.o.quaternion.setFromAxisAngle(e.ax, e.an * clamp(x, -.1, 1)); if (e.sp) { e.s = G[5]; e.o.quaternion.premultiply(this.q0.setFromAxisAngle(e.sp, e.sk * G[5])); } e.o.quaternion.multiply(e.r.lq); }
@@ -410,6 +417,7 @@ export class Actor3D {
         const [, st0, g, d, fl] = ch.P, par = W[ch.parent], root = this.bones[ch.ks[0]], [ox, oy, oz] = e0(root), N = ch.ks.length, delta = q0; let st = st0; if (par) delta.copy(rs).multiply(par.R); else delta.identity();
         if (this.s.tl && ch.n === 'tail') { delta.multiply(q1.setFromAxisAngle(X, this.s.tl * D)); st = .22 + .4 * Math.min(1, Math.abs(this.s.tl) / 40); } // a tail that is meant to strike gets there on time
         const rx = ch.rx || (ch.rx = new Float32Array(N * 3)); for (let i = 0; i < N; i++) { v0.copy(ch.rd[i]).applyQuaternion(delta).multiplyScalar(ch.len[i] * K); rx[i * 3] = v0.x; rx[i * 3 + 1] = v0.y; rx[i * 3 + 2] = v0.z; }
+        if (this.gale) this.gale.cloth(ch, rx, delta, K);
         if (!ch.pts) { ch.pts = []; let x = ox, y = oy, z = oz; for (let i = 0; i < N; i++) { x += rx[i * 3]; y += rx[i * 3 + 1]; z += rx[i * 3 + 2]; ch.pts.push({ x, y, z, a: x, b: y, c: z }); } } // x y z now, a b c one step ago
         if (gust) for (const p of ch.pts) { p.a -= gust; p.b -= Math.abs(gust) * .25; }
         for (let s = 0; s < sub; s++) { let ax = ox, ay = oy, az = oz; for (let i = 0; i < N; i++) {
@@ -424,7 +432,7 @@ export class Actor3D {
     const sw = this.sway.value; if (this.bones.chest) { const o = e0(this.bones.chest), p = this.pc; if (p) { v2.set(p.x - o[0], p.y - o[1], p.z - o[2]).clampLength(0, .12); sw.lerp(v2.multiplyScalar(14), .25); } (this.pc || (this.pc = new V3())).set(o[0], o[1], o[2]); sw.applyQuaternion(q0.copy(rs).multiply(W.chest.q).invert().premultiply(this.R.chest.q)); }
   }
   dispose() {
-    this.dead = true; this.root.removeFromParent(); for (const m of this.mats || []) m.dispose();
+    this.dead = true; if (this.gale) this.gale.dispose(); this.root.removeFromParent(); for (const m of this.mats || []) m.dispose();
     this.root.traverse(o => { if (o.skeleton) o.skeleton.dispose(); }); for (const g of this.ownGeo || []) g.dispose(); // bone textures and skin colours belong to this copy only
   }
 }

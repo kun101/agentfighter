@@ -5,15 +5,15 @@
 STYLES.capoeira = {
   label: 'CAPOEIRA', idle: { keys: ['stance', 'stanceB', 'st1', 'par', 'st2', 'ginga', 'gingaB', 'st2', 'par2', 'st1'], n: 110 }, walk: { n: 40, amp: 20, lift: 50, sway: 3, arm: 44, c0: 24, c1: -38, yaw: 12 },
   poses: {
-    // the ginga, a triangle: back lunge, wide parallel squat, other back lunge. The arm in front of the face is on the side of the back leg
-    stance: S_({ lean: 26, head: -20, fa: [-52, -26], ba: [54, 144], hb: .42, fl: [62, -6], bl: [-42, -56], zf: .06, zb: .06, yw: -6, go: .75 }),
-    stanceB: S_({ lean: 31, head: -25, fa: [-66, -46], ba: [57, 148], hb: .46, fl: [66, -8], bl: [-41, -60], zf: .06, zb: .06, yw: -9, go: .75 }), // sinks into the lunge before he comes up again
-    ginga: S_({ lean: 28, head: -20, fa: [52, 142], ba: [-50, -22], hf: .42, fl: [-46, -57], bl: [62, -6], zf: .06, zb: .06, yw: -4, go: .75 }),
-    gingaB: S_({ lean: 32, head: -23, fa: [55, 146], ba: [-58, -34], hf: .46, fl: [-45, -61], bl: [66, -8], zf: .06, zb: .06, yw: -1, go: .75 }),
-    par: S_({ lean: 34, head: -26, fa: [50, 128], ba: [40, 116], hf: .45, hb: .45, fl: [50, -36], bl: [54, -34], zf: .34, zb: .34, yw: 14, dx: 18, go: .75 }),
-    par2: S_({ lean: 34, head: -26, fa: [40, 116], ba: [50, 128], hf: .45, hb: .45, fl: [50, -36], bl: [54, -34], zf: .34, zb: .34, yw: 4, dx: 18, go: .75 }),
-    st1: S_({ lean: 33, head: -26, fa: [8, 50], ba: [52, 136], hf: .2, hb: .44, fl: [61, -20], bl: [28, -84], zf: .18, zb: .24, yw: 2, dx: 11, go: .75 }),
-    st2: S_({ lean: 33, head: -26, fa: [52, 136], ba: [4, 46], hf: .44, hb: .2, fl: [28, -84], bl: [61, -20], zf: .24, zb: .18, yw: 16, dx: 11, go: .75 }),
+    // the ginga of the Windmaster: a wide low stance, one palm in front, the other arm drawn far out behind, over a parallel squat into the mirrored side
+    stance: S_({ lean: 15, head: -9, fa: [78, 90], ba: [-97, -91], fl: [57, 2], bl: [-55, -12], zf: .16, zb: .16, yw: -6, go: 1 }),
+    stanceB: S_({ lean: 19, head: -13, fa: [73, 94], ba: [-103, -88], fl: [62, 0], bl: [-58, -18], zf: .17, zb: .18, yw: -9, go: 1 }), // sinks deeper before he comes up again
+    ginga: S_({ lean: 17, head: -10, fa: [-95, -86], ba: [78, 92], fl: [-53, -20], bl: [58, 0], zf: .16, zb: .16, yw: 2, go: 1 }),
+    gingaB: S_({ lean: 21, head: -14, fa: [-101, -84], ba: [73, 96], fl: [-56, -26], bl: [63, -2], zf: .18, zb: .17, yw: 5, go: 1 }),
+    par: S_({ lean: 24, head: -17, fa: [62, 112], ba: [-62, -24], fl: [52, -28], bl: [50, -30], zf: .36, zb: .36, yw: 12, dx: 18, go: .95 }),
+    par2: S_({ lean: 24, head: -17, fa: [-58, -20], ba: [62, 114], fl: [50, -30], bl: [52, -28], zf: .36, zb: .36, yw: 4, dx: 18, go: .95 }),
+    st1: S_({ lean: 23, head: -17, fa: [70, 104], ba: [-80, -50], fl: [58, -16], bl: [20, -76], zf: .20, zb: .26, yw: 2, dx: 11, go: 1 }),
+    st2: S_({ lean: 23, head: -17, fa: [-76, -46], ba: [70, 106], fl: [22, -76], bl: [58, -16], zf: .26, zb: .20, yw: 12, dx: 11, go: 1 }),
     // negativa: one leg long on the floor, one hand down
     crouch: S_({ lean: 36, head: -16, ro: 62, dy: 2, fa: [60, 112], ba: [-8, 4], hf: .3, pb: .95, fl: [73, 76], bl: [104, -46], zf: .1, zb: .2, yw: 14, go: .6 }),
     block: S_({ lean: -4, head: 16, fa: [84, 158], ba: [74, 164], hf: .35, hb: .3, fl: [36, -20], bl: [-36, -46], zf: .1, zb: .1 }),

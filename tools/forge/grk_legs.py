@@ -6,16 +6,16 @@ from grok import KNOT, HIPK
 GATHER = .345
 def trousers(x):
     M, b, J = x.M, x.body, x.J; inz = lambda c, n, f: GATHER - .03 < c.z < 1.03 and abs(c.x) < .26
-    full = lambda c: .012 + .034 * float(smoothstep(.96, .62, c.z)) * float(smoothstep(GATHER - .02, GATHER + .10, c.z)) + .016 * math.exp(-((c.z - .47) / .09) ** 2)
+    full = lambda c: .012 + .046 * float(smoothstep(.96, .62, c.z)) * float(smoothstep(GATHER - .02, GATHER + .10, c.z)) + .036 * math.exp(-((c.z - .47) / .085) ** 2)
     p = shell(b, inz, full, 'pants', 2); flat = shell(b, inz, lambda c: 0., 'flat', 2); leg = co(flat)[:, 0]; bpy.data.objects.remove(flat); p.data.attributes.new('leg', 'FLOAT', 'POINT').data.foreach_set('value', leg); side = lambda: (lambda a: (p.data.attributes['leg'].data.foreach_get('value', a), a)[1])(np.empty(len(p.data.vertices)))
-    simulate(p, b, frames=34, pin=lambda c: 1. if c.z > .985 or c.z < GATHER + .004 else 0, grow=.15, gravity=1.1, bend=.25, stiff=16); [q.modifiers.remove(q.modifiers['col']) for q in (b,) if 'col' in q.modifiers]; untangle(p, b, -.25); push_out(p, b, .005); trim(p, (0, 0, GATHER - .020), (0, 0, 1)); trim(p, (0, 0, 1.020), (0, 0, -1))
+    simulate(p, b, frames=34, pin=lambda c: 1. if c.z > .985 or c.z < GATHER + .004 else 0, grow=.12, gravity=1.8, bend=.25, stiff=16); [q.modifiers.remove(q.modifiers['col']) for q in (b,) if 'col' in q.modifiers]; untangle(p, b, -.25); push_out(p, b, .005); trim(p, (0, 0, GATHER - .020), (0, 0, 1)); trim(p, (0, 0, 1.020), (0, 0, -1))
     P = co(p); q = np.clip((P[:, 2] - .085) / .385, 0, 1); c = np.c_[np.sign(side()) * (.170 - .032 * q), .052 - .054 * q]; d = P[:, :2] - c; r = np.linalg.norm(d, axis=1); k = smoothstep(GATHER + .030, GATHER - .004, P[:, 2]); P[:, :2] = c + d * (1 + k * (.066 / np.maximum(r, .01) - 1))[:, None]; set_co(p, P); calm(p, [(x_, y, z) for x_ in (-.02, 0, .02) for y in np.linspace(-.05, .07, 7) for z in (.78, .81, .84)], .04, 12)
-    copy_weights(b, p); split_legs(p, side=side()); nw, W = weights_of(p); k = smoothstep(.90, .965, co(p)[:, 2]); W *= (1 - k)[:, None]; W[:, nw.index('hips')] += k; set_weights(p, nw, W); folds(p, J, 'crotch knee thigh', 'ripstop', body=b, k=1.2)
+    copy_weights(b, p); split_legs(p, side=side()); nw, W = weights_of(p); k = smoothstep(.90, .965, co(p)[:, 2]); W *= (1 - k)[:, None]; W[:, nw.index('hips')] += k; set_weights(p, nw, W); folds(p, J, 'crotch knee thigh', 'ripstop', body=b, k=1.5)
     for s in (1, -1): creases(p, [([(s * (J['knee'][0] + .088 * math.cos(a)), .088 * math.sin(a), GATHER + .030 + .030 * ((i * 7) % 3) + .016 * math.sin(a * 2 + i)) for a in np.linspace(-2.6 + i * .9, -1.2 + i * .9, 7)], .010, .009) for i in range(7)], .010, .008, seed=4 + s)
     push_out(p, b, .004); dye(p, M['pants'], 'pants', .14, 10); p['tris'] = 5600; p['texel'] = 1.0
     for s in (1, -1):                                                          # two long piped seams down the front and side of each leg
         for xs in ([(.060, .97), (.088, .80), (.112, .62), (.128, .47), (.122, .36)], [(.118, .97), (.150, .82), (.172, .64), (.176, .48), (.158, .36)]):
-            l = lay(p, [(s * a, z) for a, z in xs]); seam(p, l, .0016, .003); pipe(p, l, M['lea'], .0026, tone=1.1)
+            l = lay(p, [(s * a, z) for a, z in xs]); seam(p, l, .0016, .003); cordon(p, l, M['lea'], .0027, '#303439')
         outs = clip(seamline(p, J, 'outseam', s), GATHER + .02, .95); seam(p, outs)
     seam(p, lay(p, [(0, .865), (0, .99)])); wrinkle(p, .0009, .020, stretch=(1, 1, .7)); x.pants = p; parts = [p]
     x.thigh = {s: Round(bvh_of(p), (s * J['hip'][0], J['hip'][1], J['hip'][2]), (s * J['knee'][0], J['knee'][1], J['knee'][2]), s, lo=-.02, hi=.10, reach=.16, soft=(1.5, 1.5)) for s in (1, -1)}
@@ -80,7 +80,7 @@ class Flatten(plates.On):
     def p(s, a, b): return s.T.p(s.u + a * .55 / s.c, s.v + b) + (s.T.X * -math.sin(s.u * D2R) + s.T.Y * math.cos(s.u * D2R)) * (a * .45)
     def out(s, a, b): return s.T.out(s.u + a * .55 / s.c, s.v)
 def boots(x, s):
-    M, J = x.M, x.J; S = 'L' if s > 0 else 'R'; kn, an = V((s * J['knee'][0], J['knee'][1], J['knee'][2])), V((s * J['ankle'][0], J['ankle'][1], J['ankle'][2])); leg = Round(x.bvh, kn, an, s, lo=-.02, hi=.0, reach=.12, soft=(2.5, 2)); L = leg.L; parts = []; shin, foot, toe = 'shin.' + S, 'foot.' + S, 'toe.' + S; v_ = lambda z: (kn.z - z) / (kn.z - an.z) * L
+    M, J = x.M, x.J; S = 'L' if s > 0 else 'R'; kn, an = V((s * J['knee'][0], J['knee'][1], J['knee'][2])), V((s * J['ankle'][0], J['ankle'][1], J['ankle'][2])); leg = Round(x.bvh, kn, an, s, lo=-.02, hi=.0, reach=.085, rmax=.064, soft=(2.5, 2)); L = leg.L; parts = []; shin, foot, toe = 'shin.' + S, 'foot.' + S, 'toe.' + S; v_ = lambda z: (kn.z - z) / (kn.z - an.z) * L
     # wrapped shin: one tube, bandage edges in the maps
     def tb(n, seg, fine):
         R = np.zeros((n, seg, 3))
@@ -101,7 +101,7 @@ def boots(x, s):
 def shoe(x, s):
     """A heavy boot built on its own last: round steel-rimmed toe, three straps, thick lug sole. l = along the foot 0 heel .. 1 toe, w = across, h = up."""
     M, J = x.M, x.J; S = 'L' if s > 0 else 'R'; J_ = lambda k: V((s * J[k][0], J[k][1], J[k][2])); an, ba, to = J_('ankle'), J_('ball'), J_('toe'); d = V((to.x - an.x, to.y - an.y, 0)).normalized(); sd = V((-d.y, d.x, 0)) * s; sd = sd if sd.x * s > 0 else -sd; heel = V((an.x, an.y, 0)) - d * .070; LEN = .305; W = lambda l, w, h: heel + d * (l * LEN) + sd * w + V((0, 0, h)); parts = []; foot, toe = 'foot.' + S, 'toe.' + S
-    lb = ((ba - heel).dot(d)) / LEN; wid = PchipInterpolator([0, .05, .18, .36, .52, .68, .82, .93, 1], [.018, .034, .043, .043, .049, .056, .054, .040, .012]); top = PchipInterpolator([0, .06, .2, .34, .46, .58, .70, .82, .92, 1], [.10, .135, .150, .145, .118, .094, .079, .070, .055, .030]); mid = PchipInterpolator([0, .4, .7, 1], [0, .002, .006, .004])
+    lb = ((ba - heel).dot(d)) / LEN; wid = PchipInterpolator([0, .05, .18, .36, .52, .68, .82, .93, 1], [.022, .036, .044, .044, .050, .057, .056, .045, .024]); top = PchipInterpolator([0, .06, .2, .34, .46, .58, .70, .82, .92, 1], [.10, .135, .150, .145, .118, .094, .080, .073, .064, .050]); mid = PchipInterpolator([0, .4, .7, 1], [0, .002, .006, .004])
     def wt(o):
         c = (co(o) - np.array(heel)) @ np.array(d) / LEN; k = smoothstep(lb - .07, lb + .07, c); return set_weights(o, [foot, toe], np.stack([1 - k, k], 1))
     def up(l, a, g=0., fine=False):
@@ -121,7 +121,7 @@ def shoe(x, s):
     # straps across the instep
     for l0, l1, g in ((.47, .575, .0070), (.335, .43, .0090)):
         def st(n, m, prof):
-            P = np.zeros((m, n, 3))
+            P = np.zeros((len(prof), n, 3))
             for j, (q, lf) in enumerate(prof):
                 for i in range(n): a = math.pi * i / (n - 1); l = l0 + (l1 - l0) * q; P[j, i] = up(l - .13 * abs(math.cos(a)) ** 1.5, a, lf)
             o = grid('instep', P, False, out=W(.5, 0, .04)); dye(o, M['lea'], '#2E3236', .14, 24); return o
@@ -135,7 +135,7 @@ def shoe(x, s):
             for i, a in enumerate(A):
                 l = .5 - .5 * math.cos(a); l = .5 + (l - .5) * (1.03 + g * 4); w = float(wid(min(max(.5 - .5 * math.cos(a), .004), .996))) ; sn = math.copysign(1, math.sin(a)) if abs(math.sin(a)) > 1e-6 else 0; wv = .5 + .5 * math.copysign(1, math.sin((l if abs(math.sin(a)) > .5 else a * .16) * 62)) if lug else 0; P[j, i] = W(l, float(mid(min(max(l, 0), 1))) + sn * (w + .005 + g - .004 * wv * lug), z + (.014 * smoothstep(.80, .95, l) if z > .03 else 0) - 0)
         return grid('sole', P, True, out=W(.5, 0, .02))
-    lo = so(26, [(-.004, -.006, 0), (.002, .001, 0), (.030, .003, 0), (.040, -.006, 0)]); hi = so(260, [(-.004, -.007, 1), (-.002, -.001, 1), (.010, .0015, 1), (.0125, .0015, .6), (.014, .0025, 0), (.022, .0030, 0), (.0235, .0016, 0), (.025, .0030, 0), (.031, .003, 0), (.034, .0015, 0), (.040, -.006, 0)])
+    lo = so(26, [(-.004, -.006, 0), (.002, .001, 0), (.030, .003, 0), (.040, -.004, 0), (.036, -.016, 0)]); hi = so(260, [(-.004, -.007, 1), (-.002, -.001, 1), (.010, .0015, 1), (.0125, .0015, .6), (.014, .0025, 0), (.022, .0030, 0), (.0235, .0016, 0), (.025, .0030, 0), (.031, .003, 0), (.034, .0015, 0), (.040, -.004, 0), (.036, -.016, 0)])
     for o in (lo, hi): dye(o, M['rub'], 'sole', .25, 40); z = co(o)[:, 2]; t = smoothstep(.030, .005, z)[:, None]; tint(o, (np.array(c_('#1B1C1D')) * (1 - t) + np.array(c_('sole')) * t) * np.clip(1 + .5 * nz(co(o), 40, 2, 3), .4, 1.7)[:, None])
     late(lo, hi); wt(lo); lo['nocull'] = 1; parts.append(lo); bt = grid('tread', np.stack([[W(l, float(mid(l)) + q * (float(wid(l)) - .002), -.004) for q in (-1, -.5, 0, .5, 1)] for l in (.01, .06, .2, .36, .52, .68, .82, .93, .985)])); (normals(bt)[:, 2].mean() > 0) and bt.data.flip_normals(); dye(bt, M['rub'], 'sole', .3, 40); wt(bt); bt['nocull'] = 1; parts.append(bt); return parts
 def build(x): return trousers(x) + belts(x) + pouch(x) + boots(x, 1) + boots(x, -1) + shoe(x, 1) + shoe(x, -1)

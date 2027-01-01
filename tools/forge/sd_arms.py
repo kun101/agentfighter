@@ -3,7 +3,7 @@ import plates as A
 from plates import Pipe, Flat, plate, hull, loft, sleeve, bolt, lamp, groove, panel, over, pair, merge, mark
 from sd_kit import *
 ST, BL, LE, BR = '#82878B', '#4E6A8C', '#1B2740', '#4A3322'
-CY, HOT = '#16C9DC', '#D9FFFF'
+CY, HOT = '#16C9DC', '#8DF3FF'
 def unit(v): v = np.asarray(v, float); return v / np.linalg.norm(v)
 def links(pts, mat, bone, L=.030, W=.021, r=.0034, col='#6F7478', name='chain', closed=True):
     """A real chain along points (final places of the links), every second link turned a quarter."""
@@ -26,12 +26,12 @@ def block(a, b, ac, up, w, h, mat, bone, col, t0=.0, t1=1., bev=.0022, name='blo
 def arm(x, big):
     M = x.M; st, le, dk = M['steel'], M['strap'], M['glove']; EL, WR = np.array(J['elbow']), np.array(J['wrist']); L = float(np.linalg.norm(WR - EL)); S = Pipe(EL, WR, [.066, .077, .081, .077, .071], side=1); P = []; F, ax, ac, pn = x.hand; F = [[low(c) for c in f] for f in F]; up = -pn; bo = 'farm.L'; hb = 'hand.L'
     def add(o, *bolts, r=.0052): [bolt(over(o), u, v, r, st, col='#9AA0A4', host=o, h=.003) for u, v in bolts]; P.append(o); return o
-    P.append(sleeve(S, .030, L - .004, .0, dk, bo, col=LE, th=.005, seg=14, rows=4, name='undersleeve', edge=0))
-    for i, v in enumerate((.060, .098, .132, .166)): P.append(sleeve(S, v, v + .030, [.0035, .0055, .0035], le, bo, col='#23304A', th=.003, seg=14, rows=2, lips=(v + .002, v + .028), lip=.0012, edge=.5, rim='#6E4E33', name='armstrap'))
-    P.append(sleeve(S, L - .050, L - .012, [.009, .0115, .010], st, bo, col=ST, th=.0075, seg=18, rows=3, lips=(L - .048, L - .014), lip=.0012, edge=.9, name='wristring')); ring = P[-1]; A._LAID[ring.name] = S
+    P.append(sleeve(S, .030, L - .004, .0, dk, bo, col='#16203A', th=.005, seg=14, rows=4, name='undersleeve', edge=0))
+    for i, v in enumerate((.060, .098, .132, .166)): P.append(sleeve(S, v, v + .030, [.0035, .0055, .0035], le, bo, col='#1B2742', th=.003, seg=14, rows=2, lips=(v + .002, v + .028), lip=.0012, edge=.5, rim='#6E4E33', name='armstrap'))
+    P.append(sleeve(S, L - .050, L - .012, [.005, .0075, .006], st, bo, col=ST, th=.0075, seg=18, rows=3, lips=(L - .048, L - .014), lip=.0012, edge=.9, name='wristring')); ring = P[-1]; A._LAID[ring.name] = S
     class Up(Pipe): pass
     R = Pipe(EL, WR, [.066 + .0215, .077 + .021, .081 + .021, .077 + .021, .071 + .0185], side=1)
-    for u in range(-170, 190, 36): bolt(Pipe(EL, WR, [.0875, .098, .102, .098, .0810], side=1), u, L - .031, .0046, st, col='#9AA0A4', host=ring, h=.003)
+    for u in range(-170, 190, 36): bolt(Pipe(EL, WR, [.0835, .094, .098, .094, .0770], side=1), u, L - .031, .0046, st, col='#9AA0A4', host=ring, h=.003)
     if big:
         sp = add(plate(S, [(46, .066), (26, .060), (20, .034), (2, -.006), (-10, -.036), (-26, -.012), (-40, .024), (-56, .050), (-60, .104), (-46, .140), (-26, .146), (2, .128), (26, .130), (44, .104)], st, bo, col=ST, th=.011, lift=.0085, bev=.0032, edge=1., crest=[[(-10, -.036, .0), (-8, .02, .006), (-14, .060, .005), (-20, .144, 0)]], back=True, lstep=.045, name='spikeplate'), (36, .078), (12, .038), (-44, .060), (-50, .104), (22, .118))
         W = [(6, .060), (-20, .052), (-33, .068), (-30, .094), (-5, .104), (9, .088)]; panel(over(sp), W, '#0C1216', .6, .2, .004, rim='#B9C2C4'); P.append(lamp(over(sp), [(2, .066), (-19, .059), (-28, .070), (-26, .088), (-6, .096), (4, .086)], M['glow'], bo, CY, HOT, lift=.0015)); groove(over(sp), [(3, .075), (-28, .079)], .006, .002, col='#23343C')
@@ -47,23 +47,23 @@ def arm(x, big):
         add(plate(S, [(-54, .050), (-112, .066), (-112, .196), (-54, .200)], st, bo, col=ST, th=.008, lift=.007, bev=.0026, edge=.9, lstep=.045, name='backplate'), (-62, .066), (-104, .078), (-104, .186), (-62, .186))
         ch = lambda u: .094 + .046 * math.sin((u - 20) * D2R) + .006 * math.sin(3 * u * D2R)
     off = lambda u: .0265 + .004 * math.cos(u * D2R) if abs((u + 180) % 360 - 180) < 125 else .016
-    us = np.linspace(0, 360, 73)[:-1]; of = np.array([off(u) for u in us]); of = gaussian_filter1d(of, 3, mode='wrap'); P.append(links([S.at(u, ch(u), o)[0] for u, o in zip(us, of)], st, bo))
+    us = np.linspace(44, 292, 50) if big else np.linspace(0, 360, 73)[:-1]; of = np.array([(.0215 if abs(u - 60) < 34 or u > 250 else .016 if u > 120 else .019) if big else off(u) for u in us]); of = gaussian_filter1d(of, 3, mode='nearest' if big else 'wrap'); P.append(links([S.at(u, ch(u), o)[0] for u, o in zip(us, of)], st, bo, closed=not big))
     # --- the hand: dark blue glove, steel over the back, blocks on every finger
     w = np.array(J['wrist']); g = lambda o, a, n: tuple(w + ax * o + ac * a + up * n); rows = []
-    for o, a0, a1, t, b_ in ((-.022, .050, .050, .052, .050), (.012, .058, .056, .048, .046), (.050, .078, .074, .036, .036), (.088, .088, .084, .030, .030), (.112, .086, .080, .024, .026)):
+    for o, a0, a1, t, b_ in ((-.024, .066, .066, .066, .066), (.008, .072, .070, .062, .060), (.045, .088, .084, .050, .048), (.095, .102, .098, .038, .040), (.126, .100, .094, .026, .030)):
         rows.append([g(o, a0 * math.cos(q) if math.cos(q) > 0 else a1 * math.cos(q), (t if math.sin(q) > 0 else b_) * math.sin(q)) for q in np.arange(12) * math.pi / 6])
-    P.append(loft(rows, dk, hb, col='#22365A', bev=.004, edge=0, name='palm'))
-    D = Flat(g(0, 0, .030), ac, ax if np.dot(np.cross(ac, ax), up) > 0 else -ax); sg = 1 if np.dot(np.cross(ac, ax), up) > 0 else -1; D.n = V(up); q2 = lambda l: [(u, sg * v) for u, v in l]; bow = lambda u, v: .012 - 2.6 * u * u - .15 * max(0, abs(sg * v) - .05)
+    P.append(loft(rows, dk, hb, col='#1D3358', bev=.004, edge=0, name='palm'))
+    D = Flat(g(.004, 0, .040), ac, ax if np.dot(np.cross(ac, ax), up) > 0 else -ax); sg = 1 if np.dot(np.cross(ac, ax), up) > 0 else -1; D.n = V(up); q2 = lambda l: [(u, sg * v) for u, v in l]; bow = lambda u, v: .012 - 2.6 * u * u - .15 * max(0, abs(sg * v) - .05)
     ol = [(.060, .004), (.030, -.006), (-.045, -.006), (-.068, .010), (-.082, .060), (-.080, .104), (-.046, .116), (-.040, .100), (-.004, .104), (.004, .120), (.040, .118), (.048, .096), (.074, .092), (.078, .050)] if big else [(.040, .000), (-.030, -.004), (-.060, .016), (-.078, .060), (-.074, .104), (-.030, .114), (.026, .116), (.034, .060)]
-    hp = plate(D, q2(ol), st, hb, col=ST, th=.0095, lift=.004, bev=.003, edge=1., shape=bow, lstep=.04, sink=.012, name='handplate'); P.append(hp); [bolt(over(hp), u, sg * v, .005, st, col='#9AA0A4', host=hp, h=.003) for u, v in ([(.050, .016), (-.058, .018), (.062, .080), (-.068, .092), (.030, .106)] if big else [(.024, .014), (-.044, .020), (.016, .100), (-.060, .096)])]
+    ol = [(a * 1.16, b_ * 1.10) for a, b_ in ol]; hp = plate(D, q2(ol), st, hb, col=ST, th=.0095, lift=.004, bev=.003, edge=1., shape=bow, lstep=.04, sink=0, back=True, name='handplate'); P.append(hp); [bolt(over(hp), u, sg * v, .005, st, col='#9AA0A4', host=hp, h=.003) for u, v in ([(.050, .016), (-.058, .018), (.062, .080), (-.068, .092), (.030, .106)] if big else [(.024, .014), (-.044, .020), (.016, .100), (-.060, .096)])]
     if big: panel(over(hp), q2([(.036, .028), (-.034, .020), (-.050, .034), (-.044, .062), (.030, .068), (.044, .050)]), '#10161A', .6, .2, .004, rim='#B9C2C4'); P.append(lamp(over(hp), q2([(.030, .033), (-.030, .027), (-.040, .036), (-.036, .055), (.026, .060), (.034, .048)]), M['glow'], hb, CY, HOT, lift=.0015, spill=.02))
     for f in range(5):
-        p = [np.array(c) for c in F[f][::-1]]; W = (.046, .0415, .0425, .0410, .0370)[f]; H_ = (.040, .041, .042, .041, .036)[f]
+        p = [np.array(c) for c in F[f][::-1]]; W = (.052, .0495, .0505, .0490, .0445)[f]; H_ = (.046, .050, .051, .050, .044)[f]
         for j in range(3):
             d = unit(p[j + 1] - p[j]); A_ = unit(ac - d * (ac @ d)) if f else unit(np.cross(d, unit(pn - ac * .5))); U_ = np.cross(A_, d); U_ = U_ if U_ @ up > 0 else -U_; b = f'f{f}{j}.L'; k = (1., .96, .90)[j]; ln = np.linalg.norm(p[j + 1] - p[j])
             P.append(block(p[j], p[j + 1], A_, U_, W * k, H_ * k, st, b, BL if f or j else '#5A7392', .17 if j or f else .05, 1.06 if j == 2 else .86, name='finger'))
-            o = A._lathe('knuckle', p[j] - A_ * W * k * .46, A_, [(0, 0), (H_ * .36, 0), (H_ * .44, W * k * .12), (H_ * .44, W * k * .80), (H_ * .36, W * k * .92), (0, W * k * .92)], 8, dk, '#2A2420' if j else '#26344E'); hi = A._lathe('knuckle', p[j] - A_ * W * k * .46, A_, [(0, 0), (H_ * .36, 0), (H_ * .44, W * k * .12), (H_ * .44, W * k * .80), (H_ * .36, W * k * .92), (0, W * k * .92)], 24, dk, '#2A2420' if j else '#26344E'); [outw(q) for q in (o, hi)]; pair(o, hi); rigid(o, b); P.append(o)
+            o = A._lathe('knuckle', p[j] - A_ * W * k * .46, A_, [(0, 0), (H_ * .32, 0), (H_ * .40, W * k * .12), (H_ * .40, W * k * .80), (H_ * .32, W * k * .92), (0, W * k * .92)], 8, dk, '#2B4468' if j else '#2A4064'); hi = A._lathe('knuckle', p[j] - A_ * W * k * .46, A_, [(0, 0), (H_ * .32, 0), (H_ * .40, W * k * .12), (H_ * .40, W * k * .80), (H_ * .32, W * k * .92), (0, W * k * .92)], 24, dk, '#2B4468' if j else '#2A4064'); [outw(q) for q in (o, hi)]; pair(o, hi); rigid(o, b); P.append(o)
     return P
 def build(x):
-    x.M['strap'] = material('strap_leather', hexc('#23304A'), .5); x.M['glove'] = material('glove_leather', hexc('#22365A'), .52); x.M.setdefault('glow', material('eye_glow', (1, 1, 1)))
+    x.M['strap'] = material('strap_leather', (1, 1, 1), .5); x.M['glove'] = material('glove_leather', (1, 1, 1), .52); x.M.setdefault('glow', material('eye_glow', (1, 1, 1)))
     s = mark_state(); out = merge(flip_x(arm(x, False), s)); return out + merge(arm(x, True))

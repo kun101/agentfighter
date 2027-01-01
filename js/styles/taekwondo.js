@@ -8,8 +8,8 @@ STYLES.taekwondo = {
   walk: { mode: 'box', n: 16, swing: .42, step: 11.3, stepB: 8.9, lag: .5, up: 5, knee: 9, hop: 4, amp: 21, lift: 42, bob: 5, rate: 1.35 },
   poses: {
     // ---- footwork
-    stance: S_({ lean: -2, head: 2, fa: [26, 96], ba: [-12, 102], fl: [29, 1], bl: [-9, -31], hr: 14 }),
-    stanceB: S_({ lean: 1, head: -1, fa: [14, 78], ba: [-4, 112], fl: [31, 3], bl: [-7, -29], dx: -3, yc: 8, hr: 18 }),
+    stance: S_({ lean: -3, head: 3, fa: [56, 146], ba: [-36, 84], fl: [42, 0], bl: [-20, -42], yc: 10, hr: 16 }),
+    stanceB: S_({ lean: 0, head: 0, fa: [48, 138], ba: [-30, 92], fl: [43, 2], bl: [-18, -40], dx: -3, yc: 14, hr: 20 }),
     crouch: S_({ lean: 14, head: -12, fa: [44, 118], ba: [6, 122], fl: [82, -6], bl: [20, -92], hr: 30 }),
     block: S_({ lean: -8, head: 8, fa: [64, 166], ba: [46, 170], fl: [36, 3], bl: [-12, -37], yc: 18, hr: 12 }),
     cblock: S_({ lean: 10, head: 0, fa: [72, 168], ba: [54, 172], fl: [82, -6], bl: [20, -92], yc: 14, hr: 30 }),
@@ -90,7 +90,7 @@ STYLES.taekwondo = {
     hitGut: S_({ lean: 33, head: 14, fa: [30, 88], ba: [20, 84], hf: .4, hb: .4, fl: [40, 6], bl: [-22, -46], dx: -18, hr: 34 }),
     // ---- rituals
     taunt: S_({ lean: -12, head: 10, fa: [44, 112], ba: [-14, 96], fl: [104, -14], wl: .3, bl: [-2, -8], kl: 24, pr: -30 }),
-    win: S_({ lean: -6, head: -4, fa: [108, 172], ba: [-14, 96], fl: [20, 2], bl: [-12, -16], go: -1 }),
+    win: S_({ lean: -4, head: 2, fa: [62, 154], ba: [-44, 72], fl: [54, 4], bl: [-34, -50], yc: 16, hr: 18 }),                                          // low and wide, metal hand open, fist at the hip, his twin behind him
     lose: S_({ lean: 26, head: 16, fa: [46, 70], ba: [4, 2], fl: [84, -4], bl: [2, -90], hr: 34, go: .4 }),                                        // down on one knee, forearm on the other
     winA: S_({ lean: -30, head: 24, bl: [128, 130], fl: [-4, -8], fa: [50, 110], ba: [-50, -20], yh: 50, yc: 20, vr: 70, kr: 40, pl: 110 }),
     winB: S_({ lean: -10, head: 8, bl: [100, -40], fl: [2, -8], fa: [40, 110], ba: [-30, 60], yh: 30, pl: 60 }),
@@ -100,7 +100,7 @@ STYLES.taekwondo = {
   const T = STYLES.taekwondo, p = T.poses;
   p.flashkick = [p.lunge[0], Object.assign({}, p.lunge[1], { dy: -22 })]; p.flurryA = p.straight[1]; p.flurryB = p.hkick[1]; p.flurryC = p.lkick[1];
   T.seq = {
-    intro: [[0, 'stance'], [18, 'taunt'], [23, p.lkick[1]], [30, 'taunt'], [38, 'stance'], [45, p.hkick[0]], [49, p.hkick[1]], [56, p.hkick[1]], [62, p.hkick[2]], [74, 'stance']],
+    intro: [[0, 'stance'], [18, 'taunt'], [23, p.lkick[1]], [30, 'taunt'], [38, 'stance'], [45, p.hkick[0]], [49, p.hkick[1]], [56, p.hkick[1]], [62, p.hkick[2]], [76, 'win']],
     win: [[0, 'stance'], [12, p.hkick[0]], [24, 'winA'], [50, 'winA'], [62, 'winB'], [76, 'stance'], [92, 'win']],
   };
 }

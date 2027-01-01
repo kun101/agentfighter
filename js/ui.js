@@ -19,7 +19,7 @@ const UI = (() => {
   const root = typeof document !== 'undefined' && document.getElementById ? document.getElementById('ui') : null;
   if (!root) return { mount() {}, clear() {}, update() {}, toast() {}, heads() {}, live: false, $: () => null, $$: () => [] };
   let scene = null, sel = null, last = null, streak = null;
-  const CROP = { claude: .74, gpt: .54, gemini: .7, grok: .63, deepseek: .72, muse: .78 };
+  const CROP = { claude: .74, gpt: .54, gemini: .58, grok: .63, deepseek: .72, muse: .78 };
   const headTop = im => { if (im._top == null) { const N = im.width, d = im.getContext('2d').getImageData(0, 0, N, N >> 1).data; let y = 0; for (; y < N >> 1; y++) { let n = 0; for (let i = 0; i < N; i += 2) n += d[(y * N + i) * 4 + 3] > 128; if (n > 2) break; } im._top = y; } return im._top; };
   const toasts = document.getElementById('toasts');
   const items = () => [...root.querySelectorAll('[data-a]')].filter(e => !e.disabled && e.offsetParent !== null);
@@ -103,7 +103,7 @@ const UI = (() => {
       if (!im) continue;
       if (!cutout(im)) { const q = Math.max(c.width, c.height); x.drawImage(im, (c.width - q) / 2, (c.height - q) * .45, q, q); continue; }
       // small square tiles: crop close to the face, starting just over the head, so all six heads are about the same size
-      const N = im.width, a = c.width / c.height, tall = a < 1.25, sw = Math.min(N, N * (tall ? (CROP[c.dataset.head] || .7) * Math.min(1.1, a) : Math.max(.72, .64 * a))), sh = sw * c.height / c.width, sy = tall ? clamp(headTop(im) + sh * (c.dataset.head === 'gemini' ? .16 : -.05), 0, N - sh) : 0;
+      const N = im.width, a = c.width / c.height, tall = a < 1.25, sw = Math.min(N, N * (tall ? (CROP[c.dataset.head] || .7) * Math.min(1.1, a) : Math.max(.72, .64 * a))), sh = sw * c.height / c.width, sy = tall ? clamp(headTop(im) + sh * -.05, 0, N - sh) : 0;
       x.imageSmoothingQuality = 'high'; x.drawImage(im, (N - sw) * .52, sy, sw, sh, 0, 0, c.width, c.height);
     }
   }
@@ -264,7 +264,7 @@ function drawHudSide(ctx, f, side, t, g) {
   const lamps = n && hudSprite('lamps' + f.wins, n * G.pitch + 20, G.ls + 18, x => { for (let i = 0; i < n; i++) { x.save(); x.translate((n - 1 - i) * G.pitch, 0); hudLamp(x, G.ls, i < f.wins); x.restore(); } });
   if (lamps) { put(ctx, lamps, lx(n - 1) - 8, ly - 8); if (f.wins && g.phase === 'call' && g.pt < 20 && !calm) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = A * (1 - g.pt / 20); for (let j = 0; j < 2; j++) put(ctx, hudSprite('flare', G.ls + 24, G.ls + 18, x => hudLamp(x, G.ls, true)), lx(f.wins - 1) - 8, ly - 8); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = A; } }
   // the fighter's own resource: cells only when touch buttons are showing
-  const res = { gpt: ['RAM', f.ammo, 4, '#7CF2C0'], gemini: ['HEAT', f.heat, 3, ['#FF8A3C', '#FF8A3C', '#FFB84D', '#6FB5FF'][f.heat]], grok: ['WILD', f.wild, 3, '#FF6FB0'] }[f.id], ch = P ? 9 : 7, cw = ch * 1.75 + 5, pad = typeof Touch !== 'undefined' && Touch.visible; let off = bx + 2;
+  const res = { gpt: ['RAM', f.ammo, 4, '#7CF2C0'], gemini: ['HEAT', f.heat, 3, ['#58D6FF', '#58D6FF', '#8C7BFF', '#F08BE0'][f.heat]], grok: ['WILD', f.wild, 3, '#FF6FB0'] }[f.id], ch = P ? 9 : 7, cw = ch * 1.75 + 5, pad = typeof Touch !== 'undefined' && Touch.visible; let off = bx + 2;
   if (res) { put(ctx, hudSprite('cells' + res[1] + res[3], res[2] * cw + 8, ch + 6, x => { for (let i = 0; i < res[2]; i++) { x.save(); x.translate(i * cw, 0); hudCell(x, ch, res[3], i < res[1]); x.restore(); } }), off - 3, G.ry - ch / 2 - 3); off += res[2] * cw + 4; }
   const resX = off; if (res && !pad) off += wordW(res[0], lab(13)) + 6;
   if (f.ocT > 0) { const ow = 84 * f.ocT / SIM.OC; put(ctx, hudSprite('ocbg', 96, ch + 6, x => { x.translate(3, 3); barPath(x, -1.5, -1.5, 87, ch + 3, ch * SLANT); x.fillStyle = 'rgba(9,7,12,.9)'; x.fill(); }), off - 3, G.ry - ch / 2 - 3); ctx.fillStyle = '#FF7A3C'; barPath(ctx, off, G.ry - ch / 2, ow, ch, ch * SLANT); ctx.fill(); ctx.fillStyle = '#FFD98A'; barPath(ctx, off + ch * SLANT * .7, G.ry - ch / 2, ow, 2, .4); ctx.fill(); }

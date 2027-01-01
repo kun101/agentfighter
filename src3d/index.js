@@ -145,7 +145,7 @@ function fightCues(g, df) {
   g.fighters.forEach((f, i) => { const a = fightActors[i]; if (!a || !a.ready) return; const r = rigOf(a.sway), out = f.drawFacing > 0, on = f.oc && f.hp > 0; for (const [u, b, me] of [[r.uOwnL, BASE[0], out], [r.uOwnR, BASE[1], !out]]) { u.value.setRGB(0, 0, 0); if (on && me) { const k = 8 * (1 + .15 * Math.sin(tFrame * .23)); cc.set('#ff5a2e'); u.value.setRGB(cc.r * k - b.r, cc.g * k - b.g, cc.b * k - b.b); } } }); // overcharge: the outer edge burns
 }
 // fighters that carry fire or a glowing part light themselves with it
-const LAMP = { claude: ['head', '#ff9a3c', .9], grok: ['head', '#b9a8ff', 1.1], gpt: ['head', '#3fe0a0', .35] }, FIRES = ['#ffb060', '#ff5fb0', '#5fb4ff'].map(c => new THREE.Color(c));
+const LAMP = { claude: ['head', '#ff9a3c', .9], grok: ['head', '#8fdcea', .9], gpt: ['head', '#3fe0a0', .35], gemini: ['handL', '#6f9cff', .8] }, FIRES = ['#ffb060', '#ff5fb0', '#5fb4ff'].map(c => new THREE.Color(c));
 function lamps() {
   for (const a of fightActors) if (a && a.ready) { const r = rigOf(a.sway), q = LAMP[a.id], c = r.uLampC.value, k = 1 + Math.min(1, a.glow || 0); if (a.fireP) { const t = tFrame / 60 % 3, i = t | 0; cv.copy(a.fireP); c.copy(FIRES[i]).lerp(FIRES[(i + 1) % 3], t - i).multiplyScalar(2.2 * k); } else if (q && a.bones[q[0]]) { cv.setFromMatrixPosition(a.bones[q[0]].matrixWorld); c.set(q[1]).multiplyScalar(q[2] * k); } else { c.setRGB(0, 0, 0); continue; } r.uLampP.value.copy(cv).applyMatrix4(cam.matrixWorldInverse); }
 }
@@ -206,7 +206,7 @@ const SHOT = {
   W1: [[34, .20, 1.45, 32, -.14, .64, -2], [22, .30, 1.32, 32, -.14, .62, 0]], W2: [[10, .90, .72, 24, -.18, .34, 0], [30, .94, .60, 24, -.18, .34, 0]],       // win: whole body, face
 };
 // head bone to head centre in model metres; the entrance's last big movement (frame), which the face waits for; frames back to the fight view
-const HC = { claude: .12, gpt: .12, gemini: .165, grok: .12, deepseek: .17, muse: .18 }, BEAT = { deepseek: 58, grok: 50, gemini: 60, muse: 50 }, BACK = { I: 20, C: 14, S: 8, T: 12, R: 12, K: 12, W: 0 };
+const HC = { claude: .12, gpt: .12, gemini: .13, grok: .12, deepseek: .17, muse: .18 }, BEAT = { deepseek: 58, grok: 50, gemini: 60, muse: 50 }, BACK = { I: 20, C: 14, S: 8, T: 12, R: 12, K: 12, W: 0 };
 // a big head needs a wider picture, and so does a flurry kicked from the floor: [whole body, face, flurry]
 const WIDE = { muse: [1.16, 1.5, 1], deepseek: [1, 1.1, 1], grok: [1, 1, 1.4] }, wide = (f, i) => (WIDE[who(f)] || [1, 1, 1])[i];
 const who = f => (f.def.base || f.def).id, calmCam = () => typeof REDUCED_MOTION !== 'undefined' && REDUCED_MOTION, V3 = () => new THREE.Vector3(), view3 = () => ({ p: V3(), q: new THREE.Quaternion(), P: new THREE.Matrix4() });
@@ -309,7 +309,8 @@ function effects(g, Xw, Yw, df, view, sub = 1) { // df is 1 when the rules have 
 G3.scene = function (o) {
   if (G3.lost) return; const nw = menu !== o.id; menu = o.id; if (fightScene) { fightScene = null; dropActors(); thrown.clear(); vrest = 0; G3.cine = 0; G3.cineId = null; hudTo(1); } setStage(o.stage in LOOK ? o.stage : 'library'); stage.g.position.x = floor.position.x = floor.material.userData.u.uGoff.value = 0; const df = o.dt == null ? 1 : o.dt; tFrame += df; stage.react(null, df, G3.tier); stage.dim.value += ((o.dim == null ? .55 : o.dim) - stage.dim.value) * (nw ? 1 : .15); floor.material.userData.u.uDim.value = lerp(.3, 1, stage.dim.value); cues({}, 99, stage.look);
   o.actors.forEach((q, i) => { const a = actorFor(i, q.def); if (!a.ready) return; a.update(q.pose, { dt: df, spin: q.pose.twist || 0, speed: q.speed || .2, face: q.face || 1, x: q.x || 0, y: q.y || 0, z: q.z || 0, scale: q.def.scale * 1.08, grounded: true, strike: false, expr: q.expr || 'normal', blink: tFrame % 230 < 7, t: tFrame, yaw: q.yaw == null ? 22 : q.yaw, yawK: q.yawK == null ? .9 : q.yawK, look: q.look == null ? 30 : q.look, reset: q.reset, glow: q.glow || 0, glowC: q.glowC });
-    const r = rigOf(a.sway), ec = o.edge && o.edge[i], b = BASE[i ? 0 : 1]; r.uOwnL.value.setRGB(0, 0, 0); r.uOwnR.value.setRGB(0, 0, 0); if (ec) { cc.set(ec).multiplyScalar(7); r[i ? 'uOwnL' : 'uOwnR'].value.setRGB(cc.r - b.r, cc.g - b.g, cc.b - b.b); } }); // edge: the rival's colour on the side that faces him dropActors(o.actors.length);
+    const r = rigOf(a.sway), ec = o.edge && o.edge[i], b = BASE[i ? 0 : 1]; r.uOwnL.value.setRGB(0, 0, 0); r.uOwnR.value.setRGB(0, 0, 0); if (ec) { cc.set(ec).multiplyScalar(7); r[i ? 'uOwnL' : 'uOwnR'].value.setRGB(cc.r - b.r, cc.g - b.g, cc.b - b.b); } }); // edge: the rival's colour on the side that faces him
+  dropActors(o.actors.length);
   for (const a of fightActors) if (a) embers(a, df);
   vfx.step(df); vfx.weather(stage.look.parts, stage.look.pc, 0, G3.tier < 2); lights(0, o.actors.reduce((m, q) => Math.max(m, Math.abs(q.x || 0)), 0) + 1.7); const c = o.cam; if (c.plane) planeCam(...c.plane); else lookCam(new THREE.Vector3(...c.p), new THREE.Vector3(...c.t), c.fov || 32, c.roll || 0);
   const sm = post.fin.uniforms.smear.value; sm.z *= .8; if (sm.z < .004) sm.z = 0; present();
@@ -338,5 +339,5 @@ function snap(e) {
   x.putImageData(im, 0, 0); e.ok = true; if (G3.onPortrait) G3.onPortrait();
 }
 // chest-up: the head fills under half of the picture and both shoulders are in it
-const FRAME = { claude: [-.05, -.06, 2.95], gpt: [.02, -.07, 2.35], gemini: [0, .08, 3.6], grok: [0, -.05, 2.5], deepseek: [0, 0, 3.45], muse: [.04, -.06, 4.3] };
+const FRAME = { claude: [-.05, -.06, 2.95], gpt: [.02, -.07, 2.35], gemini: [0, -.05, 2.45], grok: [0, -.05, 2.5], deepseek: [0, 0, 3.45], muse: [.04, -.06, 4.3] };
 G3.debug = () => ({ info: R.info.render, actors: fightActors, scene, cam, stage, R, post, THREE, vfx, makeMaterial, key });

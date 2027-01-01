@@ -7,8 +7,8 @@ from mathutils.geometry import delaunay_2d_cdt
 from scipy.ndimage import gaussian_filter
 MODULES = ('head', 'torso', 'arms', 'legs'); SHARE = dict(head=16000, torso=7500, arms=8300, legs=11700)                 # triangles each module may use in the game
 # ---------------------------------------------------------------- colours, sampled from the picture
-HEX = dict(blue='#283D6A', violet='#826CBA', dark='#372C60', abs='#232E48', under='#1A1E27', silver='#C4D2DE', steel='#7D8796', gun='#3A414E', star='#9DEEFB', pink='#E9B6F2', strip='#5FE3FF', navy='#252C42', rust='#6A4A30', belt='#24262B', strap='#22242B',
-    pouch='#4A3444', boot='#2B2C33', sole='#55565A', skin='#C3967F', lip='#B5776B', hair='#191A1F', hairblue='#2E7BD6', hairviolet='#8A6FD0', iris='#81ACCD', irishot='#8FE4FF', lid='#3A2434', rib0='#4FC3F2', rib1='#A88BEA')
+HEX = dict(blue='#20315C', violet='#735CAC', dark='#372C60', abs='#232E48', under='#1A1E27', silver='#C4D2DE', steel='#7D8796', gun='#3A414E', star='#9DEEFB', pink='#E9B6F2', strip='#5FE3FF', navy='#252C42', rust='#6A4A30', belt='#24262B', strap='#22242B',
+    pouch='#3C2B39', boot='#2B2C33', sole='#3A3B40', skin='#C3967F', lip='#B5776B', hair='#191A1F', hairblue='#2E7BD6', hairviolet='#8A6FD0', iris='#81ACCD', irishot='#8FE4FF', lid='#3A2434', rib0='#4FC3F2', rib1='#A88BEA')
 class Colours(dict):
     def __missing__(s, k): return hexc(k)                                      # '#RRGGBB' works wherever a name does
 C = Colours({k: hexc(v) for k, v in HEX.items()})
@@ -83,30 +83,38 @@ def nebula(a, b=None, k=.55, s=14, seed=0):
     a = C[a] if isinstance(a, str) else a; b = (C[b] if isinstance(b, str) else b) if b else None
     def fn(p, n=None): f = fbm(p + V((seed, 0, 0)), s, 4); q = a if b is None else mixc(a, b, min(1, max(0, .25 + f * 1.6)) * k); g = 1 + .35 * fbm(p + V((0, seed + 9, 0)), s * 2.2, 3); return tuple(x * g for x in q)
     return fn
-def plate(on, outline, mat, bone, col='blue', th=.007, lift=.003, bev=.003, step=.010, shape=None, edge=.35, back=False, sink=.005, tris=None, name='plate', rim='silver'):
+def plate(on, outline, mat, bone, col='blue', th=.007, lift=.003, bev=.003, step=.010, shape=None, edge=.35, back=False, sink=.005, tris=None, name='plate', rim='silver', grow=0., lstep=.030):
     """One hard plate, rigid on one bone: outline = corners in the (u, v) of `on`, any order. th thickness, lift gap under it, bev width of the cut edge, shape(u, v) -> extra height (facets, domes).
-    col: name, rgb or fn(p, n); edge = how far the cut edge is worn towards `rim` (0 none); back=True closes it behind (for plates that stand free). Full detail is as fine as `step`; the game gets `tris` triangles."""
+    col: name, rgb or fn(p, n); edge = how far the cut edge is worn towards `rim` (0 none); back=True closes it behind (for plates that stand free). Full detail is as fine as `step`; the game gets `tris` triangles.
+    The game mesh is built by hand too, from the same outline in big steps (lstep), so its edges stay clean; give `tris` to have the full one reduced instead."""
     k = np.array(on.k); Q = np.array(outline, float) * k; x, y = Q[:, 0], Q[:, 1]
     if (x * np.roll(y, -1) - y * np.roll(x, -1)).sum() < 0: Q = Q[::-1]
-    area = abs((Q[:, 0] * np.roll(Q[:, 1], -1) - Q[:, 1] * np.roll(Q[:, 0], -1)).sum()) / 2; R = []
-    for a, b in zip(Q, np.roll(Q, -1, 0)): m = max(1, int(math.ceil(np.linalg.norm(b - a) / step))); R += [a + (b - a) * i / m for i in range(m)]
-    R = np.array(R); n = len(R); r2, r3 = _inset(R, bev), _inset(R, bev * 1.5); lo, hi = Q.min(0), Q.max(0); g = np.stack(np.meshgrid(np.arange(lo[0] + step / 2, hi[0], step), np.arange(lo[1] + step / 2, hi[1], step)), -1).reshape(-1, 2)
-    if len(g): g = g[_inside(g, r3) & (_seg(g, r3, np.roll(r3, -1, 0)) > step * .45)]
-    out = delaunay_2d_cdt([V(q) for q in np.concatenate([r3, g])], [(i, (i + 1) % n) for i in range(n)], [], 1, 1e-6); I = np.array([tuple(q) for q in out[0]]); src = {o: i for i, l in enumerate(out[3]) for o in l}; base = [src.get(i, 0) for i in range(n)]
-    f = shape or (lambda u, v: 0.); P, W = [], []
-    def put(q, h, w, sh=True): u, v = q / k; P.append(on.at(u, v, lift + h + (f(u, v) if sh else 0))[0]); W.append(w)
-    for q in R: put(q, -sink if not back else 0, 0, back)
-    for q in R: put(q, th - bev * .7, .6)
-    for q in r2: put(q, th, 1)
-    c0 = len(P); [put(q, th, 0) for q in I]; F = []
-    for a, b in ((0, n), (n, 2 * n)): F += [(a + i, a + (i + 1) % n, b + (i + 1) % n, b + i) for i in range(n)]
-    F += [(2 * n + i, 2 * n + (i + 1) % n, c0 + base[(i + 1) % n], c0 + base[i]) for i in range(n)]; top = [tuple(c0 + i for i in t) for t in out[2]]; F += top
-    if back: c1 = len(P); [put(q, 0, 0) for q in I]; F += [tuple(c1 + i - c0 for i in t[::-1]) for t in top]; F += [(i, c1 + base[i], c1 + base[(i + 1) % n], (i + 1) % n) for i in range(n)]
-    o = from_data(name, P, [t for t in F if len(set(t)) > 2]); t0 = top[len(top) // 2]; u, v = (I[t0[0] - c0] + I[t0[1] - c0] + I[t0[2] - c0]) / 3 / k
-    if (P[t0[1]] - P[t0[0]]).cross(P[t0[2]] - P[t0[0]]).dot(on.at(u, v)[1]) < 0: o.data.flip_normals()
-    o.data.set_sharp_from_angle(angle=28 * D2R); c = C[col] if isinstance(col, str) else col; paint(o, mat, c if callable(c) else None, (1, 1, 1) if callable(c) else c)
-    if edge: at = o.data.color_attributes['Col']; a = np.empty(len(P) * 4); at.data.foreach_get('color', a); a = a.reshape(-1, 4); w = np.array(W)[:, None] * edge; a[:, :3] = a[:, :3] * (1 - w) + np.array(C[rim] if isinstance(rim, str) else rim) * w; at.data.foreach_set('color', a.ravel())
-    o['tris'] = int(tris or min(len(o.data.polygons) * 2, (10 * len(Q) + 30 + area * 9000) * (1.6 if back else 1))); return rigid(o, bone)
+    f = shape or (lambda u, v: 0.); lo, hi = Q.min(0), Q.max(0)
+    def mesh(step, name, full):
+        R = []; P, W = [], []
+        for a, b in zip(Q, np.roll(Q, -1, 0)): m = max(1, int(math.ceil(np.linalg.norm(b - a) / step - (0 if full else .25)))); R += [a + (b - a) * i / m for i in range(m)]
+        R = np.array(R); R = _inset(R, -grow) if grow else R; n = len(R); r2, r3 = _inset(R, bev), _inset(R, bev * (1.5 if full else 1.02)); g = np.stack(np.meshgrid(np.arange(lo[0] + step / 2, hi[0], step), np.arange(lo[1] + step / 2, hi[1], step)), -1).reshape(-1, 2)
+        if len(g): g = g[_inside(g, r3) & (_seg(g, r3, np.roll(r3, -1, 0)) > step * (.45 if full else .6))]
+        out = delaunay_2d_cdt([V(q) for q in np.concatenate([r3, g])], [(i, (i + 1) % n) for i in range(n)], [], 1, 1e-6); I = np.array([tuple(q) for q in out[0]]); src = {o: i for i, l in enumerate(out[3]) for o in l}; base = [src.get(i, 0) for i in range(n)]
+        def put(q, h, w, sh=True): u, v = q / k; P.append(on.at(u, v, lift + h + (f(u, v) if sh else 0))[0]); W.append(w)
+        for q in R: put(q, -sink if not back else 0, 0, back)
+        for q in R: put(q, th - bev * .7, .6)
+        for q in r2 if full else []: put(q, th, 1)
+        c0 = len(P); [put(q, th, 0) for q in I]; F = []; l = 2 if full else 1
+        for a in range(l): F += [(a * n + i, a * n + (i + 1) % n, (a + 1) * n + (i + 1) % n, (a + 1) * n + i) for i in range(n)]
+        F += [(l * n + i, l * n + (i + 1) % n, c0 + base[(i + 1) % n], c0 + base[i]) for i in range(n)]; top = [tuple(c0 + i for i in t) for t in out[2]]; F += top
+        if back: c1 = len(P); [put(q, 0, 0) for q in I]; F += [tuple(c1 + i - c0 for i in t[::-1]) for t in top]; F += [(i, c1 + base[i], c1 + base[(i + 1) % n], (i + 1) % n) for i in range(n)]
+        o = from_data(name, P, [t for t in F if len(set(t)) > 2]); t0 = top[len(top) // 2]; u, v = (I[t0[0] - c0] + I[t0[1] - c0] + I[t0[2] - c0]) / 3 / k
+        if (P[t0[1]] - P[t0[0]]).cross(P[t0[2]] - P[t0[0]]).dot(on.at(u, v)[1]) < 0: o.data.flip_normals()
+        return o, W
+    o, W = mesh(step, name, True); o.data.set_sharp_from_angle(angle=28 * D2R); c = C[col] if isinstance(col, str) else col; paint(o, mat, c if callable(c) else None, (1, 1, 1) if callable(c) else c)
+    if edge: at = o.data.color_attributes['Col']; a = np.empty(len(W) * 4); at.data.foreach_get('color', a); a = a.reshape(-1, 4); w = np.array(W)[:, None] * edge; a[:, :3] = a[:, :3] * (1 - w) + np.array(C[rim] if isinstance(rim, str) else rim) * w; at.data.foreach_set('color', a.ravel())
+    at = o.data.attributes.new('rimw', 'FLOAT', 'POINT'); at.data.foreach_set('value', np.array(W, float))                     # where the cut edge runs: gemi_paint.py chips the paint off there
+    if tris or bake.raw(o): o['tris'] = int(tris or len(o.data.polygons) * 2); return rigid(o, bone)
+    q = mesh(max(lstep, step), name, False)[0]; paint(q, mat); return pair(rigid(q, bone), rigid(o, bone))
+def pair(lo, hi):
+    """lo = the clean game mesh, hi = the full one it takes its maps from."""
+    hi.name = 'hi_' + lo.name; hi.hide_render = True; hi.hide_set(True); lo['hi'] = hi.name; lo['tris'] = 99999; lo['nocull'] = 1; return lo
 def _inside(P, Q):
     x, y = P[:, 0], P[:, 1]; c = np.zeros(len(P), bool)
     for (x0, y0), (x1, y1) in zip(Q, np.roll(Q, -1, 0)): c ^= ((y0 > y) != (y1 > y)) & (x < (x1 - x0) * (y - y0) / (y1 - y0 + 1e-15) + x0)
@@ -141,8 +149,10 @@ def bolt(on, u, v, r, mat, bone, col='silver', lift=.006, name='bolt'):
 def merge(parts):
     """Pieces of one module with the same material and the same name become one part: fewer objects to bake, the same triangles."""
     G = {}; out = []
-    for o in parts: G.setdefault((o.data.materials[0].name, o.name.split('.')[0], tuple(round(float(o.get(k, 0)), 2) for k in ('texel', 'tight', 'nocull', 'uvkeep')) if not o.get('hi') else id(o)), []).append(o)
-    for (m, n, _), g in G.items():
+    for o in parts: G.setdefault((o.data.materials[0].name, o.name.split('.')[0], tuple(round(float(o.get(k, 0)), 2) for k in ('texel', 'tight', 'nocull', 'uvkeep')) if not o.name.startswith('locks') else id(o), bool(o.get('hi'))), []).append(o)
+    for (m, n, _, h), g in G.items():
+        if h and len(g) > 1:
+            tw = [bpy.data.objects[o['hi']] for o in g]; [(q.hide_set(False), setattr(q, 'hide_render', False)) for q in tw]; q = join('tw', tw); o = join(n, g); out.append(pair(o, q)); continue
         t = sum(int(o.get('tris') or len(o.data.polygons) * 2) for o in g) if any(o.get('tris') for o in g) else 0
         o = join(n, g) if len(g) > 1 else g[0]
         if t: o['tris'] = t
@@ -150,7 +160,7 @@ def merge(parts):
     return out
 # ---------------------------------------------------------------- the man himself
 NECK = (V((0, .02, 1.408)), V((0, -.30, 1)).normalized())                       # seams everybody keeps to: the undersuit of the torso ends here, the head module goes on above it
-ARMHOLE = (V((.172, .01, 1.33)), V((.93, 0, .36)).normalized())                 # mirrored for his right: torso inside, arm outside (both overlap 1 cm)
+ARMHOLE = (V((.160, .01, 1.33)), V((.995, 0, .08)).normalized())                 # mirrored for his right: torso inside, arm outside (both overlap 1 cm)
 BELT = .985                                                                    # middle of the belt, 6 cm high; torso ends at .945, trousers start at 1.005
 def context():
     """Everything the four modules share. See GEMI.md."""
@@ -170,7 +180,7 @@ def build(out, prev=None):
     for m in only:
         t = sum(1 for _ in parts); new = merge(x.mods[m].parts(x)); [o.__setitem__('mod', m) for o in new]; parts += new; print('module', m, 'parts', len(new), 'full detail', sum(len(o.data.polygons) for o in new))
     for m in only:                                                             # every module lives within its own share, so nobody can eat the triangles of the others
-        g = [o for o in parts if o['mod'] == m]; own = [o for o in g if 0 < o.get('tris', 0) < 90000]; fix = sum(len(o.data.polygons) * 2 if o.data.materials[0].name != 'face_hair' else sum(len(p.vertices) - 2 for p in o.data.polygons) for o in g if o not in own); k = (SHARE[m] - fix) / max(1, sum(o['tris'] for o in own)); print(m, 'asked', sum(o['tris'] for o in own) + fix, end=': ')
+        g = [o for o in parts if o['mod'] == m]; own = [o for o in g if 0 < o.get('tris', 0) < 90000]; fix = sum(len(o.data.polygons) * 2 if not o.get('hi') else sum(len(p.vertices) - 2 for p in o.data.polygons) for o in g if o not in own); k = (SHARE[m] - fix) / max(1, sum(o['tris'] for o in own)); print(m, 'asked', sum(o['tris'] for o in own) + fix, end=': ')
         for o in own: o['tris'] = int(o['tris'] * min(1, k)) if o['tris'] > 60 else o['tris']
         budget(g, SHARE[m])
     for o in parts:

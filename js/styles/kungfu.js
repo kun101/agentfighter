@@ -8,10 +8,10 @@
     label: 'KUNG FU', idle: { keys: ['stance', 'idleA', 'idleB', 'idleC'], n: 84 }, walk: { step: 1, rate: 1.57, k: .17 },
     poses: {
       // the idle is a loop through four keys: two soft sinks of the knees while the lead palm draws a small circle and the rear hand answers it. The feet are nailed down
-      idleA: K_({ lean: 2, head: 0, fa: [64, 96], ba: [32, 124], fl: [48, -14], bl: [-15, -58], bh: 14, yh: -9, yc: -11, dx: -5, dy: 4, gr: .1 }),
-      idleB: K_({ lean: 3, head: -1, fa: [66, 84], ba: [36, 108], fl: [48, -14], bl: [-15, -58], bh: 20, yh: -10, yc: -12, dx: -6, dy: .5, gr: .05 }),
-      idleC: K_({ lean: 7, head: -5, fa: [54, 88], ba: [43, 112], fl: [48, -14], bl: [-15, -58], bh: 20, yh: -5, yc: -4, dx: 1, dy: 4, gr: .15 }),
-      stance: K_({ lean: 5, head: -3, fa: [56, 102], ba: [40, 116], fl: [48, -14], bl: [-15, -58], bh: 24, yh: -6, yc: -4, gr: .12 }),
+      idleA: K_({ lean: 1, head: 2, fa: [64, 108], ba: [-20, 66], hb: .1, fl: [56, -18], bl: [-26, -62], bh: 16, yh: 2, yc: 2, dx: -4, dy: 7, gr: .1 }),
+      idleB: K_({ lean: 2, head: 1, fa: [66, 100], ba: [-16, 60], hb: .1, fl: [56, -18], bl: [-26, -62], bh: 20, yh: 1, yc: 0, dx: -5, dy: 3.5, gr: .05 }),
+      idleC: K_({ lean: 5, head: -2, fa: [58, 98], ba: [-14, 68], hb: .1, fl: [56, -18], bl: [-26, -62], bh: 20, yh: 4, yc: 5, dx: 1, dy: 7, gr: .15 }),
+      stance: K_({ lean: 4, head: 0, fa: [60, 106], ba: [-17, 66], hb: .1, fl: [56, -18], bl: [-26, -62], bh: 22, yh: 3, yc: 4, dx: -1, dy: 6, gr: .12 }),
       crouch: K_({ lean: 16, head: -8, fa: [54, 112], ba: [36, 146], fl: [84, -16], bl: [14, -92], bh: 34, yh: -6 }),
       block: K_({ lean: -7, head: 12, fa: [66, 172], ba: [62, 156], hb: .2, fl: [38, -12], bl: [-22, -54], bh: 8, yc: 20, yh: 4, gr: .15 }),
       cblock: K_({ lean: 14, head: 6, fa: [74, 174], ba: [66, 160], hb: .2, fl: [84, -16], bl: [14, -92], bh: 30, yc: 18, gr: .15 }),
@@ -68,14 +68,14 @@
     },
   };
   const A = STYLES.kungfu.poses, feet = { fl: [6, -4], bl: [-6, -6], bh: 0 };
-  // rituals: hand on the chin, thinks it through, the palms open, two beckons. Winning: fist in palm, a bow, and the hand that says "after you"
-  const muse0 = K_({ lean: -2, head: 8, fa: [14, 92], ba: [34, 152], hf: .7, hb: .35, ...feet, yh: 20, yc: 24, gr: .3 }), muse1 = K_({ lean: 0, head: 12, fa: [14, 94], ba: [35, 153], hf: .7, hb: .35, ...feet, yh: 20, yc: 22, gr: .3 });
+  // rituals: fist in palm, the head bowed in thought; the head comes up, the open hand draws its circle, two beckons, and he sinks into the stance. Winning: fist in palm, a bow, and the hand that says "after you"
+  const muse0 = K_({ lean: 5, head: 20, jn: 1, ...feet, yh: 14, yc: 16 }), muse1 = K_({ lean: 2, head: 3, jn: 1, ...feet, yh: 14, yc: 16 });
   const swirl = K_({ lean: 6, head: -2, fa: [30, 20], ba: [60, 120], fl: [26, -14], bl: [-10, -34], bh: 10, yc: 14, gr: 0 }), come = Object.assign({}, A.taunt, { fa: [80, 126], head: 4 });
   const salute = K_({ lean: 1, head: 2, jn: 1, ...feet, yh: 16, yc: 18 }), bow = K_({ lean: 24, head: 14, jn: 1, ...feet, yh: 16, yc: 18 });
   // the super: a chain of straight fists down the centre line, a rising palm, a side kick to the head, then both palms
   const mid = (a, b, k, o) => Object.assign(lerpPose(a, b, k), o), roll = (a, b) => mid(a, b, .5, { fa: [50, 120], ba: [44, 124] }), kick = A.flurryC, hit = (t, p) => [[t, p], [t + 2, p]];
   STYLES.kungfu.seq = {
-    intro: [[0, muse0], [34, muse1], [44, muse0], [58, swirl], [70, 'taunt'], [80, come], [88, 'taunt'], [97, come], [106, 'taunt'], [126, 'stance']],
+    intro: [[0, muse0], [30, muse0], [44, muse1], [58, swirl], [70, 'taunt'], [80, come], [88, 'taunt'], [97, come], [106, 'taunt'], [126, 'stance']],
     win: [[0, 'stance'], [20, K_({ lean: 2, ...feet })], [34, salute], [42, salute], [60, bow], [68, bow], [86, salute], [108, 'win'], [150, Object.assign({}, A.win, { lean: A.win.lean + 1.2, fa: [A.win.fa[0] + 2, A.win.fa[1] - 1] })]], winLoop: [150, 84],
     lose: [[0, 'stance'], [14, K_({ lean: 34, head: 16, fa: [34, 60], ba: [14, 10], fl: [64, -16], bl: [-6, -66], bh: 40, pr: 30, yc: 8, gr: .1 })], [36, 'lose'], [80, Object.assign({}, A.lose, { lean: A.lose.lean + 4, head: 19 })]], loseLoop: [80, 88],
     lock: [[0, A.rushpunch[1]], [3, roll(A.flurryA, A.flurryB)], ...hit(5, A.flurryB), [9, roll(A.flurryB, A.flurryA)], ...hit(11, A.flurryA), [15, roll(A.flurryA, A.flurryB)], ...hit(17, A.flurryB), [21, roll(A.flurryB, A.flurryA)], ...hit(23, A.flurryA),
