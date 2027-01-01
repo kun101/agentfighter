@@ -39,10 +39,14 @@ const MAKE = {
     const main = mesh(g, m); o.add(main); const l = [1, 2, 3].map(i => { const q = mesh(g, gh, -.24 * i, 0, -.06 * i); q.scale.setScalar(1 - i * .14); o.add(q); return q; });
     o.tick = t => { main.rotation.set(Math.sin(t * .2) * .12, -.5 + Math.sin(t * .13) * .2, -.12); l.forEach((q, i) => { q.rotation.set(Math.sin(t * .22 - i) * .3, -.7 + Math.sin(t * .17 - i) * .35, -.12 + Math.sin(t * .2 + i) * .25); q.position.y = Math.sin(t * .25 - i * .9) * .07; }); }; return o;
   },
-  tokens(c) { // a swarm of characters round a hot core
-    const o = new THREE.Group(), ch = '{}#7λ?A</>01;'.split(''), ms = once('tok' + c, () => ch.map(s => new THREE.SpriteMaterial({ map: canvas(64, 64, x => { x.font = '700 50px monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillText(s, 32, 34); }), color: C('#fff6c8').multiplyScalar(2.6), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
-    const core = mesh(once('ball', () => new THREE.SphereGeometry(1, 28, 20)), once('tokC' + c, () => spirit(c, '#fffbe0'))); core.scale.setScalar(.13); o.add(core); const l = ch.map((_, i) => { const s = new THREE.Sprite(ms[i]); o.add(s); return s; });
-    o.tick = t => { core.scale.setScalar(.12 + Math.sin(t * .5) * .02); l.forEach((s, i) => { const a = t * (.13 + (i % 3) * .03) * (i % 2 ? 1 : -1) + i * 1.7, r = .2 + (i % 4) * .055; s.position.set(Math.cos(a) * r - (i % 3) * .07, Math.sin(a) * r, Math.sin(a * .7 + i) * .22); s.scale.setScalar(.15 + .05 * Math.sin(t * .3 + i)); }); }; return o;
+  ram() { // three sticks of memory, thrown like knives: green board, black chips, gold teeth
+    const o = new THREE.Group(), l = [], bd = once('ramB', () => new THREE.BoxGeometry(.62, .2, .024)), ch = once('ramC', () => new THREE.BoxGeometry(.056, .105, .03)), gd = once('ramG', () => new THREE.BoxGeometry(.56, .034, .03)), lt = once('ramL', () => new THREE.BoxGeometry(.62, .022, .034));
+    const mb = once('ramMB', () => new THREE.MeshStandardMaterial({ color: '#0d8f55', roughness: .42, emissive: '#06552f', emissiveIntensity: .7 })), mc = once('ramMC', () => new THREE.MeshStandardMaterial({ color: '#14161b', roughness: .5 })), mg = once('ramMG', () => new THREE.MeshStandardMaterial({ color: '#ffc94a', metalness: .9, roughness: .25, emissive: '#7a4a00', emissiveIntensity: .8 })), ml = once('ramML', () => new THREE.MeshBasicMaterial({ color: '#8dffd6' }));
+    for (let i = 0; i < 3; i++) {
+      const g = new THREE.Group(); g.add(mesh(bd, mb)); for (const z of [-.018, .018]) for (let k = 0; k < 8; k++) g.add(mesh(ch, mc, -.258 + k * .0737, .012, z)); g.add(mesh(gd, mg, 0, -.088, 0)); g.add(mesh(lt, ml, 0, .104, 0));
+      g.scale.setScalar(1 - i * .1); o.add(g); l.push(g);
+    }
+    o.tick = t => l.forEach((g, i) => { g.position.set(.1 - i * .3, Math.sin(t * .22 + i * 2.1) * .11 + (i - 1) * .1, (i - 1) * .06); g.rotation.set(Math.sin(t * .1 + i) * .35, .35 + Math.sin(t * .13 + i * 2) * .4, -t * .42 - i * 1.1); }); return o;
   },
   twin() {
     const o = new THREE.Group(), s = mesh(once('star', starGeo), once('starM', () => { const m = starMat(); m.emissiveIntensity = .5; m.emissive.set('#8a6cff'); return m; })); s.scale.setScalar(.3); o.add(s); const g = once('ribG', () => { const q = new THREE.PlaneGeometry(1, 1, 12, 2); q.translate(-.5, 0, 0); return q; });

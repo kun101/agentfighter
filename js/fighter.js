@@ -88,7 +88,7 @@ class Fighter {
 
   // ---------- move construction ----------
   normal(name, g) {
-    const d = this.def, base = NORMALS[name], n = base ? Object.assign({}, base, STYLE_MOVES[d.style || 'karate'][name]) : this.kit.moves[name];
+    const d = this.def, base = NORMALS[name], n = base ? Object.assign({}, base, STYLE_MOVES[d.style || 'kungfu'][name]) : this.kit.moves[name];
     const m = Object.assign({}, n, { key: name, id: ++g.mid, dmg: Math.round(n.dmg * d.stats.dmg), kind: n.lv === 'throw' ? 'throw' : 'normal' });
     if (n.box) { const kick = /kick|knee|roundhouse|sweep|cshort|hop|stomp/.test(n.anim), sx = d.scale * (kick ? d.reachK || d.legLen || 1 : d.reachP || d.armLen || 1); m.box = [n.box[0] * d.scale, n.box[1] * d.scale, n.box[2] * sx, n.box[3] * d.scale]; }
     return m;
@@ -377,7 +377,7 @@ class Fighter {
       if (mt === activeStart && !m.air) Sound.play(m.light ? 'whiff' : 'whiffH');
       if (mt === activeStart && m.box) g.addPart(swooshPart(this, m));
       if (m.kind === 'throw' && mt >= activeStart && mt <= activeEnd) { const o = this.opp; if (this.canThrow(o, m.range)) { this.startThrow(m.back, g); return; } }
-      if (m.gen) { // Generate: stand still and the tokens come back quickly
+      if (m.gen) { // Generate: stand still and the memory frees up quickly
         if (mt > su && mt <= activeEnd) { if ((mt - su) % 12 === 0 && this.ammo < 4) { this.ammo++; Sound.play('tick'); g.addPart({ type: 'ring', x: this.x, y: this.y - 120 * this.s, life: 14, col: this.def.color, size: 50 }); } if (mt > su + 6 && (inp.guard || inp.dir !== 5 || this.btnBuf.length)) this.mt = activeEnd + 1; }
       }
       if (m.wild && mt === activeEnd) { this.wild = Math.min(3, this.wild + 1); gainMeter(this, 12); Sound.play('power'); g.addPart({ type: 'text', x: this.x, y: this.y - 235, text: ['', 'SPICY', 'UNHINGED', 'UNFILTERED'][this.wild], col: '#FF4D9D', life: 50, size: 26 + this.wild * 4 }); }
@@ -441,7 +441,7 @@ class Fighter {
     const m = this.move, sp = m.sp, h = m.heavy, k = this.id === 'gemini' ? 1 + this.heat * .12 : 1;
     const y = second ? this.y - 60 * this.s : this.y + sp.y * this.s;
     const o = { owner: this, type: sp.proj, x: this.x + this.facing * 62 * this.s, y, vx: sp.speed[h] * this.facing * (m.ex ? 1.2 : 1), w: 46, h: sp.proj === 'whale' ? 70 : 44, dmg: Math.round(sp.dmg * this.def.stats.dmg * (m.ex ? .85 : .74) * k), hits: sp.hits, interval: 7, hs: 24, bs: 15, hit: 10, push: 8, chip: 0.14, col: this.def.color, kdFinal: m.ex ? 1 : 0 };
-    if (sp.proj === 'tokens') { o.hit = 5; o.hs = 18; o.bs = 11; o.push = 4; }
+    if (sp.proj === 'ram') { o.hit = 5; o.hs = 18; o.bs = 11; o.push = 4; }
     g.projs.push(new Projectile(o));
     if (!second) this.proj++;
     Sound.play('proj'); g.addPart({ type: 'flash', x: o.x, y: o.y, life: 10, col: this.def.color, size: 40 });
@@ -635,8 +635,12 @@ class Fighter {
     if (mt <= wind) { const k = mt / Math.max(1, wind); p = lerpPose(base, A[0], st(Ease.out(Math.min(1, k * 1.35)) * (m.light ? 1 : 1.16))); if (this.chargeN) p.dx = (p.dx || 0) - Math.min(6, this.chargeN * .1); }
     else if (mt <= su) p = lerpPose(A[0], A[1], st((mt - wind) / whip));
     else if (mt <= su + ac || m.air || m.kind === 'rise' || m.kind === 'dive') { p = m.light || m.special ? A[1] : lerpPose(A[0], A[1], 1.1); if (m.kind === 'rise' && this.vy > 0) p = lerpPose(A[1], Q('jump'), st(clamp(this.vy / 8, 0, 1))); }
-    else { const k = clamp((mt - su - ac) / Math.max(1, rc), 0, 1), hang = m.light ? .1 : .28; p = k < hang ? lerpPose(A[0], A[1], 1.1 - .08 * k / hang) : lerpPose(A[1], base, st(Ease.inOut((k - hang) / (1 - hang)))); }
-    if (m.anim === 'roundhouse' && mt <= su) { p = Object.assign({}, p); p.twist = -360 * (1 - Ease.inOut(clamp(mt / su, 0, 1))); } // the whole body comes round into the kick
+    else {
+      const k = clamp((mt - su - ac) / Math.max(1, rc), 0, 1), hang = m.light || A[1].flip ? .1 : .28, q = st(Ease.inOut(Math.max(0, (k - hang) / (1 - hang)))); p = k < hang ? lerpPose(A[0], A[1], 1.1 - .08 * k / hang) : lerpPose(A[1], base, q);
+      if (A[1].flip && k >= hang) p.rot = lerp(A[1].rot, A[1].flip, q); // carry the somersault all the way round
+    }
+    const turn = A[1].turn == null ? (m.anim === 'roundhouse' ? -360 : 0) : A[1].turn;
+    if (turn && mt <= su) { p = Object.assign({}, p); p.twist += turn * (1 - Ease.inOut(clamp(mt / su, 0, 1))); } // the whole body comes round into the strike
     return p;
   }
   armorHit(m) { return (m.armed || 0) >= 1; }

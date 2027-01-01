@@ -140,7 +140,7 @@ function cine(g, view, df) {
 }
 // where a world point lands on the overlay, for speech bubbles and numbers while a dramatic camera runs
 G3.project = function (x, y, view) { const v = new THREE.Vector3(x / 100, (view.GROUND - y) / 100, 0).project(cam); return [(v.x * .5 + .5) * view.W, (.5 - v.y * .5) * view.H]; };
-const SOLID = { puff: 1, whale: 1, tsunami: 1, saturn: 1 }; let lastHit = -99; // multi-hit moves would otherwise pile flash on flash until nothing is visible
+const SOLID = { ram: 1, puff: 1, whale: 1, tsunami: 1, saturn: 1 }; let lastHit = -99; // multi-hit moves would otherwise pile flash on flash until nothing is visible
 function effects(g, Xw, Yw, df, view) {
   const lite = G3.tier < 2; for (const p of g.parts) { if (p._3) continue; p._3 = 1; const x = Xw(p.x || 0), y = Yw(p.y || 0);
     if (p.type === 'burst') vfx.hit(x, y, p.dir || (Math.cos(p.rot || 0) > 0 ? 1 : -1), Math.min(clamp(Math.round((p.size - 24) / 19), 1, 3), tFrame - lastHit < 9 ? 1 : 3), p.col || '#ffb060'), lastHit = tFrame;
@@ -157,7 +157,7 @@ function effects(g, Xw, Yw, df, view) {
 // o: { stage, actors: [{ def, pose, x, y, z, yaw, face, expr, slot }], cam: { p:[], t:[], fov, roll }, dt }
 G3.scene = function (o) {
   if (G3.lost) return; const nw = menu !== o.id; menu = o.id; if (fightScene) { fightScene = null; dropActors(); thrown.clear(); } setStage(o.stage in LOOK ? o.stage : 'library'); stage.g.position.x = floor.position.x = floor.material.userData.u.uGoff.value = 0; const df = o.dt == null ? 1 : o.dt; tFrame += df; stage.dim.value += ((o.dim == null ? .55 : o.dim) - stage.dim.value) * (nw ? 1 : .15); floor.material.userData.u.uDim.value = lerp(.3, 1, stage.dim.value);
-  o.actors.forEach((q, i) => { const a = actorFor(i, q.def); if (!a.ready) return; a.update(q.pose, { dt: df, speed: q.speed || .2, face: q.face || 1, x: q.x || 0, y: q.y || 0, z: q.z || 0, scale: q.def.scale * 1.08, grounded: true, strike: false, expr: q.expr || 'normal', blink: tFrame % 230 < 7, t: tFrame, yaw: q.yaw == null ? 22 : q.yaw, yawK: .9, look: q.look == null ? 30 : q.look, reset: q.reset, glow: q.glow || 0, glowC: q.glowC }); }); dropActors(o.actors.length);
+  o.actors.forEach((q, i) => { const a = actorFor(i, q.def); if (!a.ready) return; a.update(q.pose, { dt: df, spin: q.pose.twist || 0, speed: q.speed || .2, face: q.face || 1, x: q.x || 0, y: q.y || 0, z: q.z || 0, scale: q.def.scale * 1.08, grounded: true, strike: false, expr: q.expr || 'normal', blink: tFrame % 230 < 7, t: tFrame, yaw: q.yaw == null ? 22 : q.yaw, yawK: q.yawK == null ? .9 : q.yawK, look: q.look == null ? 30 : q.look, reset: q.reset, glow: q.glow || 0, glowC: q.glowC }); }); dropActors(o.actors.length);
   for (const a of fightActors) if (a) embers(a, df);
   vfx.step(df); vfx.weather(stage.look.parts, stage.look.pc, 0, G3.tier < 2); lights(0); const c = o.cam; if (c.plane) planeCam(...c.plane); else lookCam(new THREE.Vector3(...c.p), new THREE.Vector3(...c.t), c.fov || 32, c.roll || 0); if (c.shift) { cam.setViewOffset(G3.w, G3.h, c.shift[0] * G3.w, c.shift[1] * G3.h, G3.w, G3.h); cam.updateProjectionMatrix(); cam.clearViewOffset(); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
   const sm = post.fin.uniforms.smear.value; sm.z *= .8; if (sm.z < .004) sm.z = 0; present();
@@ -179,5 +179,5 @@ function snap(e) {
   const tm = R.toneMapping; R.toneMapping = THREE.NoToneMapping; P.render(sc, studio.cam, rt); const px = new Uint8Array(N * N * 4); R.readRenderTargetPixels(rt, 0, 0, N, N, px); R.setRenderTarget(null); R.toneMapping = tm; sc.remove(a.root); a.dispose();
   e.c.width = e.c.height = N; const x = e.c.getContext('2d'), im = x.createImageData(N, N); for (let y = 0; y < N; y++) im.data.set(px.subarray((N - 1 - y) * N * 4, (N - y) * N * 4), y * N * 4); for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255; x.putImageData(im, 0, 0); e.ok = true; if (G3.onPortrait) G3.onPortrait();
 }
-const FRAME = { claude: [0, .14, 2.55], gpt: [.02, .04, 3.9], gemini: [0, .13, 2.5], grok: [0, .15, 2.5], deepseek: [.02, .15, 3.1], muse: [0, .18, 3.1] };
+const FRAME = { claude: [0, .14, 2.55], gpt: [0, .13, 2.55], gemini: [0, .2, 3.0], grok: [0, .15, 2.5], deepseek: [.02, .15, 3.1], muse: [0, .18, 3.1] };
 G3.debug = () => ({ info: R.info.render, actors: fightActors, scene, cam, stage, R, post, THREE, vfx });

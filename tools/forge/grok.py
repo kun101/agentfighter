@@ -1,12 +1,12 @@
-"""Grokium: street brawler with a polished black sphere for a head and a ring in permanent orbit. Black techwear, bone-white panels."""
+"""Grokium: capoeirista with a polished black sphere for a head and a ring in permanent orbit. Black techwear, bone-white panels, a twisted lime cord at the waist."""
 from core import *
 def build(out, prev=None):
     reset(); J = dict(J_MALE); body = load_body('male'); brawn(body, .024, .015, .010, .012, .014); F = finger_joints(body, J); C = V((0, -.012, 1.63)); R = .178
-    M = {'main': material('main_canvas', hexc('#17161B'), .74), 'white': material('white_canvas', hexc('#ECEBEF'), .7), 'hide': material('white_leather', hexc('#F2F0F4'), .45), 'head': material('head_enamel', hexc('#050507'), .045, .3), 'rim': material('rim_metal', hexc('#DADCE6'), .2, 1), 'stud': material('stud_metal', hexc('#E6E8F0'), .3, .5), 'glow': material('glow', (1, 1, 1), 1, 0, (1, 1, 1)), 'ring': material('ring_glow', hexc('#CDBBFF'), 1, 0, hexc('#CDBBFF')),
+    M = {'cordA': material('accent_rope', hexc('#A8E02E'), .8), 'cordB': material('cord_rope', hexc('#F2F1F5'), .85), 'main': material('main_canvas', hexc('#17161B'), .74), 'white': material('white_canvas', hexc('#ECEBEF'), .7), 'hide': material('white_leather', hexc('#F2F0F4'), .45), 'head': material('head_enamel', hexc('#050507'), .045, .3), 'rim': material('rim_metal', hexc('#DADCE6'), .2, 1), 'stud': material('stud_metal', hexc('#E6E8F0'), .3, .5), 'glow': material('glow', (1, 1, 1), 1, 0, (1, 1, 1)), 'ring': material('ring_glow', hexc('#CDBBFF'), 1, 0, hexc('#CDBBFF')),
          'knit': material('white_knit', hexc('#E6E4EA'), .9), 'rub': material('white_rubber', hexc('#F4F3F6'), .55), 'suit': material('dark_leather', hexc('#211F27'), .5), 'strap': material('strap_canvas', hexc('#3A3842'), .7)}
     tl = [dict(name=f'scarf{s}', parent='chest', pts=[(x * .07, .09, 1.44), (x * .10, .22, 1.41), (x * .13, .33, 1.29), (x * .15, .41, 1.12), (x * .16, .46, .94)]) for s, x in (('L', 1), ('R', -1))]
-    fl = dict(name='flap', parent='hips', pts=[(.07, -.14, .95), (.078, -.16, .82), (.08, -.165, .68)])
-    rig = build_rig(J, fingers=F, chains=tl + [fl] + eye_bones({'eyeL': (.06, -.16, 1.64), 'eyeR': (-.06, -.16, 1.64)}, .04)); auto_weights(body, rig, lambda b: not b.startswith(('scarf', 'flap', 'eye'))); parts = []
+    fl = [dict(name=f'flap{s}', parent='hips', pts=[(.075 + x * .015, -.165, .955), (.085 + x * .05, -.19, .82), (.09 + x * .065, -.195, .67), (.09 + x * .07, -.19, .52)]) for s, x in (('L', 1), ('R', -1))]
+    rig = build_rig(J, fingers=F, chains=tl + fl + eye_bones({'eyeL': (.06, -.16, 1.64), 'eyeR': (-.06, -.16, 1.64)}, .04)); auto_weights(body, rig, lambda b: not b.startswith(('scarf', 'flap', 'eye'))); parts = []
     pants = shell(body, lambda c, n, f: .13 < c.z < 1.0 and abs(c.x) < .26, lambda c: .010 + .03 * float(smoothstep(.95, .6, c.z)) * float(smoothstep(.13, .3, c.z)), 'pants', 2); simulate(pants, body, frames=36, pin=lambda c: 1. if c.z > .96 or c.z < .165 else 0, grow=.11, gravity=.8); push_out(pants, body, .004); copy_weights(body, pants); split_legs(pants)
     pc = lambda p, n: (22, 22, 20.) if False else (1, 1, 1); paint(pants, M['main']); parts.append(pants); bp = bvh_of(pants)
     for s in (1, -1):                                                   # side stripes laid on the cloth
@@ -42,7 +42,17 @@ def build(out, prev=None):
         for k, r, h in ((.16, .050, .030), (.42, .050, .024), (.66, .044, .024), (.9, .039, .03)):
             c = a.lerp(b, k); c.x *= s; o = ring_sheet('strap', 36, 6, lambda q, v: V((math.cos(q) * (r + .003 * math.sin(v * math.pi)), math.sin(q) * (r + .003 * math.sin(v * math.pi)) * 1.05, (v - .5) * h))); solidify(o, .005, 1); o.data.transform(Matrix.Translation(c) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4()); rigid(o, 'farm.' + 'LR'[s < 0]); paint(o, M['white'] if k in (.42, .9) else M['strap']); parts.append(o)
     sa = sash('belt', body, .985, .05, .020, t=.005, folds=1); copy_weights(body, sa); paint(sa, M['suit']); parts.append(sa); kp = front(bvh_of(sa), 0, .985, .006)[0]; o = box('buckle', (.055, .014, .042), kp, bev=.005); rigid(o, 'hips'); paint(o, M['rim']); parts.append(o)
-    o = ribbon('flap', fl, .034, .04, M['white'], n=28, curl=.004, base='hips'); parts.append(o)
+    def cord(pts, r, bones=None, P=None):                               # two strands, lime and white, twisted round each other
+        sp = spline(pts, 90 if bones else 200); n = len(sp); acc = 0
+        for k, m in enumerate(('cordA', 'cordB')):
+            q = []
+            for i, c in enumerate(sp): t = (sp[min(i + 1, n - 1)] - sp[max(i - 1, 0)]).normalized(); a0 = t.cross(V((0, 0, 1)) if abs(t.z) < .9 else V((1, 0, 0))).normalized(); b0 = t.cross(a0); an = i / n * 2 * math.pi * (11 if bones else 30) + k * math.pi; q.append(c + (a0 * math.cos(an) + b0 * math.sin(an)) * r * .6)
+            o = tube('cord', q, r, 8); chain_weights(o, bones, P, 'hips') if bones else copy_weights(body, o); paint(o, M[m]); parts.append(o)
+    bb = bvh_of(sa); wr = [(lambda h, d: (h[0] if h[0] else d * .16) + d * .012)(bb.ray_cast(V((0, -.02, .972)) + d * .5, -d, .5), d) for d in (V((math.cos(a), math.sin(a), 0)) for a in np.linspace(-1.2, -1.2 + 2 * math.pi, 40))]; cord(wr, .0125)
+    for ch in fl:
+        P = [V(p) for p in ch['pts']]; of = wr[0] - P[0] + V((0, -.012, 0)); P = [p + V((0, of.y, 0)) for p in P]; bn = [f"{ch['name']}{i}" for i in range(3)]; cord(P, .0115, bn, P)
+        o = tube('tassel', [P[-1] + V((0, 0, .012)), P[-1] - V((0, 0, .02)), P[-1] - V((0, 0, .055))], [.014, .019, .012], 12); rigid(o, bn[-1]); paint(o, M['cordA']); parts.append(o)
+    o = sphere('kn', .027, wr[0] + V((0, -.012, 0)), 18, 12, (1.25, .8, 1)); rigid(o, 'hips'); paint(o, M['cordA']); parts.append(o)
     parts += both(lambda j, s: sneaker(j, dict(upper=M['main'], sole=M['rub'], trim=M['rub'], lace=M['rub'], n=0), hi=.13, big=1.02), J); bs = None
     for s in (1, -1):                                                   # ankle emblem
         c = V((s * (J['ankle'][0] + .047), .052, .105)); 
@@ -65,5 +75,5 @@ def build(out, prev=None):
     rt = (Matrix.Rotation(.50, 4, 'Y') @ Matrix.Rotation(.30, 4, 'X')).to_3x3(); pts = [C + rt @ V((math.cos(a) * .30, math.sin(a) * .30, 0)) for a in np.linspace(0, 2 * math.pi, 97)]; o = tube('orbit', pts, .0052, 8, False); rigid(o, 'head'); paint(o, M['ring']); parts.append(o)
     o = sphere('moon', .021, pts[14], 20, 14); rigid(o, 'head'); paint(o, M['glow']); parts.append(o)
     budget(parts, 64000); bake_ao(parts, 40, .3, skip=('glow', 'spk'))
-    if prev: preview(prev, ((28, 1.0, 4.2, None), (-35, 1.3, 2.4, None), (165, 1.0, 4.2, None)), res=(620, 900), samples=16)
+    if prev: preview(prev, ((28, 1.0, 4.2, None), (-35, 1.3, 2.4, None), (165, 1.0, 4.2, None)), res=(620, 900), samples=8)
     return finish(parts, rig, out)

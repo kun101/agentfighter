@@ -165,7 +165,7 @@ function drawHudSide(ctx, f, side, t, g) {
   ctx.restore();
   // what is special about this fighter, and whether Overclock is still there
   const small = w < 260, py = my + mh + 12, pip = (i, on, col2) => { const x = R ? bx + w - 8 - i * 17 : bx + 8 + i * 17; ctx.fillStyle = OUT; ctx.beginPath(); ctx.arc(x, py + 3, 8, 0, 7); ctx.fill(); ctx.fillStyle = on ? col2 : '#4A4160'; ctx.beginPath(); ctx.arc(x, py + 3, 5, 0, 7); ctx.fill(); };
-  const res = { gpt: ['TOKENS', f.ammo, 4, '#7CF2C0'], gemini: ['HEAT', f.heat, 3, ['#FF8A3C', '#FF8A3C', '#FFB84D', '#6FB5FF'][f.heat]], grok: ['WILD', f.wild, 3, '#FF4D9D'] }[f.id]; let off = 0;
+  const res = { gpt: ['RAM', f.ammo, 4, '#7CF2C0'], gemini: ['HEAT', f.heat, 3, ['#FF8A3C', '#FF8A3C', '#FFB84D', '#6FB5FF'][f.heat]], grok: ['WILD', f.wild, 3, '#FF4D9D'] }[f.id]; let off = 0;
   if (res) { for (let i = 0; i < res[2]; i++) pip(i, i < res[1], res[3]); off = res[2] * 17 + 6; disp(ctx, res[0], R ? bx + w - off : bx + off, py + 8, 14, '#fff', { align: R ? 'right' : 'left', sw: 3 }); off += res[0].length * 7.5 + 12; }
   if (f.ocT > 0) { const ow = 84, ox = R ? bx + w - off - ow : bx + off; barPath(ctx, ox - 2, py - 3, ow + 4, 12, 3); ctx.fillStyle = OUT; ctx.fill(); ctx.fillStyle = (t >> 2) % 3 ? '#FF5A3C' : '#FFD02E'; ctx.fillRect(R ? ox + ow * (1 - f.ocT / SIM.OC) : ox, py, ow * f.ocT / SIM.OC, 6); }
   else if (!f.ocUsed) disp(ctx, small ? 'OC' : 'OVERCLOCK', R ? bx + w - off : bx + off, py + 8, 14, '#FF9A5A', { align: R ? 'right' : 'left', sw: 3 });

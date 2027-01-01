@@ -2,7 +2,9 @@
 // ---------- Skeletal pose system ----------
 // Angles in degrees. Limbs: [upper, lower], measured from straight DOWN, positive = toward facing direction.
 // lean: torso lean forward (deg). head: extra head tilt. rot: whole body rotation about hip. fit: snap lowest point to feet line.
-const BASE_POSE = { lean: 8, head: -4, fa: [35, 150], ba: [15, 160], fl: [24, -2], bl: [-18, -14], rot: 0, fit: 1, dy: 0, dx: 0, hipH: 0 };
+// For the 3D body only: twist turns it about its own axis, hf / hb bend the front / back arm into a hook, zf / zb swing the front / back leg out sideways.
+// On a strike: turn = degrees spun while winding up, flip = where the rotation ends after the move (360 finishes a somersault).
+const BASE_POSE = { lean: 8, head: -4, fa: [35, 150], ba: [15, 160], fl: [24, -2], bl: [-18, -14], rot: 0, fit: 1, dy: 0, dx: 0, hipH: 0, twist: 0, hf: 0, hb: 0, zf: 0, zb: 0 };
 function P(o) { return Object.assign({}, BASE_POSE, o); }
 function lerpPose(a, b, t) {
   const o = {};
@@ -99,7 +101,7 @@ function idlePose(t, def) {
   const N = idleCycle(def);
   t = (stepT(t, 4) % N + N) % N;
   const b = Math.sin((t / N) * Math.PI * 2);
-  const base = poseOf(def, 'stance');
+  const base = I.alt ? lerpPose(poseOf(def, 'stance'), poseOf(def, I.alt), .5 - .5 * Math.cos((t / N) * Math.PI * 2)) : poseOf(def, 'stance'); // alt: a second stance to sway into and back
   return P(Object.assign({}, base, {
     lean: base.lean + b * 1.6, head: base.head - b * 1.5,
     fa: [base.fa[0] + b * 4, base.fa[1] - b * 3], ba: [base.ba[0] + b * 3, base.ba[1] - b * 4],

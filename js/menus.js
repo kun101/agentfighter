@@ -407,7 +407,7 @@ class OptionsScene extends MenuBase {
 // ============ HOW TO PLAY ============
 const SIGS = {
   claude: 'Hold the kick to think longer. Two levels of thought: the first launches, the second smashes them into the wall. Guard cancels it.',
-  gpt: 'Every projectile costs a token. Stand still and generate more, quickly.',
+  gpt: 'Every throw costs a stick of RAM. Stand still and free up more, quickly.',
   gemini: 'Mix punches and kicks to build heat, up to three. Flare spends it all: more heat, more damage, and at three it launches.',
   grok: 'A taunt that makes you hit harder, up to three times. A knockdown sobers you up.',
   deepseek: 'Walk straight through one hit. Whoever you touch is dragged down: short backdashes, and you can grab them from further away.',

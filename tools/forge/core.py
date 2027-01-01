@@ -186,6 +186,13 @@ def copy_weights(src, dst, smooth=3, remap=None):
     if remap: names, out = remap(names, out, co(dst))
     return set_weights(dst, names, out, smooth=smooth)
 
+def no_arms(o, base='chest'):
+    """Trunk pieces that touch the arms at rest must not follow them."""
+    nm, W = weights_of(o)
+    for j, n in enumerate(nm):
+        if n.startswith(('clav', 'uarm', 'farm', 'hand', 'fing', 'f0', 'f1', 'f2', 'f3', 'f4')): W[:, j] = 0
+    t = W.sum(1); k = nm.index(base) if base in nm else nm.index('hips'); W[t < .02, k] = 1; return set_weights(o, nm, W / W.sum(1, keepdims=True), smooth=1)
+
 def rigid(o, bone):
     o.vertex_groups.clear(); g = o.vertex_groups.new(name=bone); g.add(list(range(len(o.data.vertices))), 1, 'REPLACE'); return o
 
@@ -362,13 +369,30 @@ def bake_ao(parts, samples=48, dist=.35, strength=1., floor=.18, skip=()):
 def link_color(m):
     """Vertex colour times base colour; the exporter only writes colour when a material reads it."""
     nt = m.node_tree; b = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED')
+    if b.inputs['Base Color'].links: b.inputs['Base Color'].links[0].from_node.inputs[6].default_value = b.inputs['Base Color'].default_value; return # linked by an earlier preview: keep its tint current
     if not b.inputs['Base Color'].links:
         at = nt.nodes.new('ShaderNodeVertexColor'); at.layer_name = 'Col'; mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs[0].default_value = 1
         mx.inputs[6].default_value = b.inputs['Base Color'].default_value; nt.links.new(at.outputs[0], mx.inputs[7]); nt.links.new(mx.outputs[2], b.inputs['Base Color'])
 
+def outward(o):
+    """Turns any closed piece that was built inside out: the game only draws front faces."""
+    bm = bmesh.new(); bm.from_mesh(o.data); seen = set(); n = 0
+    for f0 in bm.faces:
+        if f0 in seen: continue
+        st, isl, vol, closed = [f0], [], 0., True; seen.add(f0)
+        while st:
+            f = st.pop(); isl.append(f); vol += f.calc_center_median().dot(f.normal) * f.calc_area()
+            for e in f.edges:
+                closed = closed and len(e.link_faces) == 2
+                for g in e.link_faces:
+                    if g not in seen: seen.add(g); st.append(g)
+        if closed and vol < 0: [f.normal_flip() for f in isl]; n += 1
+    bm.to_mesh(o.data); bm.free(); return n
+
 def finish(parts, rig, out):
     """Joins parts by material, binds them and writes a GLB."""
     groups = {}
+    print('turned outward', sum(outward(o) for o in parts))
     for o in parts:
         if not o.data.color_attributes.get('Col'): raise Exception('unpainted ' + o.name)
         for uv in list(o.data.uv_layers): o.data.uv_layers.remove(uv)
@@ -650,10 +674,11 @@ def brawn(body, chest=.02, arm=.014, leg=.01, delt=.01, trap=.012):
         z, x = p.z, abs(p.x); a = float(smoothstep(.2, .27, x)) * float(smoothstep(.86, .95, z)); c = float(smoothstep(1.06, 1.24, z)) * float(smoothstep(1.45, 1.36, z)) * (1 - a); l = float(smoothstep(.14, .32, z)) * float(smoothstep(.98, .84, z))
         return chest * c + arm * a + leg * l + delt * math.exp(-((p - V((math.copysign(.205, p.x), .01, 1.30))).length / .075) ** 2) + trap * math.exp(-((z - 1.40) / .05) ** 2) * float(smoothstep(.03, .07, x)) * float(smoothstep(.2, .12, x))
     displace(body, f); smooth_mod(body, .3, 2)
-def split_legs(o, z=.84):
-    """Each trouser leg follows its own thigh only, so a high kick never drags the other leg's cloth along."""
-    nm, W = weights_of(o); P = co(o)
-    for j, n in enumerate(nm):
-        if n.startswith(('thigh', 'shin', 'foot')):
-            s = 1 if n.endswith('L') else -1; k = np.clip((P[:, 0] * s + .012) / .024, 0, 1); k = np.where(P[:, 2] > z, 1, k); W[:, j] *= k
+def split_legs(o, z=.84, side=None):
+    """Each trouser leg follows its own thigh only, so a high kick never drags the other leg's cloth along. side: x of each vertex before draping, for cloth loose enough to cross the middle."""
+    nm, W = weights_of(o); P = co(o); x = P[:, 0] if side is None else np.asarray(side)
+    for b in ('thigh', 'shin', 'foot', 'toe'):                          # whatever the cloth picked up from the wrong leg goes to its own one
+        a, c = b + '.L', b + '.R'
+        if a not in nm or c not in nm: continue
+        a, c = nm.index(a), nm.index(c); k = np.clip((x + .006) / .012, 0, 1); t = W[:, a] + W[:, c]; lo = P[:, 2] <= z; W[:, a] = np.where(lo, t * k, W[:, a]); W[:, c] = np.where(lo, t * (1 - k), W[:, c])
     i = nm.index('hips'); low = W.sum(1); W[:, i] += np.where(low < .02, 1, 0); return set_weights(o, nm, W / W.sum(1, keepdims=True), smooth=1)

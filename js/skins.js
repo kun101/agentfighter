@@ -2,7 +2,7 @@
 // ---------- Skins ----------
 // A skin is a colour transform applied to a fighter's 3D materials and to their colour in the menus.
 
-const HUE_SHIFT = { claude: 172, gpt: 118, gemini: 0, grok: 0, deepseek: 152, muse: 205 };
+const HUE_SHIFT = { claude: 172, gpt: 150, gemini: 0, grok: 0, deepseek: 152, muse: 205 };
 const ramp = stops => l => {
   let i = 0; while (i < stops.length - 2 && l > stops[i + 1][0]) i++;
   const a = stops[i], b = stops[i + 1], k = clamp((l - a[0]) / (b[0] - a[0]), 0, 1);

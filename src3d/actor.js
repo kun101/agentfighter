@@ -19,9 +19,9 @@ function frame(out, d, n, m = new THREE.Matrix4()) { const y = d.clone().normali
 
 // how each fighter carries itself in 3D: chest = how far the chest opens to the camera, fist/palm hands, arm twist, scale over the sculpt
 export const BUILD = {
-  claude: { k: 1.02, chest: 50, hands: 'open' }, gpt: { k: 1.0, chest: 20, hands: 'fist', stiff: 1, fur: .024, face: [0, 1.39, .25], lean: .45, look: 20 }, gemini: { k: 1.2, chest: 62, hands: 'fist', look: 34 }, grok: { k: 1.04, chest: 46, hands: 'fist', look: 30 }, deepseek: { k: 1.08, chest: 40, hands: 'fist', look: 52 }, muse: { k: 1.12, chest: 26, hands: 'fist', stiff: 1, stub: 1, fur: .040, face: [0, 1.239, .01], lean: .7, look: 24 },
+  claude: { k: 1.02, chest: 50, hands: 'open' }, gpt: { k: 1.02, chest: 38, hands: 'fist', look: 44 }, gemini: { k: 1.2, chest: 62, hands: 'fist', look: 34 }, grok: { k: 1.04, chest: 46, hands: 'fist', look: 30 }, deepseek: { k: 1.08, chest: 40, out: .62, hands: 'fist', look: 52 }, muse: { k: 1.12, chest: 26, hands: 'fist', stiff: 1, stub: 1, fur: .040, face: [0, 1.239, .01], lean: .7, look: 24 },
 };
-const KEYS = ['lean', 'head', 'fa0', 'fa1', 'ba0', 'ba1', 'fl0', 'fl1', 'bl0', 'bl1', 'dy', 'dx', 'hx', 'grip'];
+const KEYS = ['lean', 'head', 'fa0', 'fa1', 'ba0', 'ba1', 'fl0', 'fl1', 'bl0', 'bl1', 'dy', 'dx', 'hf', 'hb', 'zf', 'zb', 'grip'];
 
 export class Actor3D {
   constructor(def, opts = {}) {
@@ -69,7 +69,7 @@ export class Actor3D {
   // a skin rewrites the finished colours (material x painted vertex colour) once, on load
   recolor(o, src) {
     const sk = this.def.skin, fn = window.SKIN && window.SKIN[sk] && window.SKIN[sk].fn; if (!fn) return;
-    const nm = src.name; if (/void|flame/.test(surfOf(nm))) return;
+    const nm = src.name; if (/void|flame/.test(surfOf(nm)) || slotOf(nm) === 'face' && sk === 'remix') return; // skin and hair keep their colour in a recoloured suit
     const geo = o.geometry = o.geometry.clone(); (this.ownGeo = this.ownGeo || []).push(geo); const c = geo.attributes.color, n = c.count, out = new Float32Array(n * 3), k = new THREE.Color(), cache = new Map();
     for (let i = 0; i < n; i++) {
       const ao = Math.max(c.getX(i), c.getY(i), c.getZ(i)) || 1e-4; k.setRGB(src.color.r * c.getX(i) / ao, src.color.g * c.getY(i) / ao, src.color.b * c.getZ(i) / ao);
@@ -86,7 +86,7 @@ export class Actor3D {
   // p: 2D pose, c: { dt frames, speed 0..1 (1 = snap), face, x, y (metres), grounded, strike, expr, t }
   update(p, c) {
     if (!this.ready) return;
-    const S = this.s, T = { lean: p.lean, head: p.head, fa0: p.fa[0], fa1: p.fa[1], ba0: p.ba[0], ba1: p.ba[1], fl0: p.fl[0], fl1: p.fl[1], bl0: p.bl[0], bl1: p.bl[1], dy: p.dy || 0, dx: p.dx || 0, hx: 0, grip: c.grip == null ? (this.b.hands === 'fist' ? 1 : c.strike ? 1 : this.b.hands === 'blade' ? .25 : .35) : c.grip };
+    const S = this.s, T = { lean: p.lean, head: p.head, fa0: p.fa[0], fa1: p.fa[1], ba0: p.ba[0], ba1: p.ba[1], fl0: p.fl[0], fl1: p.fl[1], bl0: p.bl[0], bl1: p.bl[1], dy: p.dy || 0, dx: p.dx || 0, hf: p.hf || 0, hb: p.hb || 0, zf: p.zf || 0, zb: p.zb || 0, grip: c.grip == null ? (this.b.hands === 'fist' ? 1 : c.strike ? 1 : this.b.hands === 'blade' ? .25 : .35) : c.grip };
     if (!S || c.reset) { this.s = Object.assign({}, T); this.v = {}; for (const k of KEYS) this.v[k] = 0; this.rot = p.rot || 0; this.cy = null; for (const q of this.cs) q.pts = null; }
     else { // critically damped follow, slightly springy so limbs carry through
       const w = lerp(.16, .95, c.speed), dt = c.dt; 
@@ -99,7 +99,7 @@ export class Actor3D {
     // --- how committed each limb is
     const ext = (a, b) => clamp(((Math.sin(a * D) + Math.sin(b * D)) / 2 - .58) / .36, 0, 1), eL = ext(s.fa0, s.fa1), eR = ext(s.ba0, s.ba1), kick = (a, b) => clamp(((a + b) / 2 - 48) / 42, 0, 1) * clamp((b + 20) / 60, 0, 1), kL = kick(s.fl0, s.fl1), kR = kick(s.bl0, s.bl1);
     const back = clamp(-Math.sin(s.ba0 * D) * .9, 0, 1), st = B.stiff ? .45 : 1, br = Math.sin(this.t * .05) ;
-    let chest = 90 - B.chest - (eL * 24 - eR * 62 + back * 14) * st + kL * 14 - kR * -34 + J.y * 30, hips = 90 - B.chest * .8 - (eL * 8 - eR * 34) * st - kL * 26 * st + kR * 46;
+    const tL = eL + s.hf * 1.5, tR = eR + s.hb * 1.1; let chest = 90 - B.chest - (tL * 24 - tR * 62 + back * 14) * st + kL * 14 - kR * -34 + J.y * 30, hips = 90 - B.chest * .8 - (tL * 8 - tR * 34) * st - kL * 26 * st + kR * 46;
     if (c.yaw != null) { chest = lerp(chest, 90 - c.yaw, c.yawK == null ? 1 : c.yawK); hips = lerp(hips, 90 - c.yaw, c.yawK == null ? 1 : c.yawK); }
     const q1 = new Q4(), q2 = new Q4(), zr = (q, a) => q.setFromAxisAngle(Z, -a * D), yr = (q, a) => q.setFromAxisAngle(Y, a * D);
     const lean = s.lean * (B.lean || 1) + J.x * 26, set = (k, yaw, pitch, roll = 0) => { const q = zr(new Q4(), pitch).multiply(yr(q1, yaw)); if (roll) q.multiply(q2.setFromAxisAngle(Z, roll * D)); W[k] = { R: q.clone(), q: q.clone().multiply(Rb[k].q) }; return W[k].R; };
@@ -108,19 +108,19 @@ export class Actor3D {
     // --- positions down the trunk, hips at the origin
     const pos = { hips: new V3() }, step = (k, par, RR) => { pos[k] = Rb[k].p.clone().sub(Rb[par].p).applyQuaternion(RR).add(pos[par]); }; step('spine', 'hips', RH); step('chest', 'spine', RS); step('neck', 'chest', RC); step('head', 'neck', RN);
     const limb = (ang, z) => { const a = ang * D; return new V3(Math.sin(a) * Math.sqrt(1 - z * z), -Math.cos(a) * Math.sqrt(1 - z * z), z); };
-    const arm = (side, a0, a1, e, sg) => { // sg: -1 far arm, +1 near arm
+    const arm = (side, a0, a1, e, sg, hk) => { // sg: -1 far arm, +1 near arm
       const cl = 'clav' + side, ua = 'uarm' + side, fo = 'farm' + side, ha = 'hand' + side; step(cl, 'chest', RC);
       const raise = clamp((a0 - 70) / 90, 0, 1), fw = e * .5; W[cl] = { R: RC.clone().multiply(q1.setFromAxisAngle(Y, (sg < 0 ? -1 : 1) * fw * 22 * D)).multiply(q2.setFromAxisAngle(Z, (sg < 0 ? 1 : -1) * raise * 18 * D)) }; W[cl].q = W[cl].R.clone().multiply(Rb[cl].q); step(ua, cl, W[cl].R);
-      const sz = pos[ua].z, zu = lerp(sg * (B.stiff ? .34 : .30) * (1 - .4 * raise), -sz * .9 / (L.uarm + L.farm), e), zf = lerp(-sg * (B.stiff ? .1 : .38) * clamp((a1 - 60) / 60, 0, 1), -sz * .9 / (L.uarm + L.farm), e);
-      const u = limb(a0, clamp(zu, -.9, .9)), f = limb(a1, clamp(zf, -.9, .9)); let n = new V3().crossVectors(u, f); const def = new V3().crossVectors(u, new V3(.35, .9, 0).normalize()), nl = n.length(); if (def.lengthSq() < 1e-4) def.set(0, 0, 1); def.normalize(); n = nl < 1e-4 ? def : n.normalize().lerp(def, 1 - sm(.08, .35, nl)); if (n.lengthSq() < 1e-5) n.copy(def); n.normalize();
+      const sz = pos[ua].z, zu = lerp(sg * (B.out || (B.stiff ? .34 : .30)) * (1 - .4 * raise), -sz * .9 / (L.uarm + L.farm), e), zf = lerp(-sg * (B.stiff ? .1 : .38) * clamp((a1 - 60) / 60, 0, 1), -sz * .9 / (L.uarm + L.farm), e);
+      const u = limb(a0, clamp(lerp(zu, sg * .66, hk), -.9, .9)), f = limb(a1, clamp(lerp(zf, -sg * .74, hk), -.9, .9)); let n = new V3().crossVectors(u, f); const def = new V3().crossVectors(u, new V3(.35, .9, 0).normalize()), nl = n.length(); if (def.lengthSq() < 1e-4) def.set(0, 0, 1); def.normalize(); n = nl < 1e-4 ? def : n.normalize().lerp(def, 1 - sm(.08, .35, nl)); if (n.lengthSq() < 1e-5) n.copy(def); n.normalize();
       const H = this.hinge['arm' + side], fr = (k, dd) => { const a = frame(new Q4(), this.dir[k], H), b = frame(new Q4(), dd, n); return b.multiply(a.invert()); };
       const RU = fr(ua, u), RF = fr(fo, f), tw = (e * 78) * (sg < 0 ? -1 : 1) * (B.hands === 'open' ? -.15 : 1); W[ua] = { R: RU, q: RU.clone().multiply(Rb[ua].q) };
       const RF2 = new Q4().setFromAxisAngle(f.clone().normalize(), tw * .5 * D).multiply(RF); W[fo] = { R: RF2, q: RF2.clone().multiply(Rb[fo].q) }; const bend = B.hands === 'open' ? lerp(18, 62, e) : lerp(6, 0, e), hn = n; const RW = new Q4().setFromAxisAngle(hn, bend * D).multiply(new Q4().setFromAxisAngle(f.clone().normalize(), tw * D)).multiply(RF); W[ha] = { R: RW, q: RW.clone().multiply(Rb[ha].q) };
       step(fo, ua, RU); step(ha, fo, RF2); this.fist(side, s.grip);
     };
-    arm('L', s.fa0, s.fa1, eL, -1); arm('R', s.ba0, s.ba1, eR, 1);
+    arm('L', s.fa0, s.fa1, eL * (1 - s.hf), -1, s.hf); arm('R', s.ba0, s.ba1, eR * (1 - s.hb), 1, s.hb);
     // --- legs: aim by angle, then settle both feet on the floor
-    const legs = {}; for (const [side, a0, a1, sg, k] of [['L', s.fl0, s.fl1, -1, kL], ['R', s.bl0, s.bl1, 1, kR]]) { const th = 'thigh' + side; step(th, 'hips', RH); const wide = (B.stiff ? .05 : .13) * (1 - k); const u = limb(a0, clamp(sg * wide, -.6, .6)), f = limb(a1, clamp(sg * wide * .9, -.6, .6)); legs[side] = { u, f, k, sg, a: pos[th].clone().addScaledVector(u, L.thigh).addScaledVector(f, L.shin) }; }
+    const legs = {}; for (const [side, a0, a1, sg, k, z] of [['L', s.fl0, s.fl1, -1, kL, s.zf], ['R', s.bl0, s.bl1, 1, kR, s.zb]]) { const th = 'thigh' + side; step(th, 'hips', RH); const wide = (B.stiff ? .05 : .13) * (1 - k) + z; const u = limb(a0, clamp(sg * wide, -.9, .9)), f = limb(a1, clamp(sg * wide * .9, -.9, .9)); legs[side] = { u, f, k, sg, a: pos[th].clone().addScaledVector(u, L.thigh).addScaledVector(f, L.shin) }; }
     const rt = new Q4().setFromAxisAngle(Z, this.rot * D), low = (q, r) => q.clone().applyQuaternion(rt).y - r; let base;
     if (p.fit) {
       base = Math.min(low(legs.L.a, this.ankleH), low(legs.R.a, this.ankleH));
@@ -174,7 +174,9 @@ export class Actor3D {
   }
   expr(e, blink) {
     const m = { normal: [.9, 5], angry: [.72, 15], strain: [.5, 8], hurt: [.35, -12], ko: [.12, 0], happy: [.45, -8] }[e] || [1, 0], k = blink ? .08 : m[0]; this.ex = this.ex || [1, 0]; this.ex[0] += (k - this.ex[0]) * .45; this.ex[1] += (m[1] - this.ex[1]) * .3;
-    for (const s of ['L', 'R']) { const b = this.bones['eye' + s + '0'], sg = s === 'L' ? 1 : -1; if (b) { b.scale.set(1, 1, 1); b.scale[this.eyeAxis || 'y'] = this.ex[0]; b.quaternion.copy(this.R['eye' + s + '0'].lq).multiply(new Q4().setFromAxisAngle(Z, 0)); } const w = this.bones['brow' + s + '0']; if (w) { const r = this.R['brow' + s + '0']; w.quaternion.copy(new Q4().setFromAxisAngle(Z, sg * this.ex[1] * 1.6 * D)).premultiply(r.lq); } }
+    for (const s of ['L', 'R']) { const b = this.bones['eye' + s + '0'], sg = s === 'L' ? 1 : -1, lid = this.bones['lid' + s + '0'];
+      if (lid) { const r = this.R['lid' + s + '0']; lid.quaternion.copy(r.lq).multiply(new Q4().setFromAxisAngle(X.clone().applyQuaternion(r.q.clone().invert()), (1 - this.ex[0]) * 62 * D)); } // human eyelids close over the eye
+       if (b) { b.scale.set(1, 1, 1); b.scale[this.eyeAxis || 'y'] = this.ex[0]; b.quaternion.copy(this.R['eye' + s + '0'].lq).multiply(new Q4().setFromAxisAngle(Z, 0)); } const w = this.bones['brow' + s + '0']; if (w) { const r = this.R['brow' + s + '0']; w.quaternion.copy(new Q4().setFromAxisAngle(Z, sg * this.ex[1] * 1.6 * D)).premultiply(r.lq); } }
     const mo = this.bones.mouth0; if (mo) mo.scale.setScalar(e === 'happy' ? 1.25 : e === 'hurt' || e === 'ko' ? .8 : 1);
   }
   springs(c, K) {
