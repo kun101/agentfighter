@@ -178,23 +178,23 @@ def turn_out(o, S):
     c = co(o); ax = np.array(S.a) + np.outer((c - np.array(S.a)) @ np.array(S.d), np.array(S.d)); ((normals(o) * (c - ax)).sum(1).mean() < 0) and o.data.flip_normals(); return o
 def pauldron(x):
     """Layered leather and steel on his left shoulder: a pointed front plate and a steel-edged arch on the shoulder, and a polished cup that moves with the arm, closed by a small brass clasp."""
-    M = x.M; J = x.J; D = Dome((.172, .006, 1.326), (.114, .115, .115), 1); S = x.sleeve[1]; parts = []; lea = '#2C3035'
+    M = x.M; J = x.J; D = Dome((.172, .006, 1.326), (.114, .115, .115), 1); S = x.sleeve[1]; parts = []; lea = '#3C4248'
     def add(o, w=None, t=1.4):
         o['texel'] = t; w and set_weights(o, [n for n, _ in w], np.tile([k for _, k in w], (len(o.data.vertices), 1))); parts.append(o); return o
     # the cup: a half sleeve of hard leather from the shoulder joint to the middle of the upper arm, with a raised hem
     C = plates.Pipe(S.a, S.a + S.d * .16, [.080, .0965, .0985, .092, .083], 1, 1.02); k = C.k[0]
-    for (v0, v1, a0, a1), th, lf, c, m, rim in (((-.030, .128, -88, 138), .007, .0, lea, 'lea', '#8C979C'), ((.098, .126, -89, 139), .004, .0068, '#30353A', 'lea', '#B9C4C9')):
+    for (v0, v1, a0, a1), th, lf, c, m, rim in (((-.030, .128, -88, 138), .007, .0, lea, 'lea', '#C9D2D6'), ((.098, .126, -89, 139), .004, .0068, '#4C535A', 'lea', '#B9C4C9')):
         ol = [(a, v0) for a in np.linspace(a0 + 26, a1 - 26, 9)] + [(a1 - 6, v0 + (v1 - v0) * .35), (a1, v1 - .012)] + [(a, v1 + .006 * math.cos(a * D2R)) for a in np.linspace(a1 - 8, a0 + 8, 11)] + [(a0, v1 - .012), (a0 + 6, v0 + (v1 - v0) * .35)]; add(plate(C, ol, M[m], 'uarm.L', c, th, lf, .003, lstep=.030, edge=.7, rim=rim, name='cup', back=m == 'lea' and lf == 0))
     cu = over(parts[0]); groove(cu, [(a, .088) for a in np.linspace(-78, 128, 12)], .0018, .0009); groove(cu, [(a, .012 + .010 * math.cos(a * D2R)) for a in np.linspace(-60, 108, 12)], .0016, .0008)
     # the arch over the shoulder: a steel rim showing all round a leather band
     def band(g): u0, u1, v0, v1 = 8 + g, 52 - g, -78 + g * 1.4, 80 - g * 1.4; return [(u0, v) for v in np.linspace(v0 + 6, v1 - 6, 11)] + [(u0 + 5, v1), (u1 - 5, v1)] + [(u1, v) for v in np.linspace(v1 - 6, v0 + 6, 11)] + [(u1 - 5, v0), (u0 + 5, v0)]
     W_ = [('clav.L', .62), ('uarm.L', .38)]
-    add(plate(D, band(0), M['silver'], 'clav.L', '#8F999E', .006, .0135, .0026, lstep=.032, edge=.7, rim='#F0F4F4', name='arch', back=True), W_); add(plate(D, band(5.0), M['lea'], 'clav.L', lea, .004, .0190, .0022, lstep=.034, edge=.5, rim='#AEB9BE', name='arch'), W_); a = over(parts[-1]); groove(a, [(30, v) for v in np.linspace(-62, 64, 12)], .0018, .0009)
+    add(plate(D, band(0), M['silver'], 'clav.L', '#C4CDD2', .006, .0135, .0026, lstep=.032, edge=.7, rim='#F0F4F4', name='arch', back=True), W_); add(plate(D, band(8.0), M['lea'], 'clav.L', lea, .004, .0190, .0022, lstep=.034, edge=.5, rim='#CFD8DC', name='arch'), W_); a = over(parts[-1]); groove(a, [(30, v) for v in np.linspace(-62, 64, 12)], .0018, .0009)
     # the front plate: a shield that ends in a point below the collar bone, the same over the back
     sh = [(-26, 16), (-6, 6), (16, 4), (27, 12), (31, 50), (29, 84), (18, 92), (9, 108), (-10, 110), (-22, 94), (-30, 68), (-33, 40)]; bk = [(-26, -8), (-4, -4), (16, -6), (26, -14), (28, -54), (20, -76), (2, -84), (-20, -70), (-28, -40)]; W_ = [('clav.L', .7), ('chest', .3)]
     for shp, pt in ((sh, 1), (bk, 0)):
         c_m = np.mean(shp, 0); q = lambda g: [tuple(c_m + (np.array(p) - c_m) * (1 - g / max(np.linalg.norm(np.array(p) - c_m), 1))) for p in shp]
-        add(plate(D, q(0), M['silver'], 'clav.L', '#8F999E', .006, .0215, .0026, lstep=.032, edge=.7, rim='#F0F4F4', name='shield', back=True), W_); add(plate(D, q(5.2), M['lea'], 'clav.L', lea, .0042, .0268, .0024, lstep=.034, edge=.5, rim='#AEB9BE', name='shield'), W_)
+        add(plate(D, q(0), M['silver'], 'clav.L', '#C4CDD2', .006, .0215, .0026, lstep=.032, edge=.7, rim='#F0F4F4', name='shield', back=True), W_); add(plate(D, q(9.0), M['lea'], 'clav.L', lea, .0042, .0268, .0024, lstep=.034, edge=.5, rim='#CFD8DC', name='shield'), W_)
         if pt: a = over(parts[-1]); groove(a, [(-9 + 11 * math.cos(t), 48 + 15 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 21)][:-1], .0020, .0010, closed=True); groove(a, q(10) + q(10)[:1], .0012, .0006)
     # brass clasp at the lower front corner of the cup
     z = lambda l: [(112 + a / k, .112 + v) for a, v in l]; add(plate(C, z([(-.019, -.034), (.015, -.036), (.019, .016), (.006, .036), (-.017, .034), (-.007, .011)]), M['steel'], 'uarm.L', HEX['brass'], .006, .0110, .0020, soft=.003, edge=.7, rim='#C9AE7E', name='clasp', back=True), None, 1.6); inlay(over(parts[-1]), z([(-.008, -.023), (.007, -.024), (.008, .004), (-.002, .007)]), '#1C160C', .6, d=.0016)

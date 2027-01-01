@@ -14,8 +14,8 @@
   };
   STYLES.sumo.poses = {
     // as in the picture: wide squat on armoured legs, chest open to the camera, steel fists hanging low and wide, tail trailing just above the floor
-    stance: U({ lean: 9, head: -7, fa: [10, 42], ba: [-12, 8], fl: [60, -6], bl: [-60, -4], hf: -.9, hb: -1, go: -1, tl: -45, yw: 20 }),
-    stance2: U({ lean: 14, head: -12, fa: [14, 50], ba: [-12, 8], fl: [62, -4], bl: [-64, -4], sd: 5, dx: 3, yc: 4, hf: -.9, hb: -1, go: -1, tl: -38, yw: 18 }),
+    stance: U({ lean: 6, head: -10, fa: [10, 38], ba: [-18, 16], fl: [60, -6], bl: [-60, -4], hf: -1, hb: -1.06, go: -1, tl: -52, yw: 20 }),
+    stance2: U({ lean: 11, head: -13, fa: [13, 45], ba: [-15, 21], fl: [62, -4], bl: [-64, -4], sd: 5, dx: 3, yc: 4, hf: -1, hb: -1.06, go: -1, tl: -46, yw: 18 }),
     crouch: U({ lean: 62, head: -52, fa: [-7, 66], ba: [-5, 56], fl: [98, -34], bl: [-100, 34], zf: .3, zb: .3, pl: 20, pr: -44, go: -.5, hb: -1.1 }),
     cblock: H({ lean: 44, head: -18, fa: [60, 97], ba: [56, 95], fl: [98, -34], bl: [-100, 34], zf: .3, zb: .3, pl: 20, pr: -44, hf: .4, hb: .2 }),
     block: H({ lean: 15, head: -4, fa: [61, 117], ba: [53, 112], fl: [78, -14], bl: [-76, -2], hf: .4, hb: .3, go: 1, dx: -15 }),
@@ -56,8 +56,8 @@
       U({ lean: -6, head: -10, fa: [90, 133], ba: [100, 123], fl: [50, -8], bl: [-42, -16], dx: 2, hf: .35, hb: .4 })],
     sweep: [
       U({ lean: 60, head: -44, fa: [-16, 65], ba: [-6, 54], fl: [98, -34], bl: [-98, 32], zf: .3, zb: .3, twist: -24, tl: -50, hb: -1.1 }),
-      U({ lean: 66, head: -50, fa: [26, 71], ba: [16, 60], fl: [98, -34], bl: [-98, 32], zf: .3, zb: .3, twist: 200, turn: 0, spinAt: .3, spinEnd: 360, tl: -98, dx: -4, lk: -30, hb: -1.1 }),
-      U({ lean: 62, head: -48, fa: [26, 69], ba: [16, 56], fl: [98, -34], bl: [-98, 32], zf: .3, zb: .3, twist: 200, tl: -90, dx: -6, lk: -30, hb: -1.1 })],
+      U({ lean: 66, head: -50, fa: [26, 71], ba: [16, 60], fl: [98, -34], bl: [-98, 32], zf: .3, zb: .3, twist: 200, turn: 0, spinAt: .3, spinEnd: 360, tl: -98, dx: 4, lk: -30, hb: -1.1 }),
+      U({ lean: 62, head: -48, fa: [26, 69], ba: [16, 56], fl: [98, -34], bl: [-98, 32], zf: .3, zb: .3, twist: 200, tl: -90, dx: 2, lk: -30, hb: -1.1 })],
     roundhouse: [
       U({ lean: 26, head: -16, fa: [70, 100], ba: [-30, 8], fl: [76, -20], bl: [-76, 8], twist: -28, yc: -14, tl: 24, hb: -1 }),
       U({ lean: 44, head: -30, fa: [60, 70], ba: [44, 80], fl: [78, -12], bl: [-72, -6], twist: 208, turn: 0, spinAt: .12, spinEnd: 360, tl: -18, dx: 34, lk: -24, hb: .6 }),
@@ -111,7 +111,7 @@
       U({ lean: -22, head: 14, fl: [84, 70], bl: [74, 56], fa: [-30, 10], ba: [-40, 0], fit: 0, dy: -6, hb: -.7, hf: -.5, dx: 10 })],
     ahkick: [
       U({ lean: 10, head: -6, fa: [62, 92], ba: [58, 88], fl: [70, -50], bl: [10, -80], fit: 0, dy: -22, hf: .4, hb: .55 }),
-      U({ lean: 76, head: -60, fa: [32, 31], ba: [37, 35], hf: -1.2, hb: -1.2, fl: [-50, -62], bl: [-62, -78], fit: 0, dy: 10, go: 1, dx: -17 })],
+      U({ lean: 76, head: -60, fa: [32, 31], ba: [37, 35], hf: -1.2, hb: -1.2, fl: [-50, -62], bl: [-62, -78], fit: 0, dy: -10, go: 1, dx: -17 })],
     slip: U({ lean: 34, head: -28, fa: [64, 100], ba: [50, 88], fl: [86, -16], bl: [-82, 12], sd: 16, yc: 18, yh: 10, dy: 3, go: 1, hb: .5, hf: .4 }), // henka: a big man steps off the line
     hitHigh: H({ lean: -8, head: -20, fa: [20, 70], ba: [-14, 40], fl: [64, 4], bl: [-70, -8], yc: -14, hb: -1 }),
     hitHard: H({ lean: -24, head: -24, fa: [50, 80], ba: [-40, 4], fl: [58, 16], bl: [-72, -18], yc: -22, dx: -14, hb: -.8 }),

@@ -121,7 +121,7 @@ def parts(x):
     for z in (-.30, .0, .30): mark('groove', [tuple(p2(u, z, .0152)) for u in np.linspace(-.5, 5.5, 60)], .0011, '#0B0A08', .9, .6, 0, .0008)
     for s_, k in ((-1, 1), (1, 1)): add(hull([p2(-25 + s_ * k * e + a, b, o) for (a, b, e) in ((0, .62, 0), (0, -.62, 0), (0, 0, 2.2)) for o in (-.002, .0095)] + [p2(-25 + a, b, .0095) for a, b in ((1.5 * s_, .62), (1.5 * s_, -.62))], M['metal'], 'hips', '#4A4232', bev=.0015, edge=.6, rim='#B59C6A', name='loop'))
     # ---- apron
-    PAINT['apron'] = apron_paint; aw = lambda u, d: along('apronA', d, .100); ap = cloth('apron', AP, [], lambda u, d, l=0.: apron(u, d, x, l), M['leather'], lambda u, d: '#1C1F20', aw, kq=1., step=(.034, .007), gap=.005); add(ap)
+    PAINT['apron'] = apron_paint; aw = lambda u, d: along('apronA', d, .100); ap = cloth('apron', AP, [], lambda u, d, l=0.: apron(u, d, x, l), M['leather'], lambda u, d: '#1C1F20', aw, kq=1., step=(.034, .007), both=0); add(ap)
     # ---- the torn emerald skirt
     edge = lambda d: 52 + 40 * float(smoothstep(.0, .55, d)); D_ = np.linspace(.0, .50, 9); L = [(edge(d), d) for d in D_]; R_ = [(360 - edge(d) + 0, d) for d in D_]
     hem = [(edge(.50), .50), (95, .590), (101, .625), (106, .560), (114, .600), (121, .655), (126, .600), (127, .480), (127.6, .300), (129, .300), (131, .470), (133, .610), (140, .655), (148, .600), (155, .660), (163, .700), (171, .640), (177, .690), (178.6, .520), (179.4, .340), (181, .340), (183, .520), (185, .640), (192, .690), (199, .610), (206, .650), (214, .720), (222, .640), (229, .665), (231.5, .500), (232.4, .290), (234, .290), (236, .480), (238, .600), (245, .690), (252, .620), (258, .660), (264, .570), (268, R_[-1][1])]
@@ -132,8 +132,8 @@ def parts(x):
     # ---- black leather over it: a band down each open edge with torn tails, and one loose strip on her right
     PAINT['strap'] = grain; blk = lambda q, d: '#1B1D1E'
     eR = [(360 - edge(d) + 1.2, d) for d in np.linspace(0, .50, 9)]; tail = [(269, .600), (268, .690), (265.5, .760), (263.5, .690), (262.5, .590), (260, .640), (257, .560)]; inR = [(360 - edge(d) - 13 - 8 * (1 - d / .5), d) for d in np.linspace(.50, 0, 8)]
-    add(cloth('strap', eR + tail + inR, [blob(263, .52, 1.2, .012, 11)], lambda q, d, l=0.: f.p(q, d, l + .0165), M['leather'], blk, skirt_wts, step=(.036, .010)))
+    add(cloth('strap', eR + tail + inR, [blob(263, .52, 1.2, .012, 11)], lambda q, d, l=0.: f.p(q, d, l + .0165), M['leather'], blk, skirt_wts, step=(.036, .010), both=0))
     eL = [(edge(d) - 1.2, d) for d in np.linspace(0, .44, 8)]; tl = [(90, .520), (93, .560), (95, .500), (98, .530), (100, .450)]; inL = [(edge(d) + 9 + 9 * (1 - d / .44), d) for d in np.linspace(.42, 0, 8)]
-    add(cloth('strap', eL + tl + inL, [], lambda q, d, l=0.: f.p(q, d, l + .0165), M['leather'], blk, skirt_wts, step=(.036, .010)))
-    sw = [(.0, 15.), (.10, 14.), (.25, 11.), (.40, 8.5), (.50, 7.)]; rt = [(STRIP(d) + w, d) for d, w in sw]; lf = [(STRIP(d) - w, d) for d, w in sw[::-1]]; c_ = STRIP(.6); add(cloth('strap', rt + [(c_ + 5, .585), (c_ + 2, .56), (c_ + 1, .630), (c_ - 2, .575), (c_ - 4, .610)] + lf, [], lambda q, d, l=0.: f.p(q, d, l + .027), M['leather'], blk, lambda q, d: along('sashA', d - .03, .14), step=(.034, .010)))
+    add(cloth('strap', eL + tl + inL, [], lambda q, d, l=0.: f.p(q, d, l + .0165), M['leather'], blk, skirt_wts, step=(.036, .010), both=0))
+    sw = [(.0, 15.), (.10, 14.), (.25, 11.), (.40, 8.5), (.50, 7.)]; rt = [(STRIP(d) + w, d) for d, w in sw]; lf = [(STRIP(d) - w, d) for d, w in sw[::-1]]; c_ = STRIP(.6); add(cloth('strap', rt + [(c_ + 5, .585), (c_ + 2, .56), (c_ + 1, .630), (c_ - 2, .575), (c_ - 4, .610)] + lf, [], lambda q, d, l=0.: f.p(q, d, l + .027), M['leather'], blk, lambda q, d: along('sashA', d - .03, .14), step=(.034, .010), both=0))
     return [p for p in P if p]

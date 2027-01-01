@@ -7,8 +7,8 @@ from mathutils.geometry import delaunay_2d_cdt
 from scipy.ndimage import gaussian_filter
 MODULES = ('head', 'torso', 'arms', 'legs'); SHARE = dict(head=15000, torso=7200, arms=10900, legs=11500)                 # triangles each module may use in the game
 # ---------------------------------------------------------------- colours, sampled from the picture
-HEX = dict(blue='#293F78', violet='#735CAC', dark='#372C60', abs='#232E48', under='#1A1E27', silver='#C4D2DE', steel='#7D8796', gun='#3A414E', star='#9DEEFB', pink='#E9B6F2', strip='#5FE3FF', navy='#252C42', rust='#6A4A30', belt='#24262B', strap='#22242B',
-    pouch='#3C2B39', boot='#2B2C33', sole='#3A3B40', skin='#CD9F86', lip='#AE665C', hair='#191A1F', hairblue='#2E7BD6', hairviolet='#8A6FD0', iris='#81ACCD', irishot='#8FE4FF', lid='#3A2434', rib0='#4FC3F2', rib1='#A88BEA')
+HEX = dict(blue='#2F4A8E', violet='#7C62BC', dark='#372C60', abs='#232E48', under='#1A1E27', silver='#C4D2DE', steel='#7D8796', gun='#3A414E', star='#9DEEFB', pink='#E9B6F2', strip='#5FE3FF', navy='#2C3552', rust='#6A4A30', belt='#24262B', strap='#22242B',
+    pouch='#3C2B39', boot='#2B2C33', sole='#3A3B40', skin='#CD9F86', lip='#AE665C', hair='#191A1F', hairblue='#2E7BD6', hairviolet='#8C5CE0', iris='#81ACCD', irishot='#8FE4FF', lid='#3A2434', rib0='#4FC3F2', rib1='#A88BEA')
 class Colours(dict):
     def __missing__(s, k): return hexc(k)                                      # '#RRGGBB' works wherever a name does
 C = Colours({k: hexc(v) for k, v in HEX.items()})
@@ -21,8 +21,8 @@ def materials():
     S['main_enamel'] = dict(r('main_enamel'), scan=None, noise=[(30, 0, .05, .05), (6, 0, .08, .06)], wear=.25, dip=.35, scratch=.04)
     S['trim_metal'] = dict(r('trim_metal'), scan=None, noise=[(30, 0, .05, .08)], wear=.4, dip=.5); S['accent_metal'] = dict(r('accent_metal'), scan=None, noise=[(30, 0, .05, .08), (6, 0, .08, .08)], wear=.3, dip=.45, scratch=.10)
     S['pants_leather'] = dict(r('pants_leather'), scan=None, noise=[(50, 0, .07, .10), (8, 0, .12, .12)], wear=1., dirt=.35); S['gear_leather'] = dict(r('gear_leather'), scan=None, noise=[(40, 0, .06, .08)], wear=.7, dirt=.3)
-    for k in ('belt_canvas', 'dark_rubber'): S[k] = dict(r(k), scan=None, noise=[(40, 0, .06, .07)])                       # grain and weave come from the game's own tiles: the maps only hold shapes; S['face_glass'] = dict(noise=[], dip=0)
-    S['face_flesh'] = dict(noise=[(60, .02, .04, .06), (7, 0, .05, .06)], dip=.10); S['face_hair'] = dict(noise=[(40, 0, .10, .1)], dip=.2)
+    for k in ('belt_canvas', 'dark_rubber'): S[k] = dict(r(k), scan=None, noise=[(40, 0, .06, .07)])                       # grain and weave come from the game's own tiles: the maps only hold shapes
+    S['face_glass'] = dict(noise=[], dip=0); S['face_flesh'] = dict(noise=[(60, .02, .04, .06), (7, 0, .05, .06)], dip=.10); S['face_hair'] = dict(noise=[(40, 0, .10, .1)], dip=.2)
     bake.RAW = tuple({*bake.RAW, 'aura'}); return M                          # aura: see-through ribbons, shaded in src3d/gemi.js, never baked
 # ---------------------------------------------------------------- surfaces that armour is laid on. at(u, v) -> point and normal; k = metres per unit of u and of v
 class On:

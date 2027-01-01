@@ -36,6 +36,28 @@ def worn_cloth(o, mat, base, light, seed=0, deep=.0022, amount=1.):
     """Colour of a garment: dark in the folds, rubbed on the ridges, uneven all over."""
     hl = hollow(o, deep=deep); P = co(o); k = np.clip(.55 * np.maximum(hl, 0) + .28 * fb(P, 20, 3, seed) + .12, 0, .8) * amount; c = mixa(base, light, k) * (1 + .50 * np.minimum(hl, 0))[:, None] * (1 + .10 * fb(P, 7, 2, seed + 1))[:, None]; return c, hl
 # ---------------------------------------------------------------- vest
+def rim_(o, where, n=30):
+    """Small loose pieces go, and the open edge is drawn out into a smooth line."""
+    bm = bmesh.new(); bm.from_mesh(o.data); seen, parts_ = set(), []
+    for f in bm.faces:
+        if f in seen: continue
+        st, g = [f], []; seen.add(f)
+        while st:
+            x = st.pop(); g.append(x)
+            for e in x.edges:
+                for y in e.link_faces:
+                    if y not in seen: seen.add(y); st.append(y)
+        parts_.append(g)
+    big = max(map(len, parts_)); bmesh.ops.delete(bm, geom=[f for g in parts_ if len(g) < big * .2 for f in g], context='FACES')
+    for _ in range(3): bmesh.ops.delete(bm, geom=[f for f in bm.faces if where(f.calc_center_median()) and sum(e.is_boundary for e in f.edges) >= 2], context='FACES')
+    nb = {v: [e.other_vert(v) for e in v.link_edges if e.is_boundary] for v in bm.verts if v.is_boundary and where(v.co)}
+    for _ in range(n):
+        new = {v: v.co * .4 + (w[0].co + w[1].co) * .3 for v, w in nb.items() if len(w) == 2}
+        for v, c in new.items(): v.co = c
+    near = {x for v in nb for e in v.link_edges for x in (e.other_vert(v),) if x not in nb and not x.is_boundary}
+    for _ in range(6):
+        for v in near: v.co = v.co * .5 + sum((e.other_vert(v).co for e in v.link_edges), V()) / len(v.link_edges) * .5
+    bm.to_mesh(o.data); bm.free(); o.data.update(); return o
 def vest(K):
     M, body, J = K.M, K.body, K.J
     A0, A1 = V((.185, .012, 1.335)), V((.298, .012, 1.085))
@@ -44,6 +66,7 @@ def vest(K):
     o, (nm, W), F = bodyshell(K, keep, lambda c: .0125, 'vest', 2); nm, W = move(nm, W, ('thigh', 'shin'), 'hips', 1.); nm, W = move(nm, W, ('farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4'), 'chest', 1.); nm, W = move(nm, W, ('uarm',), 'chest', 1.); nm, W = move(nm, W, ('clav',), 'chest', .7); nm, W = move(nm, W, ('spine', 'chest'), 'hips', smoothstep(1.065, 1.0, F[:, 2])); set_weights(o, nm, W, smooth=2)
     smooth_mod(o, .5, 34); push_out(o, body, .010)
     for s in (1, -1): trim(o, AP * (s, 1, 1), -AN * (s, 1, 1), .17)
+    under = lambda z: np.interp(z, [1.150, 1.180, 1.205, 1.235, 1.270], [.240, .214, .198, .188, .184]); delete_faces(o, lambda q, m, f: not (1.15 < q.z < 1.270 and abs(q.x) > float(under(q.z)))); rim_(o, lambda c: abs(c.x) > .13 and 1.14 < c.z < 1.30)      # the low end of the armhole: his flank stays, the underside of the arm goes
     trim(o, (0, 0, .985), (0, 0, 1)); cr = []
     for a, b in (((-.105, 1.32), (-.075, 1.13)), ((-.125, 1.26), (-.095, 1.10)), ((-.04, 1.17), (.045, 1.115)), ((-.06, 1.135), (.03, 1.10)), ((-.02, 1.30), (.03, 1.20)), ((.11, 1.20), (.10, 1.10))): cr.append((lay(o, [a, ((a[0] + b[0]) / 2 + .008, (a[1] + b[1]) / 2), b]), .010, .006))
     for a, b in (((-.10, 1.32), (-.03, 1.18)), ((.10, 1.33), (.02, 1.17)), ((-.12, 1.16), (-.02, 1.12)), ((.12, 1.14), (.03, 1.12)), ((0, 1.36), (.01, 1.22))): cr.append((lay(o, [a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + .01), b], 'back'), .012, .006))
@@ -121,10 +144,10 @@ def bronzeplate(seed, sc=(), rim=.0075, base='bronze', leather=False):
     return fn
 def steel(K):
     """Four plates on his left shoulder, two small ones on the right."""
-    M = K.M; out = []; P = [((.158, .006, 1.345), (.80, 0, -.60), .098, .088, .010, 80, 'clav.L'), ((.203, .008, 1.312), (.64, 0, -.77), .088, .0850, .010, 78, 'uarm.L'), ((.232, .010, 1.268), (.52, 0, -.85), .078, .0800, .009, 76, 'uarm.L'), ((.252, .011, 1.222), (.45, 0, -.89), .072, .0755, .008, 74, 'uarm.L')]
+    M = K.M; out = []; P = [((.166, .006, 1.349), (.80, 0, -.60), .100, .093, .010, 80, 'clav.L'), ((.212, .008, 1.316), (.64, 0, -.77), .090, .0900, .010, 78, 'uarm.L'), ((.240, .010, 1.271), (.52, 0, -.85), .080, .0845, .009, 76, 'uarm.L'), ((.258, .011, 1.224), (.45, 0, -.89), .073, .0790, .008, 74, 'uarm.L')]
     for i, (c, d, H, R, fl, sp, b) in enumerate(P):
         S = Shell(c, d, H, R, fl, sp, 1, .85); hu = 2 * sp * D2R * R * .95; f = hu / 2; sc = [(f * .62, H * .56, .80 if i else .55, 1)] + ([(f * .05, H * .60, .75, -1), (-f * .60, H * .58, .75, -1)] if i else []); o = armour('pauldron', S, hu, H, M['bronze'], b, bronzeplate(40 + i, sc), (6, 13), None, .0055, None, texel=1.6, step=.0015); out.append(o)
-    S = Shell((.150, .004, 1.345), (.80, 0, -.60), .088, .080, .006, 62, -1, .9); out.append(armour('spauld', S, 2 * 62 * D2R * .08, .088, M['bronze'], 'clav.R', bronzeplate(50, [(-.045, .05, .6, 1)], .006, C['bronze'] * .8), (5, 9), None, .005, texel=1.4)); S = Shell((.222, .006, 1.262), (.46, 0, -.88), .125, .074, .004, 42, -1, 1.)
-    out.append(armour('spauld', S, 2 * 42 * D2R * .078, .125, M['bronze'], 'uarm.R', bronzeplate(51, (), .006, C['bronze'] * .7), (6, 6), None, .005, lambda v: np.interp(v, [0, .7, 1], [1, 1, .72]), texel=1.3)); return out
+    S = Shell((.158, .004, 1.349), (.80, 0, -.60), .090, .085, .006, 62, -1, .9); out.append(armour('spauld', S, 2 * 62 * D2R * .08, .088, M['bronze'], 'clav.R', bronzeplate(50, [(-.045, .05, .6, 1)], .006, C['bronze'] * .8), (5, 9), None, .005, texel=1.4)); S = Shell((.230, .006, 1.265), (.46, 0, -.88), .125, .079, .004, 42, -1, 1.)
+    out.append(armour('spauld', S, 2 * 42 * D2R * .078, .125, M['bronze'], 'uarm.R', bronzeplate(51, (), .006, C['bronze'] * .7), (6, 6), None, .005, lambda v: np.interp(v, [0, .7, 1], [1, 1, .86]), texel=1.3)); return out
 def parts(K):
     v = vest(K); s = sleeves(K); K.over = [bvh_of(v), bvh_of(s)]; K.sleeve = s; lp = lapels(K, v); out = [v, s] + lp; out += strapring(K, [v] + lp); out += [armstrap(K, s, 1, .66), armstrap(K, s, -1, .56)]; return out

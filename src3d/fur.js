@@ -77,7 +77,7 @@ const FRAG = `varying vec3 vRest, vRestN, vLay; varying mat3 vRv; varying vec4 v
 #ifdef CARD
 varying vec3 vCard;
 #endif
-uniform sampler2D uFur; uniform float uShell, uStep, uGlow, uRigK; uniform vec3 uTint, uRimC, uRimLc, uRimRc, uOwnL, uOwnR; uniform vec4 uFlash;
+uniform sampler2D uFur; uniform float uShell, uStep, uGlow, uRigK, uCut; uniform vec3 uTint, uRimC, uRimLc, uRimRc, uOwnL, uOwnR; uniform vec4 uFlash;
 float win(vec2 p){ float w = (p.y - 1.236) / .246, u = p.x / (.326 * (1. - .10 * max(0., w) + .01 * max(0., -w))), e = w > 0. ? 2.35 : 2.95; return pow(pow(abs(u), e) + pow(abs(w), e), 1. / e); } // the edge of the face, as win() in the script
 float gS, gLock; vec3 gLay;
 vec3 furSh(float x){ return mix(vec3(.30, .215, .19), vec3(1.), smoothstep(0., 1., x)); } // light creeps through the pile, so a shadow on fur is warm and never black\n`;
@@ -90,6 +90,7 @@ const DIRECT = `void RE_Direct_Physical( const in IncidentLight directLight, con
 // s: which layer (UNDER = the solid base). sh: uniforms all layers of one fighter share
 export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, RIG, rig }) {
   const m = new THREE.MeshStandardMaterial({ color: src.color, roughness: 1, metalness: 0, vertexColors: true }); m.name = src.name; m.userData.fur = 1; m.alphaToCoverage = s > UNDER;
+  if (s > UNDER) Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }); // the alpha only chooses the samples: straight on the page (light graphics) the picture itself has to stay opaque
   const u = m.userData.u = { ...RIG, ...rig, ...sh, uRest: { value: rest }, uShell: { value: s }, uFurLen: { value: len }, uSway: sway, uFur: { value: furTex() }, uTint: { value: new THREE.Vector3(1.055, 1.12, 1.20) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uGlow: { value: 0 }, uRimC: { value: new THREE.Color(1, 1, 1) } };
   if (s > UNDER) m.defines = Object.assign(m.defines || {}, card ? { CARD: 1 } : { SHELL: 1 }); if (card) m.side = THREE.DoubleSide;
   m.onBeforeCompile = x => {
@@ -131,13 +132,13 @@ export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, R
       float seam = smoothstep(.015, .002, min(sb, ss)) * .3; H *= 1. - .30 * seam;
       #ifdef CARD
         float y = vCard.y, al = 0.; for (int i = 0; i < 5; i++) { float q = float(i), r1 = fract(vCard.z * (7.3 + q * 3.1)), r2 = fract(vCard.z * (13.7 + q * 5.3)), hh = .6 + .4 * r1, xi = ((q - 2.) * .40 + (r2 - .5) * .2) * (1. - .75 * y) + (r1 - .5) * .5 * y * y, wi = .12 * max(0., 1. - y / hh), aa = fwidth(vCard.x) * .7; al = max(al, smoothstep(-aa, aa, wi - abs(vCard.x - xi)) * min(1., wi / aa * 2.)); }
-        al *= smoothstep(0., .25, y) * (1. - .45 * y * y); if (al < .1) discard; diffuseColor.a = al; Lk = .40 + .3 * y; tc = t2 = vec2(0.); R = .4;
+        al *= smoothstep(0., .25, y) * (1. - .45 * y * y); if (al < .1 + uCut) discard; diffuseColor.a = al; Lk = .40 + .3 * y; tc = t2 = vec2(0.); R = .4;
       #endif
       #ifdef SHELL
-        float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), sj = uShell + (ign - .5) * uStep, wd = uStep * .45 + fwidth(H) * .5, al = smoothstep(-wd, wd, H - sj); al = mix(al, smoothstep(1.06, .50, sj + (.46 - R) * .85), smoothstep(.62, .95, eg) * .85); if (al < .08) discard; diffuseColor.a = al;
+        float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), sj = uShell + (ign - .5) * uStep, wd = uStep * .45 + fwidth(H) * .5, al = smoothstep(-wd, wd, H - sj); al = mix(al, smoothstep(1.06, .50, sj + (.46 - R) * .85), smoothstep(.62, .95, eg) * .85); if (al < .08 + uCut) discard; diffuseColor.a = al;
       #endif
       gS = mix(uShell, min(1., H * .93), mix(.5, .92, far)); gLock = Lk; float hr = R;
-      diffuseColor.rgb *= mix(vec3(.66, .60, .575), vec3(1.10, 1.075, 1.055), smoothstep(.25, .9, gS)) * mix(.97, 1.025, Lk) * (.80 + .33 * hr) * (.98 + .04 * big) * mix(.62, 1., vArm) * (1. - .07 * seam) * (1. + .55 * smoothstep(-.15, -.7, vRestN.y) * smoothstep(.06, .01, vRest.y)) * mix(vec3(1.), vec3(.935, .915, .90), worn * (.35 + .65 * (1. - Lk))) * mix(vec3(1.), vec3(.96, .92, .85), smoothstep(1.3, 2.4, px)) * uTint;`, 'colour');
+      diffuseColor.rgb *= mix(vec3(.66, .60, .575), vec3(1.10, 1.075, 1.055), smoothstep(.25, .9, gS)) * mix(.97, 1.025, Lk) * (.80 + .33 * hr) * (.98 + .04 * big) * mix(.62, 1., vArm) * (1. - .07 * seam) * (1. + .55 * smoothstep(-.15, -.7, vRestN.y) * smoothstep(.06, .01, vRest.y)) * mix(vec3(1.), vec3(.935, .915, .90), worn * (.35 + .65 * (1. - Lk))) * mix(vec3(1.), vec3(1.05, 1.0, .925), smoothstep(1.3, 2.4, px)) * uTint;`, 'colour');
     f = put(f, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec2 tt = tc + t2 * .6; vec3 t3 = ax == 0 ? vec3(0., tt.y, tt.x) : ax == 1 ? vec3(tt.x, 0., tt.y) : vec3(tt.x, tt.y, 0.); gLay = normalize(vRv * (vLay + vRestN * .001)); normal = normalize(normal - normalize(vRv * (t3 + vRestN * .001)) * (length(tt) * .055 * calm * smoothstep(.2, .8, gS)) + gLay * .08); }`, 'locks');
     f = put(f, '#include <aomap_fragment>', `#include <aomap_fragment>
@@ -185,15 +186,16 @@ function dress(a, o, rest, sh) {
 }
 // dresses one fur mesh of a fighter: the solid base, its layers, and what moves with him. step() runs once a frame
 export function coat(a, o, src, rest, { lite, shells, len, sway, RIG, rig }) {
-  const N = shells || (lite ? 12 : 24), near = N, far = shells || (lite ? 7 : 16), sh = { uStep: { value: .04 }, uJelly: { value: new THREE.Vector3() }, uLid: { value: 1 }, uCap: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -9, 0, 0)) } }, mk = (s, card) => furMaterial(src, rest, { s, card, len, sway, sh, RIG, rig }), L = []; let n = 0, on = 0, t0 = null; const p0 = new THREE.Vector3(), v0 = new THREE.Vector3(), jv = new THREE.Vector3(), jp = sh.uJelly.value;
+  const N = shells || (lite ? 12 : 24), near = N, far = shells || (lite ? 7 : 16), sh = { uStep: { value: .04 }, uCut: { value: 0 }, uJelly: { value: new THREE.Vector3() }, uLid: { value: 1 }, uCap: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -9, 0, 0)) } }, mk = (s, card) => furMaterial(src, rest, { s, card, len, sway, sh, RIG, rig }), L = []; let n = 0, on = 0, t0 = null; const p0 = new THREE.Vector3(), v0 = new THREE.Vector3(), jv = new THREE.Vector3(), jp = sh.uJelly.value;
   o.material = mk(UNDER); o.renderOrder = -1.5; // the tips are drawn first, so they hide the work below them
   const B = ['uarm', 'farm', 'hand'], v = new THREE.Vector3();
+  const cut = R => { const t = R.getRenderTarget(), aa = t ? t.samples > 0 : R.getContextAttributes().antialias; sh.uCut.value = aa ? 0 : .38; }; // without several samples a pixel, a hair is there or it is not
   for (let i = 0; i < N; i++) {
     const q = new THREE.SkinnedMesh(o.geometry, mk(.99)); q.bind(o.skeleton, o.bindMatrix); q.frustumCulled = false; q.castShadow = false; q.receiveShadow = !lite; q.renderOrder = -2 - i * .01; L.push(q);
-    q.onBeforeRender = (R, sc, cam, g) => { if (cam.matrixWorldInverse.determinant() < 0) g.setDrawRange(0, -1); }; q.onAfterRender = (R, sc, cam, g) => { if (g.drawRange.count < 0) g.setDrawRange(0, Infinity); }; // the floor mirror is far too soft to show single layers
+    q.onBeforeRender = (R, sc, cam, g) => { cut(R); if (cam.matrixWorldInverse.determinant() < 0) g.setDrawRange(0, -1); }; q.onAfterRender = (R, sc, cam, g) => { if (g.drawRange.count < 0) g.setDrawRange(0, Infinity); }; // the floor mirror is far too soft to show single layers
   }
   const T = new THREE.SkinnedMesh(tufts(o.geometry, lite ? 1300 : 3400), mk(.9, 1)); (a.ownGeo = a.ownGeo || []).push(T.geometry); T.bind(o.skeleton, o.bindMatrix); T.frustumCulled = false; T.receiveShadow = !lite; T.renderOrder = -3;
-  T.onBeforeRender = (R, sc, cam, g) => g.setDrawRange(0, cam.matrixWorldInverse.determinant() < 0 ? -1 : Infinity);
+  T.onBeforeRender = (R, sc, cam, g) => { cut(R); g.setDrawRange(0, cam.matrixWorldInverse.determinant() < 0 ? -1 : Infinity); };
   const lod = k => { if (k === n) return; n = k; sh.uStep.value = (1 - UNDER) / k; L.forEach((q, i) => { q.visible = i < k; q.material.userData.u.uShell.value = UNDER + (1 - UNDER) * (i + 1) / k; }); }; lod(far);
   // the stuffing: belly and seat hang on a soft spring, so a landing, a shove or a blow sends them swinging. Pictures only, the rules never see it
   const jelly = K => {

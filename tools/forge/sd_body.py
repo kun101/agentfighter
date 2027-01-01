@@ -19,15 +19,15 @@ TAIL = [(0, .12, .98), (0, .27, .93), (0, .42, .96), (0, .55, 1.08), (0, .63, 1.
 Y0, HL, AZ = -.460, .505, 1.43
 _t = [0, .012, .035, .08, .15, .23, .32, .42, .52, .64, .78, .90, 1.0, 1.15]
 TOP = PchipInterpolator(_t, [.0, .022, .037, .052, .074, .097, .118, .130, .136, .140, .142, .138, .130, .10]); BOT = PchipInterpolator(_t, [.0, .016, .030, .046, .072, .098, .122, .144, .160, .168, .166, .154, .134, .10]); WID = PchipInterpolator(_t, [.0, .030, .050, .068, .086, .104, .122, .138, .150, .160, .166, .164, .158, .13])
-BITE = PchipInterpolator([0, .1, .2, .33, .45, .53, .60, .67, .73, .79, .86, .95, 1.2], [.002, .003, .005, .011, .012, .004, -.020, -.046, -.056, -.046, -.038, -.050, -.08]); GAP = PchipInterpolator([0, .1, .30, .38, .46, .56, 1.2], [.0044, .0048, .0040, .0016, -.003, -.008, -.03])
-EYT, EYAW, ER = .600, 66 * D2R, .0290; EF, EU = np.array((math.sin(EYAW), -math.cos(EYAW), 0)), np.array((math.cos(EYAW), math.sin(EYAW), 0)); EYE = np.array((.15, Y0 + EYT * HL, AZ + .012))   # EF looks out of the eye, EU runs along its slit towards the back
+BITE = PchipInterpolator([0, .1, .2, .33, .45, .53, .60, .67, .73, .79, .86, .95, 1.2], [.000, .001, .006, .018, .0205, .010, -.018, -.046, -.056, -.046, -.038, -.050, -.08]); GAP = PchipInterpolator([0, .1, .30, .38, .46, .56, 1.2], [.0044, .0048, .0040, .0016, -.003, -.008, -.03])
+EYT, EYAW, ER = .600, 66 * D2R, .0325; EF, EU = np.array((math.sin(EYAW), -math.cos(EYAW), 0)), np.array((math.cos(EYAW), math.sin(EYAW), 0)); EYE = np.array((.15, Y0 + EYT * HL, AZ + .012))   # EF looks out of the eye, EU runs along its slit towards the back
 def along(P): return (P[:, 1] - Y0) / HL
 def sect(P, o=0.):
     t = np.clip(along(P) + o, 0, 1.15); dz = P[:, 2] - AZ; up = dz > 0; h = np.where(up, TOP(t), BOT(t)) + 1e-5; w = WID(t) * (1 + .05 * bell(dz + .06, .05) * ss(.3, .6, t)) + 1e-5; e = np.where(up, 2.15, 2.25); return ((np.abs(P[:, 0]) / w + 1e-6) ** e + (np.abs(dz) / h + 1e-6) ** e) ** (1 / e), w, h, e, dz, t
 def skull(P):
     n, w, h, e, dz, t = sect(P); gx = n ** (1 - e) * (np.abs(P[:, 0]) / w + 1e-6) ** (e - 1) / w; gz = n ** (1 - e) * (np.abs(dz) / h + 1e-6) ** (e - 1) / h; n1 = sect(P, .004)[0]; n0 = sect(P, -.004)[0]; gr = np.hypot(gx, gz); gy = np.minimum(np.abs(n1 - n0) / (.008 * HL), 1.3 * gr); d = (n - 1) / np.maximum(np.hypot(gr, gy), 1. / .2)
     d = np.maximum(d, (Y0 - P[:, 1]) * .9); d = np.maximum(d, P[:, 1] - Y0 - 1.13 * HL); Q = half(P)
-    Ab = np.stack([EF, unit(EU + (0, 0, .30)), unit(np.array((0, 0, 1.)) - .30 * EU)]); d = smin(d, oell(Q, EYE + (-.012, -.004, .038), Ab, (.034, .066, .021), 2.), .022); d = smin(d, ell(Q, EYE + (-.010, .012, -.032), (.022, .046, .015), 2.), .022)     # brow and the bag under the eye
+    Ab = np.stack([EF, unit(EU + (0, 0, .30)), unit(np.array((0, 0, 1.)) - .30 * EU)]); d = smin(d, oell(Q, EYE + (-.010, -.006, .044), Ab, (.040, .074, .023), 2.), .018); d = smin(d, ell(Q, EYE + (-.010, .012, -.032), (.022, .046, .015), 2.), .022)     # brow and the bag under the eye
     d = smin(d, ell(Q, (0, Y0 + .37 * HL, AZ + .117), (.040, .050, .014), 2.), .03); return d                                                                          # the raised lip round the blowhole
 def bite(P): t = along(P); return AZ + BITE(np.clip(t, 0, 1.2)), GAP(np.clip(t, 0, 1.2)), t
 def trunk(P):
@@ -38,7 +38,7 @@ def trunk(P):
     d = smin(d, ell(Q, (.110, .135, 1.335), (.098, .065, .098), 2.), .03); d = smin(d, ell(Q, (.046, .128, 1.09), (.036, .036, .17), 2.), .025)                      # shoulder blade, long muscles of the back
     A = np.stack([unit((.94, .10, .32)), unit((-.05, -.98, .18)), unit((-.3, .15, .94))]); d = smin(d, oell(Q, (.130, -.116, 1.254), A, (.156, .098, .110), 2.4), .007)   # chest
     for i, zc in enumerate((1.148, 1.098, 1.046, .99)): d = smin(d, ell(Q, (.044, -.146 + .002 * i, zc), (.047, .032, .0270), 2.5), .008)                                 # six-pack
-    for i in range(4): c = np.array((.172 - .006 * i, -.082 + .012 * i, 1.172 - .047 * i)); A = np.stack([unit((.62, .78, .1)), unit((.2, -.55, .8)), unit((.75, -.55, -.5))]); d = smin(d, oell(Q, c, A, (.018, .020, .048), 2.), .018)     # the saw muscles over the ribs
+    for i in range(4): c = np.array((.172 - .006 * i, -.082 + .012 * i, 1.172 - .047 * i)); A = np.stack([unit((.62, .78, .1)), unit((.2, -.55, .8)), unit((.75, -.55, -.5))]); d = smin(d, oell(Q, c, A, (.018, .021, .048), 2.), .012)     # the saw muscles over the ribs
     for i, zc in enumerate((1.098, 1.035, .975)): d = smin(d, ell(Q, (.118, -.112, zc), (.034, .030, .033), 2.), .018)
     return d
 def arms(P):
@@ -69,7 +69,7 @@ def field(P, full=False):
     zm, g, t = bite(P); dz = P[:, 2] - zm; dep = -hd; near = np.exp(-(np.maximum(0, dep) / .03) ** 2) * ss(.97, .84, t) * (t < 1)
     b = b - (.0060 * bell(dz - np.maximum(g, 0) - .012, .010) + .0048 * bell(dz + np.maximum(g, 0) + .012, .011)) * near + .0075 * bell(dz - .1 * g, .0040) * near * ss(.36, .46, t)   # rolled lips, and a sharp crease where they are shut
     G = np.where(g > 0, g + .016 * ss(.020, .045, dep) * ss(.44, .30, t), g); cav = np.maximum(np.abs(dz) - G, dep - .11); b = smax(b, -np.where(t > .5, .1, cav), .004)
-    u, v, w = eyeq(P); b = smin(b, np.linalg.norm(half(P) - EYE, axis=1) - ER - .0050, .010); v = v - .16 * u; sk = (np.sqrt((u / .0225) ** 2 + (v / np.where(v > 0, .0115, .0135)) ** 2 + (w / .055) ** 2) - 1) * .012; b = smax(b, -sk, .004)
+    u, v, w = eyeq(P); b = smin(b, np.linalg.norm(half(P) - EYE, axis=1) - ER - .0050, .010); v = v - .16 * u; sk = (np.sqrt((u / .0270) ** 2 + (v / np.where(v > 0, .0135, .0160)) ** 2 + (w / .055) ** 2) - 1) * .012; b = smax(b, -sk, .004)
     q = half(P) - (0, Y0 + .37 * HL, AZ + .135); bh = (np.sqrt((q[:, 0] / .0165) ** 2 + (q[:, 1] / .028) ** 2 + (q[:, 2] / .040) ** 2) - 1) * .016; return smax(b, -bh, .006)                # eye holes, blowhole
 def mesh(h=.0045):
     """The fused skin: fine blocks only where a coarse look says the surface runs."""

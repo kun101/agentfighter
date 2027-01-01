@@ -7,7 +7,7 @@ const NOISE = `float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43
 const BLOW = {
   cfR: [[-.58, -.80, .12], [-.90, -.42, .14], [-.91, -.40, .10], [-.78, -.62, .06]], csR: [[-.78, -.58, -.18], [-.99, -.06, -.16], [-.98, .02, -.14], [-.92, -.36, -.08]], cbR: [[-.15, -.92, -.35], [-.30, -.86, -.40], [-.25, -.95, -.20], [-.10, -1, -.10]],
   cfL: [[.50, -.85, .22], [.80, -.58, .20], [.86, -.50, .16], [.78, -.62, .10]], csL: [[.78, -.58, -.10], [.98, -.06, -.14], [.98, .03, -.10], [.92, -.36, -.06]], cbL: [[.15, -.92, -.35], [.28, -.87, -.40], [.22, -.95, -.20], [.12, -1, -.10]],
-  sashR: [[-.55, -.68, .50], [-.90, -.35, .25], [-.99, -.10, 0], [-.98, .05, -.10]], sashL: [[.35, -.75, .55], [.25, -.96, .15], [-.25, -.97, -.05], [-.42, -.90, -.10]],
+  sashR: [[-.50, -.62, .62], [-.84, -.32, .46], [-.95, -.10, .22], [-.98, .05, .05]], sashL: [[.35, -.72, .62], [.25, -.94, .25], [-.25, -.97, -.05], [-.42, -.90, -.10]],
   hipA: [[.85, -.42, -.30], [.97, -.10, -.20], [.93, .25, -.10], [.90, -.40, -.10]], hipB: [[.80, -.35, -.50], [.95, -.15, -.30], [.96, .10, -.20], [.95, -.25, -.10]], armA: [[.30, .85, -.40], [.66, .70, -.25], [.96, .26, -.10]], armB: [[.60, .60, -.50], [.86, .46, -.20], [.99, .08, -.05]],
 };
 const ROLL = [62, 150, 66, 150].map(v => v * Math.PI / 180), M0 = new THREE.Matrix4(), IV = new THREE.Matrix4(), Q2 = new THREE.Quaternion(), U2 = new V3();
@@ -24,9 +24,14 @@ let GEO = null; function ribbons() {
   L.forEach((q, k) => { for (let i = 0; i <= N; i++) for (const e of [-1, 1]) { t.push(i / N, e); r.push(q[0], q[1], q[2], q[3]); s.push(q[4], q[5], q[6], q[7]); } for (let i = 0; i < N; i++) { const a = k * (N + 1) * 2 + i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
   GEO = new THREE.BufferGeometry(); GEO.setAttribute('aT', new THREE.Float32BufferAttribute(t, 2)); GEO.setAttribute('aR', new THREE.Float32BufferAttribute(r, 4)); GEO.setAttribute('aS', new THREE.Float32BufferAttribute(s, 4)); GEO.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(t.length / 2 * 3), 3)); GEO.setIndex(ix); return GEO;
 }
+// thin sheets of dark cloth turn edge-on all the time: the edge light keeps to a narrow line on them and the back light does not glare, least of all on the lining
+function dull(m) {
+  const u = m.userData.u, old = m.onBeforeCompile, key = m.customProgramCacheKey, lin = /^lining/.test(m.name); if (!u || !u.uRimM) return; u.uRimM.value = lin ? .04 : /^main/.test(m.name) ? .15 : .28; if (lin) u.uFuzz.value.setScalar(.04); m.envMapIntensity = lin ? .5 : .85;
+  m.onBeforeCompile = (s, r) => { old(s, r); s.fragmentShader = s.fragmentShader.replace('smoothstep(.5, .9, rigNv)', 'smoothstep(.72, 1., rigNv) * .8').replace('reflectedLight.directSpecular *= mix', 'reflectedLight.directSpecular *= .3 * mix'); }; m.customProgramCacheKey = () => key() + 'dull';
+}
 export class Wind {
   constructor(a) {
-    this.a = a; for (const ch of a.cs) if (BLOW[ch.n]) ch.P = ch.n[0] === 'c' ? [0, .060, .0024, .87] : [0, .042, .0016, .90]; for (const m of a.mats) if (/^(main|pants|lining)_/.test(m.name) && m.userData.u && m.userData.u.uRimM) m.userData.u.uRimM.value = .3; this.p = 0; this.al = 0; this.lit = 1; this.glow = a.mats.filter(m => /_glow$/.test(m.name) || m.userData.glow).map(m => ({ m, c: m.color.clone(), halo: /^halo/.test(m.name) }));
+    this.a = a; for (const ch of a.cs) if (BLOW[ch.n]) ch.P = ch.n[0] === 'c' ? [0, .060, .0024, .87] : [0, .042, .0016, .90]; for (const m of a.mats) if (/^(main|pants|lining)_/.test(m.name)) dull(m); this.p = 0; this.al = 0; this.lit = 1; this.glow = a.mats.filter(m => /_glow$/.test(m.name) || m.userData.glow).map(m => ({ m, c: m.color.clone(), halo: /^halo/.test(m.name) }));
     for (const g of this.glow) if (g.halo) { g.m.blending = THREE.AdditiveBlending; g.m.transparent = true; g.m.depthWrite = false; g.m.polygonOffset = true; g.m.polygonOffsetFactor = -2; } else { g.m.polygonOffset = true; g.m.polygonOffsetFactor = -4; }
     if (!a.opts.lite) { const u = this.u = { uT: { value: 0 }, uP: { value: 0 }, uA: { value: 0 }, uC: { value: [new V3(), new V3(), new V3()] } }; const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, side: THREE.DoubleSide }); this.mesh = new THREE.Mesh(ribbons(), m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; a.root.add(this.mesh); this.mesh.matrixAutoUpdate = false; this.mat = m; }
   }
@@ -47,7 +52,7 @@ export class Wind {
   }
   // the shape the cloth wants: as sewn when he is thrown about or upside down, out on the wind when he stands. rx: three numbers per bone, delta: how the parent is turned
   cloth(ch, rx, delta, K) {
-    const B = BLOW[ch.n]; if (!B) return; if (ch.n[0] === 'a' && this.a.W.chest) delta = Q2.copy(this.a.sc.quaternion).multiply(this.a.W.chest.R); const up = U.set(0, 1, 0).applyQuaternion(delta).y, f = F.set(0, 0, 1).applyQuaternion(delta), yaw = Math.atan2(f.x, f.z), t = this.a.t, arm = ch.n[0] === 'a', w = (arm ? 1 : sm(.35, .8, up)) * (.80 + .14 * Math.sin(t * .021) + .06 * Math.sin(t * .057)), fl = FLUT[ch.n[0]] || .1; Q.setFromEuler(E.set(0, yaw, 0));
+    const B = BLOW[ch.n]; if (!B) return; if (ch.near && !ch.wide && /^sash/.test(ch.n)) { ch.wide = 1; this.a.hl_.forEach((h, j) => { if (/^thigh/.test(h[0])) for (let i = 1; i < ch.near.length; i++) ch.near[i][j] = Math.max(ch.near[i][j], .175); }); } /* the belt ends lie on the full trousers, never in them */ if (ch.n[0] === 'a' && this.a.W.chest) delta = Q2.copy(this.a.sc.quaternion).multiply(this.a.W.chest.R); const up = U.set(0, 1, 0).applyQuaternion(delta).y, f = F.set(0, 0, 1).applyQuaternion(delta), yaw = Math.atan2(f.x, f.z), t = this.a.t, arm = ch.n[0] === 'a', w = (arm ? 1 : sm(.35, .8, up)) * (.80 + .14 * Math.sin(t * .021) + .06 * Math.sin(t * .057)), fl = FLUT[ch.n[0]] || .1; Q.setFromEuler(E.set(0, yaw, 0));
     for (let i = 0; i < ch.ks.length; i++) { const b = B[Math.min(i, B.length - 1)], L = ch.len[i] * K, ph = t * .09 - i * 1.15 + ch.n.length * 2 + ch.n.charCodeAt(ch.n.length - 1); R0.set(rx[i * 3], rx[i * 3 + 1], rx[i * 3 + 2]).multiplyScalar((1 - w) / L); T.set(b[0], b[1] + fl * (i + 1) * .5 * Math.sin(ph), b[2] + fl * (i + 1) * .4 * Math.cos(ph * .8)).applyQuaternion(Q).multiplyScalar(w).add(R0); if (up < .2 && !arm) T.y -= .5; T.setLength(L); rx[i * 3] = T.x; rx[i * 3 + 1] = T.y; rx[i * 3 + 2] = T.z; }
   }
   dispose() { if (this.mat) this.mat.dispose(); if (this.mesh) this.mesh.removeFromParent(); }

@@ -2,7 +2,7 @@
 import plates as A, sd_body as B
 from plates import On, Pipe, plate, hull, bolt, lamp, groove, over, pair, merge, mark, panel
 from sd_kit import *
-ST, CY, HOT = '#8C9297', '#16C9DC', '#B8FBFF'
+ST, CY, HOT = '#7C8288', '#16C9DC', '#B8FBFF'
 def unit(v): v = np.asarray(v, float); return v / np.linalg.norm(v)
 class Cast(On):
     """A plane laid through 3D points; what is drawn on it drops along its normal onto the skin."""

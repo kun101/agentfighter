@@ -2,7 +2,7 @@
 import plates as A
 from plates import Pipe, Flat, On, plate, hull, sleeve, bolt, lamp, groove, panel, over, pair, merge, mark
 from sd_kit import *
-ST, LE, BR, CY, HOT = '#8C9297', '#2A2220', '#4A3A2A', '#16C9DC', '#D9FFFF'
+ST, LE, BR, CY, HOT = '#7C8288', '#2A2220', '#4A3A2A', '#16C9DC', '#D9FFFF'
 H3 = lambda h: np.array(hexc(h)); mix = lambda a, b, k: a + (b - a) * np.asarray(k)[:, None]; G_ = lambda z: z - DROP
 def unit(v): v = np.asarray(v, float); return v / np.linalg.norm(v)
 HI, KN, AN = [np.array(J[k]) for k in ('hip', 'knee', 'ankle')]
@@ -25,7 +25,9 @@ def pants_h(P, N):
     g = np.sin((Q[:, 0] * .8 + (P[:, 2] - G_(.80)) * 1.1) * 75 + 2.4 * wv); h += .0065 * ss(.1, 1, g) * ss(.15, .03, Q[:, 0]) * ss(.2, .8, -N[:, 1]) * ss(G_(.66), G_(.76), P[:, 2]); g = np.sin((al * 1.0 - (ang - 1.2) * .035) * 48 + 2.6 * vnoise(P, 8, 9)); h += .0045 * ss(.2, 1, g) * ss(L * .1, L * .35, al) * ss(L * .8, L * .5, al)
     h += .0022 * vnoise(P, 22, 4) + .0010 * vnoise(P, 60, 5); t = tears(P); h += -.0085 * ss(1.05, .92, t) + .0034 * bell(t - 1.25, .22); return h
 def pants_paint(pos, C, R, px):
-    P = pos; n = len(P); w = fog(P, 26, 31); f = fog(P, 90, 33, 2); c = np.tile(H3('#1C2436'), (n, 1)); c = mix(c, H3('#2B364E'), ss(-.2, .8, w) * .55); c = mix(c, H3('#111726'), ss(.1, .8, -w) * .6); dirt = ss(.25, .7, fog(P, 14, 37) + .25 * f) * ss(G_(.86), G_(.70), P[:, 2]); c = mix(c, H3('#5A4B38'), dirt * .55); c *= (1 + .16 * f)[:, None]
+    P = pos
+    for _ in range(2): d0 = pants_f(P); gr = np.stack([pants_f(P + np.eye(3)[i] * .003) - d0 for i in range(3)], 1); P = P - gr / np.maximum(np.linalg.norm(gr, axis=1, keepdims=True), 1e-9) * np.clip(d0, -.02, .02)[:, None]       # onto the true cloth under the coarse game mesh
+    n = len(P); w = fog(P, 26, 31); f = fog(P, 90, 33, 2); c = np.tile(H3('#212C45'), (n, 1)); c = mix(c, H3('#384864'), ss(-.2, .8, w) * .55); c = mix(c, H3('#111726'), ss(.1, .8, -w) * .6); dirt = ss(.25, .7, fog(P, 14, 37) + .25 * f) * ss(G_(.86), G_(.70), P[:, 2]); c = mix(c, H3('#5A4B38'), dirt * .55); c *= (1 + .16 * f)[:, None]
     q = P * 1.; tw = np.sin((q[:, 0] + q[:, 2] * 1.0 + q[:, 1] * .6) * 2 * math.pi / .0026); h = .00008 * tw * (px < .0013); c *= (1 + .035 * tw * (px < .0013))[:, None]; t = tears(P); i = ss(1.02, .90, t); sk = mix(np.tile(H3('#9A8377'), (n, 1)), H3('#6E5A58'), ss(-.2, .8, f)); sk = mix(sk, H3('#2A2030'), ss(.55, 1., t) * .8); c = mix(c, sk, i)
     fr = ss(1.0, 1.10, t) * ss(1.65, 1.3, t); th = (np.sin(P @ np.array((1100., 700., 300.))) > .1); c = mix(c, np.where(th[:, None], H3('#5E7BA0'), H3('#26365A')), fr * .8); h = h + fr * th * .0004; seam = bell(np.abs(P[:, 0]), .0011) * (P[:, 2] > G_(.79)); h -= seam * .0008; c *= (1 - .5 * seam)[:, None]; return np.clip(c, .004, .6), np.where(i > .5, .5, .82 - .05 * dirt), h
 def trousers(x):
@@ -36,10 +38,10 @@ def trousers(x):
     set_weights(q, ['hips', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R'], W); return [q]
 def fine(): return float(os.environ.get('FINE', .0045))
 # ---------------------------------------------------------------- leg armour (left leg; the right one is its mirror image)
-def enamel(on, ol, col, rough=.34, metal=.35, d=.0016, rim='#B9C2C4', r=.0042):
+def enamel(on, ol, col, rough=.34, metal=.35, d=.0016, rim='#B9C2C4', r=.0056):
     """A large field of worn blue enamel. Like plates.panel(), but with thick dots: the thin model cuts the corner of a curved plate by a few millimetres and small dots would miss it."""
     k = np.array(on.k); Q = A._inset(np.array(ol, float) * k, 0.); c = Q.mean(0); Q = c + (Q - c) * (1 - r * .8 / np.linalg.norm(Q - c, axis=1, keepdims=True)); lo, hi = Q.min(0), Q.max(0); g = np.stack(np.meshgrid(np.arange(lo[0], hi[0], .0022), np.arange(lo[1], hi[1], .0022)), -1).reshape(-1, 2); g = g[A._inside(g, Q)]
-    c0 = np.array(hexc(col)); q = [tuple(on.at(u, v, 0)[0]) for u, v in g / k]; n = vnoise(np.array(q), 46, 77) if len(q) else []; lv = np.digitize(n, (-.35, 0., .35))
+    c0 = np.array(hexc(col)); q = [tuple(on.at(u, v, o_)[0]) for o_ in (-.0065, 0, .0055) for u, v in g / k]; n = vnoise(np.array(q), 46, 77) if len(q) else []; lv = np.digitize(n, (-.35, 0., .35))
     for i, f in enumerate((.70, .92, 1.12, 1.4)):
         if (lv == i).any(): A.MARKS['fill'].append((np.array(q, np.float32)[lv == i], r, c0 * f, 1., rough, metal, d))
     mark('worn', [on.at(u, v, 0)[0] for u, v in A._walk(on, ol, .0011, True)], .0013, rim, .9)
@@ -97,7 +99,7 @@ def belt(x):
     for u, lampy in ((44, 1), (-44, 1), (72, 0), (-72, 0), (100, 1), (-100, 1), (128, 0), (-128, 0), (156, 1), (-156, 1), (180, 0)):
         q, n = W.at(u, z(.997), .004); F2 = Flat(q, V((math.cos(u * D2R), math.sin(u * D2R), 0)), (0, 0, 1)); s = .0315 if lampy else .0255; o = plate(F2, [(-s, -s * .8), (-s, s * .8), (-s * .8, s), (s * .8, s), (s, s * .8), (s, -s * .8), (s * .8, -s), (-s * .8, -s)], st, b, col=ST, th=.0075, lift=0, bev=.0022, edge=.9, lstep=.09, sink=.006, name='beltplate'); P.append(o); on = over(o); [bolt(on, a * s * .74, c_ * s * .74, .0040, st, col='#9AA0A4', host=o, h=.0025) for a in (1, -1) for c_ in (1, -1)]
         if lampy:
-            pc = F2.at(0, 0, .0075)[0]; r0 = A._lathe('lampring', pc, F2.n, [(.0195, -.001), (.0185, .005), (.0150, .005), (.0140, .002)], 10, st, '#8C9297'); r1 = A._lathe('lampring', pc, F2.n, [(.0195, -.001), (.0193, .004), (.0180, .0055), (.0155, .0055), (.0145, .004), (.0140, .002)], 40, st, '#8C9297'); [A._turn(t, F2.n) for t in (r0, r1)]; pair(r0, r1); P.append(rigid(r0, b))
+            pc = F2.at(0, 0, .0075)[0]; r0 = A._lathe('lampring', pc, F2.n, [(.0195, -.001), (.0185, .005), (.0150, .005), (.0140, .002)], 10, st, '#7C8288'); r1 = A._lathe('lampring', pc, F2.n, [(.0195, -.001), (.0193, .004), (.0180, .0055), (.0155, .0055), (.0145, .004), (.0140, .002)], 40, st, '#7C8288'); [A._turn(t, F2.n) for t in (r0, r1)]; pair(r0, r1); P.append(rigid(r0, b))
             d = A._lathe('lampglass', pc, F2.n, [(.0142, .001), (.0115, .0055), (.006, .0078), (0, .0084)], 12, gl, CY); tint(d, gl, np.array([H3('#0E8FA2') * (1 - k) + H3('#8FF4FF') * k for k in np.clip(((co(d) - np.array(pc)) @ np.array(F2.n) - .001) / .0075, 0, 1)])); P.append(rigid(d, b)); mark('spill', [pc], .013, CY, .35)
         else: groove(on, [(.013 * math.cos(a), .013 * math.sin(a)) for a in np.linspace(0, 6.28, 25)], .0022, .0014); groove(on, [(0, -.008), (0, .010)], .0022, .0014); groove(on, [(-.006, .004), (0, .010), (.006, .004)], .002, .0012)
     return P

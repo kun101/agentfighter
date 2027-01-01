@@ -19,7 +19,7 @@ def hands(K):
     M = K.M; out = []; J = K.J; wr, hd = np.array(J['wrist']), np.array(J['hand']); axw = _unit(hd - wr)
     def handpart(level):
         o = load_body('male', level); keep = lambda c, n, f: abs(c.x) > .28 and c.z < .95 and (V((abs(c.x), c.y, c.z)) - V(wr)).dot(V(axw)) > -.012; delete_faces(o, keep); return o
-    F = np.array([[tuple(c) for c in f] for f in K.F], float); cutd = [.036, .045, .046, .044, .040]                               # metres of bare fingertip: thumb, index .. little
+    F = np.array([[tuple(c) for c in f] for f in K.F], float); cutd = [.040, .053, .055, .052, .047]                               # metres of bare fingertip: thumb, index .. little
     def local(P):
         q = P.copy(); q[:, 0] = abs(q[:, 0]); best = np.full(len(q), 9.); fi = np.zeros(len(q), int); al = np.zeros(len(q))
         for i, f in enumerate(F):

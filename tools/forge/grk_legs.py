@@ -15,14 +15,14 @@ def trousers(x):
     push_out(p, b, .004); dye(p, M['pants'], 'pants', .14, 10); p['tris'] = 5600; p['texel'] = 1.0
     for s in (1, -1):                                                          # two long piped seams down the front and side of each leg
         for xs in ([(.060, .97), (.088, .80), (.112, .62), (.128, .47), (.122, .36)], [(.118, .97), (.150, .82), (.172, .64), (.176, .48), (.158, .36)]):
-            l = lay(p, [(s * a, z) for a, z in xs]); seam(p, l, .0016, .003); cordon(p, l, M['lea'], .0022, '#25292D')
+            l = lay(p, [(s * a, z) for a, z in xs]); seam(p, l, .0016, .003); cordon(p, l, M['lea'], .0022, '#3A4046')
         outs = clip(seamline(p, J, 'outseam', s), GATHER + .02, .95); seam(p, outs)
     seam(p, lay(p, [(0, .865), (0, .99)])); wrinkle(p, .0009, .020, stretch=(1, 1, .7)); x.pants = p; parts = [p]
     x.thigh = {s: Round(bvh_of(p), (s * J['hip'][0], J['hip'][1], J['hip'][2]), (s * J['knee'][0], J['knee'][1], J['knee'][2]), s, lo=-.02, hi=.10, reach=.16, soft=(1.5, 1.5)) for s in (1, -1)}
     for s in (1, -1):                                                          # sewn panels down the front of the thigh and over the knee, a shade lighter, double stitched
         T = x.thigh[s]; d_ = lambda q, t: min(q, 1 - q) * .070; fine = lambda t, q: .0012 - .0011 * math.exp(-((min(q * .075, (1 - q) * .075, t * .13, (1 - t) * .13) - .006) / .0012) ** 2)
         for a0, a1, v0, v1, lean in ((52, 104, .235, .345, 8), (58, 112, .365, .455, -4)):
-            A = [(a0 + lean * t, v0 + (v1 - v0) * t) for t in np.linspace(0, 1, 5)]; B = [(a1 + lean * t, v0 + (v1 - v0) * t) for t in np.linspace(0, 1, 5)]; o = cloth_strip(T, A, B, M['pants'], '#25282C', .0036, 9, 8, 'panel', fine, e=.08, sink=-.007); weights_like(p, o, 2); o['texel'] = 1.2; parts.append(o)
+            A = [(a0 + lean * t, v0 + (v1 - v0) * t) for t in np.linspace(0, 1, 5)]; B = [(a1 + lean * t, v0 + (v1 - v0) * t) for t in np.linspace(0, 1, 5)]; o = cloth_strip(T, A, B, M['pants'], '#2D3136', .0036, 9, 8, 'panel', fine, e=.08, sink=-.007); weights_like(p, o, 2); o['texel'] = 1.2; parts.append(o)
     for s in (1, -1):                                                          # thigh strap
         T = x.thigh[s]; ring = lambda vs, seg, fine: np.stack([[T.at(360 * i / seg, v + .010 * math.cos((360 * i / seg - 60) * D2R), h)[0] for i in range(seg)] for v, h in vs]); o = turn_out(grid('strap', ring([(.175, -.004), (.177, .0035), (.207, .0035), (.209, -.004)], 20, 0), True), T); dye(o, M['lea'], 'lea', .1); weights_like(p, o, 1); o['texel'] = 1.1; parts.append(o)
     return parts

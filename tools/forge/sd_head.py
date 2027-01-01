@@ -52,8 +52,8 @@ def build(x):
     on = Skin(); S = np.array([(-.052, -.048), (-.030, -.054), (-.018, -.037), (.004, -.040), (.012, -.030), (.040, -.029), (.052, -.006), (.062, .004), (.060, .016), (.030, .030), (.006, .034), (-.006, .050), (-.018, .058), (-.022, .036), (-.040, .006), (-.052, -.010)]) * (1.12, 1.08)
     pl = A.plate(on, S, M['steel'], 'head', col='#82878B', th=.0060, lift=.0, bev=.0018, edge=.7, step=.005, lstep=.03, sink=.004, name='patch'); [A.bolt(A.over(pl), u, v, .0042, M['steel'], col='#9AA0A4', host=pl) for u, v in ((-.038, -.040), (-.036, -.008), (.004, -.022), (.034, .006), (.002, .020), (-.012, .040))]; out.append(pl)
     # --- the glowing crack from the eye up and back
-    q = K.lay(K.CRACK, wob=0); i = np.linspace(0, len(q) - 1, 22).astype(int); pts = q[i]; w = np.interp(np.linspace(0, 1, 22), [0, .1, .5, 1], [.0016, .0030, .0024, .0006]); g = np.array([onskin_n(p) for p in pts]); t = np.gradient(pts, axis=0); sd = np.cross(g, t); sd /= np.linalg.norm(sd, axis=1, keepdims=True); vs = []
-    for p, n, s, a in zip(pts, g, sd, w): vs += [p + n * .0012 - s * a, p + n * .0022, p + n * .0012 + s * a]
+    q = K.lay(K.CRACK, wob=0); i = np.linspace(0, len(q) - 1, 22).astype(int); pts = q[i]; w = np.interp(np.linspace(0, 1, 22), [0, .1, .5, 1], [.0026, .0044, .0034, .0008]); g = np.array([onskin_n(p) for p in pts]); t = np.gradient(pts, axis=0); sd = np.cross(g, t); sd /= np.linalg.norm(sd, axis=1, keepdims=True); vs = []
+    for p, n, s, a, l in zip(pts, g, sd, w, np.interp(np.linspace(0, 1, 22), [0, .3, .6, 1], [.0085, .0075, .0035, .0012])): vs += [p + n * l - s * a, p + n * (l + .0010), p + n * l + s * a]      # higher near the eye, where brow and lid folds stand up
     o = from_data('crack', vs, [(j * 3 + k, j * 3 + k + 1, j * 3 + k + 4, j * 3 + k + 3) for j in range(21) for k in (0, 1)]); A._turn(o, V(g[4])); tint(o, M['glow'], np.array([hexc('#1FD3E6'), hexc('#CFFFFF'), hexc('#1FD3E6')] * 22)); rigid(o, 'head'); out.append(o)
     return shift_z(out, st0, -DROP)
 def H(h): return np.array(hexc(h))

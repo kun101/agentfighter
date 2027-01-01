@@ -6,10 +6,10 @@ STYLES.capoeira = {
   label: 'CAPOEIRA', idle: { keys: ['stance', 'stanceB', 'st1', 'par', 'st2', 'ginga', 'gingaB', 'st2', 'par2', 'st1'], n: 110 }, walk: { n: 40, amp: 20, lift: 50, sway: 3, arm: 44, c0: 24, c1: -38, yaw: 12 },
   poses: {
     // the ginga of the Windmaster: a wide low stance, one palm in front, the other arm drawn far out behind, over a parallel squat into the mirrored side
-    stance: S_({ lean: 15, head: -9, fa: [78, 90], ba: [-97, -91], fl: [64, -2], bl: [-60, -16], zf: .22, zb: .22, yw: -6, go: 1 }),
-    stanceB: S_({ lean: 19, head: -13, fa: [73, 94], ba: [-103, -88], fl: [68, -4], bl: [-63, -21], zf: .23, zb: .24, yw: -9, go: 1 }), // sinks deeper before he comes up again
-    ginga: S_({ lean: 17, head: -10, fa: [-95, -86], ba: [78, 92], fl: [-59, -23], bl: [65, -3], zf: .22, zb: .22, yw: 2, go: 1 }),
-    gingaB: S_({ lean: 21, head: -14, fa: [-101, -84], ba: [73, 96], fl: [-62, -28], bl: [69, -5], zf: .24, zb: .23, yw: 5, go: 1 }),
+    stance: S_({ lean: 15, head: -9, fa: [78, 90], ba: [-97, -91], fl: [70, -6], bl: [-65, -22], zf: .26, zb: .26, yw: -6, go: 1 }),
+    stanceB: S_({ lean: 19, head: -13, fa: [73, 94], ba: [-103, -88], fl: [74, -8], bl: [-68, -26], zf: .27, zb: .28, yw: -9, go: 1 }), // sinks deeper before he comes up again
+    ginga: S_({ lean: 17, head: -10, fa: [-95, -86], ba: [78, 92], fl: [-64, -28], bl: [71, -7], zf: .26, zb: .26, yw: 2, go: 1 }),
+    gingaB: S_({ lean: 21, head: -14, fa: [-101, -84], ba: [73, 96], fl: [-67, -33], bl: [75, -9], zf: .28, zb: .27, yw: 5, go: 1 }),
     par: S_({ lean: 24, head: -17, fa: [62, 112], ba: [-62, -24], fl: [52, -28], bl: [50, -30], zf: .36, zb: .36, yw: 12, dx: 18, go: .95 }),
     par2: S_({ lean: 24, head: -17, fa: [-58, -20], ba: [62, 114], fl: [50, -30], bl: [52, -28], zf: .36, zb: .36, yw: 4, dx: 18, go: .95 }),
     st1: S_({ lean: 23, head: -17, fa: [70, 104], ba: [-80, -50], fl: [58, -16], bl: [20, -76], zf: .20, zb: .26, yw: 2, dx: 11, go: 1 }),

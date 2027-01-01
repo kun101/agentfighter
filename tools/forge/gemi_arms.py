@@ -15,7 +15,7 @@ def band(f, lo, hi, off, mat, bone, col, th=.004, name='band', tris=300, seg=48,
 def key(pts): return lambda u: float(np.interp((u - pts[0][0]) % 360, [p[0] - pts[0][0] for p in pts] + [360], [p[1] for p in pts] + [pts[0][1]]))
 def bracer(x, L, P):
     """Polished forearm guard with the cuff that laps over it, the elbow fin and the ring at the wrist: both arms wear one."""
-    M = x.M; f = x.limb['farm.' + L]; b = 'farm.' + L; n = f.L; sheen = lambda p, nn: mixc(mixc('#5C6672', '#5A4C8E', min(1, max(0, .35 + 1.3 * fbm(p, 15)))), '#2A3560', min(1, max(0, .30 + .9 * fbm(p + V((3, 0, 0)), 11)))); steel = lambda p, nn: mixc('#6E7784', '#565074', min(1, max(0, .3 + fbm(p, 13))))
+    M = x.M; f = x.limb['farm.' + L]; b = 'farm.' + L; n = f.L; sheen = lambda p, nn: mixc(mixc('#6E7C92', '#765FBE', min(1, max(0, .35 + 1.3 * fbm(p, 15)))), '#35498C', min(1, max(0, .30 + .9 * fbm(p + V((3, 0, 0)), 11)))); steel = lambda p, nn: mixc('#6E7784', '#565074', min(1, max(0, .3 + fbm(p, 13))))
     edge = key([(-180, .134), (-142, .126), (-92, .122), (-60, .112), (0, .100), (90, .112), (150, .134)]) if L == 'R' else key([(-180, .112), (-162, .150), (-120, .128), (-60, .112), (0, .100), (80, .100), (126, .108)])
     back = key([(-180, .060), (-130, .068), (-92, .046), (0, .020), (70, .034), (110, .052), (150, .062)])                                     # open in the bend of the elbow
     P.append(band(f, lambda u: edge(u) - .012, n * .855, [.0165, .0150, .0125, .0110], M['iris'], b, sheen, .004, 'bracer', 560, 48, 9)); P.append(band(f, back, edge, [.0205, .0215, .0205, .0190], M['iris'], b, steel, .0045, 'cuff', 640, 48, 9))
@@ -55,8 +55,8 @@ def left(x):
     for i, p in enumerate(fg):
         r = (.0135, .0122, .0125, .0120, .0108)[i]
         for j in range(3):
-            a, b_ = p[j], p[j + 1]; d = (b_ - a).normalized(); bn = f'f{i}{j}.L'; R = [r * .90, r * 1.10, r * 1.06, r * .92] if j < 2 else [r * .94, r * 1.04, r * .92, r * .42]; L_ = (b_ - a).length * (.84 if j < 2 else 1.14)
-            o = tube('finger', [a + d * (L_ * t + .003) for t in (0, .10, .80, 1)], [q * (1 - .06 * j) for q in R], 12); o.data.set_sharp_from_angle(angle=50 * D2R); paint(o, M['paint'], color=hexc('#AEB8C6') if j else hexc('#8E98AE')); o['tris'] = 78; o['texel'] = 1.5; add(rigid(o, bn)); o = sphere('ball', r * .98 * (1 - .06 * j), a, 10, 7); paint(o, M['under'], color=C['under']); o['tris'] = 60; add(rigid(o, bn))
+            a, b_ = p[j], p[j + 1]; d = (b_ - a).normalized(); bn = f'f{i}{j}.L'; R = [r * .88, r * 1.10, r * .98, r * .86] if j < 2 else [r * .90, r * 1.04, r * .80, r * .34]; L_ = (b_ - a).length * (.80 if j < 2 else 1.10)
+            o = tube('finger', [a + d * (L_ * t + .003) for t in (0, .10, .80, 1)], [q * (1 - .06 * j) for q in R], 12); o.data.set_sharp_from_angle(angle=50 * D2R); paint(o, M['steel'], color=hexc('#CBD5E2') if j else hexc('#AEBACC')); o['tris'] = 78; o['texel'] = 1.5; add(rigid(o, bn)); o = sphere('ball', r * .86 * (1 - .06 * j), a, 10, 7); paint(o, M['under'], color=C['under']); o['tris'] = 60; add(rigid(o, bn))
     n = nn if (nn.x < 0) else -nn; q = W0.lerp(mid, .60) + n * .0195; add(star(Flat(q, ax.cross(n), ax), 0, 0, .026, M['star'], 'hand.L', lift=.001, h=.004, name='palm'))
     return P
 def fill_ends(o):
