@@ -110,7 +110,7 @@ export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, R
         #ifdef SHELL
           hs *= 1. - .62 * fc;
         #else
-          hs = mix(hs, .84, fc);
+          hs = mix(hs, .92, fc);
         #endif
         }
       #endif
@@ -181,7 +181,7 @@ export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, R
       #ifdef SHELL
         float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), sj = uShell + (ign - .5) * uStep, wd = uStep * .45 + fwidth(H) * .5, al = smoothstep(-wd, wd, H - sj); al = mix(al, smoothstep(1.06, .50, sj + (.46 - R) * .85), smoothstep(.62, .95, eg) * .85); if (al < .08 + uCut) discard; diffuseColor.a = al;
       #endif
-      gS = mix(vHs, min(1., H * .93), mix(smoothstep(.34, .84, vHs) * .4 + .5, .92, far)); gLock = Lk; float hr = R;
+      gS = mix(vHs, min(1., H * .93), mix(smoothstep(.34, .92, vHs) * .4 + .5, .92, far)); gLock = Lk; float hr = R;
       diffuseColor.rgb *= mix(vec3(.66, .60, .575), vec3(1.10, 1.075, 1.055), smoothstep(.25, .9, gS)) * mix(.97, 1.025, Lk) * (.80 + .33 * hr) * mix(.98 + .04 * big, .91 + .18 * big, smoothstep(1.2, 2.4, px)) * mix(.62, 1., vArm) * (1. + .55 * smoothstep(-.15, -.7, vRestN.y) * smoothstep(.06, .01, vRest.y)) * mix(vec3(1.), vec3(.935, .915, .90), worn * (.35 + .65 * (1. - Lk))) * mix(vec3(1.), vec3(1.04, 1.04, .985), smoothstep(1.3, 2.4, px)) * uTint;`, 'colour');
     f = put(f, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec2 tt = tc + t2 * .6; vec3 t3 = ax == 0 ? vec3(0., tt.y, tt.x) : ax == 1 ? vec3(tt.x, 0., tt.y) : vec3(tt.x, tt.y, 0.); gLay = normalize(vRv * (vLay + vRestN * .001)); normal = normalize(normal - normalize(vRv * (t3 + vRestN * .001)) * (length(tt) * .055 * calm * smoothstep(.2, .8, gS)) + gLay * .08); }`, 'locks');
@@ -191,7 +191,11 @@ export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, R
       #ifdef CARD
         rim *= .8;
       #endif`, 'rim');
-    f = put(f, '#include <opaque_fragment>', `outgoingLight += rim + reflectedLight.indirectDiffuse * (pow(nv, 2.2) * .55 * smoothstep(.42, 1., gS) * vArm); outgoingLight += uRimC * pow(nv, 3.5) * uGlow; outgoingLight = mix(outgoingLight, uFlash.rgb * 1.15 * mix(.6, 1.05, gS), uFlash.w * (.15 + .85 * nv * nv));
+    f = put(f, '#include <opaque_fragment>', `outgoingLight += rim + reflectedLight.indirectDiffuse * (pow(nv, 2.2) * .55 * smoothstep(.42, 1., gS) * vArm); float gl = 1. - .55 * smoothstep(.02, .2, vMix.w) * smoothstep(.98, .8, vMix.w);
+      #ifdef CARD
+        if (vRest.z > .02) gl *= mix(.12, 1., smoothstep(1.02, 1.25, win(vRest.xy))); // the hairs round the face do not light up one by one
+      #endif
+      outgoingLight += uRimC * pow(nv, 3.5) * uGlow * gl; outgoingLight = mix(outgoingLight, uFlash.rgb * 1.15 * mix(.6, 1.05, gS), uFlash.w * (.15 + .85 * nv * nv));
       if (isnan(dot(outgoingLight, vec3(1.)))) outgoingLight = diffuseColor.rgb * .5; // a hair without a direction in a sharp fold must not leave a black dot
       #if NUM_DIR_LIGHTS > 0
         { vec3 warm = directionalLights[0].color * diffuseColor.rgb * vec3(1., .74, .64) * .026; float w0 = dot(warm, vec3(.333)); outgoingLight += warm * (1. - smoothstep(0., 2.2, dot(outgoingLight, vec3(.333)) / max(w0, 1e-4))); } // light that has wandered through the pile: no fold is ever black
