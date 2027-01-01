@@ -417,8 +417,9 @@ class FightScene {
     this.drawHUD(ctx);
     const V3 = in3 && G3.cine > 0 ? this.view3() : null, sx = x => V3 ? G3.project(x, GROUND, V3)[0] : this.fx + (x - this.camX - this.fx) * this.zoom, sy = y => V3 ? clamp(G3.project(a.x, y, V3)[1], 110, H * .6) : ay + (y - ay) * this.zoom, pt = this.pt;
     if (this.phase === 'intro') {
-      if (pt > 8 && pt < 74) drawBubble(ctx, this.p1def.intro, sx(a.x), sy(a.y - 215 * a.s), clamp((pt - 8) / 8, 0, 1) * clamp((74 - pt) / 8, 0, 1));
-      if (pt > 82 && pt < 146) drawBubble(ctx, this.p2def.intro, sx(b.x), sy(b.y - 215 * b.s), clamp((pt - 82) / 8, 0, 1) * clamp((146 - pt) / 8, 0, 1));
+      if (in3) { if (pt > 8 && pt < 74) this.subtitle(ctx, this.p1def, (pt - 8) / 66); if (pt > 82 && pt < 146) this.subtitle(ctx, this.p2def, (pt - 82) / 64); }
+      else if (pt > 8 && pt < 74) drawBubble(ctx, this.p1def.intro, sx(a.x), sy(a.y - 215 * a.s), clamp((pt - 8) / 8, 0, 1) * clamp((74 - pt) / 8, 0, 1));
+      else if (pt > 82 && pt < 146) drawBubble(ctx, this.p2def.intro, sx(b.x), sy(b.y - 215 * b.s), clamp((pt - 82) / 8, 0, 1) * clamp((146 - pt) / 8, 0, 1));
     }
     if (this.phase === 'call') {
       const go = this.roundsToWin > 1 || this.opts.boss ? 62 : 26;
@@ -428,11 +429,11 @@ class FightScene {
         bigText(ctx, s, pt / go, { size: 120, col: this.opts.boss ? '#FF3B5C' : this.p2def.color });
       } else bigText(ctx, 'FIGHT!', (pt - go) / 20 * .8, { size: 170, col: '#FF4A3D', text: '#FFD02E' });
     }
-    if (this.phase === 'ko' && this.koInfo && this.koInfo.t < 80 && this.koInfo.t > 5) bigText(ctx, this.koInfo.sup ? 'SUPER K.O.' : 'K.O.', Math.min(.85, (this.koInfo.t - 5) / 60), { size: 200, y: H * .4, col: '#FF4A3D' });
+    if (this.phase === 'ko' && this.koInfo && this.koInfo.t < 80 && this.koInfo.t > 5) bigText(ctx, this.koInfo.sup ? 'SUPER K.O.' : 'K.O.', Math.min(.85, (this.koInfo.t - 5) / 60), { size: in3 ? 150 : 200, y: H * (in3 ? .78 : .4), col: '#FF4A3D' });
     if (this.phase === 'roundEnd' && pt > 12) {
       const e = this.endInfo, w = e.winner;
       const s = e.double ? 'DOUBLE K.O.' : !w ? 'DRAW' : w === a || this.opts.demo ? (e.perfect ? 'PERFECT' : e.time ? 'TIME UP' : 'YOU WIN') : 'YOU LOSE';
-      bigText(ctx, s, Math.min(.84, (pt - 12) / 60), { size: 130, y: H * .42, col: w ? w.def.color : '#fff', text: w === b && !this.opts.demo ? '#B9B2C9' : '#fff' });
+      bigText(ctx, s, Math.min(.84, (pt - 12) / 60), { size: in3 ? 110 : 130, y: H * (in3 ? .8 : .42), col: w ? w.def.color : '#fff', text: w === b && !this.opts.demo ? '#B9B2C9' : '#fff' });
     }
     if (this.overlay) this.overlay(ctx);
   }
@@ -476,6 +477,13 @@ class FightScene {
     for (const p of this.projs) { if (!p.active) continue; const b = p.box(); ctx.strokeStyle = 'rgba(255,40,40,.95)'; ctx.strokeRect(b.x, b.y, b.w, b.h); }
   }
   // the camera is already on the fighter, so the super only needs its name
+  // what a fighter says on the way in, as a film subtitle so it never covers a face
+  subtitle(ctx, def, k) {
+    const P = Render.portrait, a = clamp(k * 8, 0, 1) * clamp((1 - k) * 8, 0, 1), y = H * (P ? .74 : .82), g = ctx.createLinearGradient(0, H * .6, 0, H);
+    g.addColorStop(0, 'rgba(6,4,10,0)'); g.addColorStop(1, 'rgba(6,4,10,.9)'); ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = g; ctx.fillRect(0, H * .6, W, H * .4);
+    disp(ctx, def.name, W / 2, y, P ? 46 : 42, '#fff', { align: 'center', sw: 6 }); ctx.font = `600 ${P ? 25 : 22}px ${FONT_UI}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#F2ECFF';
+    wrapLines(ctx, def.intro, Math.min(W * .88, 640)).forEach((l, i) => ctx.fillText(l, W / 2, y + 32 + i * 28)); ctx.restore();
+  }
   superTitle(ctx) {
     const f = this.freezeBy, k = 46 - this.freeze, inn = Ease.outCubic(clamp(k / 10, 0, 1)), out = clamp((k - 38) / 8, 0, 1), left = f.side === 0, name = this.freezeMove ? this.freezeMove.name.toUpperCase() : '', P = Render.portrait;
     ctx.save(); ctx.globalAlpha = inn * (1 - out); const size = Math.min(P ? 64 : 84, W * (P ? .84 : .6) / (name.length * .43)), y = H * .84, c = _lum(f.def.color) < .2 ? '#fff' : f.def.color, x = left ? 34 + (1 - inn) * 200 : W - 34 - (1 - inn) * 200;

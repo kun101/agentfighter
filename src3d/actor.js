@@ -40,7 +40,7 @@ export class Actor3D {
       o.material = makeMaterial(src, rest, { lite }); o.castShadow = true; o.receiveShadow = !lite; o.frustumCulled = false; this.mats.push(o.material);
       if (SURF[surfOf(src.name)] && SURF[surfOf(src.name)].fur) {
         const n = this.opts.shells || (lite ? 7 : 16), len = this.b.fur || .026;
-        for (let i = 1; i <= n; i++) { const q = new THREE.SkinnedMesh(o.geometry, makeMaterial(src, rest, { lite, shell: i / n, furLen: len, face: this.b.face, sway: this.sway })); q.bind(o.skeleton, o.bindMatrix); q.frustumCulled = false; q.castShadow = false; q.receiveShadow = !lite; this.mats.push(q.material); extra.push([o.parent, q]); }
+        for (let i = 1; i <= n; i++) { const q = new THREE.SkinnedMesh(o.geometry, makeMaterial(src, rest, { lite, shell: i / n, furLen: len, face: this.b.face, sway: this.sway })); q.bind(o.skeleton, o.bindMatrix); q.frustumCulled = false; q.castShadow = false; q.receiveShadow = false; this.mats.push(q.material); extra.push([o.parent, q]); }
       }
     }
     for (const [p, q] of extra) { p.add(q); this.meshes.push(q); }

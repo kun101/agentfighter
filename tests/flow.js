@@ -3,7 +3,7 @@
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright');
-const URL_ = 'file://' + path.resolve(process.argv[2] || path.join(__dirname, '..', 'index.html'));
+const URL_ = 'file://' + path.resolve(process.argv[2] || path.join(__dirname, '..', 'index.html')) + '?3d=0'; // rules and menus; tests/three.js covers the 3D renderer
 let fails = 0; const problems = [];
 const ok = (c, m) => { if (c) console.log('  ok   ' + m); else { fails++; console.log('  FAIL ' + m); } };
 
@@ -34,7 +34,7 @@ const waitScene = (p, n) => p.waitForFunction(n => T.name() === n, n, { timeout:
 
 async function keyboard(browser) {
   console.log('keyboard'); const p = await open(browser, { viewport: { width: 1280, height: 720 } });
-  await p.waitForTimeout(300); await p.keyboard.press('Enter', { delay: 40 });
+  await p.waitForFunction(() => Game.scene.t > 12); await p.keyboard.press('Enter', { delay: 120 });
   ok(await waitScene(p, 'MenuScene'), 'title opens the menu');
   ok(await p.evaluate(() => document.querySelector('.sel').dataset.a) === 'tutorial', 'a new player is offered the tutorial first');
   for (const k of ['ArrowDown', 'ArrowDown', 'ArrowRight']) { await p.keyboard.press(k, { delay: 60 }); await p.waitForTimeout(120); }

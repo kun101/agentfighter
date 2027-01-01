@@ -5,7 +5,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 (async () => {
   const [w, h, rate] = [+process.argv[2] || 390, +process.argv[3] || 844, +process.argv[4] || 1];
-  const b = await chromium.launch(), c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }), p = await c.newPage(), errs = [];
+  const b = await chromium.launch().catch(() => chromium.launch({ executablePath: '/opt/pw-browsers/chromium' })), c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }), p = await c.newPage(), errs = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
   await p.goto('file://' + path.join(__dirname, '..', 'dist', 'TechFighter.html')); await p.waitForFunction(() => document.body.classList.contains('ready'));
   await (await c.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate });

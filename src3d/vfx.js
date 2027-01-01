@@ -19,8 +19,8 @@ export class VFX {
   col(h, k = 1) { this.c.set(h); return [this.c.r * k + .02 * k, this.c.g * k + .02 * k, this.c.b * k + .02 * k]; }
   light(x, y, z, h, v) { const l = this.lights[0].v < this.lights[1].v ? this.lights[0] : this.lights[1]; l.p.position.set(x, y, z); l.p.color.set(h); l.v = v; }
   hit(x, y, dir, pw, h) {
-    const c = this.col(h, 5), w = [7, 6, 5], z = .35; this.light(x, y, 1.1, h, 10 + pw * 16);
-    this.add('glow', x, y, z, { s: .55 + pw * .42, life: 5 + pw * 2, grow: .05, c: w, a: 1 }); this.add('glow', x, y, z, { s: 1.1 + pw * .8, life: 8 + pw * 3, grow: .03, c: this.col(h, 1.6) });
+    const c = this.col(h, 5), w = [7, 6, 5], z = .35; this.light(x, y, 1.1, h, 6 + pw * 8);
+    this.add('glow', x, y, z, { s: .34 + pw * .2, life: 4 + pw * 2, grow: .03, c: w, a: .9 }); this.add('glow', x, y, z, { s: .8 + pw * .45, life: 7 + pw * 3, grow: .02, c: this.col(h, .9) });
     for (let i = 0; i < 2 + pw; i++) { const a = rnd(0, 6.3); this.add('spark', x, y, z, { vx: Math.cos(a) * .0001, vy: Math.sin(a) * .0001, s: .035 + pw * .012, st: .32 + pw * .22, life: 5 + pw, c: w }); }
     for (let i = 0; i < 10 + pw * 14; i++) { const a = rnd(-1.5, 1.5) * (Math.random() < .3 ? 2 : .8), v = rnd(.03, .09 + pw * .045); this.add('spark', x, y, z + rnd(-.1, .2), { vx: Math.cos(a) * v * dir, vy: Math.sin(a) * v + .02, vz: rnd(-.03, .05), g: .0042, d: .95, s: rnd(.012, .03), st: 1.3, life: rnd(12, 26 + pw * 6), c: i % 3 ? c : w, tr: 1 }); }
     if (pw > 1) { this.add('ring', x, y, z, { s: .3, grow: .13 + pw * .05, life: 11, c: this.col(h, 2), a: .8 }); for (let i = 0; i < 4; i++) this.add('smoke', x, y, z, { vx: dir * rnd(.005, .03), vy: rnd(0, .02), s: .4, grow: .03, life: 26, c: [.5, .47, .45], a: .22 }); }

@@ -245,7 +245,10 @@ function bigText(ctx, s, k, o = {}) {
   let size = Math.min(o.size || 120, W * (o.fit || .8) / (s.length * .46));
   const y = o.y || H * .46, bh = size * 1.02 * Ease.outCubic(inn) * out;
   ctx.save();
-  if (o.band !== false) {
+  if (o.band !== false && typeof in3d === 'function' && in3d()) { // over the 3D arena: a smoked strip that fades out at both ends
+    const h = bh * 1.12, g = ctx.createLinearGradient(0, 0, W, 0), c = o.col || '#FFD02E'; g.addColorStop(0, 'rgba(8,6,14,0)'); g.addColorStop(.22, 'rgba(8,6,14,.72)'); g.addColorStop(.78, 'rgba(8,6,14,.72)'); g.addColorStop(1, 'rgba(8,6,14,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, y - h / 2, W, h); ctx.fillStyle = c; for (const e of [y - h / 2, y + h / 2]) for (let i = 0; i < 12; i++) { ctx.globalAlpha = Math.sin((i + .5) / 12 * Math.PI); ctx.fillRect(W * (.08 + i * .07), e - 1.5, W * .07 + .5, 3); } ctx.globalAlpha = 1;
+  } else if (o.band !== false) {
     ctx.save(); ctx.translate(W / 2, y); ctx.transform(1, -.055, 0, 1, 0, 0);
     ctx.fillStyle = OUT; ctx.fillRect(-W, -bh * .62, W * 2, bh * 1.24); ctx.fillStyle = o.col || '#FFD02E'; ctx.fillRect(-W, -bh * .62 - 9, W * 2, 5); ctx.fillRect(-W, bh * .62 + 4, W * 2, 5); ctx.restore();
   }
