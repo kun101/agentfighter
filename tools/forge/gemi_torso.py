@@ -3,7 +3,7 @@ from gemini import *
 RIBBON = dict(auraA=[(.120, .105, 1.170), (.26, .20, 1.12), (.42, .27, 1.05), (.59, .31, 1.05), (.76, .33, 1.09), (.93, .33, 1.10), (1.10, .32, 1.05)], auraB=[(.110, .110, 1.120), (.22, .20, .98), (.36, .27, .86), (.52, .31, .78), (.69, .33, .75), (.85, .33, .70), (.99, .32, .60)])
 def chains(J): return [dict(name=n, parent='chest', pts=p) for n, p in RIBBON.items()]          # bones auraA0..5 and auraB0..5: springs, root behind his left ribs
 def parts(x):
-    M, T, F, B = x.M, x.trunk, x.front, x.back; P = []; add = P.append; PL = lambda u, o, **k: add(plate(u, o, k.pop('mat', M['paint']), k.pop('bone', 'chest'), **{**(dict(grow=.0032, sink=.012, edge=.2, rim='#8F9CC4') if u is T and 'mat' not in k else {}), **k}))
+    M, T, F, B = x.M, x.trunk, x.front, x.back; P = []; add = P.append; PL = lambda u, o, **k: add(plate(u, o, k.pop('mat', M['paint']), k.pop('bone', 'chest'), **{**(dict(grow=.0032, sink=.012, edge=.35, rim='#9AA8CE', bev=.0042) if u is T and 'mat' not in k else {}), **k}))
     # ---- undersuit
     o = shell(x.body, lambda c, n, f: .935 < c.z < 1.46 and abs(c.x) < .235 and (abs(c.x) < .185 or x.armness(c) < .5), lambda c: .004, 'suit', 2); q = no_arms(copy_weights(x.body, o), 'chest'); c, n = x.NECK; trim(o, c, -n)
     for s in (1, -1): c, n = x.ARMHOLE; c, n = V((c.x * s, c.y, c.z)) + V((n.x * s, n.y, n.z)) * .008, V((-n.x * s, -n.y, -n.z)); trim(o, c, n)

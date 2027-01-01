@@ -1,6 +1,7 @@
 // Gemi's living light: two ribbons of star dust, small four-pointed stars and lightning round his hands, and the hologram twin that stands back to back
 // with him when he is shown off. All of it is drawn by three small shaders; nothing here touches the rules.
 import * as THREE from 'three';
+import { RIG } from './materials.js';
 const V3 = THREE.Vector3, calm = typeof REDUCED_MOTION !== 'undefined' && REDUCED_MOTION, clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const H = `float h1(float n){ return fract(sin(n * 127.1 + 3.7) * 43758.5453); } float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }\n`;
@@ -24,7 +25,7 @@ function ghost(u, depth) {
   return new THREE.ShaderMaterial({ ...ADD, uniforms: u, side: THREE.BackSide, depthWrite: !!depth, colorWrite: !depth, depthFunc: THREE.LessEqualDepth, blending: depth ? THREE.NoBlending : THREE.CustomBlending,
     vertexShader: SKINV + 'uniform mat4 uTwin; varying vec3 vN, vV, vW; void main(){\n' + SKINB + `#include <skinning_vertex>
       vec4 w = uTwin * modelMatrix * vec4(transformed, 1.); vW = w.xyz; vN = mat3(viewMatrix) * mat3(uTwin) * mat3(modelMatrix) * objectNormal; vec4 m = viewMatrix * w; vV = -m.xyz; gl_Position = projectionMatrix * m; ${depth ? 'gl_Position.z += .0004 * gl_Position.w;' : ''} }`,
-    fragmentShader: depth ? 'uniform float uK; void main(){ if (uK < .02) discard; gl_FragColor = vec4(0.); }' : 'varying vec3 vN, vV, vW; uniform float uT, uK; uniform vec3 uA, uB;\n' + H + `void main(){ float nv = abs(dot(normalize(vN), normalize(vV))), f = 1. - nv, edge = smoothstep(.45, .95, f);
+    fragmentShader: depth ? 'uniform float uK; void main(){ if (uK < .02) discard; gl_FragColor = vec4(0.); }' : 'varying vec3 vN, vV, vW; uniform float uT, uK; uniform vec3 uA, uB;\n' + H + `void main(){ float nv = abs(dot(normalize(vN), normalize(vV))), f = min(1. - nv, 1.22 - abs(dot(normalize(cross(dFdx(vV), dFdy(vV))), normalize(vV)))), edge = smoothstep(.45, .95, f);
       float line = .86 + .14 * sin(vW.y * 260. - uT * .12), sweep = exp(-pow((fract(vW.y * .42 - uT * .0035) - .5) * 9., 2.)); vec2 g = vW.xy * 30.; vec2 id = floor(g); float s = h2(id), star = step(.955, s) * smoothstep(.22, .0, length(fract(g) - .5)) * (.5 + .5 * sin(uT * .1 + s * 90.));
       vec3 c = mix(uA, uB, smoothstep(.1, 1.1, vn(vW.xy * 2.6 + uT * .004)) * .75); float a = (.055 + .22 * f * f + .80 * edge) * line + sweep * .07; c = c * a * 1.25 + vec3(.85, .97, 1.) * (star * .8 + edge * edge * .35); gl_FragColor = vec4(c * uK, a * .30 * uK);` + END });
 }
@@ -49,6 +50,8 @@ export function gemi(a) {
   G.u = { ...c, uT: a.time, uE: { value: 0 }, uSc: { value: 1 }, uF: { value: 0 }, uL: { value: new V3() }, uR: { value: new V3() } }; G.stars = add(starGeo(), stars(G.u), 6); G.bolts = add(boltGeo(), bolts(G.u), 6);
   G.v = { uT: a.time, uK: { value: 0 }, uTwin: { value: new THREE.Matrix4() }, uA: c.uA, uB: c.uB }; const m0 = ghost(G.v, 1), m1 = ghost(G.v), src = a.meshes.filter(o => !/aura|glow|glass/.test(o.material.name)); a.mats.push(m0, m1); G.twin = [];
   for (const [m, r] of [[m0, 1], [m1, 2]]) for (const o of src) { const q = new THREE.SkinnedMesh(o.geometry, m); q.bind(o.skeleton, o.bindMatrix); q.position.copy(o.position); q.quaternion.copy(o.quaternion); q.scale.copy(o.scale); q.frustumCulled = false; q.castShadow = q.receiveShadow = false; q.visible = false; q.renderOrder = r; o.parent.add(q); G.twin.push(q); }
+  // the stage's edge light is added on top of every colour; a gold one turns black hair and blue lacquer yellow. His own copy is cooler, and weaker on the hair
+  G.rim = []; for (const o of a.meshes) { const n = o.material.name, u = o.material.userData.u; if (!u || !u.uRimLc) continue; const h = /hair|flesh/.test(n), r = { h, l: u.uRimLc = { value: new THREE.Color() }, r: u.uRimRc = { value: new THREE.Color() } }; if (u.uRimM) u.uRimM = { value: h ? (/hair/.test(n) ? .34 : .36) : .8 * u.uRimM.value }; G.rim.push(r); }
   a.gemi = G;
 }
 const p0 = new V3(), M1 = new THREE.Matrix4();
@@ -57,6 +60,7 @@ export function gemiStep(a, f, c, K) {
   const G = a.gemi, S = f && f.state, m = f && f.move, sp = S === 'attack' && m && /super|qcf|qcb|dp/.test(m.id || m.kind || ''), show = !f ? 1 : S === 'intro' ? 1 : S === 'win' || S === 'superlock' ? 1 : f.heat >= 3 ? .42 : sp ? .5 : 0, dt = Math.min(4, c.cdt == null ? c.dt || 1 : c.cdt), q = c.reset && !f ? 0 : 1 - Math.pow(show > G.k ? .90 : .86, dt);
   if (!c.still) G.k += (show - G.k) * q; const hot = clamp((a.glow || 0) * .8 + (f ? (f.heat || 0) * .15 + (S === 'attack' ? .25 : 0) : .35) + .45, 0, 1); G.e += (hot - G.e) * (1 - Math.pow(.85, dt));
   const on = G.k > .03, fc = c.face || 1, v = G.v; for (const o of G.twin) o.visible = on; if (on) { const r = a.root.getWorldPosition(p0), side = S === 'superlock' || sp ? -.62 : -.50, x = r.x + side * fc * K, z = r.z - .42 * K; v.uTwin.value.makeTranslation(x, 0, z).multiply(M1.makeScale(-1, 1, 1)).multiply(M1.clone().makeTranslation(-r.x, 0, -r.z)); v.uK.value = G.k * (calm ? .9 : .88 + .12 * Math.sin(a.time.value * .21) * Math.sin(a.time.value * .047)); }
+  for (const r of G.rim) for (const [o, s] of [[r.l, RIG.uRimLc], [r.r, RIG.uRimRc]]) { const q = s.value, l = .25 * q.r + .6 * q.g + .15 * q.b, k = r.h ? .85 : .6; o.value.setRGB(q.r + (l * .78 - q.r) * k, q.g + (l * .90 - q.g) * k, q.b + (l * 1.45 - q.b) * k); }
   const u = G.u, hand = (o, n) => { const b = a.bones['hand' + n], t = a.bones['f10' + n] || b; o.setFromMatrixPosition(b.matrixWorld).lerp(p0.setFromMatrixPosition(t.matrixWorld), .8); }; hand(u.uL.value, 'L'); hand(u.uR.value, 'R'); u.uE.value = f && f.koed ? 0 : G.e * (calm ? .6 : 1); u.uSc.value = K; if (a.auraU) a.auraU.uK.value = f && f.koed ? .35 : 1 + .35 * (a.glow || 0);
   for (const o of [G.stars, G.bolts]) o.visible = u.uE.value > .05;
 }

@@ -5,7 +5,7 @@ import scipy.sparse as sps, scipy.spatial as sl
 from scipy.interpolate import PchipInterpolator
 from plates import Round, Pipe, Ray, Flat, Ball, over, plate, hull, loft, sleeve, bolt, light, lamp, groove, panel as inlay, mark, merge, ribs, pair, rgb, mixc
 # ---------------------------------------------------------------- colours, sampled from the picture
-HEX = dict(shell='#07090B', steel='#8E979E', dark='#3B4146', silver='#D5DBDE', gun='#565D63', brass='#6E5836', coat='#202429', lining='#3E4145', grey='#B5B3B0', pipe='#A9ADB0', gi='#1B1D20', band='#2B2D31', pants='#1F2226', lea='#202226', rub='#121416', belt='#B4B0A9', boot='#1E1F21', sole='#3A3733', ice='#DDFBFF', halo='#7FD8E6')
+HEX = dict(shell='#07090B', steel='#8E979E', dark='#3B4146', silver='#D5DBDE', gun='#565D63', brass='#8F7140', coat='#202429', lining='#3E4145', grey='#B5B3B0', pipe='#A9ADB0', gi='#1B1D20', band='#2B2D31', pants='#1F2226', lea='#202226', rub='#121416', belt='#B4B0A9', boot='#1E1F21', sole='#3A3733', ice='#DDFBFF', halo='#7FD8E6')
 C = {k: hexc(v) for k, v in HEX.items()}
 def c_(q): return C[q] if isinstance(q, str) and q in C else rgb(q)
 def dye(o, mat, c='grey', var=.0, s=18, seed=0):

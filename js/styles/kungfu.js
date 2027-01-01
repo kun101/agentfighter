@@ -8,10 +8,10 @@
     label: 'KUNG FU', idle: { keys: ['stance', 'idleA', 'idleB', 'idleC'], n: 84 }, walk: { step: 1, rate: 1.57, k: .17 },
     poses: {
       // the idle is a loop through four keys: two soft sinks of the knees while the lead palm draws a small circle and the rear hand answers it. The feet are nailed down
-      idleA: K_({ lean: 1, head: 2, fa: [64, 108], ba: [-20, 66], hb: .1, fl: [56, -18], bl: [-26, -62], bh: 16, yh: 2, yc: 2, dx: -4, dy: 7, gr: .1 }),
-      idleB: K_({ lean: 2, head: 1, fa: [66, 100], ba: [-16, 60], hb: .1, fl: [56, -18], bl: [-26, -62], bh: 20, yh: 1, yc: 0, dx: -5, dy: 3.5, gr: .05 }),
-      idleC: K_({ lean: 5, head: -2, fa: [58, 98], ba: [-14, 68], hb: .1, fl: [56, -18], bl: [-26, -62], bh: 20, yh: 4, yc: 5, dx: 1, dy: 7, gr: .15 }),
-      stance: K_({ lean: 4, head: 0, fa: [60, 106], ba: [-17, 66], hb: .1, fl: [56, -18], bl: [-26, -62], bh: 22, yh: 3, yc: 4, dx: -1, dy: 6, gr: .12 }),
+      idleA: K_({ lean: 1, head: 2, fa: [64, 108], ba: [-4, 98], hb: -.95, fl: [56, -18], bl: [-26, -62], bh: 16, yh: 2, yc: 2, dx: -4, dy: 7, gr: .1 }),
+      idleB: K_({ lean: 2, head: 1, fa: [66, 100], ba: [0, 91], hb: -.95, fl: [56, -18], bl: [-26, -62], bh: 20, yh: 1, yc: 0, dx: -5, dy: 3.5, gr: .05 }),
+      idleC: K_({ lean: 5, head: -2, fa: [58, 98], ba: [3, 102], hb: -.95, fl: [56, -18], bl: [-26, -62], bh: 20, yh: 4, yc: 5, dx: 1, dy: 7, gr: .15 }),
+      stance: K_({ lean: 4, head: 0, fa: [60, 106], ba: [-1, 99], hb: -.95, fl: [56, -18], bl: [-26, -62], bh: 22, yh: 3, yc: 4, dx: -1, dy: 6, gr: .12 }),
       crouch: K_({ lean: 16, head: -8, fa: [54, 112], ba: [36, 146], fl: [84, -16], bl: [14, -92], bh: 34, yh: -6 }),
       block: K_({ lean: -7, head: 12, fa: [66, 172], ba: [62, 156], hb: .2, fl: [38, -12], bl: [-22, -54], bh: 8, yc: 20, yh: 4, gr: .15 }),
       cblock: K_({ lean: 14, head: 6, fa: [74, 174], ba: [66, 160], hb: .2, fl: [84, -16], bl: [14, -92], bh: 30, yc: 18, gr: .15 }),

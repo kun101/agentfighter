@@ -42,12 +42,12 @@ def parts(x):
     gp = [T.at(u, z, .0050)[0] for u, z in [(-112, .975), (-108, 1.064), (-92, 1.092), (-70, 1.097), (-53, 1.084), (-43, 1.046), (-40, 1.000), (-40, .975)]]; o = tube('gaprim', spline(gp, 22), .0042, 6, flat=(1.5, 1)); face_out(o); copy_weights(x.body, o, 1); no_arms(o, 'spine'); paint(o, M['rubber'], color=C['black']); add(o)
     # ---- breastplate: one smooth shell, black sides set into it
     BP = [(0, 1.318), (13, 1.318), (21, 1.334), (40, 1.341), (50, 1.322), (66, 1.276), (82, 1.232), (82, 1.192), (62, 1.164), (37, 1.153), (19, 1.161), (13, 1.176), (0, 1.176)]; BP = BP + [(-u, z) for u, z in BP[::-1] if u]
-    b = PL(H, BP, 'green', th=.011, lift=.006, bev=.0035, lstep=.021, edge=.12, rim='#5E9C80', name='breast'); B = over(b)
+    b = PL(H, BP, 'green', th=.011, lift=.009, bev=.0035, lstep=.018, edge=.12, rim='#5E9C80', name='breast'); B = over(b)
     for s in (1, -1):
         bl = sides([(66, 1.277), (33, 1.246), (29, 1.20), (32, 1.1545), (62, 1.165), (81.5, 1.193), (81.5, 1.232)], s); panel(B, bl, G['black'], rough=.20, d=.0002, pitch=.0011); groove(B, [bl[0], bl[1], bl[2], bl[3]], .0024, .0010)
         groove(B, sides([(28, 1.312), (36, 1.295), (39, 1.298), (33, 1.315)], s), .0016, .0007, closed=True); groove(B, sides([(30, 1.311), (37.5, 1.2965)], s), .0034, .0016)
     groove(B, [(0, 1.177), (0, 1.209)], .0026, .001); mark('worn', [B.at(.55, z, 0)[0] for z in np.linspace(1.177, 1.209, 40)], .0007, '#328F68', .8)
-    P.extend(draw_sign(B, 0, 1.257, .057, M['glow'], 'chest', .0098, spill=.018))
+    P.extend(draw_sign(B, 0, 1.257, .057, M['glow'], 'chest', .0098, spill=.010))
     # ---- collar: gunmetal wings and a brass-edged clasp
     for s in (1, -1):
         PL(FR, [(s * .020, 1.344), (s * .060, 1.358), (s * .088, 1.366), (s * .092, 1.352), (s * .070, 1.338), (s * .045, 1.332), (s * .020, 1.328)], 'gun', mat=M['satin'], th=.010, lift=.010, crest=[[(s * .03, 1.338, .003), (s * .08, 1.355, .003)]], name='collar')
@@ -57,8 +57,8 @@ def parts(x):
     Y = x.yoke
     for s in (1, -1):
         L = 'LR'[s < 0]
-        h1 = PL(FR, [(s * .138, 1.345), (s * .096, 1.344), (s * .082, 1.333), (s * .099, 1.313), (s * .121, 1.290), (s * .140, 1.306)], 'brass', mat=M['metal'], th=.010, lift=.008, bev=.003, crest=[[(s * .135, 1.338, .002), (s * .104, 1.318, .004)]], edge=.5, rim='#B3A17B', name='harness')
-        PL(H, sides([(61, 1.302), (70, 1.316), (80, 1.283), (70, 1.268)], s), 'brass', mat=M['metal'], th=.010, lift=.008, edge=.5, rim='#B3A17B', name='harness'); q = PL(H, sides([(70.5, 1.265), (80, 1.280), (93, 1.222), (85, 1.216)], s), 'bronze', mat=M['metal'], th=.009, lift=.008, edge=.5, rim='#9C8861', name='harness')
+        h1 = PL(FR, [(s * .140, 1.350), (s * .092, 1.350), (s * .070, 1.336), (s * .088, 1.310), (s * .116, 1.280), (s * .141, 1.300)], 'brass', mat=M['metal'], th=.010, lift=.008, bev=.003, crest=[[(s * .135, 1.338, .002), (s * .104, 1.318, .004)]], edge=.5, rim='#B3A17B', name='harness')
+        PL(H, sides([(54, 1.300), (68, 1.318), (82, 1.281), (68, 1.258)], s), 'brass', mat=M['metal'], th=.010, lift=.008, edge=.5, rim='#B3A17B', name='harness'); q = PL(H, sides([(70.5, 1.265), (80, 1.280), (93, 1.222), (85, 1.216)], s), 'bronze', mat=M['metal'], th=.009, lift=.008, edge=.5, rim='#9C8861', name='harness')
         add(bolt(over(q), s * 87, 1.226, .0042, M['metal'], host=q, col=G['brass'])); groove(over(h1), [(s * .104, 1.332), (s * .112, 1.328), (s * .118, 1.320)], .0018, .0008)
         st = PL(Y, [(s * .095, 56), (s * .132, 56), (s * .131, 75), (s * .130, 100), (s * .122, 142), (s * .084, 142), (s * .088, 95), (s * .087, 70)], 'green', th=.008, lift=.014, bev=.0025, step=.008, lstep=.026, name='strap', edge=.3, rim='#66A88B'); add(bolt(over(st), s * .114, 68, .0040, M['metal'], host=st, col=G['steel']))
         cl = PL(Y, [(s * .092, 47), (s * .135, 47), (s * .135, 60), (s * .092, 60)], 'brass', mat=M['metal'], th=.019, lift=.010, bev=.004, edge=.6, rim='#B3A17B', name='clip'); panel(over(cl), [(s * .102, 51), (s * .125, 51), (s * .125, 56), (s * .102, 56)], G['coal'], d=.002, rim='#B3A17B')
@@ -66,11 +66,11 @@ def parts(x):
         # ring joints in front of both armpits
         c, n = H.at(s * 70, 1.335, .010); c = V((s * .137, -.060, 1.322)); add(ring_joint(c, (s * .42, -1, .12), .0255, 'clav.' + L, mt, h=.013, seg=16)); c = V((s * .137, .070, 1.318)); add(ring_joint(c, (s * .35, 1, .1), .022, 'clav.' + L, mt, h=.010, seg=12))
     # ---- under the bust: dark frame with an emerald keystone, rib plates with lights
-    FRM = [(0, 1.150), (9, 1.153), (15, 1.148), (31, 1.131), (38.5, 1.1545), (20, 1.1625), (12, 1.1815), (0, 1.1815)]; FRM = FRM + [(-u, z) for u, z in FRM[::-1] if u]; PL(H, FRM, 'gund', mat=M['satin'], th=.015, lift=.005, bev=.003, edge=.4, lstep=.02, name='frame')
-    PL(H, [(-8.5, 1.1835), (8.5, 1.1835), (9.5, 1.176), (5.2, 1.1535), (-5.2, 1.1535), (-9.5, 1.176)], 'lime', th=.010, lift=.016, bev=.003, edge=.6, rim='#C9B98C', name='keystone')
+    FRM = [(0, 1.150), (9, 1.153), (15, 1.148), (31, 1.131), (38.5, 1.1545), (20, 1.1625), (12, 1.1815), (0, 1.1815)]; FRM = FRM + [(-u, z) for u, z in FRM[::-1] if u]; PL(H, FRM, 'gund', mat=M['satin'], th=.015, lift=.008, bev=.003, edge=.4, lstep=.02, name='frame')
+    PL(H, [(-8.5, 1.1835), (8.5, 1.1835), (9.5, 1.176), (5.2, 1.1535), (-5.2, 1.1535), (-9.5, 1.176)], 'lime', th=.010, lift=.019, bev=.003, edge=.6, rim='#C9B98C', name='keystone')
     for s in (1, -1):
         r = PL(H, sides([(39.5, 1.1535), (33, 1.131), (41, 1.112), (62, 1.124), (88, 1.140), (92, 1.186), (82, 1.190), (62, 1.162)], s), 'green', th=.011, lift=.005, bev=.003, lstep=.022, name='rib', edge=.3, rim='#66A88B'); R = over(r)
-        add(lamp(R, sides([(46, 1.131), (58, 1.1365), (57, 1.1465), (45, 1.1410)], s), M['glow'], 'chest', spill=.022, lift=.0014)); add(lamp(R, sides([(68, 1.158), (73, 1.163), (74, 1.171), (69, 1.166)], s), M['glow'], 'chest', col='#1FC98A', hot='#9CF5CF', spill=.008)); groove(R, sides([(42, 1.150), (62, 1.157), (80, 1.184)], s), .0012, .0006); groove(R, sides([(78, 1.135), (80, 1.160), (88, 1.187)], s), .0016, .0008)
+        add(lamp(R, sides([(46, 1.131), (58, 1.1365), (57, 1.1465), (45, 1.1410)], s), M['glow'], 'chest', spill=.012, lift=.0014)); add(lamp(R, sides([(68, 1.158), (73, 1.163), (74, 1.171), (69, 1.166)], s), M['glow'], 'chest', col='#1FC98A', hot='#9CF5CF', spill=.008)); groove(R, sides([(42, 1.150), (62, 1.157), (80, 1.184)], s), .0012, .0006); groove(R, sides([(78, 1.135), (80, 1.160), (88, 1.187)], s), .0016, .0008)
         PL(H, sides([(90, 1.226), (95, 1.188), (128, 1.192), (130, 1.232), (106, 1.240)], s), 'gund', mat=M['satin'], th=.009, lift=.005, name='lat'); PL(H, sides([(94, 1.184), (91, 1.142), (126, 1.146), (128, 1.188)], s), 'deep', th=.009, lift=.005, name='lat')
         # flanks: black plates that step down to the belt, one thin light between them
         a = PL(T, sides([(40, 1.108), (62, 1.120), (90, 1.134), (98, 1.100), (78, 1.090), (58, 1.082), (46, 1.060), (42, 1.083)], s), 'black', mat=M['satin'], bone='spine', th=.008, lift=.005, lstep=.022, name='flank'); add(light(over(a), sides([(51, 1.106), (61, 1.088)], s), M['glow'], 'spine', w=.0036)); groove(over(a), sides([(64, 1.119), (76, 1.092)], s), .0016, .0008)

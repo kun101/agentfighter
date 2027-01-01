@@ -5,10 +5,10 @@ from core import *
 import types, importlib, gemi_pose as RP
 from mathutils.geometry import delaunay_2d_cdt
 from scipy.ndimage import gaussian_filter
-MODULES = ('head', 'torso', 'arms', 'legs'); SHARE = dict(head=16000, torso=7700, arms=12000, legs=12000)                 # triangles each module may use in the game
+MODULES = ('head', 'torso', 'arms', 'legs'); SHARE = dict(head=15000, torso=7200, arms=10900, legs=11500)                 # triangles each module may use in the game
 # ---------------------------------------------------------------- colours, sampled from the picture
 HEX = dict(blue='#293F78', violet='#735CAC', dark='#372C60', abs='#232E48', under='#1A1E27', silver='#C4D2DE', steel='#7D8796', gun='#3A414E', star='#9DEEFB', pink='#E9B6F2', strip='#5FE3FF', navy='#252C42', rust='#6A4A30', belt='#24262B', strap='#22242B',
-    pouch='#3C2B39', boot='#2B2C33', sole='#3A3B40', skin='#CD9F86', lip='#B5776B', hair='#191A1F', hairblue='#2E7BD6', hairviolet='#8A6FD0', iris='#81ACCD', irishot='#8FE4FF', lid='#3A2434', rib0='#4FC3F2', rib1='#A88BEA')
+    pouch='#3C2B39', boot='#2B2C33', sole='#3A3B40', skin='#CD9F86', lip='#AE665C', hair='#191A1F', hairblue='#2E7BD6', hairviolet='#8A6FD0', iris='#81ACCD', irishot='#8FE4FF', lid='#3A2434', rib0='#4FC3F2', rib1='#A88BEA')
 class Colours(dict):
     def __missing__(s, k): return hexc(k)                                      # '#RRGGBB' works wherever a name does
 C = Colours({k: hexc(v) for k, v in HEX.items()})
@@ -18,9 +18,10 @@ def materials():
     W = (1, 1, 1); M = dict(paint=material('main_enamel', W, .25), steel=material('trim_metal', W, .30, 1), iris=material('accent_metal', W, .20, 1), under=material('dark_rubber', W, .52), leather=material('gear_leather', W, .48), pants=material('pants_leather', W, .46),
         belt=material('belt_canvas', W, .78), skin=material('face_flesh', W, .47), hair=material('face_hair', W, .42), eye=material('face_glass', W, .07), glow=material('line_glow', W, 1, 0, W), star=material('star_glow', W, 1, 0, W), aura=material('ribbon_aura', W, .4))
     M['sole'], M['boot'] = M['under'], M['leather']; S = bake.SURFACES; r = bake.recipe
-    S['main_enamel'] = dict(r('main_enamel'), noise=[(90, .02, .05, .06), (25, .03, .10, .08), (6, 0, .14, .07)], wear=.5, dip=.35, scratch=.12)
-    S['trim_metal'] = dict(r('trim_metal'), wear=.8, dip=.5); S['accent_metal'] = dict(r('accent_metal'), noise=[(30, 0, .06, .14), (6, 0, .10, .12)], wear=.6, dip=.45, scratch=.10)
-    S['pants_leather'] = dict(r('pants_leather'), mm=300, wear=1.3, dirt=.5); S['gear_leather'] = dict(r('gear_leather'), wear=.9, dirt=.5); S['face_glass'] = dict(noise=[], dip=0)
+    S['main_enamel'] = dict(r('main_enamel'), scan=None, noise=[(30, 0, .05, .05), (6, 0, .08, .06)], wear=.25, dip=.35, scratch=.04)
+    S['trim_metal'] = dict(r('trim_metal'), scan=None, noise=[(30, 0, .05, .08)], wear=.4, dip=.5); S['accent_metal'] = dict(r('accent_metal'), scan=None, noise=[(30, 0, .05, .08), (6, 0, .08, .08)], wear=.3, dip=.45, scratch=.10)
+    S['pants_leather'] = dict(r('pants_leather'), scan=None, noise=[(50, 0, .07, .10), (8, 0, .12, .12)], wear=1., dirt=.35); S['gear_leather'] = dict(r('gear_leather'), scan=None, noise=[(40, 0, .06, .08)], wear=.7, dirt=.3)
+    for k in ('belt_canvas', 'dark_rubber'): S[k] = dict(r(k), scan=None, noise=[(40, 0, .06, .07)])                       # grain and weave come from the game's own tiles: the maps only hold shapes; S['face_glass'] = dict(noise=[], dip=0)
     S['face_flesh'] = dict(noise=[(60, .02, .04, .06), (7, 0, .05, .06)], dip=.10); S['face_hair'] = dict(noise=[(40, 0, .10, .1)], dip=.2)
     bake.RAW = tuple({*bake.RAW, 'aura'}); return M                          # aura: see-through ribbons, shaded in src3d/gemi.js, never baked
 # ---------------------------------------------------------------- surfaces that armour is laid on. at(u, v) -> point and normal; k = metres per unit of u and of v
@@ -93,7 +94,7 @@ def plate(on, outline, mat, bone, col='blue', th=.007, lift=.003, bev=.003, step
     def mesh(step, name, full):
         R = []; P, W = [], []
         for a, b in zip(Q, np.roll(Q, -1, 0)): m = max(1, int(math.ceil(np.linalg.norm(b - a) / step - (0 if full else .25)))); R += [a + (b - a) * i / m for i in range(m)]
-        R = np.array(R); R = _inset(R, -grow) if grow else R; n = len(R); r2, r3 = _inset(R, bev), _inset(R, bev * (1.5 if full else 1.02)); g = np.stack(np.meshgrid(np.arange(lo[0] + step / 2, hi[0], step), np.arange(lo[1] + step / 2, hi[1], step)), -1).reshape(-1, 2)
+        R = np.array(R); R = _inset(R, -grow) if grow else R; n = len(R); r2, r3 = _inset(R, bev), _inset(R, bev * (1.35 if full else 1.02)); g = np.stack(np.meshgrid(np.arange(lo[0] + step / 2, hi[0], step), np.arange(lo[1] + step / 2, hi[1], step)), -1).reshape(-1, 2)
         if len(g): g = g[_inside(g, r3) & (_seg(g, r3, np.roll(r3, -1, 0)) > step * (.45 if full else .6))]
         out = delaunay_2d_cdt([V(q) for q in np.concatenate([r3, g])], [(i, (i + 1) % n) for i in range(n)], [], 1, 1e-6); I = np.array([tuple(q) for q in out[0]]); src = {o: i for i, l in enumerate(out[3]) for o in l}; base = [src.get(i, 0) for i in range(n)]
         def put(q, h, w, sh=True): u, v = q / k; P.append(on.at(u, v, lift + h + (f(u, v) if sh else 0))[0]); W.append(w)
@@ -180,7 +181,7 @@ def build(out, prev=None):
     for m in only:
         t = sum(1 for _ in parts); new = merge(x.mods[m].parts(x)); [o.__setitem__('mod', m) for o in new]; parts += new; print('module', m, 'parts', len(new), 'full detail', sum(len(o.data.polygons) for o in new))
     for m in only:                                                             # every module lives within its own share, so nobody can eat the triangles of the others
-        g = [o for o in parts if o['mod'] == m]; own = [o for o in g if 0 < o.get('tris', 0) < 90000]; fix = sum(len(o.data.polygons) * 2 if not o.get('hi') else sum(len(p.vertices) - 2 for p in o.data.polygons) for o in g if o not in own); k = (SHARE[m] - fix) / max(1, sum(o['tris'] for o in own)); print(m, 'asked', sum(o['tris'] for o in own) + fix, end=': ')
+        g = [o for o in parts if o['mod'] == m]; own = [o for o in g if 0 < o.get('tris', 0) < 90000]; fix = sum(len(o.data.polygons) * 2 if not o.get('hi') else sum(len(p.vertices) - 2 for p in o.data.polygons) for o in g if o not in own); k = (SHARE[m] - fix) / max(1, sum(o['tris'] for o in own)); print('share', m, 'handmade', fix, 'scale', round(k, 2)); print(m, 'asked', sum(o['tris'] for o in own) + fix, end=': ')
         for o in own: o['tris'] = int(o['tris'] * min(1, k)) if o['tris'] > 60 else o['tris']
         budget(g, SHARE[m])
     for o in parts:

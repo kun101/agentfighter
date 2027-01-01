@@ -30,7 +30,7 @@ def build(x):
         for a, col in zip(R_, C_):
             for i in range(1 if a == 0 else seg): b = 2 * math.pi * i / seg; vs.append(c + (f * math.cos(a) + (r * math.cos(b) + u * math.sin(b)) * math.sin(a)) * ER); k = .75 if math.sin(b) > .55 and a > .5 else 1; cols.append([q * k for q in hexc(col)])
         F = [(0, 1 + i, 1 + (i + 1) % seg) for i in range(seg)] + [(1 + j * seg + i, 1 + (j + 1) * seg + i, 1 + (j + 1) * seg + (i + 1) % seg, 1 + j * seg + (i + 1) % seg) for j in range(len(R_) - 2) for i in range(seg)]; o = A._turn(from_data('eye', vs, F), f); tint(o, M['glow'], np.array(cols)); rigid(o, 'eyeL0' if s > 0 else 'eyeR0'); out.append(o)
-        tl = 12 * D2R; pole = (u * math.cos(tl) - f * math.sin(tl) + r * .16).normalized(); a1 = pole.cross(f).normalized(); a2 = pole.cross(a1)
+        tl = 12 * D2R; pole = (u * math.cos(tl) - f * math.sin(tl) - r * .22).normalized(); a1 = pole.cross(f).normalized(); a2 = pole.cross(a1)
         def lid(a, v): ph = (1 - v) * math.pi * .43; d = a1 * math.cos(a) * math.sin(ph) + a2 * math.sin(a) * math.sin(ph) + pole * math.cos(ph); return c + d * (ER + .0030 + .0012 * math.exp(-((v - .03) / .06) ** 2))
         o = face_out(weld(ring_sheet('lid', 16, 5, lid), .0002)); solidify(o, .0024, -1); rigid(o, 'lidL0' if s > 0 else 'lidR0'); tint(o, M['hide'], np.tile(H('#15294E'), (len(o.data.vertices), 1))); out.append(o)
     # --- barnacles and steel rivets along both lips, and bumps on the chin: (place, off the mouth line, radius, side, steel)

@@ -11,7 +11,7 @@ def parts(x):
     M, T, J = x.M, x.trunk, x.J; P = []; add = P.append; PL = lambda u, o, **k: add(plate(u, o, k.pop('mat', M['paint']), k.pop('bone'), **k))
     # ---- trousers
     pn = shell(x.body, lambda c, n, f: .40 < c.z < 1.005 and abs(c.x) < .26, lambda c: .010 + .024 * float(smoothstep(.95, .75, c.z)) * float(smoothstep(.44, .60, c.z)) + .010 * float(smoothstep(.56, .50, c.z)) * float(smoothstep(.44, .50, c.z)), 'pants', 2); copy_weights(x.body, pn); gusset(pn)
-    folds(pn, J, 'waist crotch knee', 'leather', body=x.body); solidify(pn, .004, 1); rust = lambda p, n: mixc(mixc('#1F2538', '#2F3E66', .6 * float(smoothstep(-.1, .35, fbm(p + V((5, 0, 0)), 7)))), '#7A5638', .55 * float(smoothstep(.50, .95, fbm(p, 22, 5) + .25 * fbm(p, 90, 2))) * float(smoothstep(.95, .8, p.z))); paint(pn, M['pants'], rust); pn['tris'] = 3600; add(pn)
+    folds(pn, J, 'waist knee', 'leather', body=x.body); solidify(pn, .004, 1); rust = lambda p, n: mixc(mixc('#1F2538', '#2F3E66', .6 * float(smoothstep(-.1, .35, fbm(p + V((5, 0, 0)), 7)))), '#7A5638', .55 * float(smoothstep(.50, .95, fbm(p, 22, 5) + .25 * fbm(p, 90, 2))) * float(smoothstep(.95, .8, p.z))); paint(pn, M['pants'], rust); pn['tris'] = 3600; add(pn)
     # ---- belt: three turns of black canvas with sewn rows, the knot, two tails
     def rows(f, n=5): k_ = abs((f * n) % 1 - .5) * 2; return mixc('#17181C', '#34353A', .25 + .75 * float(smoothstep(.02, .30, k_)))
     for z, of, hh in ((x.BELT - .018, .021, .040), (x.BELT + .006, .0245, .044), (x.BELT + .024, .021, .030)):

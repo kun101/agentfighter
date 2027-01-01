@@ -2,7 +2,7 @@
 import plates as A
 from plates import Pipe, Flat, plate, hull, loft, sleeve, bolt, lamp, groove, panel, over, pair, merge, mark
 from sd_kit import *
-ST, BL, LE, BR = '#70767A', '#8195A8', '#1B2740', '#4A3322'
+ST, BL, LE, BR = '#8C9297', '#8195A8', '#1B2740', '#4A3322'
 CY, HOT = '#16C9DC', '#8DF3FF'
 def unit(v): v = np.asarray(v, float); return v / np.linalg.norm(v)
 def links(pts, mat, bone, L=.030, W=.021, r=.0034, col='#6F7478', name='chain', closed=True):
@@ -39,7 +39,7 @@ def arm(x, big):
         panel(over(lp), [(19, .152), (-37, .166), (-36, .223), (17, .223)], '#10161A', .6, .2, .004, rim='#B9C2C4')
         for u in (9, -9, -27): P.append(lamp(over(lp), [(u + 6.5, .158 + (9 - u) * .0003), (u - 6, .160 + (9 - u) * .0003), (u - 6, .217), (u + 6.5, .217)], M['glow'], bo, CY, HOT, lift=.0015, spill=.02))
         fr = add(plate(S, [(118, .064), (62, .050), (50, .056), (46, .100), (56, .112), (58, .146), (44, .160), (44, .196), (88, .198), (88, .160), (104, .146), (112, .100)], st, bo, col='#858A90', th=.008, lift=.0075, bev=.0026, edge=1., lstep=.045, name='frontplate'), (106, .076), (56, .068), (52, .184), (80, .184), (72, .120))
-        add(plate(S, [(-66, .056), (-120, .066), (-120, .196), (-66, .196)], st, bo, col=ST, th=.008, lift=.007, bev=.0026, edge=.9, lstep=.045, name='backplate'), (-74, .070), (-112, .078), (-112, .186), (-74, .186)); P += [A.ring_joint(S.at(-92, .130, .012)[0], S.at(-92, .130)[1], .021, bo, (st, dk, st), ('#70767A', '#0C0E0F', '#9AA3A6'), h=.009)]
+        add(plate(S, [(-66, .056), (-120, .066), (-120, .196), (-66, .196)], st, bo, col=ST, th=.008, lift=.007, bev=.0026, edge=.9, lstep=.045, name='backplate'), (-74, .070), (-112, .078), (-112, .186), (-74, .186)); P += [A.ring_joint(S.at(-92, .130, .012)[0], S.at(-92, .130)[1], .021, bo, (st, dk, st), ('#8C9297', '#0C0E0F', '#9AA3A6'), h=.009)]
         ch = lambda u: .088 + .024 * math.sin((u + 60) * D2R) + .006 * math.sin(3 * u * D2R)
     else:
         lg = add(plate(S, [(34, .046), (14, .034), (4, .004), (-12, -.022), (-26, .004), (-36, .040), (-44, .060), (-44, .206), (-30, .216), (20, .216), (34, .200)], st, bo, col=ST, th=.011, lift=.0085, bev=.0032, edge=1., crest=[[(-12, -.022, 0), (-10, .05, .006), (-10, .17, .004), (-10, .214, 0)]], back=True, lstep=.045, name='longplate'), (24, .058), (-34, .066), (24, .196), (-36, .196), (-8, .184)); groove(over(lg), [(8, .03), (8, .215)], .003, .0012)

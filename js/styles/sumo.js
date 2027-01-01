@@ -14,8 +14,8 @@
   };
   STYLES.sumo.poses = {
     // as in the picture: wide squat on armoured legs, chest open to the camera, steel fists hanging low and wide, tail trailing just above the floor
-    stance: U({ lean: 9, head: -7, fa: [10, 42], ba: [2, 36], fl: [60, -6], bl: [-60, -4], hf: -.35, hb: -.5, go: -1, tl: -45, yw: 20 }),
-    stance2: U({ lean: 14, head: -12, fa: [14, 50], ba: [6, 42], fl: [62, -4], bl: [-64, -4], sd: 5, dx: 3, yc: 4, hf: -.35, hb: -.5, go: -1, tl: -38, yw: 18 }),
+    stance: U({ lean: 9, head: -7, fa: [10, 42], ba: [-12, 8], fl: [60, -6], bl: [-60, -4], hf: -.9, hb: -1, go: -1, tl: -45, yw: 20 }),
+    stance2: U({ lean: 14, head: -12, fa: [14, 50], ba: [-12, 8], fl: [62, -4], bl: [-64, -4], sd: 5, dx: 3, yc: 4, hf: -.9, hb: -1, go: -1, tl: -38, yw: 18 }),
     crouch: U({ lean: 62, head: -52, fa: [-7, 66], ba: [-5, 56], fl: [98, -34], bl: [-100, 34], zf: .3, zb: .3, pl: 20, pr: -44, go: -.5, hb: -1.1 }),
     cblock: H({ lean: 44, head: -18, fa: [60, 97], ba: [56, 95], fl: [98, -34], bl: [-100, 34], zf: .3, zb: .3, pl: 20, pr: -44, hf: .4, hb: .2 }),
     block: H({ lean: 15, head: -4, fa: [61, 117], ba: [53, 112], fl: [78, -14], bl: [-76, -2], hf: .4, hb: .3, go: 1, dx: -15 }),

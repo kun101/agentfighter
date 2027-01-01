@@ -9,7 +9,7 @@ from scipy.ndimage import map_coordinates, gaussian_filter, gaussian_filter1d
 from scipy.interpolate import PchipInterpolator
 pi = math.pi
 # ---------------------------------------------------------------- colours sampled from the picture
-HEX = dict(coal='#352D26', coalw='#7C644A', soot='#1E1B18', scarf='#3C3228', mask='#2B231D', rust='#853E24', rustd='#552616', rustl='#A65833', coat='#4E2C1E', coatl='#6B3A27', char='#241A15', black='#232120', brown='#5A3422', brownl='#8A5A3A', leather='#3A2C24', rope='#8A6B45', ropel='#B8966A',
+HEX = dict(coal='#352D26', coalw='#7C644A', soot='#1E1B18', scarf='#3C3228', mask='#2B231D', rust='#853E24', rustd='#552616', rustl='#A65833', coat='#4E2C1E', coatl='#633A27', char='#241A15', black='#232120', brown='#5A3422', brownl='#8A5A3A', leather='#3A2C24', rope='#8A6B45', ropel='#B8966A',
     copper='#87523A', copperd='#4E2A1B', copperl='#D9A07A', bronze='#846A55', bronzel='#B49A84', bronzed='#37291F', brass='#A07A4A', steel='#7C756E', skin='#8A583C', skind='#3E2216', nail='#A87A5E', trous='#302821', trousw='#5E4E3E', dirt='#4A3B2E')
 C = {k: np.array(hexc(v)) for k, v in HEX.items()}
 def mixa(a, b, t): a = C[a] if isinstance(a, str) else np.asarray(a); b = C[b] if isinstance(b, str) else np.asarray(b); t = np.asarray(t, float)[..., None]; return a * (1 - t) + b * t

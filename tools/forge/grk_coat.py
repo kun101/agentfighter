@@ -100,7 +100,7 @@ def collar(x):
 # ---------------------------------------------------------------- the skirt of the coat
 def hem_len(ph, seed):
     """How long the cloth is at phi (0..180, same for both halves): long points in front, ragged and split behind."""
-    a = np.abs(ph); base = PchipInterpolator([50, 54, 62, 72, 84, 105, 128, 150, 168, 180], [.86, .84, .74, .58, .50, .53, .58, .64, .60, .52])(a); j = nz(np.c_[a * .055, 0 * a, 0 * a], 1, seed, 3) * .055 + nz(np.c_[a * .35, 0 * a, 0 * a], 1, seed + 2, 2) * .018
+    a = np.abs(ph); base = PchipInterpolator([50, 58, 66, 75, 86, 105, 128, 150, 168, 180], [.80, .83, .81, .72, .58, .55, .58, .64, .60, .52])(a); j = nz(np.c_[a * .055, 0 * a, 0 * a], 1, seed, 3) * .055 + nz(np.c_[a * .35, 0 * a, 0 * a], 1, seed + 2, 2) * .018
     for c, w, d in ((70, 1.4, .10), (93, 1.2, .09), (118, 1.6, .13), (141, 1.2, .10), (163, 1.5, .12)): j -= d * np.exp(-((a - c - seed * 1.7) / w) ** 2)
     return base + j * smoothstep(55, 64, a)
 def skirt(x):
@@ -142,7 +142,7 @@ def dress(x):
     M, jk, on = x.M, x.coat, x.chestline; parts = []; J = x.J
     # piped seams
     for s in (1, -1):
-        l = [on.at(s * a, z, .001)[0] for a, z in curve([(66, 1.262), (55, 1.215), (62, 1.15), (78, 1.085), (88, 1.03)], 24)]; seam(jk, l); cordon(jk, l, M['grey'], .0021, 'pipe', .75); seam(jk, [on.at(s * a, z, .001)[0] for a, z in curve([(96, 1.20), (98, 1.10), (100, 1.03)], 14)])
+        l = [on.at(s * a, z, .001)[0] for a, z in curve([(56, 1.165), (64, 1.125), (72, 1.08), (80, 1.03)], 24)]; seam(jk, l); cordon(jk, l, M['grey'], .0021, 'pipe', .75); seam(jk, [on.at(s * a, z, .001)[0] for a, z in curve([(96, 1.20), (98, 1.10), (100, 1.03)], 14)])
     seam(jk, [on.at(180, z, .001)[0] for z in np.linspace(1.03, 1.40, 24)]); l = [on.at(a, 1.285 - .012 * math.cos((a - 180) * D2R * 2), .001)[0] for a in np.linspace(112, 248, 30)]; seam(jk, l); cordon(jk, l, M['grey'], .0021, 'pipe', .75)
     w = lambda p: 1.; wrinkle(jk, .0011, .020, stretch=(1, 1, .8))
     # light strap across the left chest, worn
@@ -178,11 +178,11 @@ def turn_out(o, S):
     c = co(o); ax = np.array(S.a) + np.outer((c - np.array(S.a)) @ np.array(S.d), np.array(S.d)); ((normals(o) * (c - ax)).sum(1).mean() < 0) and o.data.flip_normals(); return o
 def pauldron(x):
     """Layered leather and steel on his left shoulder: a pointed front plate and a steel-edged arch on the shoulder, and a polished cup that moves with the arm, closed by a small brass clasp."""
-    M = x.M; J = x.J; D = Dome((.168, .006, 1.322), (.104, .104, .106), 1); S = x.sleeve[1]; parts = []; lea = '#2C3035'
+    M = x.M; J = x.J; D = Dome((.172, .006, 1.326), (.114, .115, .115), 1); S = x.sleeve[1]; parts = []; lea = '#2C3035'
     def add(o, w=None, t=1.4):
         o['texel'] = t; w and set_weights(o, [n for n, _ in w], np.tile([k for _, k in w], (len(o.data.vertices), 1))); parts.append(o); return o
     # the cup: a half sleeve of hard leather from the shoulder joint to the middle of the upper arm, with a raised hem
-    C = plates.Pipe(S.a, S.a + S.d * .16, [.072, .0885, .0905, .085, .0775], 1, 1.02); k = C.k[0]
+    C = plates.Pipe(S.a, S.a + S.d * .16, [.080, .0965, .0985, .092, .083], 1, 1.02); k = C.k[0]
     for (v0, v1, a0, a1), th, lf, c, m, rim in (((-.030, .128, -88, 138), .007, .0, lea, 'lea', '#8C979C'), ((.098, .126, -89, 139), .004, .0068, '#30353A', 'lea', '#B9C4C9')):
         ol = [(a, v0) for a in np.linspace(a0 + 26, a1 - 26, 9)] + [(a1 - 6, v0 + (v1 - v0) * .35), (a1, v1 - .012)] + [(a, v1 + .006 * math.cos(a * D2R)) for a in np.linspace(a1 - 8, a0 + 8, 11)] + [(a0, v1 - .012), (a0 + 6, v0 + (v1 - v0) * .35)]; add(plate(C, ol, M[m], 'uarm.L', c, th, lf, .003, lstep=.030, edge=.7, rim=rim, name='cup', back=m == 'lea' and lf == 0))
     cu = over(parts[0]); groove(cu, [(a, .088) for a in np.linspace(-78, 128, 12)], .0018, .0009); groove(cu, [(a, .012 + .010 * math.cos(a * D2R)) for a in np.linspace(-60, 108, 12)], .0016, .0008)
@@ -197,7 +197,7 @@ def pauldron(x):
         add(plate(D, q(0), M['silver'], 'clav.L', '#8F999E', .006, .0215, .0026, lstep=.032, edge=.7, rim='#F0F4F4', name='shield', back=True), W_); add(plate(D, q(5.2), M['lea'], 'clav.L', lea, .0042, .0268, .0024, lstep=.034, edge=.5, rim='#AEB9BE', name='shield'), W_)
         if pt: a = over(parts[-1]); groove(a, [(-9 + 11 * math.cos(t), 48 + 15 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 21)][:-1], .0020, .0010, closed=True); groove(a, q(10) + q(10)[:1], .0012, .0006)
     # brass clasp at the lower front corner of the cup
-    z = lambda l: [(112 + a / k, .112 + v) for a, v in l]; add(plate(C, z([(-.013, -.024), (.010, -.026), (.013, .012), (.004, .026), (-.012, .024), (-.005, .008)]), M['steel'], 'uarm.L', HEX['brass'], .006, .0110, .0020, soft=.003, edge=.7, rim='#C9AE7E', name='clasp', back=True), None, 1.6); inlay(over(parts[-1]), z([(-.005, -.016), (.004, -.017), (.005, .002), (-.001, .004)]), '#1C160C', .6, d=.0016)
+    z = lambda l: [(112 + a / k, .112 + v) for a, v in l]; add(plate(C, z([(-.019, -.034), (.015, -.036), (.019, .016), (.006, .036), (-.017, .034), (-.007, .011)]), M['steel'], 'uarm.L', HEX['brass'], .006, .0110, .0020, soft=.003, edge=.7, rim='#C9AE7E', name='clasp', back=True), None, 1.6); inlay(over(parts[-1]), z([(-.008, -.023), (.007, -.024), (.008, .004), (-.002, .007)]), '#1C160C', .6, d=.0016)
     # leather strap below the cup, round the arm and through the armpit
     ring = np.stack([[S.at(360 * i / 24, v + .012 * math.cos((360 * i / 24) * D2R), h)[0] for i in range(24)] for v, h in ((.070, -.002), (.072, .0045), (.092, .0045), (.094, -.002))]); o = turn_out(grid('armstrap', ring, True), S); dye(o, M['lea'], 'lea', .1); weights_like(x.coat, o, 1); parts.append(o)
     return parts

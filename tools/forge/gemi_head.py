@@ -20,7 +20,12 @@ def warp(P):
     w = smoothstep(1.415, 1.475, P[:, 2] + .25 * np.minimum(0, P[:, 1] + .02) * 0)[:, None]; x = abs(P[:, 0])
     jaw = smoothstep(1.535, 1.49, P[:, 2]) * smoothstep(.030, .062, x) * smoothstep(-.005, -.05, P[:, 1]); cheek = np.exp(-((P[:, 2] - 1.535) / .022) ** 2 - ((P[:, 1] + .09) / .03) ** 2) * smoothstep(.03, .055, x)
     d = _F(P); chin = smoothstep(1.492, 1.462, P[:, 2]) * smoothstep(.004, .030, x) * smoothstep(-.03, -.09, P[:, 1]) * smoothstep(1.425, 1.447, P[:, 2]); d[:, 0] -= np.sign(P[:, 0]) * (.0125 * jaw + .0045 * cheek + .0100 * chin); d[:, 2] += .002 * jaw
-    return P + ((P - CT) * (SC - 1) + d + UP) * w
+    return pout(P + ((P - CT) * (SC - 1) + d + UP) * w)
+MZ = np.array(FIT['marks']['mc'][1])[2] + LIFT; MW, MH = .87, .80
+def pout(Q):
+    """A smaller mouth, a shorter chin."""
+    Q = np.array(Q, float); f = smoothstep(-.085, -.110, Q[:, 1]); g = np.exp(-((Q[:, 2] - MZ) / .0125) ** 4) * smoothstep(.040, .024, abs(Q[:, 0])) * f; Q[:, 0] -= Q[:, 0] * (1 - MW) * g; Q[:, 2] -= (Q[:, 2] - MZ) * (1 - MH) * g
+    z0 = MZ - .012; k = np.clip(z0 - Q[:, 2], 0, .040); Q[:, 2] += .17 * k * smoothstep(-.030, -.075, Q[:, 1]) * smoothstep(1.435, 1.462, Q[:, 2]); return Q
 def chains(J): return eye_bones({f'{n}{s}': (k * EYE[0], EYE[1], EYE[2] + dz) for n, dz in (('lid', 0), ('brow', .022)) for s, k in (('L', 1), ('R', -1))})     # bones lidL0 lidR0 browL0 browR0
 # ---- hair traced from the picture: (pixels of ref_full.png from root to tip), widest pixels, standoff in mm, colour of the tip
 B_, V_, P_ = 'hairblue', 'hairviolet', '#7A4BB0'; CY = '#4FA8D8'
@@ -40,12 +45,16 @@ def parts(x):
     M = x.M; P = []; add = P.append; c, n = x.NECK; c = c + V((0, 0, .012)); Dh = RP.head_matrix(LIFT); Mi = Dh.inverted()
     hi = load_body('male', 2); delete_faces(hi, lambda q, m, f: (q - c).dot(n) > -.012 and abs(q.x) < .11 and (q.z > 1.455 or abs(q.x) < .060)); copy_weights(x.body, hi, 1); nm, W = weights_of(hi); p0 = co(hi); hd = smoothstep(1.43, 1.475, p0[:, 2] + .35 * np.maximum(0, p0[:, 1]))[:, None]
     if 'head' not in nm: nm.append('head'); W = np.c_[W, np.zeros(len(W))]
-    W *= 1 - hd; W[:, nm.index('head')] += hd[:, 0]; set_weights(hi, nm, W, smooth=2); set_co(hi, warp(p0)); hi.name = 'face'; fb = bvh_of(hi)
+    W *= 1 - hd; W[:, nm.index('head')] += hd[:, 0];
+    for b_ in ('jaw', 'jaw0'):                                                   # he keeps his mouth almost shut, even when he strains
+        if b_ in nm: W[:, nm.index('head')] += W[:, nm.index(b_)] * .6; W[:, nm.index(b_)] *= .4
+    set_weights(hi, nm, W, smooth=2); set_co(hi, warp(p0)); hi.name = 'face'; fb = bvh_of(hi)
     lids = [V(EYE * (s, 1, 1)) for s in (1, -1)]; mk = {k: np.array(v[1]) + UP for k, v in FIT['marks'].items()}
     def skin(p, nn):
-        X, z, y = abs(p.x), p.z, p.y; k = C['skin']
+        X, z, y = abs(p.x), p.z, p.y; k = C['skin']; zr = z
+        if abs(z - MZ) < .014 and X < .034: X, z = X / MW, MZ + (z - MZ) / MH
         u = (X - .0068) / .0222; up_ = mk['mc'][2] + (mk['tl'][2] + .0018 - mk['mc'][2]) * max(0, 1 - max(0, u) ** 1.7); lo_ = mk['mc'][2] + (mk['ll'][2] - .0006 - mk['mc'][2]) * max(0, 1 - (X / .029) ** 2.2)
-        if y < -.12 and X < .030: k = mixc(k, 'lip', .9 * float(smoothstep(up_ + .0010, up_ - .0010, z) * smoothstep(lo_ - .0014, lo_ + .0014, z)))
+        if y < -.12 and X < .030: k = mixc(k, 'lip', 1. * float(smoothstep(up_ + .0010, up_ - .0010, z) * smoothstep(lo_ - .0014, lo_ + .0014, z)))
         if y < -.10: e = math.hypot((X - .0385) / .0245, (z - EYE[2] - .0045) / .0105); k = mixc(k, '#6E4048', .55 * float(smoothstep(1.25, .75, e)) * float(smoothstep(-.006, .004, z - EYE[2])))
         k = mixc(k, '#B5694F', .22 * math.exp(-((X - .050) / .02) ** 2 - ((z - LIFT - 1.540) / .018) ** 2)); return k
     paint(hi, M['skin'], skin); hi['tris'] = 3000; hi['texel'] = 3.2; hi['tight'] = hi['nocull'] = 1; add(hi)
@@ -59,22 +68,21 @@ def parts(x):
                 up = math.sin(a); g = r / .0066; c_ = (.010, .05, .12) if r < .0019 else mixc(mixc('#1E9BEA', '#7FE6FF', float(smoothstep(.35, -.7, up)) * .8 + .2), '#D8FAFF', .55 * math.exp(-((g - .60) / .2) ** 2) * float(smoothstep(.6, -.6, up))) if r < .0061 else mixc('#1F5FB0', '#3E8FD8', .5) if r < .0068 else mixc('#A9BCE0', '#6E68A8', float(smoothstep(.009, .018, r)) * .8)
                 if r >= .0068: c_ = mixc(c_, '#1E1E3A', .75 * float(smoothstep(.1, .7, up * r / .008)))
                 cs.append((*(q * .55 for q in c_), 1))
-        o = from_data('iris', vs, [(j * N + i, j * N + (i + 1) % N, (j + 1) * N + (i + 1) % N, (j + 1) * N + i) for j in range(len(rs) - 1) for i in range(N)]); weld(o, .0002); paint(o, M['glow']); T = cKDTree(np.array(vs)); ix = T.query(co(o))[1]; o.data.color_attributes['Col'].data.foreach_set('color', np.array(cs)[ix].ravel()); sum((f.normal.y for f in o.data.polygons)) > 0 and o.data.flip_normals(); o['tris'] = 9999; add(rigid(o, 'head'))
-        gl = V((e.x - .0021, 0, e.z + .0033)); gl.y = e.y - ER - .0002; o = sphere('glint', .0013, gl, 8, 6, (1, .3, 1)); paint(o, M['glow'], color=(.8, .8, .8)); add(rigid(o, 'head'))
+        o = from_data('iris', vs, [(j * N + i, j * N + (i + 1) % N, (j + 1) * N + (i + 1) % N, (j + 1) * N + i) for j in range(len(rs) - 1) for i in range(N)]); weld(o, .0002); paint(o, M['glow']); T = cKDTree(np.array(vs)); ix = T.query(co(o))[1]; o.data.color_attributes['Col'].data.foreach_set('color', np.array(cs)[ix].ravel()); sum((f.normal.y for f in o.data.polygons)) > 0 and o.data.flip_normals(); o['tris'] = 99999; add(rigid(o, 'head'))
         # upper lid: hidden behind the skin, turns down over the eye when he blinks; heavy dark lash line on its edge
-        o = sheet('lid', 15, 6, lambda u, v: e + V((math.sin((u - .5) * 2.0) * math.cos(.50 + .80 * v), -math.cos((u - .5) * 2.0) * math.cos(.50 + .80 * v), math.sin(.50 + .80 * v))) * (ER + .0014)); solidify(o, .0009, 1); paint(o, M['skin'], lambda p, nn: mixc('#1B1218', '#5A3440', float(smoothstep(.0112, .0140, p.z - e.z)))); o['tris'] = 260; o['nocull'] = 1; add(rigid(o, f'lid{L}0'))
-        lash = [(-.0182, -.0048), (-.0130, .0016), (-.006, .0058), (.002, .0074), (.010, .0068), (.0165, .0044), (.0240, .0058)]; q = [front(fb, e.x + X * s, e.z + Z, .0006)[0] for X, Z in [(a.x, a.y) for a in spline([V((*l, 0)) for l in lash], 16)]]; o = tube('lash', q, list(np.interp(np.linspace(0, 1, 16), [0, .2, .55, .85, 1], [.0005, .0012, .0017, .0022, .0003])), 6, flat=(1.1, .8), up=(0, -1, 0)); paint(o, M['hair'], color=hexc('#141015')); o['tris'] = 150; add(rigid(o, 'head'))
-        lash = [(-.0165, -.0056), (-.008, -.0083), (.003, -.0084), (.012, -.0052), (.018, .0005)]; q = [front(fb, e.x + X * s, e.z + Z, .0002)[0] for X, Z in [(a.x, a.y) for a in spline([V((*l, 0)) for l in lash], 10)]]; o = tube('lash', q, list(np.interp(np.linspace(0, 1, 10), [0, .4, .8, 1], [.0003, .0005, .0010, .0003])), 5, flat=(1, .6), up=(0, -1, 0)); paint(o, M['hair'], color=hexc('#3A2030')); o['tris'] = 80; add(rigid(o, 'head'))
-        q = [front(fb, a.x * s, a.z, .0010)[0] for a in spline([V(mk['bi'] + (-.0030, 0, -.0030)), V(mk['bi'] * .5 + mk['bm'] * .5 + (0, 0, .0012)), V(mk['bm'] + (0, 0, .0028)), V(mk['bm'] * .4 + mk['bo'] * .6 + (0, 0, .0030)), V(mk['bo'] + (.004, 0, -.0015))], 18)]; o = tube('brow', q, list(np.interp(np.linspace(0, 1, 18), [0, .08, .3, .62, 1], [.0026, .0040, .0044, .0036, .0006])), 8, flat=(1, .22), up=(0, -1, 0)); paint(o, M['hair'], color=hexc('#101014')); set_weights(o, [f'brow{L}0', 'head'], np.tile((.22, .78), (len(o.data.vertices), 1))); o['tris'] = 150; o['texel'] = 2; add(o)
+        o = sheet('lid', 15, 6, lambda u, v: e + V((math.sin((u - .5) * 2.0) * math.cos(.43 + .87 * v), -math.cos((u - .5) * 2.0) * math.cos(.43 + .87 * v), math.sin(.43 + .87 * v))) * (ER + .0014)); solidify(o, .0009, 1); paint(o, M['skin'], lambda p, nn: mixc('#1B1218', '#5A3440', float(smoothstep(.0102, .0130, p.z - e.z)))); o['tris'] = 260; o['nocull'] = 1; add(rigid(o, f'lid{L}0'))
+        lash = [(-.0182, -.0048), (-.0130, .0016), (-.006, .0058), (.002, .0074), (.010, .0068), (.0165, .0044), (.0240, .0058)]; q = [front(fb, e.x + X * s, e.z + Z, .0006)[0] for X, Z in [(a.x, a.y) for a in spline([V((*l, 0)) for l in lash], 12)]]; o = tube('lash', q, list(np.interp(np.linspace(0, 1, 12), [0, .2, .55, .85, 1], [.0005, .0012, .0017, .0022, .0003])), 5, flat=(1.1, .8), up=(0, -1, 0)); paint(o, M['hair'], color=hexc('#141015')); o['tris'] = 99999; add(rigid(o, 'head'))
+        lash = [(-.0165, -.0056), (-.008, -.0083), (.003, -.0084), (.012, -.0052), (.018, .0005)]; q = [front(fb, e.x + X * s, e.z + Z, .0002)[0] for X, Z in [(a.x, a.y) for a in spline([V((*l, 0)) for l in lash], 8)]]; o = tube('lash', q, list(np.interp(np.linspace(0, 1, 8), [0, .4, .8, 1], [.0003, .0005, .0010, .0003])), 4, flat=(1, .6), up=(0, -1, 0)); paint(o, M['hair'], color=hexc('#3A2030')); o['tris'] = 99999; add(rigid(o, 'head'))
+        q = [front(fb, a.x * s, a.z, .0010)[0] for a in spline([V(mk['bi'] + (-.0030, 0, -.0048)), V(mk['bi'] * .5 + mk['bm'] * .5 + (0, 0, -.0022)), V(mk['bm'] + (0, 0, -.0008)), V(mk['bm'] * .4 + mk['bo'] * .6 + (0, 0, .0006)), V(mk['bo'] + (.004, 0, -.0015))], 18)]; o = tube('brow', q, list(np.interp(np.linspace(0, 1, 18), [0, .08, .3, .62, 1], [.0026, .0040, .0044, .0036, .0006])), 8, flat=(1, .22), up=(0, -1, 0)); paint(o, M['hair'], color=hexc('#101014')); set_weights(o, [f'brow{L}0', 'head'], np.tile((.22, .78), (len(o.data.vertices), 1))); o['tris'] = 150; o['texel'] = 2; add(o)
     # ---- hair: a dark cap, the traced locks, and combed locks over the back of the head that the picture does not show
     sk = dup(hi, 'skull'); smooth_mod(sk, .5, 10); delete_faces(sk, lambda q, m, f: q.z > 1.47 and not (abs(q.x) > .066 and q.z < 1.64 and q.y > -.075)); sb = bvh_of(sk); bpy.data.objects.remove(sk); HC = V(CR)
     cap = dup(hi, 'cap'); delete_faces(cap, lambda q, m, f: hairline(q, HC) > 0); displace(cap, lambda p, nn: .006); solidify(cap, .003, -1); rigid(cap, 'head'); paint(cap, M['hair'], color=hexc('#0E0F13')); cap['tris'] = 620; cap['texel'] = .5; del cap['tight']; add(cap)
     R = random.Random(5); G = [[[], [], [], 0] for _ in range(8)], [[[], [], [], 0] for _ in range(8)]; num = [0]
-    def lock(Q, w, tip, up=None, flat=.30, shine=0., late=0.):
+    def lock(Q, w, tip, up=None, flat=.22, shine=0., late=0.):
         """One lock through the points Q: a lens that narrows to a point. Few triangles for the game, and the same lock with single strands for the maps."""
-        g = num[0] % 8; num[0] += 1; L = sum((b - a).length for a, b in zip(Q[:-1], Q[1:])); tc = hexc(tip) if tip[0] == '#' else C[tip]; sd = R.random() * 99; rn = np.random.default_rng(num[0]); K = 26; stq = rn.random((3, K + 1)); part = rn.uniform(-.5, .5, 3)
+        g = num[0] % 8; num[0] += 1; L = sum((b - a).length for a, b in zip(Q[:-1], Q[1:])); tc = hexc(tip) if tip[0] == '#' else C[tip]; sd = R.random() * 99; rn = np.random.default_rng(num[0]); K = 18; stq = rn.random((3, K + 1)); part = rn.uniform(-.5, .5, 3)
         for fine, (vs, fs, cs, nv) in ((0, G[0][g]), (1, G[1][g])):
-            ns = 34 if fine else max(5, min(8, int(L / .019))); ring = 26 if fine else 4; sp = spline(Q, ns + 1); base = len(vs); up0 = None; d0 = (sp[1] - sp[0]).normalized(); n0 = (sp[0] - HC).normalized(); sg = 1. if d0.cross(n0).cross(d0).dot(n0) > 0 else -1.
+            ns = 34 if fine else max(7, min(11, int(L / .014))); ring = 26 if fine else 4; sp = spline(Q, ns + 1); base = len(vs); up0 = None; d0 = (sp[1] - sp[0]).normalized(); n0 = (sp[0] - HC).normalized(); sg = 1. if d0.cross(n0).cross(d0).dot(n0) > 0 else -1.
             for i, p in enumerate(sp):
                 t = i / ns; d = (sp[min(i + 1, ns)] - sp[max(i - 1, 0)]).normalized(); nr = (p - HC).normalized(); S = d.cross(nr)
                 if up0 is not None: S = (up0 - d * up0.dot(d)).normalized() + S * (.35 if S.dot(up0) > 0 else 0)
@@ -83,10 +91,10 @@ def parts(x):
                     if fine: a = math.pi * 2 * j / ring; u = math.cos(a); v = math.sin(a); v = (abs(v) ** .8) * (1 if v > 0 else -.55)
                     else: u, v = ((-1, 0), (0, .96), (1, 0), (0, -.55))[j]
                     f_ = (u + 1) / 2; k = f_ * K; i0 = int(min(k, K - 1)); fr = k - i0; s0, s1, s2 = (stq[q][i0] * (1 - fr) + stq[q][i0 + 1] * fr for q in range(3)); gr = 0.
-                    if fine and v > 0: gr = -.16 * (1 - abs(math.sin(f_ * math.pi * 3.5 + part[0] * 3 + t * part[1] * 4))) ** 3 - .05 * s0
+                    if fine and v > 0: gr = -.13 * (1 - abs(math.sin(f_ * math.pi * 3.5 + part[0] * 3 + t * part[1] * 4))) ** 3 - .05 * s0
                     vs.append(p + S * (u * h) + N_ * ((v + gr - .25 * u * u) * h * flat * 2))
                     if fine:
-                        m = float(smoothstep(.52 + late + .26 * (s1 - .5), .97 + late * .5, t)); c0 = mixc('#121318', '#33353F', .6 * max(0, s0 - .5) + .06 * shine); c1 = mixc(tc, '#C9D4FF', .50 * max(0, s2 - .55) * 2 * float(smoothstep(.5, .9, t)) + .45 * float(smoothstep(.80, 1., abs(u))) * float(smoothstep(.45, .8, t))); c1 = mixc(c1, '#14161F', .45 * max(0, .5 - s0) * 2)
+                        m = float(smoothstep(.52 + late + .26 * (s1 - .5), .92 + late * .5, t)); c0 = mixc('#121318', '#33353F', .6 * max(0, s0 - .5) + .06 * shine); c1 = mixc(tc, '#C9D4FF', .50 * max(0, s2 - .55) * 2 * float(smoothstep(.5, .9, t)) + .45 * float(smoothstep(.80, 1., abs(u))) * float(smoothstep(.45, .8, t))); c1 = mixc(c1, '#14161F', .45 * max(0, .5 - s0) * 2)
                         k_ = mixc(c0, c1, m * (.92 if tip != 'hair' else .12)); sh = shine * math.exp(-((t - .40) / .10) ** 2) * max(0, s0 - .25); k_ = mixc(k_, '#8A8DA2', min(.6, sh)) if v > 0 else tuple(q * .55 for q in k_); cs.append((*k_, 1))
                     else: cs.append((1, 1, 1, 1))
             fs += [(base + i * ring + j, base + i * ring + (j + 1) % ring, base + (i + 1) * ring + (j + 1) % ring, base + (i + 1) * ring + j) for i in range(ns) for j in range(ring)] + [tuple(base + j for j in range(ring))[::-1], tuple(base + ns * ring + j for j in range(ring))]
@@ -106,25 +114,29 @@ def parts(x):
     RP_eye = Mi @ RP.ray(0, 0)[0]
     for px, w, lift, tip in TRACE:                                              # every drawn lock: one body and slimmer ones beside it that part from it towards the tip
         q = np.array(px, float); d = np.gradient(q, axis=0); pr = np.stack([-d[:, 1], d[:, 0]], 1) / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6); tt = np.linspace(0, 1, len(q))[:, None]; sh = .9 if 1340 < px[len(px) // 2][0] < 1400 and px[-1][1] > 190 else .3
-        lock(place(px, lift / 1e3 + .002), w * (.00052 if w > 13 else .00062), tip, shine=sh)
-        for k in ((-1, 1) if w > 13 else ()):
-            f = R.uniform(.80, .93); z = np.stack([np.interp(np.linspace(0, f, len(q)), tt[:, 0], (q + pr * k * w * (.34 + .10 * np.sin(tt * 3)))[:, i]) for i in (0, 1)], 1); lock(place([tuple(v) for v in z], lift / 1e3 + R.uniform(-.0015, .0025)), w * R.uniform(.26, .36) * 1e-3, tip if R.random() < .6 else R.choice((B_, V_)), shine=sh)
+        lock(place(px, lift / 1e3 + .002), w * (.00074 if w > 13 else .00080), tip, shine=sh)
+        if min(q_[1] for q_ in px) < 113:                                       # what stands up on the crown goes on behind and before the drawn lock, so he has no crest from the side
+            b_ = place(px, lift / 1e3 + .002)
+            for dy, dz in ((.030, .004), (.058, .013), (-.024, .005), (-.050, .016)): lock([p_ + V((R.uniform(-.006, .006), dy * (.35 + .65 * min(1, t_ * 1.6)), -dz * min(1, t_ * 1.6) - .002)) for p_, t_ in zip(b_, np.linspace(0, 1, len(b_)))], w * .00066, tip if dy > 0 else R.choice((B_, V_)), shine=.2)
+        for k in ((-1, 1) if w > 20 else (R.choice((-1, 1)),) if w > 15 else ()):
+            f = R.uniform(.80, .93); z = np.stack([np.interp(np.linspace(0, f, len(q)), tt[:, 0], (q + pr * k * w * (.38 + .10 * np.sin(tt * 3)))[:, i]) for i in (0, 1)], 1); lock(place([tuple(v) for v in z], lift / 1e3 + R.uniform(-.0015, .0025)), w * R.uniform(.44, .56) * 1e-3, tip if R.random() < .6 else R.choice((B_, V_)), shine=sh)
     def sph(az, el, h): a, e = az * D2R, el * D2R; d = V((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e))); q = sb.ray_cast(HC + d * .3, -d, .3); return (q[0] if q[0] is not None else HC + d * .1) + d * h
     def comb(a0, e0, a1, e1, h, fl, w, tip, late=.14): lock([sph(a0 + (a1 - a0) * t, e0 + (e1 - e0) * t, h * float(np.interp(t, [0, .3, 1], [.5, 1, .8])) + fl * max(0, t - .55) ** 2 * 5) for t in np.linspace(0, 1, 6)], w, tip, shine=.2, late=late)
     tips = [B_, V_, P_, B_, V_, CY]; J_ = lambda v: R.uniform(-v, v)
-    for i in range(10): a = 78 + i * 20.5; comb(150 + (a - 180) * .25, 74, a + J_(4), 2 + J_(7), .011, .014, .0165, tips[i % 6])
-    for i in range(10): a = 88 + i * 18.5; comb(a * .5 + 90 + J_(4), 44, a + J_(4), -24 + J_(6), .008, .016, .0150, tips[(i + 2) % 6])
-    for i in range(12): a = 100 + i * 14.5; comb(a + J_(4), 4, a + J_(5), -56 + J_(6), .005, .018, .0135, tips[(i + 4) % 6])
+    for i in range(8): a = 78 + i * 26; comb(150 + (a - 180) * .25, 74, a + J_(4), 2 + J_(7), .011, .014, .0250, tips[i % 6])
+    for i in range(8): a = 88 + i * 24; comb(a * .5 + 90 + J_(4), 44, a + J_(4), -24 + J_(6), .008, .016, .0230, tips[(i + 2) % 6])
+    for i in range(9): a = 100 + i * 20; comb(a + J_(4), 4, a + J_(5), -56 + J_(6), .005, .018, .0205, tips[(i + 4) % 6])
     for s, a0 in ((1, 62), (-1, 70)):                                          # over the temples and ears, under the traced locks
-        for i in range(5): comb(s * (30 + i * 14), 50, s * (a0 + i * 11), -6 - 5 * (i % 3), .006, .006, .0150, tips[(i + (s > 0)) % 6])
-        for i in range(4): comb(s * (58 + i * 8), 26, s * (68 + i * 8), -34 + 5 * (i % 2), .006, .004, .0115, tips[(i + 1) % 6], .05)
-        for i in range(4): comb(s * (70 + i * 14), 14, s * (a0 + 14 + i * 13), -26 - 4 * (i % 2), .005, .010, .0120, tips[(i + 3) % 6])
+        for i in range(4): comb(s * (30 + i * 18), 50, s * (a0 + i * 14), -6 - 5 * (i % 3), .006, .006, .0215, tips[(i + (s > 0)) % 6])
+        for i in range(3): comb(s * (58 + i * 11), 26, s * (68 + i * 11), -34 + 5 * (i % 2), .006, .004, .0160, tips[(i + 1) % 6], .05)
+        for i in range(3): comb(s * (70 + i * 19), 14, s * (a0 + 14 + i * 18), -26 - 4 * (i % 2), .005, .010, .0175, tips[(i + 3) % 6])
+    for a, e, h_ in ((128, 52, .020), (162, 46, .024), (196, 48, .024), (232, 50, .020), (180, 22, .016), (140, 20, .015), (220, 20, .015)): comb(170, 86, a, e - 22, h_, .030, .0270, tips[(a // 3) % 6], .2)
     for a, e in ((110, 62), (165, 58), (215, 60), (255, 55)): comb(150, 84, a, e - 30, .016, .020, .012, tips[a % 6])
     for g in range(8):
         o, h = (from_data(nm_, *G[k][g][:2]) for k, nm_ in ((0, 'locks'), (1, 'hi_locks')))
         for q, k in ((o, 0), (h, 1)): paint(q, M['hair']); q.data.color_attributes['Col'].data.foreach_set('color', np.array(G[k][g][2]).ravel()); outward(q); rigid(q, 'head')
         nv, rv = normals(h), co(h) - np.array(HC + V((0, .01, -.03))); rv /= np.maximum(np.linalg.norm(rv, axis=1, keepdims=True), 1e-9); k = .55 * smoothstep(-.1, .5, (nv * rv).sum(1))[:, None]; nv = nv * (1 - k) + rv * k; nv /= np.linalg.norm(nv, axis=1, keepdims=True); h.data.normals_split_custom_set_from_vertices(nv.tolist())                 # the light sees one head of hair, not thirty ribbons
-        h.name = f'hi_locks{g}'; h.hide_render = True; h.hide_set(True); o['hi'] = h.name; o['tris'] = 99999; o['nocull'] = 1; o['texel'] = 1.3; add(o)
+        h.name = f'hi_locks{g}'; h.hide_render = True; h.hide_set(True); o['hi'] = h.name; o['tris'] = 99999; o['nocull'] = 1; o['texel'] = 1.05; add(o)
     # ---- collars
     nb = Round(bvh_of(hi), (0, .035, 1.36), (0, .012, 1.485), front0=True, lo=0, hi=0, reach=.11, rmin=.03, soft=(3, 2)); w1 = lambda a: abs(((a + 180) % 360) - 180); top = lambda a: .118 - .052 * max(0, 1 - w1(a) / 34) + .006 * float(smoothstep(60, 140, w1(a)))
     o = ring_sheet('neck', 96, 15, lambda a, t: nb.at(a / D2R, .020 + (top(a / D2R) - .020) * t, .0055 + .0035 * t + .0016 * (t > .93) + .0008 * math.sin(t * 40) * (w1(a / D2R) > 30))[0]); face_out(o)

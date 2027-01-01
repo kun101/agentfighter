@@ -8,9 +8,9 @@ def trousers(x):
     M, b, J = x.M, x.body, x.J; inz = lambda c, n, f: GATHER - .03 < c.z < 1.03 and abs(c.x) < .26
     full = lambda c: .012 + .046 * float(smoothstep(.96, .62, c.z)) * float(smoothstep(GATHER - .02, GATHER + .10, c.z)) + .036 * math.exp(-((c.z - .47) / .085) ** 2)
     p = shell(b, inz, full, 'pants', 2); flat = shell(b, inz, lambda c: 0., 'flat', 2); leg = co(flat)[:, 0]; bpy.data.objects.remove(flat); p.data.attributes.new('leg', 'FLOAT', 'POINT').data.foreach_set('value', leg); side = lambda: (lambda a: (p.data.attributes['leg'].data.foreach_get('value', a), a)[1])(np.empty(len(p.data.vertices)))
-    simulate(p, b, frames=34, pin=lambda c: 1. if c.z > .985 or c.z < GATHER + .004 else 0, grow=.05, gravity=1.5, bend=.25, stiff=16); [q.modifiers.remove(q.modifiers['col']) for q in (b,) if 'col' in q.modifiers]; untangle(p, b, -.25); push_out(p, b, .005); trim(p, (0, 0, GATHER - .020), (0, 0, 1)); trim(p, (0, 0, 1.020), (0, 0, -1))
+    simulate(p, b, frames=34, pin=lambda c: 1. if c.z > .985 or c.z < GATHER + .004 else 0, grow=.05, gravity=1.5, bend=.25, stiff=16); [q.modifiers.remove(q.modifiers['col']) for q in (b,) if 'col' in q.modifiers]; untangle(p, b, -.25); smooth_mod(p, .5, 14); push_out(p, b, .005); trim(p, (0, 0, GATHER - .020), (0, 0, 1)); trim(p, (0, 0, 1.020), (0, 0, -1))
     P = co(p); q = np.clip((P[:, 2] - .085) / .385, 0, 1); c = np.c_[np.sign(side()) * (.170 - .032 * q), .052 - .054 * q]; d = P[:, :2] - c; r = np.linalg.norm(d, axis=1); k = smoothstep(GATHER + .030, GATHER - .004, P[:, 2]); P[:, :2] = c + d * (1 + k * (.066 / np.maximum(r, .01) - 1))[:, None]; set_co(p, P); calm(p, [(x_, y, z) for x_ in (-.02, 0, .02) for y in np.linspace(-.05, .07, 7) for z in (.78, .81, .84)], .04, 12)
-    copy_weights(b, p); split_legs(p, side=side()); nw, W = weights_of(p); k = smoothstep(.90, .965, co(p)[:, 2]); W *= (1 - k)[:, None]; W[:, nw.index('hips')] += k; set_weights(p, nw, W); folds(p, J, 'crotch knee thigh', 'ripstop', body=b, k=1.5)
+    copy_weights(b, p); split_legs(p, side=side()); nw, W = weights_of(p); k = smoothstep(.90, .965, co(p)[:, 2]); W *= (1 - k)[:, None]; W[:, nw.index('hips')] += k; set_weights(p, nw, W); folds(p, J, 'crotch knee thigh', 'ripstop', body=b, k=1.15)
     for s in (1, -1): creases(p, [([(s * (J['knee'][0] + .088 * math.cos(a)), .088 * math.sin(a), GATHER + .030 + .030 * ((i * 7) % 3) + .016 * math.sin(a * 2 + i)) for a in np.linspace(-2.6 + i * .9, -1.2 + i * .9, 7)], .010, .009) for i in range(7)], .010, .008, seed=4 + s)
     push_out(p, b, .004); dye(p, M['pants'], 'pants', .14, 10); p['tris'] = 5600; p['texel'] = 1.0
     for s in (1, -1):                                                          # two long piped seams down the front and side of each leg
@@ -19,6 +19,10 @@ def trousers(x):
         outs = clip(seamline(p, J, 'outseam', s), GATHER + .02, .95); seam(p, outs)
     seam(p, lay(p, [(0, .865), (0, .99)])); wrinkle(p, .0009, .020, stretch=(1, 1, .7)); x.pants = p; parts = [p]
     x.thigh = {s: Round(bvh_of(p), (s * J['hip'][0], J['hip'][1], J['hip'][2]), (s * J['knee'][0], J['knee'][1], J['knee'][2]), s, lo=-.02, hi=.10, reach=.16, soft=(1.5, 1.5)) for s in (1, -1)}
+    for s in (1, -1):                                                          # sewn panels down the front of the thigh and over the knee, a shade lighter, double stitched
+        T = x.thigh[s]; d_ = lambda q, t: min(q, 1 - q) * .070; fine = lambda t, q: .0012 - .0011 * math.exp(-((min(q * .075, (1 - q) * .075, t * .13, (1 - t) * .13) - .006) / .0012) ** 2)
+        for a0, a1, v0, v1, lean in ((52, 104, .235, .345, 8), (58, 112, .365, .455, -4)):
+            A = [(a0 + lean * t, v0 + (v1 - v0) * t) for t in np.linspace(0, 1, 5)]; B = [(a1 + lean * t, v0 + (v1 - v0) * t) for t in np.linspace(0, 1, 5)]; o = cloth_strip(T, A, B, M['pants'], '#25282C', .0036, 9, 8, 'panel', fine, e=.08, sink=-.007); weights_like(p, o, 2); o['texel'] = 1.2; parts.append(o)
     for s in (1, -1):                                                          # thigh strap
         T = x.thigh[s]; ring = lambda vs, seg, fine: np.stack([[T.at(360 * i / seg, v + .010 * math.cos((360 * i / seg - 60) * D2R), h)[0] for i in range(seg)] for v, h in vs]); o = turn_out(grid('strap', ring([(.175, -.004), (.177, .0035), (.207, .0035), (.209, -.004)], 20, 0), True), T); dye(o, M['lea'], 'lea', .1); weights_like(p, o, 1); o['texel'] = 1.1; parts.append(o)
     return parts
@@ -71,9 +75,9 @@ def belts(x):
     return parts
 def nzz_(a, b): return noise.fractal(V((a, b, 3.3)), 1., 2., 3)
 def pouch(x):
-    M, T = x.M, x.thigh[1]; k = T.k[0]; u = 18; parts = []; B = lambda w, v0, v1: [(u - w / k, v0), (u + w / k, v0), (u + w / k, v1), (u - w / k, v1)]; r = Flatten(T, u, .155)
-    o = plate(r, [(-.050, -.066), (.050, -.066), (.050, .070), (-.050, .070)], M['lea'], 'thigh.L', '#1E2124', .030, .004, .006, soft=.008, edge=.4, rim='#6D777D', name='pouch', sink=.016, lstep=.04); o['texel'] = 1.2; parts.append(o); t = over(o)
-    f = plate(r, [(-.054, -.072), (.054, -.072), (.054, -.018), (.042, -.006), (-.042, -.006), (-.054, -.018)], M['lea'], 'thigh.L', '#282C30', .006, .0335, .0025, edge=.5, rim='#7B858B', soft=.003, name='flap', back=True, lstep=.04); parts.append(f); groove(t, [(-.040, .010), (.040, .010), (.040, .060), (-.040, .060)], .002, .001, closed=True); parts.append(plate(r, [(-.011, -.070), (.011, -.070), (.011, .030), (-.011, .030)], M['grey'], 'thigh.L', '#3C4146', .0035, .0395, .001, edge=.3, name='pstrap', lstep=.05)); plates.bolt(over(parts[-1]), 0, .012, .0045, M['steel'], host=parts[-1]); return parts
+    M, T = x.M, x.thigh[1]; k = T.k[0]; u = 48; parts = []; B = lambda w, v0, v1: [(u - w / k, v0), (u + w / k, v0), (u + w / k, v1), (u - w / k, v1)]; r = Flatten(T, u, .155)
+    o = plate(r, [(-.050, -.066), (.050, -.066), (.050, .070), (-.050, .070)], M['lea'], 'thigh.L', '#2A2E33', .032, .004, .006, soft=.008, edge=.4, rim='#6D777D', name='pouch', sink=.016, lstep=.04); o['texel'] = 1.2; parts.append(o); t = over(o)
+    f = plate(r, [(-.054, -.072), (.054, -.072), (.054, -.018), (.042, -.006), (-.042, -.006), (-.054, -.018)], M['lea'], 'thigh.L', '#353A40', .006, .0355, .0025, edge=.5, rim='#7B858B', soft=.003, name='flap', back=True, lstep=.04); parts.append(f); groove(t, [(-.040, .010), (.040, .010), (.040, .060), (-.040, .060)], .002, .001, closed=True); parts.append(plate(r, [(-.011, -.070), (.011, -.070), (.011, .030), (-.011, .030)], M['grey'], 'thigh.L', '#3C4146', .0035, .0395, .001, edge=.3, name='pstrap', lstep=.05)); plates.bolt(over(parts[-1]), 0, .012, .0045, M['steel'], host=parts[-1]); return parts
 class Flatten(plates.On):
     """A gently curved patch around one place of a limb, in metres."""
     def __init__(s, T, u, v): s.T, s.u, s.v = T, u, v; s.c = T.k[0]

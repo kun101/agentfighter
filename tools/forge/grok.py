@@ -7,11 +7,11 @@ import types, importlib
 MODULES = ('head', 'coat', 'arms', 'legs'); SHARE = dict(head=6500, coat=15000, arms=10500, legs=12500)
 def materials():
     """Colour comes from the vertex paint (all bases are white), so one material carries many colours and the game draws few pieces."""
-    W = (1, 1, 1); M = dict(shell=material('head_enamel', W, .045), steel=material('trim_metal', W, .34, .8), silver=material('accent_metal', W, .30, .45), gun=material('glove_metal', W, .42, .5), rub=material('seal_rubber', W, .5), coat=material('main_twill', W, .60),
-        lining=material('lining_linen', W, .86), grey=material('collar_leather', W, .56), gi=material('kimono_gi', W, .80), pants=material('pants_twill', W, .68), lea=material('gear_leather', W, .44), belt=material('belt_linen', W, .88), glow=material('line_glow', W, 1, 0, W), halo=material('halo_glow', W, 1, 0, W), th=material('thread_satin', W, .5))
+    W = (1, 1, 1); M = dict(shell=material('head_enamel', W, .045), steel=material('trim_metal', W, .34, .8), silver=material('accent_metal', W, .30, .45), gun=material('glove_metal', W, .42, .5), rub=material('seal_rubber', W, .5), coat=material('main_ripstop', W, .78),
+        lining=material('lining_linen', W, .86), grey=material('collar_leather', W, .56), gi=material('kimono_gi', W, .80), pants=material('pants_ripstop', W, .78), lea=material('gear_leather', W, .44), belt=material('belt_linen', W, .88), glow=material('line_glow', W, 1, 0, W), halo=material('halo_glow', W, 1, 0, W), th=material('thread_satin', W, .5))
     S = bake.SURFACES; r = bake.recipe; bake.RAW_NAMES.update({'head_enamel', 'halo_glow'})
-    S['main_twill'] = dict(r('main_twill'), noise=[(60, .15, .10, .20), (16, .1, .14, .16), (5, 0, .16, .12)], wear=1.5, dip=.45, dirt=.35)          # waxed cotton: rubbed bright on the folds
-    S['pants_twill'] = dict(r('pants_twill'), wear=1.3, dip=.42, dirt=.5); S['lining_linen'] = dict(r('lining_linen'), wear=.7, dirt=.5); S['belt_linen'] = dict(r('belt_linen'), wear=.8, dip=.5, dirt=.25)
+    S['main_ripstop'] = dict(r('main_ripstop'), noise=[(60, .15, .10, .20), (16, .1, .14, .16), (5, 0, .16, .12)], wear=1.5, dip=.45, dirt=.35)          # waxed cotton: rubbed bright on the folds
+    S['pants_ripstop'] = dict(r('pants_ripstop'), wear=1.3, dip=.42, dirt=.5); S['lining_linen'] = dict(r('lining_linen'), wear=.7, dirt=.5); S['belt_linen'] = dict(r('belt_linen'), wear=.8, dip=.5, dirt=.25)
     S['collar_leather'] = dict(r('collar_leather'), mm=500, bump=.4, noise=[(50, .1, .08, .16), (14, .05, .12, .14), (5, 0, .10, .10)], wear=.5, dip=.35, dirt=.2); S['gear_leather'] = dict(r('gear_leather'), wear=1.4, dirt=.4)
     S['accent_metal'] = dict(r('accent_metal'), noise=[(30, 0, .06, .16), (6, 0, .10, .14)], wear=.8, dip=.5, scratch=.12); S['glove_metal'] = dict(r('glove_metal'), wear=1.3, dip=.6)
     return M
@@ -26,7 +26,7 @@ class Skirt:
 def gaussian_filter1(A):
     from scipy.ndimage import gaussian_filter
     return gaussian_filter(A, (1.5, 1.0), mode=('nearest', 'wrap'))
-KNOT = V((.002, -.158, 1.026)); HIPK = V((.178, -.030, 1.035))                                                                             # the knot in front, and where the ribbons leave his left hip
+KNOT = V((.002, -.170, 1.026)); HIPK = V((.196, -.030, 1.035))                                                                             # the knot in front, and where the ribbons leave his left hip
 def chains(sk):
     """Everything that swings: six strings in the coat, two belt ends, two ribbons at the hip, two at the left arm."""
     out = []
@@ -38,8 +38,13 @@ def chains(sk):
     return out
 def arm_chains(J):
     a, b = V(J['shoulder']), V(J['elbow']); p = a.lerp(b, .72) + V((.050, .030, 0)); return [dict(name='armA', parent='uarm.L', pts=[p, p + V((.040, .060, -.04)), p + V((.065, .120, -.14)), p + V((.075, .160, -.27))]), dict(name='armB', parent='uarm.L', pts=[p + V((0, 0, -.012)), p + V((.030, .045, -.06)), p + V((.045, .085, -.14)), p + V((.050, .110, -.23))])]
+def broaden(body):
+    """A thicker chest and a waist that hardly narrows, as in the picture: the trunk swells away from its middle line, most at the back and sides."""
+    def f(p, n):
+        a = float(smoothstep(.20, .165, abs(p.x))); w = float(smoothstep(.93, 1.02, p.z)) * float(smoothstep(1.27, 1.14, p.z)); c = float(smoothstep(1.12, 1.24, p.z)) * float(smoothstep(1.42, 1.33, p.z)); side = abs(n.x); return a * (w * (.010 + .018 * side) + c * (.010 + .002 * side))
+    displace(body, f)
 def context():
-    x = types.SimpleNamespace(); reset(); x.J = J = dict(J_MALE); x.body = body = load_body('male'); brawn(body, .020, .010, .006, .010, .010); x.F = finger_joints(body, J); x.M = materials()
+    x = types.SimpleNamespace(); reset(); x.J = J = dict(J_MALE); x.body = body = load_body('male'); brawn(body, .026, .014, .006, .020, .016); broaden(body); x.F = finger_joints(body, J); x.M = materials()
     t = dup(body, 'form'); P = co(t); ar = (np.abs(P[:, 0]) > .205) & (P[:, 2] > .6); bm = bmesh.new(); bm.from_mesh(t.data); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[v for v in bm.verts if ar[v.index] or v.co.z < .76 or v.co.z > 1.47], context='VERTS'); bm.to_mesh(t.data); bm.free(); smooth_mod(t, .5, 10); x.form = bvh_of(t); bpy.data.objects.remove(t); bpy.context.view_layer.update()
     x.bvh = bvh_of(body); x.trunk = Round(x.form, (0, .0, .80), (0, .0, 1.42), front0=True, z0=.80, reach=.3, rmax=.25); x.sk = Skirt(x.trunk); x.chains = chains(x.sk) + arm_chains(J); x.rig = build_rig(J, fingers=x.F, chains=x.chains); loose = tuple({c['name'] for c in x.chains}); auto_weights(body, x.rig, lambda b: not b.startswith(loose))
     x.ch = {c['name']: ([f"{c['name']}{i}" for i in range(len(c['pts']) - 1)], c['pts']) for c in x.chains}; return x

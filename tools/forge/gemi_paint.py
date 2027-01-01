@@ -6,7 +6,7 @@ import gemi_pose as RP
 from scipy.ndimage import gaussian_filter, map_coordinates
 REF = os.environ.get('GEMI_REF', '/home/user/work3d/tkref/gemi/ref_full.png')
 #            detail, tint, blur (pixels: larger keeps more of the drawn light), mirrored too
-HOW = dict(face=(.45, .28, 30, 1), arm=(.30, .22, 34, 1), fingers=(.5, .25, 20, 0), locks=(.95, .45, 14, 0), pants=(.95, .55, 34, 1), belt=(.6, .2, 14, 0), tail=(.5, .2, 14, 0), knot=(.6, .2, 14, 0), suit=(.5, .2, 20, 1), neck=(.4, .1, 20, 1), collar=(.6, .4, 22, 1))
+HOW = dict(face=(.45, .28, 30, 1), arm=(.75, .25, 20, 1), fingers=(.5, .25, 20, 0), locks=(.35, .16, 12, 0), pants=(.95, .55, 34, 1), belt=(.6, .2, 14, 0), tail=(.5, .2, 14, 0), knot=(.6, .2, 14, 0), suit=(.5, .2, 20, 1), neck=(.4, .1, 20, 1), collar=(.6, .4, 22, 1))
 OFF = ('eye', 'lid', 'lash', 'brow', 'cap', 'socket', 'seam')
 def painter(parts, x):
     from PIL import Image
@@ -27,7 +27,7 @@ def painter(parts, x):
         t0 = time.time(); C = C.copy(); O = O.copy(); seen = 0
         for i, nm in enumerate(names):
             if nm in OFF: continue
-            kd, kt, sg, mir = HOW.get(nm, (.75, .40, 20, 1)); Y, X = np.nonzero(part == i)
+            kd, kt, sg, mir = HOW.get(nm, (.30, .22, 20, 1)); Y, X = np.nonzero(part == i)
             if not len(Y): continue
             P, M, Nv, _ = G[i]; p = pos[Y, X]; T = cKDTree(P); d, ix = T.query(p, 3); w = 1 / (d + 2e-4); w /= w.sum(1, keepdims=True); Q = np.zeros_like(p); nn = np.zeros_like(p)
             for k in range(3): m = M[ix[:, k]]; Q += w[:, k:k + 1] * (np.einsum('nij,nj->ni', m[:, :, :3], p) + m[:, :, 3]); nn += w[:, k:k + 1] * Nv[ix[:, k]]
@@ -41,7 +41,7 @@ def painter(parts, x):
             c = C[Y, X]; lc = c @ (.2126, .7152, .0722) + .002
             if nm in ('face', 'arm', 'fingers'): red = R[:, 0] / np.maximum(R[:, 2], .004); vis = vis * smoothstep(1.25, 1.7, red) * smoothstep(.035, .075, L)                                  # only skin lands on skin: no hair, no eyes, no glove
             if nm == 'pants': vis = vis * smoothstep(.16, .09, L) * smoothstep(3.6, 2.2, R[:, 2] / np.maximum(R[:, 0], .003))          # no lit floor, no ribbon seen between the legs
-            if nm == 'pants': vis = vis * np.maximum(smoothstep(.045, .085, abs(p[:, 0])), smoothstep(.90, .93, p[:, 2])); k_ = (smoothstep(.060, .025, abs(p[:, 0])) * smoothstep(.91, .87, p[:, 2]))[:, None] * .8; C[Y, X] = C[Y, X] * (1 - k_) + np.array((.016, .021, .040)) * k_      # the seat stretches most: plain cloth there
+            if nm == 'pants': vis = vis * np.maximum(smoothstep(.075, .125, abs(p[:, 0])), smoothstep(.90, .93, p[:, 2])); k_ = (smoothstep(.095, .035, abs(p[:, 0])) * smoothstep(.91, .87, p[:, 2]))[:, None] * .8; C[Y, X] = C[Y, X] * (1 - k_) + np.array((.016, .021, .040)) * k_      # the seat stretches most: plain cloth there
             if nm == 'face': vis = vis * smoothstep(1.0, 1.35, np.hypot((abs(p[:, 0]) - .0385) / .024, (p[:, 2] - 1.6045) / .013)); vis = vis * smoothstep(1.470, 1.485, p[:, 2])
             tint = R / L[:, None]; w0 = vis.copy()
             if mir:
@@ -80,12 +80,15 @@ def worn(C, O, pos, part, px, raw):
         Y, X = np.nonzero(part == i)
         if not len(Y): continue
         p = pos[Y, X]; w = px[Y, X]; n1, n2, big = vnoise(p * 260), vnoise(p * 60 + 9), vnoise(p * 16 + 3); c = C[Y, X]; h = bpy.data.objects.get(o.get('hi', '')); d = np.full(len(p), 9.)
-        if h and 'rimw' in h.data.attributes: a = np.empty(len(h.data.vertices)); h.data.attributes['rimw'].data.foreach_get('value', a); E = co(h)[a > .9]; d = cKDTree(E).query(p)[0] if len(E) else d
+        if h and 'rimw' in h.data.attributes: a = np.empty(len(h.data.vertices)); h.data.attributes['rimw'].data.foreach_get('value', a); cv = co(h); ed = np.empty(len(h.data.edges) * 2, int); h.data.edges.foreach_get('vertices', ed); ed = ed.reshape(-1, 2); ed = ed[(a[ed] > .9).all(1)]; E = np.concatenate([cv[ed[:, 0]] * (1 - t) + cv[ed[:, 1]] * t for t in np.linspace(0, 1, 13)[:-1]]) if len(ed) else cv[:0]; d = cKDTree(E).query(p)[0] if len(E) else d                 # the rim is a line: points every millimetre, not only its corners
         s = np.zeros(len(p))
         for k, (a, b) in enumerate(DIRS): v = vnoise(np.stack([p @ a * 26, p @ b * 620, np.full(len(p), k * 5.)], 1)); m = vnoise(np.stack([p @ a * 20 + 50, p @ b * 46, np.full(len(p), k * 7.)], 1)); s = np.maximum(s, smoothstep(.80, .90, v) * smoothstep(.52, .78, m))
-        chip = smoothstep(.0002, -.0008, d - (.0002 + .0075 * np.maximum(0, n2 * .65 + n1 * .35 - .60) * (1 + big))) if sf == 'enamel' else np.zeros(len(p)); s = s * (1 - chip) * (.55 if sf == 'enamel' else .35); dirt = smoothstep(.55, .85, n2 * .5 + big * .5)
+        chip = smoothstep(.0002, -.0008, d - (.0002 + .0065 * np.maximum(0, n2 * .65 + n1 * .35 - .62) * (1 + big))) if sf == 'enamel' else np.zeros(len(p)); s = s * (1 - chip) * (.55 if sf == 'enamel' else .35); dirt = smoothstep(.55, .85, n2 * .5 + big * .5)
         steel = np.array((.36, .39, .45)); g = 0.
         if nm in SEAM: q = np.maximum(.0008, w * .9); g = np.exp(-((d - SEAM[nm]) / q) ** 2); c = c * (1 - .72 * g[:, None]); lit = np.exp(-((d - SEAM[nm] - q * 2) / q) ** 2); c = c * (1 + .5 * lit[:, None]); H[Y, X] -= .0005 * g
-        c = c * (1 - (.26 if sf == 'metal' else .14) * dirt[:, None]); c = c * (1 - .5 * s[:, None]) + (c * 1.3 + .10) * .5 * s[:, None]; c = c * (1 - chip[:, None]) + steel * (.8 + .4 * n1[:, None]) * chip[:, None]; C[Y, X] = np.clip(c, 0, 1); H[Y, X] -= .00018 * chip + .00006 * s
-        O[Y, X, 1] = np.clip(O[Y, X, 1] + .14 * dirt + .12 * s + .10 * chip, .1, 1); O[Y, X, 2] = np.maximum(O[Y, X, 2], chip * .9)
+        if sf == 'enamel' and nm in ('pec', 'paulplate', 'shell', 'rib', 'blade'):                                                           # star dust in the blue
+            q = p / .0075; i_ = np.floor(q); hs = lambda k: np.modf(np.abs(np.sin(i_ @ np.array((127.1 + k, 311.7, 74.7 - k))) * 43758.5453))[0]; r_ = np.linalg.norm(q - i_ - .5 - .3 * (np.stack([hs(1), hs(2), hs(3)], 1) - .5), axis=1) * .0075; on_ = smoothstep(.0009, .0003, r_) * (hs(4) > .80) * (.35 + .65 * hs(5)) * smoothstep(.35, .65, big); c = c + np.array((.22, .36, .62)) * on_[:, None]
+        lit_ = smoothstep(.0021, .0006, np.abs(d - .0006)) * (.55 + .45 * smoothstep(.30, .62, n2)) * (.62 if sf == 'enamel' else .35); c = c * (1 - lit_[:, None]) + np.array((.42, .50, .72)) * lit_[:, None]       # rubbed bright along every bevel
+        c = c * (1 - (.18 if sf == 'metal' else .08) * dirt[:, None]); c = c * (1 - .5 * s[:, None]) + (c * 1.3 + .10) * .5 * s[:, None]; c = c * (1 - chip[:, None]) + steel * (.8 + .4 * n1[:, None]) * chip[:, None]; C[Y, X] = np.clip(c, 0, 1); H[Y, X] -= .00018 * chip + .00006 * s
+        O[Y, X, 1] = np.clip(O[Y, X, 1] + .14 * dirt + .12 * s + .10 * chip, .1, 1); O[Y, X, 2] = np.maximum(O[Y, X, 2], np.maximum(chip * .9, .35 * (sf == 'enamel')))                  # metal flakes under the lacquer
     return H

@@ -2,7 +2,7 @@
 import plates as A
 from plates import Pipe, Flat, On, plate, hull, sleeve, bolt, lamp, groove, panel, over, pair, merge, mark
 from sd_kit import *
-ST, LE, BR, CY, HOT = '#70767A', '#2A2220', '#4A3A2A', '#16C9DC', '#D9FFFF'
+ST, LE, BR, CY, HOT = '#8C9297', '#2A2220', '#4A3A2A', '#16C9DC', '#D9FFFF'
 H3 = lambda h: np.array(hexc(h)); mix = lambda a, b, k: a + (b - a) * np.asarray(k)[:, None]; G_ = lambda z: z - DROP
 def unit(v): v = np.asarray(v, float); return v / np.linalg.norm(v)
 HI, KN, AN = [np.array(J[k]) for k in ('hip', 'knee', 'ankle')]
@@ -97,7 +97,7 @@ def belt(x):
     for u, lampy in ((44, 1), (-44, 1), (72, 0), (-72, 0), (100, 1), (-100, 1), (128, 0), (-128, 0), (156, 1), (-156, 1), (180, 0)):
         q, n = W.at(u, z(.997), .004); F2 = Flat(q, V((math.cos(u * D2R), math.sin(u * D2R), 0)), (0, 0, 1)); s = .0315 if lampy else .0255; o = plate(F2, [(-s, -s * .8), (-s, s * .8), (-s * .8, s), (s * .8, s), (s, s * .8), (s, -s * .8), (s * .8, -s), (-s * .8, -s)], st, b, col=ST, th=.0075, lift=0, bev=.0022, edge=.9, lstep=.09, sink=.006, name='beltplate'); P.append(o); on = over(o); [bolt(on, a * s * .74, c_ * s * .74, .0040, st, col='#9AA0A4', host=o, h=.0025) for a in (1, -1) for c_ in (1, -1)]
         if lampy:
-            pc = F2.at(0, 0, .0075)[0]; r0 = A._lathe('lampring', pc, F2.n, [(.0195, -.001), (.0185, .005), (.0150, .005), (.0140, .002)], 10, st, '#70767A'); r1 = A._lathe('lampring', pc, F2.n, [(.0195, -.001), (.0193, .004), (.0180, .0055), (.0155, .0055), (.0145, .004), (.0140, .002)], 40, st, '#70767A'); [A._turn(t, F2.n) for t in (r0, r1)]; pair(r0, r1); P.append(rigid(r0, b))
+            pc = F2.at(0, 0, .0075)[0]; r0 = A._lathe('lampring', pc, F2.n, [(.0195, -.001), (.0185, .005), (.0150, .005), (.0140, .002)], 10, st, '#8C9297'); r1 = A._lathe('lampring', pc, F2.n, [(.0195, -.001), (.0193, .004), (.0180, .0055), (.0155, .0055), (.0145, .004), (.0140, .002)], 40, st, '#8C9297'); [A._turn(t, F2.n) for t in (r0, r1)]; pair(r0, r1); P.append(rigid(r0, b))
             d = A._lathe('lampglass', pc, F2.n, [(.0142, .001), (.0115, .0055), (.006, .0078), (0, .0084)], 12, gl, CY); tint(d, gl, np.array([H3('#0E8FA2') * (1 - k) + H3('#8FF4FF') * k for k in np.clip(((co(d) - np.array(pc)) @ np.array(F2.n) - .001) / .0075, 0, 1)])); P.append(rigid(d, b)); mark('spill', [pc], .013, CY, .35)
         else: groove(on, [(.013 * math.cos(a), .013 * math.sin(a)) for a in np.linspace(0, 6.28, 25)], .0022, .0014); groove(on, [(0, -.008), (0, .010)], .0022, .0014); groove(on, [(-.006, .004), (0, .010), (.006, .004)], .002, .0012)
     return P

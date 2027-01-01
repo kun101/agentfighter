@@ -38,8 +38,10 @@ def worn_cloth(o, mat, base, light, seed=0, deep=.0022, amount=1.):
 # ---------------------------------------------------------------- vest
 def vest(K):
     M, body, J = K.M, K.body, K.J
-    def keep(c, n, f): x = abs(c.x); return .96 < c.z < 1.455 and (x - AP[0]) * AN[0] + (c.z - AP[2]) * AN[2] < .012 and (c.z > 1.19 or x < .205) and c.z < 1.46
-    o, (nm, W), F = bodyshell(K, keep, lambda c: .0125, 'vest', 2); nm, W = move(nm, W, ('thigh', 'shin'), 'hips', 1.); nm, W = move(nm, W, ('farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4'), 'chest', 1.); nm, W = move(nm, W, ('uarm',), 'chest', .8); nm, W = move(nm, W, ('spine', 'chest'), 'hips', smoothstep(1.065, 1.0, F[:, 2])); set_weights(o, nm, W, smooth=2)
+    A0, A1 = V((.185, .012, 1.335)), V((.298, .012, 1.085))
+    def onarm(c): q = V((abs(c.x), c.y, c.z)); d = A1 - A0; t = (q - A0).dot(d) / d.length_squared; return t > .22 and (q - A0 - d * t).length < .064
+    def keep(c, n, f): x = abs(c.x); return .96 < c.z < 1.455 and not onarm(c) and (x - AP[0]) * AN[0] + (c.z - AP[2]) * AN[2] < .012 and (c.z > 1.19 or x < .205) and c.z < 1.46
+    o, (nm, W), F = bodyshell(K, keep, lambda c: .0125, 'vest', 2); nm, W = move(nm, W, ('thigh', 'shin'), 'hips', 1.); nm, W = move(nm, W, ('farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4'), 'chest', 1.); nm, W = move(nm, W, ('uarm',), 'chest', 1.); nm, W = move(nm, W, ('clav',), 'chest', .7); nm, W = move(nm, W, ('spine', 'chest'), 'hips', smoothstep(1.065, 1.0, F[:, 2])); set_weights(o, nm, W, smooth=2)
     smooth_mod(o, .5, 34); push_out(o, body, .010)
     for s in (1, -1): trim(o, AP * (s, 1, 1), -AN * (s, 1, 1), .17)
     trim(o, (0, 0, .985), (0, 0, 1)); cr = []
@@ -49,6 +51,7 @@ def vest(K):
     c, hl = worn_cloth(o, M['rust'], 'rust', 'rustl', 5); P = co(o); x, y, z = P.T; lc = mixa('black', C['leather'] * 1.6, np.clip(.30 * np.maximum(hl, 0) + .25 * fb(P, 26, 3, 9), 0, .7)); side = (x > np.interp(z, [1.0, 1.2, 1.33], [.050, .058, .075])) * (y < .088 + .02 * np.sin(z * 9)); c = np.where(side[:, None], lc, c)
     vz = 1.262 + .0 * x; xr = np.interp(z, [1.262, 1.42], [-.012, .030]); xl = np.interp(z, [1.262, 1.42], [-.012, -.060]); v = (z > vz) * (x < xr) * (x > xl) * (y < .0); c = np.where(v[:, None], C['soot'], c); c = c * (1 - .30 * smoothstep(1.13, 1.05, z))[:, None]; setcol(o, M['rust'], c)
     K.vestbvh = bvh_of(o); ex_ = o
+    for q in ([(-.002, 1.40), (.002, 1.2), (0, 1.0)], [(-.135, 1.315), (-.06, 1.292), (0, 1.286), (.06, 1.292), (.135, 1.315)]): g = line(o, lay(o, q, 'back')); seam(o, g, .0022, .0042); [topstitch(o, shift(o, g, k * .0042), M['rope'], .0, 1, tone=.45) for k in (1, -1)]
     bandA = [(.052, 1.43), (.022, 1.345), (-.030, 1.240), (-.072, 1.150), (-.098, 1.04), (-.100, .995)]; bandB = [(-.070, 1.425), (-.046, 1.345), (-.012, 1.262), (.014, 1.205)]
     K.lapels = (bandB, bandA)
     for s in (1, -1):                                                          # bound armholes: a broad quilted band
@@ -62,7 +65,7 @@ def lapels(K, o):
         R, Q = 300, 80; c = _arr(spline([V((a, 0, b)) for a, b in q], R))[:, [0, 2]]; T = _unit(np.gradient(c, axis=0)); S_ = np.stack([-T[:, 1], T[:, 0]], 1); S_ *= np.sign(S_[R // 2, 0]); u = np.linspace(-1, 1, Q)[None]; X = c[:, :1] + S_[:, :1] * u * w; Z = c[:, 1:] + S_[:, 1:] * u * w
         Y = np.zeros((R, Q)); g = [(i, j) for i in range(0, R, 6) for j in range(0, Q, 6)]; y = np.array([[fr.p(X[i, j], Z[i, j]).y for j in range(0, Q, 6)] for i in range(0, R, 6)]); y = np.minimum(y, gaussian_filter(y, (1.5, 1.5), mode='nearest')); ri, qi = np.broadcast_arrays(np.arange(R)[:, None] / 6, np.arange(Q)[None] / 6); Y = map_coordinates(y, [np.minimum(ri, y.shape[0] - 1), np.minimum(qi, y.shape[1] - 1)], order=1, mode='nearest'); Y = gaussian_filter(Y, 3, mode='nearest')
         P3 = np.stack([X, Y, Z], -1); au = abs(u); n = fb(P3, 26, 3, sd); pip = np.exp(-((au - .84) / .055) ** 2); mid = np.exp(-((u - .12) / .035) ** 2); st = groove(au - .68, .03) * (np.sin(np.arange(R)[:, None] * 1.25) > -.2); H = h * (1 - smoothstep(.95, 1., au) * .9) + .0016 * pip - .0012 * mid - .0008 * st + .0010 * n; P = np.stack([X, Y - H, Z], -1)
-        col = mixa(C['rustd'] * 1.05, C['rustl'] * .95, np.clip(.42 + .30 * n + .35 * pip - .55 * mid, 0, 1)) * (1 - .45 * st)[..., None] * (1 - .3 * smoothstep(1.13, 1.04, Z))[..., None]; b = sheet_of(nm, P, col, K.M['rust'], (16, 5), t=0, out=lambda p: np.array((0, -1, 0)) + 0 * p, soft=.2, texel=1.3); copy_weights(o, b); b['nocull'] = 1; out.append(b)
+        col = mixa(C['rustd'] * 1.05, C['rustl'] * .95, np.clip(.24 + .30 * n + .55 * pip - .6 * mid, 0, 1)) * (1 - .45 * st)[..., None] * (1 - .3 * smoothstep(1.13, 1.04, Z))[..., None]; b = sheet_of(nm, P, col, K.M['rust'], (16, 5), t=0, out=lambda p: np.array((0, -1, 0)) + 0 * p, soft=.2, texel=1.3); copy_weights(o, b); b['nocull'] = 1; out.append(b)
     return out
 # ---------------------------------------------------------------- sleeves
 def sleeves(K):
@@ -97,7 +100,7 @@ def strapring(K, over):
         out.append(lo)
     i = int(np.argmin(np.where(fr, np.linalg.norm(P - (-.030, P[:, 1].min(), 1.188), axis=1), 9))); c, nn = P[i] + N[i] * .003, N[i]; lo = PL._lathe('stud', V(c), V(nn), [(.0145, -.002), (.0135, .0045), (.007, .0095), (0, .0105)], 9, M['bronze'], (1, 1, 1)); hi = PL._lathe('stud', V(c), V(nn), [(.0145, -.002), (.0148, .0025), (.0125, .0045), (.0115, .0040), (.0100, .0070), (.006, .0100), (0, .0110)], 60, M['bronze'], (1, 1, 1)); subsurf(hi, 2); p = co(hi); rel = np.linalg.norm(p - c, axis=1); set_co(hi, p + normals(hi) * (.0018 * fb(p, 260, 2, 3) * (rel < .012))[:, None]); [setcol(o, M['bronze'], 'bronzel') for o in (lo, hi)]; out.append(setpair(rigid(lo, 'chest'), hi)); lo['tris'] = 99999; lo['nocull'] = 1; return out
 def armstrap(K, sleeve, s, t=.60, w=.0125):
-    a, b = K.at('shoulder', s), K.at('elbow', s); c = a.lerp(b, t); l = taut(sleeve, c, b - a, .0015, .13); T = cKDTree(l.P); o = tube_of('armstrap', l.P, .0026, w, K.M['hide'], lambda q, X: l.N[T.query(X)[1]], (16, 4), (300, 40), True, 5., leatherband(w, 'brown', .9, 7)); return rigid(o, 'uarm.' + 'LR'[s < 0])
+    a, b = K.at('shoulder', s), K.at('elbow', s); c = a.lerp(b, t); l = taut(sleeve, c, b - a, .0015, .13); T = cKDTree(l.P); o = tube_of('armstrap', l.P, .0026, w, K.M['hide'], lambda q, X: l.N[T.query(X)[1]], (16, 4), (300, 40), True, 5., leatherband(w, 'brown', .9, 7)); copy_weights(sleeve, o, 1); return o
 # ---------------------------------------------------------------- shoulder plates
 def scrolls(x, y, cx, cy, k=1., flip=1):
     """Engraved tendrils round (cx, cy): distance field of a few spirals, metres."""

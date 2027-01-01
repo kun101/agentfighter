@@ -10,7 +10,8 @@ def materials():
 def drop(o): set_co(o, co(o) - (0, 0, DROP)); return o
 def hide(x):
     P, Q = B.mesh(FINE); hi = K.sculpt(quick('hide_hi', P, Q)); delete_faces(hi, lambda c, n, f: not (abs(c.x) > .42 and (V((abs(c.x), c.y, c.z)) - V(JT['wrist'])).dot(V(tuple(B.FA))) > -.01) and c.z > .84 or c.y > .2); col = K.look(co(hi), normals(hi))[0]; x.hi = hi
-    low = dup(hi, 'hide'); mod(low, 'TRIANGULATE'); p = co(low); hd = B.skull(p); t = B.along(p); ez = np.linalg.norm(B.half(p) - B.EYE, axis=1); imp = np.clip(ss(.05, .0, hd) * (t < .7) * .45 + ss(.085, .03, ez) * .45 + .30 * (p[:, 1] > .48) * (p[:, 2] > 1.38) + .35 * (p[:, 2] > 1.60), 0, 1); g = low.vertex_groups.new(name='w'); [g.add([int(i)], float(1 - .9 * v), 'REPLACE') for i, v in enumerate(imp)]
+    low = dup(hi, 'hide'); p = co(low); k = ss(.01, .05, B.skull(p))[:, None]; sm = dup(low); mod(sm, 'SMOOTH', factor=.5, iterations=int(10 * (.0055 / FINE) ** 2)); set_co(low, p + (co(sm) - p) * k); bpy.data.objects.remove(sm)     # away from the head the game mesh follows the big forms only, the relief is in the picture of the normals
+    mod(low, 'TRIANGULATE'); p = co(low); hd = B.skull(p); t = B.along(p); ez = np.linalg.norm(B.half(p) - B.EYE, axis=1); imp = np.clip(ss(.05, .0, hd) * (t < .7) * .45 + ss(.085, .03, ez) * .45 + .30 * (p[:, 1] > .48) * (p[:, 2] > 1.38) + .35 * (p[:, 2] > 1.60) + .30 * (np.abs(p[:, 0]) > .20) * (p[:, 2] > 1.16), 0, 1); g = low.vertex_groups.new(name='w'); [g.add([int(i)], float(1 - .9 * v), 'REPLACE') for i, v in enumerate(imp)]
     mod(low, 'DECIMATE', ratio=HIDE_TRIS / len(low.data.polygons), vertex_group='w', vertex_group_factor=1.); flaps(low); low['tris'] = HIDE_TRIS + 500; low['nocull'] = 1; tint(hi, x.M['hide'], col); tint(low, x.M['hide'], (1, 1, 1)); low['hi'] = hi.name; K.weights(low, J, x.rig); print('hide', len(hi.data.polygons), '->', len(low.data.polygons))
     fc = np.empty(len(low.data.polygons) * 3); low.data.polygons.foreach_get('center', fc); fc = fc.reshape(-1, 3); h = B.skull(fc); tx = np.select([(h < .02) & (h > -.02), h < -.02, fc[:, 1] > .2, fc[:, 1] < .0], [2.6, .5, .9, 1.4], 1.); low.data.attributes.new('texel', 'FLOAT', 'FACE').data.foreach_set('value', tx); hi.hide_render = True; drop(hi); drop(low); return [low]
 def flaps(o):
@@ -24,15 +25,17 @@ def context():
     for n in ('jaw', 'belly'): x.rig.data.bones[n + '0'].name = n                # no number: a bone with a number the game does not know would hang like cloth
     return x
 def hide_paint(pos, C, R, px):
-    P = pos + (0, 0, DROP); e = .0015; c, r, h = K.look(P, C * 0 + NRM(P), px); return c, r, h
+    P = pos + (0, 0, DROP)
+    for _ in range(2): P = P - NRM(P) * np.clip(B.field(P, True)['skin'], -.03, .03)[:, None]     # the game mesh is coarse: paint what lies on the true skin under it
+    c, r, h = K.look(P, C * 0 + NRM(P), px); return c, r, h
 def NRM(P): d = B.field(P, True)['skin']; g = np.stack([B.field(P + np.eye(3)[i] * .003, True)['skin'] - d for i in range(3)], 1); return g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9)
 def post(C, N_, O, pos, part, px, names):
     """Battered steel (dents, grime, scratches, a little rust), worked leather and glove hide; then the marks of the armour kit."""
     import plates; pos = pos * (-1, 1, 1) if MIR[0] else pos; C = C.copy(); O = O.copy(); H0 = np.zeros(part.shape, np.float32); me = (part >= 0) & (O[..., 2] > .5)
     if me.any():
-        P = pos[me].astype(float); c = C[me].astype(float); a, b, f = fog(P, 22, 41), fog(P, 70, 43), fog(P, 260, 45, 2); g = ss(.05, .75, -a + .5 * b); c = c * (1.02 + .20 * a + .16 * b + .08 * f)[:, None]; c = K.mix(c, np.array(hexc('#2C3034')), g * .74); ru = ss(.45, .85, fog(P, 34, 47)) * g; c = K.mix(c, np.array(hexc('#4B382B')), ru * .55); d = ss(.50, .80, vnoise(P, 120, 49)) * ss(-.1, .5, a); h = -.0006 * d + .00016 * b; c *= (1 - .25 * d)[:, None]
+        P = pos[me].astype(float); c = C[me].astype(float); a, b, f = fog(P, 22, 41), fog(P, 70, 43), fog(P, 260, 45, 2); g = ss(.05, .75, -a + .5 * b); c = c * (1.02 + .20 * a + .16 * b + .08 * f)[:, None]; c = K.mix(c, np.array(hexc('#2C3034')), g * .50); ru = ss(.45, .85, fog(P, 34, 47)) * g; c = K.mix(c, np.array(hexc('#4B382B')), ru * .55); d = ss(.50, .80, vnoise(P, 120, 49)) * ss(-.1, .5, a); h = -.0006 * d + .00016 * b; c *= (1 - .25 * d)[:, None]
         for s, (v, w) in enumerate((((1., .25, .1), (0., .2, 1.)), ((.2, .3, 1.), (1., .1, 0.)), ((.1, 1., .4), (.3, 0., 1.)))): q = P @ np.array(v) * 260 + 2.5 * vnoise(P, 9, 60 + s); l = np.abs(q - np.round(q)) * (1 + 3 * ss(-.2, .5, vnoise(P, 30, 64 + s))); k = ss(.10, .02, l) * ss(.30, .62, vnoise(P, 42, 68 + s)); c = K.mix(c, np.array(hexc('#A9AFB3')), k * .35); h -= .00006 * k
-        C[me] = np.clip(c, .01, .75); O[me, 1] = np.clip(.43 + .16 * g + .06 * b - .05 * f + .12 * ru, .24, .8); H0[me] = h
+        C[me] = np.clip(c, .01, .75); O[me, 1] = np.clip(.43 + .16 * g + .06 * b - .05 * f + .12 * ru, .24, .8); H0[me] = h; O[me, 2] = .68 + .30 * np.clip(-a, 0, 1)                       # worn, dusty steel: half of its light is plain colour, so it stays light grey in a dark arena
     le = np.isin(part, [i for i, n in enumerate(names) if n in ('undersleeve', 'armstrap', 'legsleeve', 'legstrap', 'belt', 'hipguard', 'palm', 'knuckle')])
     if le.any(): P = pos[le].astype(float); a, b = fog(P, 40, 51), fog(P, 160, 53); w = np.minimum(np.abs(vnoise(P, 130, 55)), np.abs(vnoise(P, 75, 56))); cr = ss(.07, .0, w); C[le] = np.clip(C[le] * (1 + .28 * a + .22 * b - .45 * cr)[:, None], .004, .6); O[le, 1] = np.clip(O[le, 1] + .07 * b + .1 * cr, .2, .95); H0[le] = -.00020 * cr + .00005 * b
     M = dict(plates.MARKS); E = {k: [] for k in M}; plates.MARKS.update(E); C, O, H = plates.post(C, N_, O, pos, part, px, names); H = H + H0; keep, plates.PAINT = plates.PAINT, {}          # first his own paint, then wear and seams on the armour only, then the shine of the lamps on everything
