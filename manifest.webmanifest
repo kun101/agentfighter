@@ -1,7 +1,7 @@
 {
   "name": "Tech Fighter: Battle of the Bots",
   "short_name": "Tech Fighter",
-  "description": "A fast 2D fighting game starring six chatbot parodies.",
+  "description": "A fast fighting game in real-time 3D, starring six chatbot parodies.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
