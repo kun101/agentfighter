@@ -23,6 +23,7 @@ const SKINS = [
   { id: 'shadow', name: 'Shadow', cost: 0, need: 'g10', how: 'Reach Gauntlet fight 10 with this fighter', fn: (h, s, l) => RAMPS.shadow(l) },
 ];
 const SKIN = {}; for (const s of SKINS) SKIN[s.id] = s;
+if (typeof window !== 'undefined') window.SKIN = SKIN;
 
 const _skinCol = new Map();
 function skinColor(col, def) {

@@ -708,7 +708,7 @@ class Fighter {
     const S = this.state, m = this.move, d = this.def, t = this.t;
     const Q = n => poseOf(d, n);
     switch (S) {
-      case 'intro': return lerpPose(Q('stance'), Q('taunt'), Math.round(clamp(Math.sin(t * 0.05) * 0.6 + 0.2, 0, 0.8) * 4) / 4);
+      case 'intro': return lerpPose(Q('stance'), Q('taunt'), stepK(clamp(Math.sin(t * 0.05) * 0.6 + 0.2, 0, 0.8), 4));
       case 'stand':
         if (this.guarding) return Q('block');
         if (Math.abs(this.vx) > 0.5) return walkPose(frame, sign(this.vx) * this.facing, 1, d);
@@ -724,7 +724,7 @@ class Fighter {
         }
         return this.vy < 0 ? Q('jumpUp') : Q('jump');
       }
-      case 'land': return this.landRec > 0 ? Q('land') : lerpPose(Q('land'), Q('stance'), Math.min(1, Math.round(t) / 3));
+      case 'land': return this.landRec > 0 ? Q('land') : lerpPose(Q('land'), Q('stance'), Math.min(1, stepK(t / 3, 3)));
       case 'dash': return this.dashDir > 0 ? Q('dash') : Q('backdash');
       case 'hit': {
         if (this.crouching) return Q('hitCrouch');
@@ -738,7 +738,7 @@ class Fighter {
         return p;
       }
       case 'down': case 'ko': return Q('down');
-      case 'getup': return lerpPose(Q('down'), Q('getup'), Math.round(Ease.out(clamp(t / 16, 0, 1)) * 4) / 4);
+      case 'getup': return lerpPose(Q('down'), Q('getup'), stepK(Ease.out(clamp(t / 16, 0, 1)), 4));
       case 'win': return d.winPose || (this.side % 2 ? Q('win') : Q('win'));
       case 'lose': case 'timeout': return Q('lose');
       case 'throwing': {
@@ -771,7 +771,7 @@ class Fighter {
     const mt = this.mt, su = m.su, ac = m.ac, rc = m.rc;
     let p;
     // sprite-style animation: wind-ups/recoveries step through a few discrete frames
-    const st4 = x => Math.round(x * 3) / 3;
+    const st4 = x => stepK(x, 3);
     if (m.kind === 'claw' && mt > su && mt <= su + ac) p = (Math.floor(mt / 4) % 2) ? A[1] : A[0];
     else if (mt <= su) p = lerpPose(base, A[0], st4(Ease.out(mt / Math.max(1, su))));
     else if (mt <= su + ac || m.air || m.kind === 'rise' || m.kind === 'dive') {

@@ -1,0 +1,138 @@
+// Tech Fighter 3D: owns the WebGL canvas under the 2D overlay and mirrors whatever the fight or menu is doing into a lit 3D scene.
+// 100 game units = 1 metre, and the plane the fighters move in (z = 0) lines up with the 2D overlay to the pixel.
+import * as THREE from 'three';
+import { Actor3D, model, modelReady } from './actor.js';
+import { loadDetail } from './materials.js';
+import { Stage3D, LOOK, envScene } from './stage.js';
+import { Post } from './post.js';
+import { VFX } from './vfx.js';
+
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), DIST = 9.2, EYE = 1.42;
+const G3 = { ok: false, tier: 2, px: 1 }; window.G3 = G3;
+let R, canvas, post, scene, cam, key, rim, rim2, fill, vfx, stage, stageKey, envs = new Map(), pm, floor, shadow, refl, detail, fightActors = [], fightScene = null, tFrame = 0, menu = null;
+
+G3.init = function (cv, lite) {
+  canvas = cv; if (/[?&]3d=0/.test(location.search)) return false;
+  try { R = new THREE.WebGLRenderer({ canvas, antialias: !!lite, alpha: false, powerPreference: 'high-performance', stencil: false }); } catch (e) { return false; }
+  if (!R.capabilities.isWebGL2) return false;
+  R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.setClearColor(0x07060c, 1); R.info.autoReset = true;
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); G3.lost = true; }); canvas.addEventListener('webglcontextrestored', () => { G3.lost = false; envs.clear(); });
+  pm = new THREE.PMREMGenerator(R); scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(30, 1, .1, 200); scene.add(cam);
+  key = new THREE.DirectionalLight(0xffffff, 3); key.castShadow = true; key.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048); Object.assign(key.shadow.camera, { left: -4.6, right: 4.6, top: 4.2, bottom: -2.2, near: 1, far: 22 }); key.shadow.bias = -.0004; key.shadow.normalBias = .02; key.shadow.radius = 4; scene.add(key, key.target);
+  rim = new THREE.DirectionalLight(0xffffff, 4); rim2 = new THREE.DirectionalLight(0xffffff, 3); scene.add(rim, rim.target, rim2, rim2.target);
+  vfx = new VFX(scene); post = new Post(R); G3.tier = lite ? 1 : 2;
+  floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), floorMat()); floor.receiveShadow = true; floor.renderOrder = -5; scene.add(floor);
+  detail = loadDetail().catch(e => console.error('[3D] detail', e)); G3.ok = true; return true;
+};
+function floorMat() {
+  const u = { uRef: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uGloss: { value: 0 }, uFade: { value: new THREE.Color() }, uDim: { value: 1 }, uBaked: { value: 0 } }, m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .6, metalness: 0, envMapIntensity: .5 }); m.userData.u = u;
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, u); s.vertexShader = 'varying vec3 vWp;\n' + s.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    s.fragmentShader = 'varying vec3 vWp; uniform sampler2D uRef; uniform vec2 uRes; uniform float uGloss, uDim, uBaked; uniform vec3 uFade;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
+      { vec3 base = diffuseColor.rgb; float sh = 1.; 
+        #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+          sh = getShadowMask();
+        #endif
+        if (uBaked > .5) outgoingLight = base * (1.15 * mix(.34, 1., sh)) + reflectedLight.directSpecular * .0;
+        vec2 uv = gl_FragCoord.xy / uRes; float fr = .25 + .75 * pow(1. - saturate(dot(normalize(vViewPosition), normal)), 3.);
+        if (uGloss > .01) { float rough = .5 - dot(base, vec3(.33)); vec3 r = vec3(0.); float sp = .0035 * (1.3 - uGloss); for (int i = 0; i < 5; i++) { float o = float(i) - 2.; r += texture2D(uRef, vec2(1. - uv.x + o * sp, uv.y + abs(o) * sp * 1.5)).rgb; } outgoingLight += r * .2 * uGloss * fr * 1.1; }
+        float e = smoothstep(10., 16., abs(vWp.x)) ; outgoingLight = mix(outgoingLight, uFade, e) * uDim; }
+      #include <opaque_fragment>`).replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>');
+  };
+  return m;
+}
+G3.size = function (w, h) { G3.w = Math.max(2, w | 0); G3.h = Math.max(2, h | 0); R.setPixelRatio(1); R.setSize(G3.w, G3.h, false); if (G3.tier > 1) post.size(G3.w, G3.h); else post.free(); };
+G3.setTier = function (t) { if (!G3.ok || G3.tier === t) return; G3.tier = t; G3.size(G3.w || 2, G3.h || 2); };
+G3.preload = ids => detail.then(() => Promise.all(ids.map(i => model(i))));
+G3.ready = id => !!modelReady(id); G3.has = id => !G3.only || G3.only.includes(id);
+
+function setStage(k) {
+  if (stageKey === k) return; if (stage) stage.dispose(); stageKey = k; stage = new Stage3D(k); scene.add(stage.g); const L = stage.look;
+  if (!envs.has(k)) envs.set(k, pm.fromScene(envScene(k), .03).texture); scene.environment = envs.get(k); scene.environmentIntensity = L.env;
+  for (const [l, q] of [[key, L.key], [rim, L.rim], [rim2, L.rim2]]) { l.color.set(q[0]); l.intensity = q[1]; l.userData.o = new THREE.Vector3(q[2], q[3], q[4]); }
+  const c = new THREE.Color(L.sky[1]).multiplyScalar(.25); scene.background = c; const fu = floor.material.userData.u; fu.uGloss.value = L.gloss; fu.uFade.value.copy(c); floor.material.map = null; floor.material.color.set(L.floor); floor.material.roughness = 1 - L.gloss * .6; floor.material.needsUpdate = true; fu.uBaked.value = 0; floor.scale.set(40, 1, 12); floor.position.set(8, 0, -2); stage.g.position.x = 0;
+  post.fin.uniforms.grade.value.fromArray(L.grade); vfx.clear(); const s = stage;
+  s.p.then(() => { if (stage !== s || !s.ready) return; if (s.floorMap) { const b = s.floorBox; floor.material.map = s.floorMap; floor.material.color.set(0xffffff); floor.scale.set(b[1] - b[0], 1, b[3] - b[2]); floor.position.set((b[0] + b[1]) / 2, 0, (b[2] + b[3]) / 2); fu.uBaked.value = 1; floor.material.needsUpdate = true; } });
+}
+function lights(x) { for (const l of [key, rim, rim2]) { l.target.position.set(x, 1, 0); l.position.copy(l.userData.o).add(l.target.position); } }
+// camera whose z = 0 plane shows exactly the world rectangle x0..x1, y0..y1
+function planeCam(x0, x1, y0, y1, ex, ey, d) { cam.position.set(ex, ey, d); cam.rotation.set(0, 0, 0); cam.updateMatrixWorld(); const n = .3, k = n / d; cam.near = n; cam.far = 160; cam.projectionMatrix.makePerspective((x0 - ex) * k, (x1 - ex) * k, (y1 - ey) * k, (y0 - ey) * k, n, 160, cam.coordinateSystem); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
+function lookCam(p, t, fov, roll = 0) { cam.position.copy(p); cam.up.set(Math.sin(roll), Math.cos(roll), 0); cam.lookAt(t); cam.updateMatrixWorld(); cam.near = .1; cam.far = 160; cam.fov = fov; cam.aspect = G3.w / G3.h; cam.updateProjectionMatrix(); }
+const mir = new THREE.PerspectiveCamera(), FLIP = new THREE.Matrix4().makeScale(1, -1, 1);
+function reflect() {
+  const fu = floor.material.userData.u; if (G3.tier < 2 || stage.look.gloss < .2) { fu.uGloss.value = 0; return; } fu.uGloss.value = stage.look.gloss;
+  const w = G3.w >> 1, h = G3.h >> 1; if (!refl || refl.width !== w || refl.height !== h) { if (refl) refl.dispose(); refl = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }); } fu.uRef.value = refl.texture; fu.uRes.value.set(G3.w, G3.h);
+  // draw the world upside down through the floor; the winding flips with it
+  const v = floor.visible, sh = key.castShadow, V = cam.matrixWorldInverse.clone(), M = cam.matrixWorld.clone(); floor.visible = false; cam.matrixAutoUpdate = false; R.shadowMap.autoUpdate = false; const P = cam.projectionMatrix.clone(); cam.matrixWorldInverse.copy(V).multiply(FLIP); cam.matrixWorld.copy(cam.matrixWorldInverse).invert();
+  cam.projectionMatrix.premultiply(new THREE.Matrix4().makeScale(-1, 1, 1)); cam.matrixWorldAutoUpdate = false; R.setRenderTarget(refl); R.render(scene, cam); R.setRenderTarget(null); fu.uRef.value = refl.texture;
+  cam.projectionMatrix.copy(P); cam.matrixWorld.copy(M); cam.matrixWorldInverse.copy(V); cam.matrixAutoUpdate = true; cam.matrixWorldAutoUpdate = true; floor.visible = v; R.shadowMap.autoUpdate = true;
+}
+function present() {
+  vfx.flush(tFrame); const U = post.fin.uniforms; U.time.value = tFrame % 997; if (stage) { stage.time.value = tFrame; }
+  if (G3.tier > 1) { R.toneMapping = THREE.NoToneMapping; reflect(); post.render(scene, cam); } else { reflect(); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .92; R.setRenderTarget(null); R.render(scene, cam); }
+}
+function actorFor(slot, def, opts) { let a = fightActors[slot]; if (!a || a.def !== def || a.lite !== (G3.tier < 2)) { if (a) a.dispose(); a = fightActors[slot] = new Actor3D(def, Object.assign({ lite: G3.tier < 2 }, opts)); a.lite = G3.tier < 2; scene.add(a.root); } return a; }
+function dropActors(n = 0) { for (let i = n; i < fightActors.length; i++) if (fightActors[i]) { fightActors[i].dispose(); fightActors[i] = null; } }
+
+// ---------- fight ----------
+const shot = { k: 0, p: new THREE.Vector3(), t: new THREE.Vector3(), f: 30, r: 0 };
+G3.fight = function (g, view) { // view: { W, H, GROUND, zoom, fx, sx, sy }
+  if (G3.lost) return; const { W, H, GROUND: GR } = view, first = fightScene !== g; if (first) { fightScene = g; menu = null; dropActors(); g._f3 = g.frame; g._fx = new Set(); shot.k = 0; }
+  setStage(g.stageId in LOOK ? g.stageId : 'library'); stage.g.visible = true; floor.visible = true; stage.g.position.x = 8; floor.position.x = floor.material.userData.u.uBaked.value ? 8 : 8;
+  const df = clamp(g.frame - g._f3, 0, 4); g._f3 = g.frame; tFrame += Math.max(df, g.freeze > 0 ? 1 : 0); const Xw = x => x / 100, Yw = y => (GR - y) / 100;
+  const ay = GR + 34, z = view.zoom, lx = x => view.fx + (x - view.fx) / z - view.sx / z, ly = y => ay + (y - ay) / z - view.sy / z;
+  const mid = (g.camX + W / 2) / 100;
+  const A = [0, 1].map(i => actorFor(i, g.fighters[i].def)); const SF = G3.only;
+  g.fighters.forEach((f, i) => {
+    const a = A[i], o = g.fighters[1 - i]; if (!a.ready) return; const S = f.state, m = f.move, strike = S === 'attack' && m, stopped = f.hitstop > 0 || (g.freeze > 0 && g.freezeBy !== f), air = f.y < GR - 2;
+    let sp = .42; if (strike) { const t = f.mt; sp = t > m.su - 1 && t <= m.su + m.ac ? 1 : t <= m.su ? .62 : .3; } else if (S === 'hit' || S === 'locked' || S === 'block') sp = f.t < 5 ? 1 : .5; else if (S === 'juggle') sp = .5; else if (S === 'stand' && Math.abs(f.vx) > .5) sp = .5; else if (S === 'stand') sp = .22; else if (S === 'dash') sp = .8; else if (S === 'throwing' || S === 'superlock') sp = .8; else if (S === 'down' || S === 'ko' || S === 'getup') sp = .35; else if (S === 'win' || S === 'intro' || S === 'lose') sp = .16;
+    const reset = a.last && (Math.abs(a.last.x - f.x) > 200) || a.rd !== g.round && !(a.rd = 0); a.rd = g.round; a.last = { x: f.x }; const dt = stopped ? 0 : Math.max(df, g.freezeBy === f && g.freeze > 0 ? 1 : 0);
+    if (f.hitstop > 0 && !a.hs && f.shakeT > 0) a.hit(-f.facing * f.drawFacing, .05 + f.hitstop * .012); a.hs = f.hitstop > 0;
+    const jx = f.hitstop > 0 && f.shakeT > 0 ? (tFrame % 2 ? 1 : -1) * Math.min(.05, .015 + f.hitstop * .004) : 0; if (f.hitstop > 0 && f.shakeT > 0 && df === 0) tFrame += .5;
+    const pose = smoothPose(f, g.frame); let glow = f.oc && f.hp > 0 ? .9 : 0, gc = '#FF5A2E'; if (strike && m.super || (g.freeze > 0 && g.freezeBy === f)) { glow = 2.2; gc = f.def.specials.super.fx || f.def.color; } else if (strike && m.special) { glow = 1; gc = f.def.color; }
+    const lim = S === 'win' || S === 'intro';
+    a.update(pose, { dt, speed: sp, face: f.drawFacing, x: Xw(f.x) + jx, y: Yw(f.y), z: 0, scale: f.def.scale * 1.08 * (f.scaleMul || 1), grounded: !air && !['juggle', 'thrown', 'air'].includes(S), strike: !!strike, expr: f.exprNow(), blink: (g.frame + i * 77) % 210 < 7, t: g.frame, alpha: f.alpha, flash: f.flash > 0 ? .8 : 0, glow, glowC: gc, reset, yaw: lim ? 18 : null, yawK: S === 'win' ? .8 : .55, look: lim ? 40 : null });
+  });
+  const over = (g.phase === 'roundEnd' && g.endInfo) ? null : null; void over; void o3;
+  effects(g, Xw, Yw, df, view); vfx.step(Math.max(df, g.freeze > 0 ? 1 : 0)); vfx.weather(stage.look.parts, stage.look.pc, mid, G3.tier < 2);
+  const dimT = g.freeze > 0 ? .16 : 1; stage.dim.value += (dimT - stage.dim.value) * .25; floor.material.userData.u.uDim.value = lerp(.25, 1, stage.dim.value);
+  lights(mid); planeCam(Xw(lx(0) + g.camX), Xw(lx(W) + g.camX), Yw(ly(H)), Yw(ly(0)), mid + (view.fx - W / 2) / 100 * (1 - 1 / z), EYE, DIST / z);
+  cine(g, view, df); const sm = post.fin.uniforms.smear.value; const pw = g.frameFx ? .3 : g.freeze > 30 ? .16 : clamp(g.punch * 1.1, 0, .12); sm.z += (pw - sm.z) * (pw > sm.z ? 1 : .25); if (sm.z < .004) sm.z = 0;
+  const fx = g.koInfo && g.koInfo.t < 30 ? g.koInfo.def : g.freeze > 0 ? g.freezeBy : null; if (fx) { const q = new THREE.Vector3(Xw(fx.x), Yw(fx.y) + 1.1, 0).project(cam); sm.x = q.x * .5 + .5; sm.y = q.y * .5 + .5; } else { sm.x = .5; sm.y = .45; }
+  present();
+};
+const o3 = 0;
+// the 2D game stepped its animation like drawn sprites; in 3D the same curves run continuously
+function smoothPose(f, frame) { window.POSE_SMOOTH = true; try { return f.currentPose(frame); } finally { window.POSE_SMOOTH = false; } }
+// dramatic cameras: entrance, super activation, knockout and win pose. The HUD and fight logic never notice.
+function cine(g, view, df) {
+  const K = (k, p, t, f, r = 0) => { shot.p.copy(p); shot.t.copy(t); shot.f = f; shot.r = r; return k; }; let k = 0; const port = G3.w / G3.h < 1.3, [a, b] = g.fighters, P = f => fightActors[g.fighters.indexOf(f)], V = (x, y, z) => new THREE.Vector3(x, y, z), X = f => f.x / 100, hy = f => (view.GROUND - f.y) / 100;
+  if (g.phase === 'intro' && g.pt < 158) { const f = g.pt < 78 ? a : b, u = clamp((g.pt < 78 ? g.pt : g.pt - 78) / 78, 0, 1), s = f.facing, h = f.def.scale; k = K(1, V(X(f) + s * lerp(1.5, 1.05, ease(u)), lerp(.7, 1.25, ease(u)) * h, lerp(3.9, 3.3, u) * (port ? 1.25 : 1)), V(X(f) + s * (port ? 0 : .32), lerp(1.2, 1.36, u) * h, 0), 34, s * .03); }
+  else if (g.freeze > 0 && g.freezeBy) { const f = g.freezeBy, u = clamp((46 - g.freeze) / 46, 0, 1), s = f.drawFacing; k = K(1, V(X(f) + s * lerp(1.7, 1.25, ease(u)), .72 + hy(f), lerp(2.5, 2.9, u) * (port ? 1.3 : 1)), V(X(f) + s * (port ? 0 : .18), 1.16 + hy(f), 0), 38, -s * .09); }
+  else if (g.phase === 'ko' && g.koInfo && g.koInfo.t > 3 && g.koInfo.t < 96 && !g.koInfo.double) { const d = g.koInfo.def, at = g.koInfo.att, u = clamp(g.koInfo.t / 92, 0, 1), s = Math.sign(d.x - at.x) || 1, m = (X(d) * .62 + X(at) * .38); k = K(clamp((96 - g.koInfo.t) / 14, 0, 1), V(m + s * lerp(-2.6, -.6, ease(u)), lerp(.55, .9, u), lerp(4.1, 4.9, u) * (port ? 1.5 : 1)), V(m, 1.05 + hy(d) * .5, 0), 36, s * .05); }
+  else if (g.phase === 'roundEnd' && g.endInfo && g.endInfo.winner && g.pt > 26) { const w = g.endInfo.winner, u = ease(clamp((g.pt - 26) / 40, 0, 1)), s = w.drawFacing, q = (g.pt - 26) * .0016; k = K(u, V(X(w) + s * (1.3 - q * 2), .95, 4.1 * (port ? 1.35 : 1)), V(X(w) + s * (port ? 0 : .35), 1.22 * w.def.scale, 0), 33, 0); }
+  G3.cine = k; if (k <= 0) return; if (k >= 1) { lookCam(shot.p, shot.t, shot.f, shot.r); return; }
+  const p0 = cam.position.clone(), M0 = cam.projectionMatrix.clone(), q0 = cam.quaternion.clone(); lookCam(shot.p, shot.t, shot.f, shot.r * k); const e = ease(k); cam.position.lerpVectors(p0, shot.p, e); cam.quaternion.slerpQuaternions(q0, cam.quaternion.clone(), e); cam.updateMatrixWorld(); for (let i = 0; i < 16; i++) cam.projectionMatrix.elements[i] = lerp(M0.elements[i], cam.projectionMatrix.elements[i], e); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+}
+// where a world point lands on the overlay, for speech bubbles and numbers while a dramatic camera runs
+G3.project = function (x, y, view) { const v = new THREE.Vector3(x / 100, (view.GROUND - y) / 100, 0).project(cam); return [(v.x * .5 + .5) * view.W, (.5 - v.y * .5) * view.H]; };
+function effects(g, Xw, Yw, df, view) {
+  const lite = G3.tier < 2; for (const p of g.parts) { if (p._3) continue; p._3 = 1; const x = Xw(p.x || 0), y = Yw(p.y || 0);
+    if (p.type === 'burst') vfx.hit(x, y, p.dir || (Math.cos(p.rot || 0) > 0 ? 1 : -1), clamp(Math.round((p.size - 24) / 19), 1, 3), p.col || '#ffb060');
+    else if (p.type === 'dust') vfx.dust(x, lite ? 1 : 2, .9); else if (p.type === 'flash') vfx.burst(x, y, p.col, lite ? 20 : 60, .13); else if (p.type === 'shock') { vfx.dust(x, 8, 1.5); vfx.burst(x, .2, p.col, 24, .1); }
+    else if (p.type === 'ring' && p.size > 50) vfx.add('ring', x, y, .2, { s: p.size / 120, grow: p.size / 900, life: p.life, c: vfx.col(p.col, 2), a: .8 });
+    else if (p.type === 'pillar') { for (let i = 0; i < 26; i++) vfx.add('spark', x + (Math.random() - .5) * .7, Math.random() * .4, .1, { vx: .01 * (Math.random() - .5), vy: .06 + Math.random() * .12, d: .97, s: .05, st: 2, tr: 1, life: 24, c: vfx.col(p.col, 4) }); vfx.light(x, 1, 1, p.col, 30); }
+    else if (p.type === 'flame' || p.type === 'dot' || p.type === 'spark') { if (lite && Math.random() < .5) continue; vfx.add(p.type === 'flame' ? 'glow' : 'spark', x, y, .15, { vx: (p.vx || 0) / 100, vy: -(p.vy || 0) / 100, s: (p.size || 3) / (p.type === 'flame' ? 40 : 75), st: p.type === 'spark' ? 1.5 : 0, tr: p.type === 'spark', life: p.life, c: vfx.col(p.col || '#fff', p.type === 'flame' ? 1.6 : 3) }); } }
+  for (const p of g.projs) if (p.active && !p.beam) { const x = Xw(p.x), y = Yw(p.y), c = p.col || (p.owner && p.owner.def.color) || '#fff'; if (df) { vfx.add('glow', x, y, .05, { s: p.w / 42, life: 3, c: vfx.col(c, .9) }); if (!lite) vfx.add('spark', x - p.dir * p.w / 220, y + (Math.random() - .5) * p.h / 110, .1, { vx: -p.vx / 400, vy: (Math.random() - .5) * .02, s: .03, st: 1.4, tr: 1, life: 14, c: vfx.col(c, 3) }); const l = vfx.lights[p.owner && p.owner.side ? 1 : 0]; if (l.v < 9) { l.p.position.set(x, y, .9); l.p.color.set(c); l.v = 9; } } }
+  for (const f of g.fighters) if (f.hp > 0 && f.alpha > .5) { if ((g.freeze > 0 && g.freezeBy === f)) vfx.charge(Xw(f.x), Yw(f.y) + 1.1, f.def.specials.super.fx || f.def.color, 1.5); else if (f.oc && df && tFrame % 3 < 1) vfx.add('spark', Xw(f.x) + (Math.random() - .5) * .6, .2 + Math.random() * 1.4, (Math.random() - .5) * .5, { vx: 0, vy: .03, s: .022, st: 2, tr: 1, life: 24, c: vfx.col('#FF6A2E', 4) }); }
+}
+
+// ---------- menus: one or two fighters posed on their home stage ----------
+// o: { stage, actors: [{ def, pose, x, y, z, yaw, face, expr, slot }], cam: { p:[], t:[], fov, roll }, dt }
+G3.scene = function (o) {
+  if (G3.lost) return; const nw = menu !== o.id; menu = o.id; if (fightScene) { fightScene = null; dropActors(); } setStage(o.stage in LOOK ? o.stage : 'library'); stage.g.position.x = 0; floor.position.x = 0; const df = o.dt == null ? 1 : o.dt; tFrame += df; stage.dim.value += ((o.dim == null ? .55 : o.dim) - stage.dim.value) * (nw ? 1 : .15); floor.material.userData.u.uDim.value = lerp(.3, 1, stage.dim.value);
+  o.actors.forEach((q, i) => { const a = actorFor(i, q.def); if (!a.ready) return; a.update(q.pose, { dt: df, speed: q.speed || .2, face: q.face || 1, x: q.x || 0, y: q.y || 0, z: q.z || 0, scale: q.def.scale * 1.08, grounded: true, strike: false, expr: q.expr || 'normal', blink: tFrame % 230 < 7, t: tFrame, yaw: q.yaw == null ? 22 : q.yaw, yawK: .9, look: q.look == null ? 30 : q.look, reset: q.reset, glow: q.glow || 0, glowC: q.glowC }); }); dropActors(o.actors.length);
+  vfx.step(df); vfx.weather(stage.look.parts, stage.look.pc, 0, G3.tier < 2); lights(0); const c = o.cam; lookCam(new THREE.Vector3(...c.p), new THREE.Vector3(...c.t), c.fov || 32, c.roll || 0); if (c.shift) { cam.setViewOffset(G3.w, G3.h, c.shift[0] * G3.w, c.shift[1] * G3.h, G3.w, G3.h); cam.updateProjectionMatrix(); cam.clearViewOffset(); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
+  const sm = post.fin.uniforms.smear.value; sm.z *= .8; if (sm.z < .004) sm.z = 0; present();
+};
+G3.debug = () => ({ info: R.info.render, actors: fightActors, scene, cam, stage, R, post, THREE, vfx });

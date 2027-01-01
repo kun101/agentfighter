@@ -7,6 +7,7 @@ body { --u: min(1vh, .57vw); --st: env(safe-area-inset-top, 0px); --sr: env(safe
 body.portrait { --u: min(1.3vw, .64vh); }
 canvas { display: block; }
 [hidden] { display: none !important; }
+#gl { position: absolute; left: 0; top: 0; background: #07060c; }
 #game { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .25s; }
 body.ready #game { opacity: 1; }
 #safe { position: fixed; visibility: hidden; pointer-events: none; padding: var(--st) var(--sr) var(--sb) var(--sl); }

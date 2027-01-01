@@ -2,7 +2,8 @@
 // ---------- Boot, responsive layout & main loop ----------
 (function () {
   const canvas = document.getElementById('game'), deck = document.getElementById('deck'), probe = document.getElementById('safe');
-  const ctx = canvas.getContext('2d', { alpha: false });
+  const gl = document.getElementById('gl'), in3 = typeof G3 !== 'undefined' && G3.init(gl, TOUCH); if (!in3) gl.remove();
+  const ctx = canvas.getContext('2d', { alpha: in3 });
   let rs = 1, qualityCap = TOUCH ? 1.75 : 2;
   const css = (e, k, v) => { if (e.style[k] !== v) e.style[k] = v; };
 
@@ -30,6 +31,7 @@
     if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
     css(canvas, 'width', cw + 'px'); css(canvas, 'height', ch + 'px');
     css(canvas, 'transform', `translate(${x}px,${y}px)`);
+    if (in3) { const q = Math.min(1, Math.sqrt((Render.lite ? 5e5 : TOUCH ? 1.1e6 : 2.4e6) / (pw * ph))); css(gl, 'width', cw + 'px'); css(gl, 'height', ch + 'px'); css(gl, 'transform', `translate(${x}px,${y}px)`); G3.size(pw * q, ph * q); }
     Render.px = rs; Render.rs = clamp(Math.ceil(rs * 2) / 2, 1, TOUCH ? 1.5 : 2);
     Render.insL = Math.max(0, v.sl - x) / scale; Render.insR = Math.max(0, v.sr - x) / scale; Render.insT = Math.max(0, v.st - y) / scale;
     Render.portrait = v.portrait; Render.scale = scale;

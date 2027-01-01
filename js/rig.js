@@ -74,11 +74,15 @@ function idleCycle(def) { const r = (def && def.idle && def.idle.rate) || 0.08; 
 function poseOf(def, name) { return (def && def.poses && def.poses[name]) || POSES[name]; }
 
 // walking cycle generated procedurally around the fighter's own stance
+// 3D fighters sample the same curves continuously; the flat ones step through them like drawn frames
+var POSE_SMOOTH = false;
+const stepK = (x, n) => POSE_SMOOTH ? x : Math.round(x * n) / n;
+const stepT = (t, n) => POSE_SMOOTH ? t : Math.floor(t / n) * n;
 function walkPose(t, dir, speed, def) {
   const W = (def && def.walk) || {};
   // sprite-style: a looping cycle of a whole number of frames, advancing every 2 frames
   const N = walkCycle(def);
-  t = ((Math.floor(t / 2) * 2) % N + N) % N;
+  t = (stepT(t, 2) % N + N) % N;
   const p = (t / N) * Math.PI * 2 * (dir || 1);
   const s = Math.sin(p), c = Math.cos(p);
   const b = poseOf(def, 'stance'), A = W.amp == null ? 22 : W.amp, lift = W.lift == null ? 26 : W.lift;
@@ -94,7 +98,7 @@ function idlePose(t, def) {
   const I = (def && def.idle) || {};
   // sprite-style: idle loop of a whole number of frames, advancing every 4 frames
   const N = idleCycle(def);
-  t = ((Math.floor(t / 4) * 4) % N + N) % N;
+  t = (stepT(t, 4) % N + N) % N;
   const b = Math.sin((t / N) * Math.PI * 2);
   const base = poseOf(def, 'stance');
   return P(Object.assign({}, base, {

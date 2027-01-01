@@ -275,7 +275,8 @@ class FightScene {
   // zoom: closer when the fighters are close, a punch-in on hits, dramatic on supers and the final blow
   camera() {
     const [a, b] = this.fighters, d = Math.abs(a.x - b.x);
-    let z = clamp((W * .7) / (d + 330), 1, 1.2), x = (a.x + b.x) / 2 - this.camX, k = .06;
+    const in3 = typeof G3 !== 'undefined' && G3.ok; // the 3D camera rides closer, the way arena fighters frame a duel
+    let z = in3 ? clamp((W * .86) / (d + 330), 1, Render.portrait ? 1.16 : 1.42) : clamp((W * .7) / (d + 330), 1, 1.2), x = (a.x + b.x) / 2 - this.camX, k = .06;
     if (this.freeze > 0) { z = 1.45; x = this.freezeBy.x - this.camX; k = .22; }
     else if (this.phase === 'ko' && this.koInfo && this.koInfo.t < 60) { z = 1.38; x = this.koInfo.def.x - this.camX; k = .12; }
     else if (this.phase === 'intro') { const s = this.pt < 75 ? a : b; z = 1.25; x = s.x - this.camX; k = .07; }
@@ -386,7 +387,8 @@ class FightScene {
 
   // --- render
   draw(ctx) {
-    const [a, b] = this.fighters, fr = this.frameFx, ay = GROUND + 34;
+    const [a, b] = this.fighters, in3 = typeof G3 !== 'undefined' && G3.ok && !G3.lost, fr = in3 ? null : this.frameFx, ay = GROUND + 34;
+    if (in3) this.draw3(ctx); else {
     ctx.save();
     if (this.shake > 0 && Settings.shake) ctx.translate(Math.sin(this.frame * 2.3) * this.shake, Math.cos(this.frame * 3.1) * this.shake * .55);
     // zoom about the floor so feet stay planted
@@ -409,9 +411,10 @@ class FightScene {
     ctx.restore();
     if (!fr && !Render.lite) drawForeground(ctx, this.stage, this.camX, this.frame);
     ctx.restore();
+    }
     if (this.freeze > 0) this.drawCutIn(ctx);
     this.drawHUD(ctx);
-    const sx = x => this.fx + (x - this.camX - this.fx) * this.zoom, sy = y => ay + (y - ay) * this.zoom, pt = this.pt;
+    const V3 = in3 && G3.cine > 0 ? this.view3() : null, sx = x => V3 ? G3.project(x, GROUND, V3)[0] : this.fx + (x - this.camX - this.fx) * this.zoom, sy = y => V3 ? clamp(G3.project(a.x, y, V3)[1], 110, H * .6) : ay + (y - ay) * this.zoom, pt = this.pt;
     if (this.phase === 'intro') {
       if (pt > 8 && pt < 74) drawBubble(ctx, this.p1def.intro, sx(a.x), sy(a.y - 215 * a.s), clamp((pt - 8) / 8, 0, 1) * clamp((74 - pt) / 8, 0, 1));
       if (pt > 82 && pt < 146) drawBubble(ctx, this.p2def.intro, sx(b.x), sy(b.y - 215 * b.s), clamp((pt - 82) / 8, 0, 1) * clamp((146 - pt) / 8, 0, 1));
@@ -431,6 +434,20 @@ class FightScene {
       bigText(ctx, s, Math.min(.84, (pt - 12) / 60), { size: 130, y: H * .42, col: w ? w.def.color : '#fff', text: w === b && !this.opts.demo ? '#B9B2C9' : '#fff' });
     }
     if (this.overlay) this.overlay(ctx);
+  }
+  view3() { const sh = this.shake > 0 && Settings.shake; return { W, H, GROUND, zoom: this.zoom, fx: this.fx, sx: sh ? Math.sin(this.frame * 2.3) * this.shake : 0, sy: sh ? Math.cos(this.frame * 3.1) * this.shake * .55 : 0 }; }
+  // the 3D world lives on its own canvas underneath; this layer only adds what belongs on the glass
+  draw3(ctx) {
+    const v = this.view3(), ay = GROUND + 34;
+    G3.fight(this, v);
+    ctx.clearRect(0, 0, W, H);
+    if (G3.cine > 0) return;
+    ctx.save(); ctx.translate(v.sx, v.sy); ctx.translate(this.fx, ay); ctx.scale(this.zoom, this.zoom); ctx.translate(-this.fx - this.camX, -ay);
+    for (const p of this.parts) if (p.type === 'swoosh' || p.type === 'cut') drawPart(ctx, p);
+    for (const p of this.projs) p.draw(ctx, this);
+    for (const p of this.parts) if (p.type === 'num' || p.type === 'text') drawPart(ctx, p);
+    if (this.tr.hitbox) this.drawBoxes(ctx);
+    ctx.restore();
   }
   drawReflection(ctx, f) {
     const F = this.stage.floor, spr = f._holder && f._holder.prev;

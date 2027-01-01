@@ -9,10 +9,14 @@
     "test:balance": "node tests/sim.js 10800 4",
     "test:difficulty": "node tests/difficulty.js 30",
     "test:perf": "node tests/perf.js 390 844 4",
-    "serve": "python3 -m http.server 8765"
+    "serve": "python3 -m http.server 8765",
+    "build:3d": "esbuild src3d/index.js --bundle --minify --format=iife --target=es2020 --outfile=js/three3d.js --legal-comments=none"
   },
   "license": "GPL-3.0-only",
   "devDependencies": {
-    "playwright": "^1.56.0"
+    "@gltf-transform/cli": "^4.5.1",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.56.0",
+    "three": "^0.188.0"
   }
 }
