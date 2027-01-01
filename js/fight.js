@@ -22,18 +22,19 @@ class FightScene {
     this.opts = opts; this.mode = opts.mode;
     this.p1def = p1def; this.p2def = p2def;
     this.stage = STAGES[stage] || STAGES.library; this.stageId = stage;
+    const rp = opts.replay; this.seed = rp ? rp.seed : opts.seed || 1 + Math.floor(Math.random() * 4e9); this.rng = new RuleRng(this.seed); this.mid = 0; this.tick = 0; this.words = rp ? rp.words : [[], []]; this.timerMax = rp ? rp.timer : opts.timer != null ? opts.timer : Settings.timer || 0;
     this.fighters = [new Fighter(p1def, 0, { mods: opts.mods1 }), new Fighter(p2def, 1, { mods: opts.mods2, hp: opts.hp2 })];
     const [a, b] = this.fighters;
-    a.opp = b; b.opp = a; a.human = true;
+    a.opp = b; b.opp = a; a.human = true; b.human = !!opts.two; this.two = !!opts.two;
     this.level = opts.level != null ? opts.level : Settings.difficulty;
-    this.cpu = new CPU(b, this.level);
+    this.cpu = new CPU(b, this.level, this);
     b.pgChance = this.level >= 3 ? .16 : this.level >= 2 ? .06 : 0;
-    if (opts.demo) { a.human = false; this.cpu1 = new CPU(a, opts.level1 != null ? opts.level1 : 2); }
+    if (opts.demo) { a.human = false; this.cpu1 = new CPU(a, opts.level1 != null ? opts.level1 : 2, this); a.pgChance = b.pgChance; }
     this.training = this.mode === 'training';
-    this.tr = { dummy: 0, meter: 1, hitbox: 0, lastDmg: 0, lastHits: 0, curDmg: 0, curHits: 0 };
+    this.tr = { dummy: 0, meter: 1, hitbox: 0, data: 1, lastDmg: 0, lastHits: 0, curDmg: 0, curHits: 0 };
     this.round = 1; this.frame = 0; this.t = 0;
     this.projs = []; this.parts = [];
-    this.camX = (STAGE_W - W) / 2; this.shake = 0; this.slow = 0; this.freeze = 0; this.freezeBy = null;
+    this.camX = (STAGE_W - W) / 2; this.shake = 0; this.slow = 0; this.freeze = 0; this.freezeBy = null; this.freezeMove = null; this.koInfo = null; this.endInfo = null; this.fd = null;
     this.zoom = 1; this.fx = W / 2; this.flash = 0; this.frameFx = null; this.punch = 0;
     this.paused = false; this.view = null;
     this.combos = [{ n: 0, t: 0, dmg: 0 }, { n: 0, t: 0, dmg: 0 }];
@@ -59,7 +60,7 @@ class FightScene {
     if (this.training) { a.meter = 100; }
     this.projs = []; this.parts = [];
     this.camX = (STAGE_W - W) / 2;
-    this.timer = Settings.timer || 0; this.timerF = 0;
+    this.timer = this.timerMax; this.timerF = 0;
     this.phase = this.training ? 'fight' : (first && !this.opts.quick ? 'intro' : 'call');
     this.pt = 0; this.koInfo = null; this.slow = 0; this.freeze = 0; this.zoom = 1; this.tookHit = false;
     if (this.phase === 'fight') { a.state = 'stand'; b.state = 'stand'; }
@@ -86,19 +87,24 @@ class FightScene {
   }
   // three frames of flat colour and speed lines on the biggest hits
   impactFrame(x, y, col) { if (Settings.flashes) this.frameFx = { t: 0, x, y, col }; }
-  perfectGuard(f, x, y) {
-    Sound.play('parry'); Sound.voice('pguard');
+  parry(f, x, y, text) {
+    Sound.play('parry'); if (text === 'PERFECT GUARD') Sound.voice('pguard');
     this.addPart({ type: 'ring', x, y, life: 20, col: '#4DE3FF', size: 95 }); this.addPart({ type: 'ring', x, y, life: 14, col: '#fff', size: 55 });
     for (let i = 0; i < 4; i++) this.addPart({ type: 'cut', x, y, life: 14, col: i % 2 ? '#4DE3FF' : '#fff', size: 90, w: 5, rot: i * Math.PI / 4 + .3 });
-    this.addPart({ type: 'text', x: f.x, y: f.y - 225, text: 'PERFECT GUARD', col: '#4DE3FF', life: 50, size: 28 });
-    this.punch = .06; buzz(30);
+    this.addPart({ type: 'text', x: f.x, y: f.y - 225, text, col: '#4DE3FF', life: 50, size: 28 }); this.punch = .06; buzz(30);
   }
+  ghost(f) { if (!this.opts.headless) this.addPart({ type: 'ghost', def: f.def, x: f.x, y: f.y, face: f.drawFacing, pose: f.currentPose(this.frame), ft: this.frame, life: 14 }); }
+  exFlash(f) { f.flash = 2; Sound.play('power'); this.addPart({ type: 'ring', x: f.x, y: f.y - 110, life: 18, col: '#4DE3FF', size: 90 }); this.punch = Math.max(this.punch, .03); }
+  // somebody hits the edge of the arena hard enough to stick to it
+  wallHit(f, d) { const x = f.x + d * 22, y = f.y - 110; this.addPart({ type: 'burst', x, y, life: 16, col: '#fff', size: 90, rot: 0 }); this.addPart({ type: 'shock', x, y: GROUND, life: 24, size: 130, col: '#fff' }); for (let i = 0; i < 16; i++) this.addPart({ type: 'spark', x, y: y + rand(-70, 70), vx: -d * rand(1, 8), vy: rand(-6, 3), grav: .35, life: 26, col: i % 2 ? '#fff' : '#FFD02E', size: 3 }); for (let i = 0; i < 8; i++) this.addPart({ type: 'dust', x, y: y + rand(-60, 90), vx: -d * rand(0, 3), vy: rand(-1, 1), life: 30, size: rand(12, 20) }); this.addPart({ type: 'text', x: f.x - d * 60, y: f.y - 235, text: 'WALL SPLAT', col: '#FFD02E', life: 45, size: 28 }); this.punch = .05; buzz(45); }
+  // what training mode prints: how fast the move was and who moves first afterwards
+  frameData(att, mv, adv, kind) { if (mv.name) this.fd = { side: att.side, name: mv.name, su: mv.su + 1, lv: mv.lv, adv, kind, t: this.frame }; }
   overclock(f) {
     Sound.play('power'); Sound.voice('overclock');
     this.addPart({ type: 'text', x: f.x, y: f.y - 240, text: 'OVERCLOCK', col: '#FF5A3C', life: 70, size: 34 });
     this.addPart({ type: 'shock', x: f.x, y: GROUND, life: 26, size: 150, col: f.def.color });
     this.addPart({ type: 'ring', x: f.x, y: f.y - 100, life: 24, col: '#FF5A3C', size: 120 });
-    if (f.human) Sound.intensity(1);
+    f.flash = 3; this.punch = .08; if (f.human) Sound.intensity(1);
   }
   comboShow(att, n) {
     if (n < 2) return;
@@ -131,12 +137,11 @@ class FightScene {
 
   // --- input
   humanIntent(f) {
-    const s = Input.fightState();
-    let h = (s.right ? 1 : 0) - (s.left ? 1 : 0);
+    const s = Input.fightState(this.two ? f.side : -1);
+    let h = (s.right ? 1 : 0) - (s.left ? 1 : 0); // both directions at once cancel out
     const v = (s.up ? 1 : 0) - (s.down ? 1 : 0);
     if (f.facing < 0) h = -h;
-    const dir = v > 0 ? (h > 0 ? 9 : h < 0 ? 7 : 8) : v < 0 ? (h > 0 ? 3 : h < 0 ? 1 : 2) : (h > 0 ? 6 : h < 0 ? 4 : 5);
-    return { dir, press: s.press, hold: s.hold, guard: s.hold.gd, assist: Settings.assist };
+    return { dir: 5 + v * 3 + h, press: s.press, hold: s.hold, guard: s.hold.gd, assist: this.two ? f.side === 0 ? Settings.assist : Settings.assist2 : Settings.assist };
   }
   dummyIntent(f) {
     const mode = this.tr.dummy;
@@ -147,7 +152,7 @@ class FightScene {
     else if (mode === 3) {
       // block everything
       const m = o.move;
-      const low = m && m.guard === 'low';
+      const low = m && m.lv === 'low';
       const src = o.x;
       const away = sign(f.x - src);
       const back = away === -f.facing;
@@ -211,14 +216,35 @@ class FightScene {
     if (this.slow > 0) { this.slow--; if (this.slow > 56 ? this.slow % 4 : this.slow % 2) { this.camera(); return; } }
     this.step();
   }
+  // one input word per player: read from a person, a CPU, the dummy, or a saved match
+  gather() {
+    const [a, b] = this.fighters, rp = this.opts.replay, out = [];
+    if (rp) { const i = this.tick; if (i >= this.words[0].length) { this.endReplay(); return null; } return [this.words[0][i], this.words[1][i]]; }
+    for (const f of this.fighters) {
+      let it = { dir: 5 };
+      if (this.phase === 'fight') {
+        if (f.human) it = this.humanIntent(f);
+        else if (this.cpu1 && f === a) it = this.cpu1.think(this);
+        else it = this.training ? this.dummyIntent(f) : this.cpu.think(this);
+      }
+      if (f === a && !this.opts.demo && Input.confirm()) it = Object.assign({}, it, { ok: true });
+      out.push(packInput(it, f.facing));
+    }
+    return out;
+  }
   step() {
-    this.frame++;
-    const [a, b] = this.fighters;
-    this.pt++;
+    const w = this.gather(); if (!w) return;
+    if (!this.opts.replay && !this.training) { this.words[0].push(w[0]); this.words[1].push(w[1]); }
+    this.simStep(w);
+  }
+  // the whole fight advances here, from nothing but its own state and two integers
+  simStep(w) {
+    this.frame++; this.tick++; this.pt++;
+    const [a, b] = this.fighters, ok = !!((w[0] | w[1]) & 1 << 19);
     Render.warmMs = (this.phase === 'intro' || this.phase === 'call' || this.phase === 'roundEnd') ? 11 : 3;
     if (this.phase === 'intro') {
       a.state = 'intro'; b.state = 'intro';
-      if (this.pt > 150 || (this.pt > 12 && Input.confirm())) { this.phase = 'call'; this.pt = 0; }
+      if (this.pt > 150 || (this.pt > 12 && ok)) { this.phase = 'call'; this.pt = 0; }
     } else if (this.phase === 'call') {
       if (this.pt === 1) {
         a.state = 'stand'; b.state = 'stand'; a.t = b.t = 0; Sound.play('bell'); Sound.intensity(0);
@@ -229,71 +255,52 @@ class FightScene {
       if (this.pt === go) { Sound.voice('fight'); Sound.play('gong'); }
       if (this.pt >= go + 20) { this.phase = 'fight'; this.pt = 0; }
     }
-    const fighting = this.phase === 'fight' || this.phase === 'ko';
-    const ints = [];
-    for (const f of this.fighters) {
-      let inp;
-      if (this.phase !== 'fight') inp = { dir: 5, press: {} };
-      else if (f.human) inp = this.humanIntent(f);
-      else if (this.cpu1 && f === a) inp = f.hitstop > 0 ? { dir: f.inp.dir, press: {} } : this.cpu1.think(this);
-      else if (this.training) inp = this.dummyIntent(f);
-      else inp = f.hitstop > 0 ? { dir: f.inp.dir, press: {} } : this.cpu.think(this);
-      ints.push(inp);
-    }
-    // super freeze
-    if (this.freeze > 0) {
-      this.freeze--;
-      this.fighters.forEach((f, i) => f.record(Object.assign({}, ints[i], { req: f === this.freezeBy ? null : ints[i].req }), this.frame, true));
-      this.updateParts(); this.camera();
-      return;
+    const fighting = this.phase === 'fight' || this.phase === 'ko', live = this.phase === 'fight';
+    const ints = this.fighters.map((f, i) => unpackInput(live ? w[i] : 0, f.facing));
+    if (this.freeze > 0) { // super freeze
+      this.freeze--; this.fighters.forEach((f, i) => { if (f === this.freezeBy) ints[i].req = null; f.record(ints[i], this.frame, true); });
+      this.updateParts(); this.camera(); return;
     }
     this.fighters.forEach((f, i) => f.record(ints[i], this.frame));
-    for (const f of this.fighters) {
-      if (f.hitstop > 0) { f.hitstop--; if (f.hitstop === 0) f.shakeT = 0; continue; }
-      f.update(this);
-    }
+    for (const f of this.fighters) { if (f.hitstop > 0) { f.hitstop--; if (f.hitstop === 0) f.shakeT = 0; continue; } f.update(this); }
     for (const p of this.projs) p.update(this);
     this.constrain();
     if (fighting) resolveCombat(this);
     for (const f of this.fighters) {
-      if (f.dispHp > f.hp) { if (f.state !== 'hit' && f.state !== 'juggle' && f.state !== 'locked') f.dispHp = Math.max(f.hp, f.dispHp - 9); }
+      if (f.dispHp > f.hp) { if (f.state !== 'hit' && f.state !== 'juggle' && f.state !== 'locked' && f.state !== 'splat') f.dispHp = Math.max(f.hp, f.dispHp - 9); }
       else f.dispHp = f.hp;
     }
     if (this.training) this.trainingTick();
-    if (this.phase === 'fight' && !this.training && this.timer > 0 && ++this.timerF >= 60) {
-      this.timerF = 0; this.timer--;
-      if (this.timer <= 10 && this.timer > 0) Sound.play('tick');
-      if (this.timer === 0) this.timeOver();
+    if (live && !this.training && this.timer > 0 && ++this.timerF >= 60) {
+      this.timerF = 0; this.timer--; if (this.timer <= 10 && this.timer > 0) Sound.play('tick'); if (this.timer === 0) this.timeOver();
     }
     if (fighting) this.matchFrames++;
-    if (this.phase === 'ko') this.updateKO(); else if (this.phase === 'roundEnd') this.updateRoundEnd();
-    const target = clamp((a.x + b.x) / 2 - W / 2, 0, STAGE_W - W);
-    this.camX = lerp(this.camX, target, 0.2);
+    if (this.phase === 'ko') this.updateKO(); else if (this.phase === 'roundEnd') this.updateRoundEnd(ok);
     this.shake = this.shake < .5 ? 0 : this.shake * .86;
     for (const c of this.combos) { if (c.t > 0) c.t--; if (c.pop > 0) c.pop--; }
     this.updateParts(); this.camera();
   }
   // zoom: closer when the fighters are close, a punch-in on hits, dramatic on supers and the final blow
-  camera() {
-    const [a, b] = this.fighters, d = Math.abs(a.x - b.x);
-    const in3 = typeof in3d === 'function' && in3d(); // the 3D camera rides closer, the way arena fighters frame a duel
-    let z = in3 ? clamp((W * .86) / (d + 330), 1, Render.portrait ? 1.16 : 1.42) : clamp((W * .7) / (d + 330), 1, 1.2), x = (a.x + b.x) / 2 - this.camX, k = .06;
-    if (this.freeze > 0) { z = 1.45; x = this.freezeBy.x - this.camX; k = .22; }
-    else if (this.phase === 'ko' && this.koInfo && this.koInfo.t < 60) { z = 1.38; x = this.koInfo.def.x - this.camX; k = .12; }
-    else if (this.phase === 'intro') { const s = this.pt < 75 ? a : b; z = 1.25; x = s.x - this.camX; k = .07; }
-    else if (this.phase === 'roundEnd' && this.endInfo && this.endInfo.winner) { z = 1.28; x = this.endInfo.winner.x - this.camX; k = .05; }
-    else if (a.state === 'superlock' || b.state === 'superlock') { z = 1.32; k = .1; }
-    if (REDUCED_MOTION) z = 1;
-    this.zoom = lerp(this.zoom, z, k) + this.punch; this.punch *= .5; if (this.punch < .002) this.punch = 0;
-    this.zoom = clamp(this.zoom, 1, 1.6);
-    const hw = W / 2 / this.zoom; this.fx = clamp(lerp(this.fx, x, k * 1.6), hw, W - hw);
+  camera() { // never read by the rules: on a narrow screen it pulls back until both fighters fit
+    const [a, b] = this.fighters, d = Math.abs(a.x - b.x), in3 = typeof in3d === 'function' && in3d(), fit = W / (d + (Render.portrait ? 130 : 170));
+    let z = Math.min(fit, in3 ? clamp((W * .86) / (d + 330), 1, Render.portrait ? 1.16 : 1.42) : clamp((W * .7) / (d + 330), 1, 1.2)), cx = (a.x + b.x) / 2, k = .08;
+    if (this.freeze > 0) { z = 1.45; cx = this.freezeBy.x; k = .22; }
+    else if (this.phase === 'ko' && this.koInfo && this.koInfo.t < 60) { z = 1.38; cx = this.koInfo.def.x; k = .12; }
+    else if (this.phase === 'intro') { z = 1.25; cx = (this.pt < 75 ? a : b).x; k = .07; }
+    else if (this.phase === 'roundEnd' && this.endInfo && this.endInfo.winner) { z = 1.28; cx = this.endInfo.winner.x; k = .05; }
+    else if (a.state === 'superlock' || b.state === 'superlock') { z = Math.min(1.32, fit); k = .1; }
+    if (REDUCED_MOTION) z = Math.min(1, fit);
+    if (z < this.zoom && this.zoom > fit) k = Math.max(k, .2); // never lose a fighter off the edge
+    this.zoom = clamp(lerp(this.zoom, z, k) + this.punch, .5, 1.6); this.punch *= .5; if (this.punch < .002) this.punch = 0;
+    const hw = W / 2 / this.zoom, m = Math.min(hw, STAGE_W / 2), c = clamp(lerp(this.camX + this.fx, cx, Math.max(.16, k)), m - 20, STAGE_W - m + 20);
+    this.camX = clamp(c - W / 2, 0, Math.max(0, STAGE_W - W)); this.fx = c - this.camX;
   }
   updateParts() { let j = 0; for (const p of this.parts) if (updatePart(p)) this.parts[j++] = p; this.parts.length = j; }
   constrain() {
     const [a, b] = this.fighters;
-    const lo = Math.max(40, this.camX + 30), hi = Math.min(STAGE_W - 40, this.camX + W - 30);
+    const lo = SIM.L, hi = SIM.R;
     // body push
-    const noPush = f => f.state === 'thrown' || f.state === 'locked' || (f.state === 'attack' && f.move && f.move.noPush && f.mt <= f.move.su + f.move.ac) || f.state === 'down' || f.state === 'ko';
+    const noPush = f => f.state === 'thrown' || f.state === 'locked' || (f.state === 'attack' && f.move && f.move.noPush && f.mt <= f.move.su + f.move.ac) || f.state === 'down' || f.state === 'ko' || f.state === 'getup' && f.roll;
     if (!noPush(a) && !noPush(b) && !(a.state === 'throwing' || b.state === 'throwing')) {
       const pa = a.pushbox(), pb = b.pushbox();
       if (pa.x < pb.x + pb.w && pa.x + pa.w > pb.x && pa.y < pb.y + pb.h && pa.y + pa.h > pb.y) {
@@ -311,12 +318,7 @@ class FightScene {
       if (f.state === 'thrown' || f.state === 'locked') continue;
       f.x = clamp(f.x, lo, hi);
     }
-    // keep within screen span of each other
-    const span = W - 60;
-    if (Math.abs(a.x - b.x) > span) {
-      const mid = (a.x + b.x) / 2, d = sign(b.x - a.x);
-      a.x = mid - d * span / 2; b.x = mid + d * span / 2;
-    }
+    if (Math.abs(a.x - b.x) > SIM.SEP) { const mid = clamp((a.x + b.x) / 2, lo + SIM.SEP / 2, hi - SIM.SEP / 2), d = sign(b.x - a.x); a.x = mid - d * SIM.SEP / 2; b.x = mid + d * SIM.SEP / 2; }
   }
   timeOver() {
     const [a, b] = this.fighters;
@@ -349,7 +351,7 @@ class FightScene {
       }
     }
   }
-  updateRoundEnd() {
+  updateRoundEnd(ok) {
     const [a, b] = this.fighters, w = this.endInfo.winner;
     for (const f of this.fighters) {
       const idle = f.state === 'stand' || f.state === 'crouch' || f.state === 'land';
@@ -359,7 +361,7 @@ class FightScene {
       if (w === a) { Sound.play('win'); Sound.voice(this.endInfo.perfect ? 'perfect' : 'youwin'); }
       else if (w === b) { Sound.play('lose'); Sound.voice('youlose'); } else Sound.voice('draw');
     }
-    if (this.pt > (this.opts.quick ? 105 : 150) || (this.pt > 34 && Input.confirm())) {
+    if (this.pt > (this.opts.quick ? 105 : 150) || (this.pt > 34 && ok)) {
       if (a.wins >= this.roundsToWin || b.wins >= this.roundsToWin || this.round >= this.roundsToWin * 2 + 2) this.endMatch();
       else { this.round++; this.startRound(false); }
     }
@@ -377,7 +379,7 @@ class FightScene {
   }
   trainingTick() {
     const [a, b] = this.fighters;
-    if (this.tr.meter) a.meter = 100;
+    if (this.tr.meter) { a.meter = 100; if (a.ocT === 0 && a.state === 'stand') a.ocUsed = false; }
     if (b.combo > 0) { this.tr.curHits = b.combo; this.tr.curDmg = b.maxHp - b.hp; }
     else if (this.tr.curHits > 0) { this.tr.lastHits = this.tr.curHits; this.tr.lastDmg = this.tr.curDmg; this.tr.curHits = 0; }
     for (const f of this.fighters) {
@@ -506,7 +508,7 @@ class FightScene {
   drawHUD(ctx) {
     const [a, b] = this.fighters, t = this.t;
     drawHudSide(ctx, a, 0, t, this); drawHudSide(ctx, b, 1, t, this);
-    const endless = this.training || !Settings.timer;
+    const endless = this.training || !this.timerMax;
     if (this.mode === 'gauntlet') drawTimer(ctx, String(this.opts.wave), false, t);
     else drawTimer(ctx, endless ? '--' : String(this.timer).padStart(2, '0'), !endless && this.timer <= 10, this.timerF);
     this.combos.forEach((c, i) => {

@@ -9,6 +9,11 @@ const Input = (() => {
     KeyF: 'fullscreen', KeyH: 'hitbox', KeyM: 'mute', KeyR: 'reset',
   };
   const PADMAP = { 0: ['lk', 'padA'], 1: ['hk', 'padB'], 2: ['lp'], 3: ['hp'], 4: ['gd'], 5: ['sp'], 6: ['gd'], 7: ['su'], 8: ['back'], 9: ['start'], 12: ['up'], 13: ['down'], 14: ['left'], 15: ['right'] };
+  // two people on one keyboard: player one keeps WASD and the letters, player two gets the arrows and the number pad (or the keys beside Enter)
+  const KEYS2 = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Numpad4: 'lp', Numpad5: 'hp', Numpad1: 'lk', Numpad2: 'hk', Numpad6: 'sp', Numpad3: 'gd', Numpad0: 'su', NumpadAdd: 'su',
+    BracketLeft: 'lp', BracketRight: 'hp', Semicolon: 'lk', Quote: 'hk', Backslash: 'sp', Period: 'gd', Slash: 'su' };
+  const side = [new Set(), new Set()], sidePrev = [new Set(), new Set()]; let split = false;
+  const tapCodes = new Set();
   const FIGHT = ['lp', 'hp', 'lk', 'hk', 'sp', 'gd', 'su'];
   const keysDown = new Set();
   const touchDown = new Set(); // logical buttons held on the on-screen pad
@@ -19,9 +24,9 @@ const Input = (() => {
 
   if (typeof window !== 'undefined') {
     window.addEventListener('keydown', e => {
-      const b = KEYMAP[e.code];
+      const b = split && KEYS2[e.code] || KEYMAP[e.code];
       if (b) {
-        if (!e.repeat) tapped.add(b);
+        if (!e.repeat) { tapped.add(b); tapCodes.add(e.code); }
         keysDown.add(e.code);
         lastDevice = 'keyboard';
         if (e.code !== 'F11' && !(e.ctrlKey || e.metaKey)) e.preventDefault();
@@ -42,14 +47,18 @@ const Input = (() => {
 
   function poll() {
     prev = held;
-    held = new Set();
-    for (const c of keysDown) { const b = KEYMAP[c] || c; held.add(b); }
-    for (const b of touchDown) held.add(b);
+    held = new Set(); const heldAll = held;
+    const nx = [new Set(), new Set()];
+    for (const c of [...keysDown, ...tapCodes]) { const two = split && KEYS2[c], b = two || KEYMAP[c] || c; if (keysDown.has(c)) held.add(b); if (split) nx[two ? 1 : 0].add(b); }
+    tapCodes.clear();
+    for (const b of touchDown) { held.add(b); nx[0].add(b); }
     // gamepads
     let pads = [];
     try { pads = (navigator.getGamepads && navigator.getGamepads()) || []; } catch (e) { pads = []; }
-    for (const p of pads) {
-      if (!p || !p.connected) continue;
+    const live = [...pads].filter(p => p && p.connected);
+    for (const p of live) {
+      const me = nx[live.length > 1 ? Math.min(1, live.indexOf(p)) : 1], held = { add(b) { heldAll.add(b); me.add(b); } }; // one pad: it belongs to player two
+
       padConnected = true;
       p.buttons.forEach((btn, i) => {
         if ((btn.pressed || btn.value > 0.5) && PADMAP[i]) { PADMAP[i].forEach(b => held.add(b)); lastDevice = 'gamepad'; }
@@ -63,6 +72,7 @@ const Input = (() => {
     }
     // a key tapped and released between two frames still counts as held for this frame
     for (const b of tapped) held.add(b);
+    for (const i of [0, 1]) { sidePrev[i] = side[i]; side[i] = nx[i]; }
     pressed = new Set();
     for (const b of held) if (!prev.has(b)) pressed.add(b);
     for (const b of tapped) pressed.add(b);
@@ -94,12 +104,13 @@ const Input = (() => {
     tap(b) { tapped.add(b); },
     // simulate (used by tests)
     _inject(b, down) { if (down) { keysDown.add(b); tapped.add(b); } else keysDown.delete(b); },
-    // raw fighting state for player one
-    fightState() {
-      return {
-        up: held.has('up'), down: held.has('down'), left: held.has('left'), right: held.has('right'),
-        press: Object.fromEntries(FIGHT.map(b => [b, pressed.has(b)])), hold: Object.fromEntries(FIGHT.map(b => [b, held.has(b)])),
-      };
+    // give each player their own controls (or merge everything again)
+    split(on) { split = !!on; side[0] = new Set(); side[1] = new Set(); },
+    get isSplit() { return split; },
+    // raw fighting state: who = -1 everything together, 0 or 1 one side of a shared machine
+    fightState(who) {
+      const h = who >= 0 ? side[who] : held, was = b => who >= 0 ? sidePrev[who].has(b) : !pressed.has(b);
+      return { up: h.has('up'), down: h.has('down'), left: h.has('left'), right: h.has('right'), press: Object.fromEntries(FIGHT.map(b => [b, who >= 0 ? h.has(b) && !was(b) : pressed.has(b)])), hold: Object.fromEntries(FIGHT.map(b => [b, h.has(b)])) };
     },
   };
 })();

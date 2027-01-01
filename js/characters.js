@@ -114,9 +114,6 @@ function defChar(d) {
   d.poses = Object.assign({}, st.poses, d.poses || {});
   d.idle = Object.assign({}, st.idle, d.idle || {});
   d.walk = Object.assign({}, st.walk, d.walk || {});
-  const nm = {};
-  for (const k of new Set([...Object.keys(st.normals || {}), ...Object.keys(d.normals || {})])) nm[k] = Object.assign({}, (st.normals || {})[k], (d.normals || {})[k]);
-  d.normals = nm;
   d.stats.jumpV *= 1.05;
   ROSTER.push(d); CHARS[d.id] = d;
   return d;

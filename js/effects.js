@@ -4,8 +4,8 @@ class Projectile {
   constructor(o) {
     Object.assign(this, {
       x: 0, y: 0, vx: 0, vy: 0, w: 40, h: 40, dmg: 60, hits: 1, life: 240, t: 0, type: 'orb', owner: null,
-      hs: 18, bs: 14, hit: 8, push: 7, chip: 0.25, guard: 'mid', rehit: 0, interval: 8, dead: false, kd: false,
-      wave: false, beam: false, delay: 0, gravity: 0, hitList: 0, special: true, y0: 0, isSuper: false,
+      hs: 18, bs: 14, hit: 8, push: 7, chip: 0.25, rehit: 0, interval: 8, dead: false, kd: false,
+      beam: false, delay: 0, gravity: 0, hitList: 0, special: true, y0: 0, isSuper: false,
     }, o);
     this.y0 = this.y;
     this.dir = this.vx < 0 ? -1 : 1;
@@ -32,9 +32,8 @@ class Projectile {
     }
     this.vy += this.gravity;
     this.x += this.vx; this.y += this.vy;
-    if (this.wave) this.y = this.y0 + Math.sin(this.t * 0.14) * 20;
     if (--this.life <= 0) this.dead = true;
-    if (this.x < g.camX - 160 || this.x > g.camX + W + 160) this.dead = true;
+    if (this.x < -120 || this.x > STAGE_W + 120 || Math.abs(this.x - this.owner.x) > SIM.SEP + 60) this.dead = true;
     if (this.gravity && this.y >= GROUND - 10) {
       this.dead = true;
       g.addPart({ type: 'ring', x: this.x, y: GROUND - 6, life: 18, col: this.col || '#fff', size: 30 });

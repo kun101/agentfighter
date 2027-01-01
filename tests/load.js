@@ -32,7 +32,7 @@ const sandbox = {
 sandbox.window = { addEventListener(n, f) { (listeners[n] = listeners[n] || []).push(f); }, devicePixelRatio: 1 };
 vm.createContext(sandbox);
 const code = files.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n;\n') + `
-;globalThis.__api = { FightScene, ROSTER, CHARS, STAGES, Game, Settings, Fighter, CPU, Input, SKINS, skinDef, agiDef, PERKS, PERK, applyPerks, baseMods, offerPerks, seededRng };`;
+;globalThis.__api = { FightScene, ROSTER, CHARS, STAGES, Game, Settings, Fighter, CPU, Input, SKINS, skinDef, agiDef, PERKS, PERK, applyPerks, baseMods, offerPerks, seededRng, SIM, RuleRng, packInput, unpackInput, saveSim, loadSim, hashSim, packWords, unpackWords, KITS, NORMALS, moveList, applyHit, resolveCombat };`;
 vm.runInContext(code, sandbox, { filename: 'game-bundle.js' });
 const api = sandbox.__api;
 const ctx = makeCtx();

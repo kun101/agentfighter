@@ -7,7 +7,7 @@ const S_ = P; // shorthand
 
 const STYLES = {
   // ---- Karate: balanced, textbook (the shared pose library is already karate) ----
-  karate: { label: 'KARATE', poses: {}, normals: {} },
+  karate: { label: 'KARATE', poses: {} },
 
   // ---- Zoning: upright, lecturing palm out, other hand behind the back; long slow pokes ----
   zoner: {
@@ -22,13 +22,6 @@ const STYLES = {
       lkick: [S_({ lean: 0, fl: [60, -10], fa: [80, 96], ba: [-26, 28] }), S_({ lean: -10, fl: [72, 76], bl: [-8, -6], fa: [80, 96], ba: [-26, 28] })],
       hkick: [S_({ lean: -6, fl: [100, 0], fa: [80, 96], ba: [-26, 28] }), S_({ lean: -24, head: 8, fl: [118, 118], bl: [-12, -8], fa: [60, 110], ba: [-30, 20] })],
       fireball: [S_({ lean: -6, fa: [130, 160], ba: [-26, 28] }), S_({ lean: 12, head: -8, fa: [96, 92], ba: [-26, 28], fl: [26, 2], bl: [-24, -14] })],
-    },
-    normals: {
-      sLP: { su: 5, box: [24, -152, 84, 24], dmg: 30 },
-      sHP: { su: 8, box: [24, -150, 112, 30], dmg: 80, hs: 20 },
-      sLK: { su: 6, box: [20, -70, 104, 28], dmg: 38 },
-      sHK: { su: 10, box: [20, -178, 118, 36], dmg: 88 },
-      cLK: { box: [24, -28, 92, 26] }, cHK: { su: 9, box: [24, -28, 122, 28] },
     },
   },
 
@@ -50,13 +43,6 @@ const STYLES = {
       win: S_({ lean: -4, head: -10, fa: [170, 175], ba: [40, 150], fl: [18, 0], bl: [-16, -4] }),
       taunt: S_({ lean: 30, head: 14, fa: [40, 120], ba: [30, 120], fl: [16, 0], bl: [-14, -6] }),
     },
-    normals: {
-      sLP: { box: [24, -160, 92, 28] },
-      sHP: { su: 9, dmg: 92, box: [30, -185, 92, 50] },
-      sLK: { guard: 'low', box: [20, -44, 104, 34], dmg: 44 },
-      sHK: { su: 11, dmg: 96, box: [16, -200, 112, 90], push: 12 },
-      cHK: { su: 10, box: [20, -32, 132, 32] },
-    },
   },
 
   // ---- Taekwondo: side-on, hands low, long fast kicks ----
@@ -70,12 +56,6 @@ const STYLES = {
       hkick: [S_({ lean: -22, head: 6, fl: [176, 174], bl: [-8, -6], fa: [40, 100], ba: [-30, 20] }), S_({ lean: -6, head: -4, fl: [92, 96], bl: [-10, -8], fa: [30, 110], ba: [-20, 40] })],
       ahkick: [S_({ lean: -4, fl: [70, -40], bl: [30, -60], fit: 0 }), S_({ lean: -24, head: 8, fl: [98, 98], bl: [-30, -80], fa: [30, 100], ba: [-20, 20], fit: 0 })],
     },
-    normals: {
-      sLP: { dmg: 26 }, sHP: { dmg: 72 },
-      sLK: { su: 4, box: [22, -150, 88, 28], dmg: 44 },
-      sHK: { su: 11, box: [20, -185, 96, 44], dmg: 94, hs: 22 },
-      jHK: { box: [16, -80, 96, 40] },
-    },
   },
 
   // ---- Street brawler: hunched, loose arms, haymakers, big boot ----
@@ -88,10 +68,6 @@ const STYLES = {
       jab: [S_({ lean: 22, fa: [60, 170] }), S_({ lean: 28, head: -2, fa: [100, 96], ba: [0, 40], fl: [34, 0], bl: [-30, -14] })],
       straight: [S_({ lean: 2, head: 2, ba: [-70, 30], fa: [20, 60], fl: [24, 0], bl: [-28, -16] }), S_({ lean: 40, head: -10, ba: [104, 98], fa: [10, 40], fl: [46, 8], bl: [-42, -32] })],
       hkick: [S_({ lean: 6, fl: [92, -30], fa: [30, 80], ba: [0, 40] }), S_({ lean: -20, head: 10, fl: [92, 90], bl: [-14, -8], fa: [50, 110], ba: [-30, 20] })],
-    },
-    normals: {
-      sLP: { su: 5, dmg: 34 }, sHP: { su: 9, dmg: 102, hs: 22, push: 9 },
-      sHK: { box: [20, -128, 92, 40], push: 15, dmg: 88 },
     },
   },
 
@@ -125,13 +101,6 @@ const STYLES = {
       flurryC: S_({ lean: 62, head: -46, fa: [120, 130], ba: [110, 120], fl: [50, -10], bl: [0, -40], dy: -8, dx: -30 }),
       win: S_({ lean: -4, head: -10, fa: [165, 170], ba: [24, 40], fl: [14, 0], bl: [-14, 0] }),
     },
-    normals: {
-      sHP: { box: [10, -140, 80, 90], dmg: 84, push: 11, turn: true },
-      sHK: { box: [10, -150, 98, 90], dmg: 90, su: 10, turn: true },
-      cHK: { box: [14, -44, 106, 44], turn: true },
-      jHK: { box: [10, -100, 80, 70], turn: true },
-      cHP: { box: [-10, -230, 70, 140] },
-    },
   },
 
   // ---- Sumo: wide, low, palm thrusts and belly charges ----
@@ -146,12 +115,6 @@ const STYLES = {
       straight: [S_({ lean: 16, fa: [40, 130], ba: [36, 130] }), S_({ lean: 38, head: -14, fa: [92, 92], ba: [88, 88], fl: [56, -6], bl: [-50, -16], dx: 10 })],
       lkick: [S_({ lean: 10, fl: [100, 30], fa: [72, 100], ba: [56, 96] }), S_({ lean: 26, fl: [52, 10], bl: [-46, -12], fa: [72, 100], ba: [56, 96] })],
       hkick: [S_({ lean: 10, fa: [-10, 30], ba: [-20, 20], dx: -6 }), S_({ lean: 46, head: -18, fa: [-30, 10], ba: [-40, 0], fl: [50, 0], bl: [-50, -30], dx: 20 })],
-    },
-    normals: {
-      sLP: { su: 5, dmg: 36, box: [24, -150, 66, 30] }, sHP: { su: 8, dmg: 92, box: [24, -152, 84, 44] },
-      sLK: { su: 6, dmg: 46, guard: 'low', box: [20, -40, 70, 40] },
-      sHK: { su: 10, dmg: 96, box: [14, -150, 92, 100], push: 14 },
-      cHK: { su: 9, dmg: 82 },
     },
   },
 

@@ -100,6 +100,7 @@ const Sound = (() => {
     grab() { tone({ type: 'square', f: 300, f2: 150, dur: .08, vol: .15 }); noise({ dur: .06, vol: .4, f: 1800 }); },
     tele() { tone({ type: 'sine', f: 1400, f2: 200, dur: .2, vol: .16 }); tone({ type: 'sine', f: 200, f2: 1800, dur: .2, vol: .16, delay: .18 }); },
     counter() { tone({ type: 'square', f: 988, dur: .07, vol: .13 }); tone({ type: 'square', f: 1480, dur: .16, vol: .13, delay: .06 }); },
+    punish() { tone({ type: 'square', f: 1760, dur: .05, vol: .12 }); tone({ type: 'square', f: 1320, dur: .05, vol: .12, delay: .05 }); tone({ type: 'square', f: 2093, dur: .18, vol: .12, delay: .1 }); },
     gong() { tone({ type: 'sine', f: 98, f2: 62, dur: 1.2, vol: .8 }); noise({ dur: .5, vol: .5, f: 5000, f2: 900, ft: 'bandpass' }); },
     cursor() { tone({ type: 'triangle', f: 880, dur: .045, vol: .16 }); },
     confirm() { tone({ type: 'sine', f: 130, f2: 50, dur: .16, vol: .6 }); noise({ dur: .07, vol: .4, f: 3600, f2: 900 }); tone({ type: 'triangle', f: 784, dur: .14, vol: .2 }); tone({ type: 'triangle', f: 1175, dur: .2, vol: .2, delay: .05 }); },
@@ -124,6 +125,9 @@ const Sound = (() => {
     }).catch(() => null));
     return clips.get(key);
   }
+  // short fighter voices. Recorded clips are used when there are any; otherwise nothing is said
+  let lastGrunt = 0;
+  function grunt(id, kind, k) { if (!ac || ac.state !== 'running' || ac.currentTime - lastGrunt < .22) return; const key = id + '_' + kind + (k > 1 ? 2 : 1); if (typeof VOICE === 'undefined' || !VOICE[key]) return; lastGrunt = ac.currentTime; voice(key); }
   function voice(key, delay) {
     if (!ac || !Settings.announcer || typeof VOICE_DATA === 'undefined' || !VOICE_DATA[key]) return;
     const at = ac.currentTime + (delay || 0);
@@ -225,6 +229,7 @@ const Sound = (() => {
   return {
     init, play, playMusic, stopMusic, applyVolume, voice, duck, muffle,
     intensity(k) { heat = k; },
+    effort(id, k) { grunt(id, 'e', k); }, pain(id, k) { grunt(id, 'p', k); },
     suspend() { if (ac) ac.suspend().catch(() => {}); },
     resume() { if (ac) ac.resume().catch(() => {}); },
     get ready() { return !!ac && ac.state === 'running'; },
