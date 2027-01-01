@@ -357,6 +357,13 @@ def bake_ao(parts, samples=48, dist=.35, strength=1., floor=.18, skip=()):
         at = o.data.color_attributes['Col']; a = np.empty(len(ao) * 4); at.data.foreach_get('color', a); a = a.reshape(-1, 4); a[:, :3] *= ao[:, None]; at.data.foreach_set('color', a.ravel())
 
 # ---------------------------------------------------------------- output
+def link_color(m):
+    """Vertex colour times base colour; the exporter only writes colour when a material reads it."""
+    nt = m.node_tree; b = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED')
+    if not b.inputs['Base Color'].links:
+        at = nt.nodes.new('ShaderNodeVertexColor'); at.layer_name = 'Col'; mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs[0].default_value = 1
+        mx.inputs[6].default_value = b.inputs['Base Color'].default_value; nt.links.new(at.outputs[0], mx.inputs[7]); nt.links.new(mx.outputs[2], b.inputs['Base Color'])
+
 def finish(parts, rig, out):
     """Joins parts by material, binds them and writes a GLB."""
     groups = {}
@@ -372,11 +379,10 @@ def finish(parts, rig, out):
             if o.data.attributes.get(a): o.data.attributes.remove(o.data.attributes[a])
         o.data.color_attributes.active_color = o.data.color_attributes['Col']; o.data.color_attributes.render_color_index = 0
         m = o.modifiers.new('arm', 'ARMATURE'); m.object = rig; o.parent = rig; meshes.append(o)
-        # colour is only exported when a material reads it
-        nt = o.data.materials[0].node_tree; b = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED')
-        if not b.inputs['Base Color'].links:
-            at = nt.nodes.new('ShaderNodeVertexColor'); at.layer_name = 'Col'; mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs[0].default_value = 1
-            mx.inputs[6].default_value = b.inputs['Base Color'].default_value; nt.links.new(at.outputs[0], mx.inputs[7]); nt.links.new(mx.outputs[2], b.inputs['Base Color'])
+        # colours are stored 0..1: move any headroom above 1 into the material colour
+        at = o.data.color_attributes['Col']; a = np.empty(len(o.data.vertices) * 4); at.data.foreach_get('color', a); a = a.reshape(-1, 4); top = np.maximum(a[:, :3].max(0), 1); a[:, :3] /= top; at.data.foreach_set('color', a.ravel())
+        nt = o.data.materials[0].node_tree; bc = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED').inputs['Base Color']; bc.default_value = (*(min(1, bc.default_value[i] * top[i]) for i in range(3)), 1)
+        link_color(o.data.materials[0])
     for b in rig.data.bones: b.use_deform = True
     active(rig)
     for o in meshes: o.select_set(True)
@@ -389,6 +395,8 @@ def preview(out, views=((20, 1.0, 3.9, None),), res=(700, 1000), samples=24, bg=
     """Studio render for checking a model. views: (yaw degrees, aim height, distance, label)"""
     sc = bpy.context.scene
     if bpy.data.objects.get('body'): bpy.data.objects['body'].hide_render = True
+    for m in bpy.data.materials:
+        if m.get('forge'): link_color(m)
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (*bg, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 1
     for l, e, c, s in [((-2.2, -3, 3.2), 260, (1, .93, .85), 1.4), ((3.2, -1.2, 1.6), 50, (.7, .8, 1), 2), ((2.2, 2.6, 2.8), 380, (.55, .7, 1), .8), ((-2.4, 2.4, 2.4), 260, (1, .6, .4), .8)]:
         d = bpy.data.lights.new('l', 'AREA'); d.energy = e; d.size = s; d.color = c; q = link(bpy.data.objects.new('l', d)); q.location = l; q.rotation_euler = (V((0, 0, 1)) - q.location).to_track_quat('-Z', 'Y').to_euler()
@@ -471,7 +479,7 @@ def boot(name, body, J, top=.2, off=.006, sole=.014, side_only=None):
     p = co(o); lo = p[:, 2].min(); p[:, 2] = np.maximum(p[:, 2], lo + .004); set_co(o, p)
     return o
 
-def sole_of(name, shoe, h=.016, flare=.006):
+def sole_of(name, shoe, h=.016, flare=-.006):
     """Slab under a shoe following its outline."""
     res = []
     for sgn in (1, -1):
@@ -488,19 +496,29 @@ def sole_of(name, shoe, h=.016, flare=.006):
 
 def sash(name, body, z, h=.06, off=.012, tilt=0, t=.006, folds=3, seg=72, cx=0, cy=-.02):
     """Belt or sash hugging the waist, with soft horizontal folds."""
-    bvh = BVHTree.FromPolygons([tuple(c) for c in co(body)], [tuple(p.vertices) for p in body.data.polygons]); rows = folds * 5 + 1
+    bvh = BVHTree.FromPolygons([tuple(c) for c in co(body)], [tuple(p.vertices) for p in body.data.polygons]); rows = max(5, folds * 5 + 1)
     R = []
     for i in range(seg):
         a = 2 * math.pi * i / seg; d = V((math.cos(a), math.sin(a), 0)); best = 0
         for zz in (-h / 2, 0, h / 2):
-            hit = bvh.ray_cast(V((cx, cy, z + zz)) + d * .6, -d, .6)
-            if hit[0]: best = max(best, .6 - hit[3])
+            hit = bvh.ray_cast(V((cx, cy, z + zz)) + d * .225, -d, .225)
+            if hit[0]: best = max(best, .225 - hit[3])
         R.append(best)
     R = [(R[i - 2] + R[i - 1] * 2 + R[i] * 3 + R[(i + 1) % seg] * 2 + R[(i + 2) % seg]) / 9 for i in range(seg)]
     def fn(a, v):
         i = int(round(a / (2 * math.pi) * seg)) % seg; f = abs(math.sin(v * folds * math.pi)) ** .5; r = R[i] + off + t * f
         return (cx + math.cos(a) * r, cy + math.sin(a) * r, z + (v - .5) * h + tilt * math.cos(a))
     return ring_sheet(name, seg, rows, fn)
+
+def cinch(o, body, z, h, off=.008, cx=0, cy=-.02):
+    """Pulls a garment in under a belt so it blouses above and below it."""
+    b = BVHTree.FromPolygons([tuple(c) for c in co(body)], [tuple(p.vertices) for p in body.data.polygons]); P = co(o)
+    for i, c in enumerate(P):
+        k = float(smoothstep(h * 1.1, h * .5, abs(c[2] - z)))
+        if k <= 0: continue
+        v = V((c[0] - cx, c[1] - cy, 0)); r = v.length; d = v / max(r, 1e-5); hit = b.ray_cast(V((cx, cy, c[2])) + d * .225, -d, .225)
+        if hit[0]: t = .225 - hit[3] + off; P[i, :2] = (V((cx, cy, 0)) + d * (r + (min(r, t) - r) * k))[:2]
+    set_co(o, P); return o
 
 class Surf:
     """Samples a deformed grid garment by its (u, v), so trims can be cut as clean geometry that sits exactly on the cloth."""
@@ -545,3 +563,78 @@ def budget(parts, tris):
     for o in parts:
         if n[o] >= 900 and r < .98: decimate(o, max(r, 500 / n[o]))
     print('tris', sum(n.values()), '->', sum(len(o.data.polygons) for o in parts))
+
+# ---------------------------------------------------------------- shared pieces for the non-human builds
+def bvh_of(o): return BVHTree.FromPolygons([tuple(c) for c in co(o)], [tuple(p.vertices) for p in o.data.polygons])
+def front(bvh, x, z, lift=0, y0=-2):
+    """Point on a body's front at (x, z), pushed out along the surface."""
+    h = bvh.ray_cast(V((x, y0, z)), V((0, 1, 0)), 4); return (h[0] + h[1] * (lift if h[1].y < 0 else -lift), h[1] if h[1].y < 0 else -h[1]) if h[0] else (V((x, -.1, z)), V((0, -1, 0)))
+def decal(name, bvh, outline, lift, rings=6, t=0):
+    """Filled patch that hugs a surface: outline is a list of (x, z)."""
+    c = np.mean(outline, 0); vs, fs, n = [], [], len(outline)
+    for r in range(rings + 1):
+        k = r / rings
+        for x, z in outline: q = front(bvh, c[0] + (x - c[0]) * k, c[1] + (z - c[1]) * k, lift * (1 - .8 * k ** 8)); vs.append(q[0])
+    for r in range(rings):
+        for i in range(n): fs.append((r * n + i, r * n + (i + 1) % n, (r + 1) * n + (i + 1) % n, (r + 1) * n + i))
+    o = face_out(weld(from_data(name, vs, fs), .0002)); m = normals(o)
+    if m[:, 1].mean() > 0: o.data.flip_normals()
+    return o
+def line_on(name, bvh, pts, r, lift=0, seg=8):
+    n = max(len(pts), 17) if len(pts) > 2 else len(pts); q = spline([V((x, 0, z)) for x, z in pts], n) if len(pts) > 2 else [V((x, 0, z)) for x, z in pts]; r = r if isinstance(r, (int, float)) else list(np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(r)), r))
+    return tube(name, [front(bvh, c.x, c.z, lift)[0] for c in q], r, seg)
+def eye_bones(pts, r=.03): return [dict(name=n, parent='head', pts=[V(p), V(p) + V((0, 0, r))]) for n, p in pts.items()]
+def hands_to(body, J0, J1, k=1.3, puff=.0, size=.006):
+    """Transplants the sculpted hands (and their finger joints) onto another skeleton, optionally puffed into mittens."""
+    o = hand_mesh(body, J0, wrist=.01); w0, w1 = V(J0['wrist']), V(J1['wrist'])
+    def f(p): s = 1 if p.x > 0 else -1; q = V((p.x * s, p.y, p.z)); q = (q - w0) * k + w1; return V((q.x * s, q.y, q.z))
+    F = [[f(V(c)) for c in fg] for fg in finger_joints(body, J0)]; xform(o, f)
+    if puff: displace(o, lambda p, n: puff)
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0); bm.to_mesh(o.data); bm.free(); remesh(o, size); smooth_mod(o, .6, 8); J1['hand'] = tuple(f(V(J0['hand']))); return o, F
+def tube_limb(name, bones, pts, radii, n=40, seg=22, base=None, fold=0.):
+    """Padded limb with fabric bunching at the joints."""
+    P = [V(p) for p in pts]; L = np.cumsum([0] + [(P[i + 1] - P[i]).length for i in range(len(P) - 1)]); tt = np.linspace(0, L[-1], n); res = []; 
+    sp = spline(P, n); rr = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(radii)), radii)
+    o = tube(name, sp, list(rr), seg); jt = L[1:-1]
+    if fold: displace(o, lambda p, n: fold * sum(math.exp(-((p - q).length / .07) ** 2) for q in P[1:-1]) * math.sin(p.z * 190 + 2 * fbm(p, 12)) + fold * .5 * fbm(p, 16))
+    chain_weights(o, bones, P, base); return o
+def sneaker(J, mats, hi=.115, big=1., grow=1.):
+    """High-top trainer: lofted upper, rubber cup sole, toe cap, tongue, laces, stripes. mats: upper, sole, trim, lace."""
+    out = []; an, ba, to = V(J['ankle']), V(J['ball']), V(J['toe']); d = V((to.x - an.x, to.y - an.y, 0)).normalized(); sd = V((-d.y, d.x, 0)); heel = V((an.x, an.y, 0)) - d * .062 * big; LEN = .285 * big
+    def W(l, w, h): return heel + d * (l * LEN) + sd * (w * big) + V((0, 0, h * big))
+    prof = [(0, .030, .030, .085), (.06, .037, .012, .1), (.2, .040, .012, .105), (.36, .041, .012, .1), (.5, .045, .012, .082), (.66, .050, .012, .066), (.8, .050, .012, .058), (.92, .042, .014, .050), (1., .022, .022, .034)]
+    def up(a, v):
+        x = v; i = max(0, min(len(prof) - 2, next((k for k in range(len(prof) - 1) if prof[k + 1][0] >= x), len(prof) - 2))); p, q = prof[i], prof[i + 1]; t = (x - p[0]) / (q[0] - p[0]); t = t * t * (3 - 2 * t) * .5 + t * .5; w, lo, hh = [p[k] + (q[k] - p[k]) * t for k in (1, 2, 3)]
+        c, s = math.cos(a), math.sin(a); c = math.copysign(abs(c) ** .8, c); s = math.copysign(abs(s) ** .8, s); return W(x, c * w, (lo + hh) / 2 + s * (hh - lo) / 2)
+    u = ring_sheet('upper', 32, 40, up); paint(u, mats['upper']); out.append(u)
+    col = ring_sheet('collar', 32, 12, lambda a, v: V((an.x, an.y, 0)) + d * ((math.cos(a) * .047 - .008 + .010 * (1 - v)) * big) + sd * (math.sin(a) * .040 * big) + V((0, 0, (.062 + (hi - .05) * v) * big + .004 * math.cos(a * 2)))); solidify(col, .010, 1); paint(col, mats['upper']); out.append(col)
+    pad = tube('pad', [V((an.x, an.y, 0)) + d * ((math.cos(a) * .049 - .008) * big) + sd * (math.sin(a) * .042 * big) + V((0, 0, (hi + .012) * big)) for a in np.linspace(0, 2 * math.pi, 29)], .0085 * big, 10, False); paint(pad, mats['trim']); out.append(pad)
+    def sole(a, v):
+        c, s = math.cos(a), math.sin(a); l = .5 + .53 * math.copysign(abs(c) ** .75, c); wd = .047 + .009 * math.sin(max(0, min(1, (l - .3) / .6)) * math.pi) - .006 * math.exp(-((l - .4) / .15) ** 2); k = [.0, .96, 1.03, 1.0, 1.03, .99, .9][v]; h = [-.002, -.002, .006, .014, .024, .034, .036][v]; return W(.5 + (l - .5) * k, math.copysign(abs(s) ** .8, s) * wd * k, h)
+    so = face_out(weld(ring_sheet('sole', 48, 7, lambda a, v: sole(a, int(round(v * 6)))))); paint(so, mats['sole'], lambda p, n: [.93 if n.z < .5 and (p.z / big) % .014 < .004 else 1] * 3); out.append(so)
+    cap = ring_sheet('cap', 24, 12, lambda a, v: (lambda p: heel + (p - heel) * 1.0)(up(math.pi * a / (2 * math.pi) * 1.0, .74 + .25 * v) + V((0, 0, .003 * big)))); displace(cap, lambda p, n: .003); paint(cap, mats['trim']); out.append(cap)
+    for i in range(5):
+        l = .36 + i * .075; z = np.interp(l, [p[0] for p in prof], [p[3] for p in prof]); w = .022 + .003 * i; o = tube('lace', [W(l, -w, z - .007), W(l + .01, -w * .5, z + .005), W(l + .012, 0, z + .0075), W(l + .01, w * .5, z + .005), W(l, w, z - .007)], .0042 * big, 8); paint(o, mats['lace']); out.append(o)
+    for sg in (1, -1):
+        for i in range(mats.get('n', 2)):
+            l = .42 + .09 * i; w = lambda x, h: np.interp(x, [p[0] for p in prof], [p[1] for p in prof]) * (1 - .30 * max(0, (h - .05) / .05) ** 1.5) + .0025; o = sheet('stripe', 5, 9, lambda a, v: W(l + (a - .5) * .045 - v * .05, sg * w(l, .03 + v * .055), .032 + v * .055)); solidify(o, .003, 0); paint(o, mats['trim']); out.append(o)
+    side = 'L' if an.x > 0 else 'R'
+    for o in out: chain_weights(o, ['foot.' + side, 'toe.' + side], [an, V((ba.x, ba.y, .03)), V((to.x, to.y, .03))]) if o is not col and o is not pad else rigid(o, 'foot.' + side)
+    return out
+def both(fn, J):
+    JR = {k: (-v[0], v[1], v[2]) for k, v in J.items()}; return fn(J, 1) + fn(JR, -1)
+def torn(o, z0, amp, freq=26, seed=0):
+    """Rips a hem: removes faces below a jagged line."""
+    def line(c): a = math.atan2(c.y, c.x - math.copysign(.1, c.x)); return z0 + amp * (abs(noise.noise(V((a * freq / 6, c.x * 9, seed)))) * 1.6 + .5 * abs(math.sin(a * freq / 4)))
+    delete_faces(o, lambda c, n, f: c.z > line(c))
+def knot(mat, c, s=1., wt='hips', tails=(.17, .2), w=.02, sway=None):
+    """Tied belt knot with two falling ends."""
+    res = []; o = sphere('knot', 1, seg=20, rings=14); xform(o, lambda q: V(c) + V((q.x * .032 * s, q.y * .022 * s, q.z * .026 * s * (1 + .2 * abs(q.x))))); displace(o, lambda p, n: .003 * math.sin(p.x * 260)); res.append(o)
+    for k, L in enumerate(tails):
+        sg = 1 if k else -1; o = sheet('end', 7, 20, lambda u, v: V(c) + V((sg * (.012 + .05 * v) + (u - .5) * 2 * w * s * (.8 + .3 * v), -.012 - .02 * math.sin(v * 2.2) + .004 * math.sin(u * 6 + v * 5), -.008 - v * L))); solidify(o, .007, 0); res.append(o)
+    for o in res: rigid(o, wt); paint(o, mat)
+    return res
+def ribbon(name, chain, w0, w1, mat, th=.007, n=36, cols=10, curl=.01, color=None, base='chest'):
+    pts = spline(chain['pts'], n); P = [V(p) for p in chain['pts']]
+    def fn(u, v): i = int(round(v * (n - 1))); c = pts[i]; x = (u - .5) * 2; w = w0 + (w1 - w0) * v; return c + V((x * w, curl * math.sin(x * 3.5 + v * 6), .25 * w * x * math.sin(v * 3)))
+    o = sheet(name, cols, n, fn); solidify(o, th, 0); chain_weights(o, [f"{chain['name']}{i}" for i in range(len(P) - 1)], P, base); paint(o, mat, color or None) if color else paint(o, mat); return o

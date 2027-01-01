@@ -5,8 +5,8 @@ def build(out, prev=None):
     reset(); J = dict(J_MALE); body = load_body('male'); F = finger_joints(body, J)
     # a shoto build: athletic, slightly longer legs than the sculpt, broad shoulders
     M = {
-        'main': material('main_wool', hexc('#EBDCC4'), .92), 'accent': material('accent_knit', hexc('#E2520E'), .85), 'dark': material('dark_canvas', hexc('#232033'), .8),
-        'suit': material('suit_jersey', hexc('#17151F'), .6), 'hide': material('hide_leather', hexc('#1B1718'), .42), 'gold': material('gold_metal', hexc('#E3A83A'), .24, 1), 'petal': material('petal_enamel', hexc('#F25C0A'), .22, .45),
+        'main': material('main_wool', hexc('#EBDCC4'), .92), 'accent': material('accent_knit', hexc('#E8631C'), .85), 'dark': material('dark_canvas', hexc('#232033'), .8),
+        'suit': material('suit_jersey', hexc('#17151F'), .6), 'hide': material('hide_leather', hexc('#1B1718'), .42), 'gold': material('gold_metal', hexc('#E3A83A'), .24, 1), 'petal': material('petal_enamel', hexc('#F97C22'), .26, .3),
         'wrap': material('wrap_linen', hexc('#D9C8AC'), .95), 'void': material('void', (.002, .002, .004), 1), 'glow': material('glow', hexc('#FFE9C9'), 1, 0, hexc('#FFE9C9')), 'core': material('core_glow', hexc('#FF8A33'), 1, 0, hexc('#FF7A22')),
     }
     parts = []
@@ -16,7 +16,7 @@ def build(out, prev=None):
     tail = dict(name='scarf', parent='chest', pts=[(.05, .1, 1.44), (.08, .2, 1.36), (.1, .28, 1.22), (.12, .33, 1.05), (.13, .36, .9)])
     front = dict(name='knot', parent='chest', pts=[(.055, -.16, 1.37), (.065, -.18, 1.26), (.07, -.185, 1.13)])
     tas = dict(name='tassel', parent='hips', pts=[(.12, -.135, .965), (.135, -.15, .87), (.14, -.15, .76)])
-    rig = build_rig(J, fingers=F, chains=cl + [tail, front, tas]); nochain = lambda b: not b.startswith(('cape', 'scarf', 'knot', 'tassel'))
+    rig = build_rig(J, fingers=F, chains=cl + [tail, front, tas] + eye_bones({'eyeL': (.055, -.14, 1.6), 'eyeR': (-.055, -.14, 1.6)})); nochain = lambda b: not b.startswith(('cape', 'scarf', 'knot', 'tassel', 'eye'))
     auto_weights(body, rig, nochain)
 
     # ---- trousers: loose martial-arts cut, gathered into shin wraps
@@ -25,10 +25,10 @@ def build(out, prev=None):
     # ---- fitted undersuit on the torso and arms
     suit = dup(body, 'suit'); delete_faces(suit, lambda c, n, f: .9 < c.z < 1.46 and not (abs(c.x) > .28 and c.z < .88)); displace(suit, lambda p, n: .003); paint(suit, M['suit'])
     gloves = hand_mesh(body, J, wrist=.0); paint(gloves, M['hide'])
-    boots = boot('boots', body, J, .19); copy_weights(body, boots); paint(boots, M['hide']); so = sole_of('sole', boots); copy_weights(body, so); paint(so, M['wrap'], color=(.75, .7, .65))
+    boots = boot('boots', body, J, .19); copy_weights(body, boots); paint(boots, M['hide']); so = sole_of('sole', boots); copy_weights(body, so); paint(so, M['hide'], color=(.5, .5, .5))
     sh = []
     for s in (1, -1):
-        w = wraps('shin', body, J, .42, .96, 8, s, .046, .009); copy_weights(body, w); paint(w, M['wrap'], lambda p, n: [.92 + .1 * fbm(p, 60)] * 3); sh.append(w)
+        w = wraps('shin', body, J, .60, .97, 6, s, .046, .007); copy_weights(body, w); paint(w, M['wrap'], lambda p, n: [.92 + .1 * fbm(p, 60)] * 3); sh.append(w)
         w = wraps('fore', body, J, .3, .97, 7, s, .034, .006, ('elbow', 'wrist')); copy_weights(body, w); paint(w, M['wrap'], lambda p, n: [.92 + .1 * fbm(p, 60)] * 3); sh.append(w)
         for k, zz in ((.24, .012), (.99, .0)):
             a, b = V(J['elbow']), V(J['wrist']); c = a.lerp(b, k); c.x *= s; d = (b - a).normalized(); d.x *= s
@@ -86,7 +86,7 @@ def build(out, prev=None):
     parts += [hood, rim, band, stitch]
     eyes = []
     for s in (1, -1):
-        e = sphere('eye', 1, seg=24, rings=12); xform(e, lambda q: V((s * (.040 + q.x * .030), -.138 + .010 * abs(q.x), 1.60 + q.z * .0125 * (1 + .35 * q.x) + .013 * q.x))); xform(e, lambda q, s=s: V((q.x, q.y - .006, q.z))); rigid(e, 'head'); paint(e, M['glow']); eyes.append(e)
+        e = sphere('eye', 1, seg=24, rings=12); xform(e, lambda q: V((s * (.040 + q.x * .030), -.138 + .010 * abs(q.x), 1.60 + q.z * .0125 * (1 + .35 * q.x) + .013 * q.x))); xform(e, lambda q, s=s: V((q.x, q.y - .006, q.z))); rigid(e, 'eyeL0' if s > 0 else 'eyeR0'); paint(e, M['glow']); eyes.append(e)
     # ---- halo: eleven enamel petals floating behind the hood, each with a molten seam
     halo = []; hc = V((0, .175, 1.655))
     for i in range(11):

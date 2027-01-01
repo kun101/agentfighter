@@ -17,7 +17,7 @@ G3.init = function (cv, lite) {
   if (!R.capabilities.isWebGL2) return false;
   R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.setClearColor(0x07060c, 1); R.info.autoReset = true;
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); G3.lost = true; }); canvas.addEventListener('webglcontextrestored', () => { G3.lost = false; envs.clear(); });
-  pm = new THREE.PMREMGenerator(R); scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(30, 1, .1, 200); scene.add(cam);
+  pm = new THREE.PMREMGenerator(R); scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(30, 1, .1, 200); // never parented: three strips mirroring from a camera it updates itself
   key = new THREE.DirectionalLight(0xffffff, 3); key.castShadow = true; key.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048); Object.assign(key.shadow.camera, { left: -4.6, right: 4.6, top: 4.2, bottom: -2.2, near: 1, far: 22 }); key.shadow.bias = -.0004; key.shadow.normalBias = .02; key.shadow.radius = 4; scene.add(key, key.target);
   rim = new THREE.DirectionalLight(0xffffff, 4); rim2 = new THREE.DirectionalLight(0xffffff, 3); scene.add(rim, rim.target, rim2, rim2.target);
   vfx = new VFX(scene); post = new Post(R); G3.tier = lite ? 1 : 2;

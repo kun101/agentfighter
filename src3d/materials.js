@@ -18,11 +18,14 @@ export async function loadDetail() {
 export function surfOf(name) { return name.split('_').pop().replace(/\.\d+$/, ''); }
 export function slotOf(name) { return name.split('_')[0]; }
 
-const HEAD_V = `varying vec3 vRest; varying vec3 vRestN; uniform mat4 uRest;\n#ifdef SHELL\nuniform float uShell; uniform float uFurLen; uniform vec3 uSway;\n#endif\n`;
+const HEAD_V = `varying vec3 vRest; varying vec3 vRestN; uniform mat4 uRest;\n#ifdef SHELL\nuniform float uShell; uniform float uFurLen; uniform vec3 uSway; uniform vec3 uFace; varying float vFl;\n#endif\n`;
 const HEAD_F = `varying vec3 vRest; varying vec3 vRestN; uniform sampler2D uDet; uniform vec4 uDetK; uniform vec3 uFuzz; uniform vec4 uFlash; uniform float uGlow; uniform vec3 uRimC;
 float tri(vec3 p, vec3 w){ return texture2D(uDet, p.zy).b * w.x + texture2D(uDet, p.xz).b * w.y + texture2D(uDet, p.xy).b * w.z; }
 vec3 triW(){ vec3 w = pow(abs(vRestN), vec3(5.)); return w / (w.x + w.y + w.z); }
 float gDet;
+#ifdef SHELL
+uniform float uShell;
+#endif
 `;
 export function makeMaterial(src, rest, opts = {}) {
   const name = src.name, sf = SURF[surfOf(name)] || SURF.canvas;
@@ -34,13 +37,13 @@ export function makeMaterial(src, rest, opts = {}) {
   if (sf.holo) { m.emissive.set(0xffffff); m.emissiveIntensity = .22; }
   m.name = name;
   const u = m.userData.u = { uRest: { value: rest }, uDet: { value: TEX[sf.tex] || white }, uDetK: { value: new THREE.Vector4(sf.k || 1, (sf.bump || 0) * .0016, sf.tint || 0, sf.rk || .12) }, uFuzz: { value: new THREE.Vector3(sf.fuzz || 0, sf.fuzz || 0, sf.fuzz || 0) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uGlow: { value: 0 }, uRimC: { value: new THREE.Color(1, 1, 1) } };
-  if (opts.shell != null) { u.uShell = { value: opts.shell }; u.uFurLen = { value: opts.furLen }; u.uSway = opts.sway; m.defines = Object.assign(m.defines || {}, { SHELL: 1 }); m.alphaToCoverage = false; }
+  if (opts.shell != null) { u.uShell = { value: opts.shell }; u.uFurLen = { value: opts.furLen }; u.uSway = opts.sway; u.uFace = { value: new THREE.Vector3(...(opts.face || [0, 0, .01])) }; m.defines = Object.assign(m.defines || {}, { SHELL: 1 }); m.alphaToCoverage = true; }
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = HEAD_V + s.vertexShader.replace('#include <begin_vertex>', `vRest = (uRest * vec4(position, 1.)).xyz; vRestN = normal;
       vec3 transformed = vec3(position);
       #ifdef SHELL
-        float sc = 1. / length(uRest[0].xyz); transformed += normal * (uShell * uFurLen * sc) + vec3(uSway.x, uSway.y - .25, uSway.z) * (uShell * uShell * uFurLen * sc * .8);
+        vFl = mix(.3, 1., smoothstep(uFace.z * .75, uFace.z * 1.15, length(vRest.xy - uFace.xy) + step(vRest.z, 0.) * 9.)); float sc = vFl / length(uRest[0].xyz); transformed += normal * (uShell * uFurLen * sc) + vec3(uSway.x, uSway.y - .25, uSway.z) * (uShell * uShell * uFurLen * sc * .8);
       #endif`);
     s.fragmentShader = HEAD_F + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -49,7 +52,7 @@ export function makeMaterial(src, rest, opts = {}) {
           vec3 fp = vRest * 62.; float strand = tri(fp * .11, dw) * .0; 
           vec3 q = abs(dw.x) > .6 ? vec3(vRest.zy, 1.) : (dw.y > .6 ? vec3(vRest.xz, 2.) : vec3(vRest.xy, 3.)); vec2 g = q.xy * 330.; vec2 id = floor(g); vec2 f = fract(g) - .5;
           float rnd = fract(sin(dot(id + q.z * 17., vec2(12.9898, 78.233))) * 43758.5453); f += (vec2(fract(rnd * 17.3), fract(rnd * 91.7)) - .5) * .4; float clump = tri(vRest * 3.1, dw);
-          float len = .45 + .55 * rnd - (.5 - clump) * .5; if (uShell > 0.02 && (uShell > len || length(f) > .56 * (1. - .75 * uShell / max(len, .01)))) discard;
+          float len = .45 + .55 * rnd - (.5 - clump) * .5; float fw = clamp(length(fwidth(g)), .15, 1.2), hair = uShell > len ? 0. : smoothstep(.0, fw, .60 * (1. - .7 * uShell / max(len, .01)) - length(f) + fw * .5); hair = mix(hair, max(0., 1. - uShell / .85), smoothstep(.55, 1.1, fw)); if (hair < .06) discard; diffuseColor.a = hair;
           diffuseColor.rgb *= mix(.42, 1.18, uShell) * (.86 + .28 * rnd);
         #endif
         #ifdef USE_HOLO

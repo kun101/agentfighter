@@ -19,7 +19,7 @@ function frame(out, d, n, m = new THREE.Matrix4()) { const y = d.clone().normali
 
 // how each fighter carries itself in 3D: chest = how far the chest opens to the camera, fist/palm hands, arm twist, scale over the sculpt
 export const BUILD = {
-  claude: { k: 1.02, chest: 50, hands: 'open', fur: 0 }, gpt: { k: 1.0, chest: 24, hands: 'fist', stiff: 1 }, gemini: { k: 1.0, chest: 46, hands: 'blade' }, grok: { k: 1.06, chest: 46, hands: 'fist' }, deepseek: { k: 1.14, chest: 40, hands: 'fist' }, muse: { k: 1.06, chest: 26, hands: 'fist', stiff: 1 },
+  claude: { k: 1.02, chest: 50, hands: 'open' }, gpt: { k: 1.0, chest: 20, hands: 'fist', stiff: 1, fur: .024, face: [0, 1.39, .25], lean: .45, look: 20 }, gemini: { k: 1.0, chest: 46, hands: 'blade' }, grok: { k: 1.06, chest: 46, hands: 'fist' }, deepseek: { k: 1.14, chest: 40, hands: 'fist' }, muse: { k: 1.12, chest: 26, hands: 'fist', stiff: 1, fur: .034, face: [0, 1.36, .22], lean: .7, look: 24 },
 };
 const KEYS = ['lean', 'head', 'fa0', 'fa1', 'ba0', 'ba1', 'fl0', 'fl1', 'bl0', 'bl1', 'dy', 'dx', 'hx', 'grip'];
 
@@ -39,8 +39,8 @@ export class Actor3D {
       const info = INFO.get(o.geometry), src = Object.assign({}, info.src, { color: info.src.color.clone() }), rest = info.rest; this.recolor(o, src);
       o.material = makeMaterial(src, rest, { lite }); o.castShadow = true; o.receiveShadow = !lite; o.frustumCulled = false; this.mats.push(o.material);
       if (SURF[surfOf(src.name)] && SURF[surfOf(src.name)].fur) {
-        const n = this.opts.shells || (lite ? 7 : 16), len = .03;
-        for (let i = 1; i <= n; i++) { const q = new THREE.SkinnedMesh(o.geometry, makeMaterial(src, rest, { lite, shell: i / n, furLen: len, sway: this.sway })); q.bind(o.skeleton, o.bindMatrix); q.frustumCulled = false; q.castShadow = false; q.receiveShadow = !lite; this.mats.push(q.material); extra.push([o.parent, q]); }
+        const n = this.opts.shells || (lite ? 7 : 16), len = this.b.fur || .026;
+        for (let i = 1; i <= n; i++) { const q = new THREE.SkinnedMesh(o.geometry, makeMaterial(src, rest, { lite, shell: i / n, furLen: len, face: this.b.face, sway: this.sway })); q.bind(o.skeleton, o.bindMatrix); q.frustumCulled = false; q.castShadow = false; q.receiveShadow = !lite; this.mats.push(q.material); extra.push([o.parent, q]); }
       }
     }
     for (const [p, q] of extra) { p.add(q); this.meshes.push(q); }
@@ -97,9 +97,9 @@ export class Actor3D {
     let chest = 90 - B.chest - (eL * 24 - eR * 62 + back * 14) * st + kL * 14 - kR * -34 + J.y * 30, hips = 90 - B.chest * .8 - (eL * 8 - eR * 34) * st - kL * 26 * st + kR * 46;
     if (c.yaw != null) { chest = lerp(chest, 90 - c.yaw, c.yawK == null ? 1 : c.yawK); hips = lerp(hips, 90 - c.yaw, c.yawK == null ? 1 : c.yawK); }
     const q1 = new Q4(), q2 = new Q4(), zr = (q, a) => q.setFromAxisAngle(Z, -a * D), yr = (q, a) => q.setFromAxisAngle(Y, a * D);
-    const lean = s.lean + J.x * 26, set = (k, yaw, pitch, roll = 0) => { const q = zr(new Q4(), pitch).multiply(yr(q1, yaw)); if (roll) q.multiply(q2.setFromAxisAngle(Z, roll * D)); W[k] = { R: q.clone(), q: q.clone().multiply(Rb[k].q) }; return W[k].R; };
+    const lean = s.lean * (B.lean || 1) + J.x * 26, set = (k, yaw, pitch, roll = 0) => { const q = zr(new Q4(), pitch).multiply(yr(q1, yaw)); if (roll) q.multiply(q2.setFromAxisAngle(Z, roll * D)); W[k] = { R: q.clone(), q: q.clone().multiply(Rb[k].q) }; return W[k].R; };
     const RH = set('hips', hips, lean * .42 + kL * 4, c.grounded ? 0 : 0), RS = set('spine', lerp(hips, chest, .45), lean * .72 + br * .5), RC = set('chest', chest, lean + br * 1.1, (eR - eL) * 4);
-    const look = lerp(chest, c.look == null ? (B.look || 46) : c.look, .8), hp = s.lean + s.head * 1.1 + J.x * 40, RN = set('neck', lerp(chest, look, .5), lerp(lean, hp, .5)), RD = set('head', look, hp, J.z * 30);
+    const look = lerp(chest, c.look == null ? (B.look || 46) : c.look, .8), hp = s.lean * (B.lean || 1) + s.head * 1.1 + J.x * 40, RN = set('neck', lerp(chest, look, .5), lerp(lean, hp, .5)), RD = set('head', look, hp, J.z * 30);
     // --- positions down the trunk, hips at the origin
     const pos = { hips: new V3() }, step = (k, par, RR) => { pos[k] = Rb[k].p.clone().sub(Rb[par].p).applyQuaternion(RR).add(pos[par]); }; step('spine', 'hips', RH); step('chest', 'spine', RS); step('neck', 'chest', RC); step('head', 'neck', RN);
     const limb = (ang, z) => { const a = ang * D; return new V3(Math.sin(a) * Math.sqrt(1 - z * z), -Math.cos(a) * Math.sqrt(1 - z * z), z); };
@@ -159,8 +159,8 @@ export class Actor3D {
   }
   expr(e, blink) {
     const m = { normal: [1, 0], angry: [.72, 14], strain: [.5, 8], hurt: [.35, -12], ko: [.12, 0], happy: [.45, -8] }[e] || [1, 0], k = blink ? .08 : m[0]; this.ex = this.ex || [1, 0]; this.ex[0] += (k - this.ex[0]) * .45; this.ex[1] += (m[1] - this.ex[1]) * .3;
-    for (const s of ['L', 'R']) { const b = this.bones['eye' + s], sg = s === 'L' ? 1 : -1; if (b) { b.scale.set(1, 1, 1); b.scale[this.eyeAxis || 'y'] = this.ex[0]; b.quaternion.copy(this.R['eye' + s].lq).multiply(new Q4().setFromAxisAngle(Z, 0)); } const w = this.bones['brow' + s]; if (w) { const r = this.R['brow' + s]; w.quaternion.copy(new Q4().setFromAxisAngle(Z, sg * this.ex[1] * 1.6 * D)).premultiply(r.lq); } }
-    const mo = this.bones.mouth; if (mo) mo.scale.setScalar(e === 'happy' ? 1.25 : e === 'hurt' || e === 'ko' ? .8 : 1);
+    for (const s of ['L', 'R']) { const b = this.bones['eye' + s + '0'], sg = s === 'L' ? 1 : -1; if (b) { b.scale.set(1, 1, 1); b.scale[this.eyeAxis || 'y'] = this.ex[0]; b.quaternion.copy(this.R['eye' + s + '0'].lq).multiply(new Q4().setFromAxisAngle(Z, 0)); } const w = this.bones['brow' + s + '0']; if (w) { const r = this.R['brow' + s + '0']; w.quaternion.copy(new Q4().setFromAxisAngle(Z, sg * this.ex[1] * 1.6 * D)).premultiply(r.lq); } }
+    const mo = this.bones.mouth0; if (mo) mo.scale.setScalar(e === 'happy' ? 1.25 : e === 'hurt' || e === 'ko' ? .8 : 1);
   }
   springs(c, K) {
     if (!c.dt && this.cs.length && this.cs[0].pts) { /* hitstop: hold */ }
