@@ -170,6 +170,12 @@ def untangle(o, body, lim=.0):
         for _ in range(25): P = P + (A @ P - P) * .6 * bad[:, None]
         set_co(o, P)
     print('untangled', o.name, N0, '->', int(((k.near(co(o))[1] * normals(o)).sum(1) < lim).sum())); return o
+def sweep(parts, least=1e-10):
+    """Drops triangles without area: the atlas cannot flatten them."""
+    for o in parts:
+        bm = bmesh.new(); bm.from_mesh(o.data); g = [f for f in bm.faces if not f.calc_area() > least]
+        if g: print('swept', o.name, len(g)); bmesh.ops.delete(bm, geom=g, context='FACES'); bm.to_mesh(o.data); o.data.update()
+        bm.free()
 def spread(o, pts, r, rounds=60):
     """Blends bone weights widely near points, so an armpit opens like a gusset and not like a tear."""
     import scipy.spatial as sl
@@ -239,7 +245,7 @@ def clothes(M, J, body, fl):
     bm.to_mesh(me); bm.free(); me.update()
     n2, W = weights_of(jk); P = co(jk); k = smoothstep(1.06, 1.015, P[:, 2]) * (abs(P[:, 0]) < .215); W *= (1 - k)[:, None]; W[:, n2.index('hips')] += k; set_weights(jk, n2, W); spread(jk, pit, .055)                 # the hem sits on the hips with the belt
     yf = lambda x: 1.292 - .30 * abs(x); yb = lambda x: 1.275 - .18 * abs(x); xs = np.linspace(-.19, .19, 30)
-    folds(jk, J, 'elbow blade', 'ripstop', body=body); folds(jk, J, 'armpit', 'ripstop', k=.55, body=body); calm(jk, pit, .022, 25); calm(jk, lay(jk, [(x, yf(x)) for x in xs]) + lay(jk, [(x, yb(x)) for x in xs], 'back'), .010, 20); [calm(jk, e, .026, 60) for e in edges(jk) if sum((a - b).length for a, b in zip(e, e[1:])) > .15 and e[0][2] < 1.3]; calm(jk, lay(jk, [(.012, 1.0), (.012, 1.40)]), .035, 30); calm(jk, lay(jk, [(-.16, 1.166), (-.03, 1.218)]), .014, 20); push_out(jk, body, .006); cu = [e for e in edges(jk) if abs(sum(p[0] for p in e) / len(e)) > .2 and sum((a - b).length for a, b in zip(e, e[1:])) > .15]; he = min(edges(jk), key=lambda e: sum(p[2] for p in e) / len(e)); paint(jk, M['main']); jk['tris'] = 6500; jk['texel'] = 1.3; parts.append(jk)
+    folds(jk, J, 'elbow blade', 'ripstop', body=body); folds(jk, J, 'armpit', 'ripstop', k=.55, body=body); calm(jk, pit, .022, 25); calm(jk, lay(jk, [(x, yf(x)) for x in xs]) + lay(jk, [(x, yb(x)) for x in xs], 'back'), .010, 20); [calm(jk, e, .026, 60) for e in edges(jk) if sum((a - b).length for a, b in zip(e, e[1:])) > .15 and e[0][2] < 1.3]; calm(jk, lay(jk, [(.012, 1.0), (.012, 1.40)]), .035, 30); calm(jk, lay(jk, [(-.16, 1.166), (-.03, 1.218)]), .014, 20); calm(jk, [p for z in (1.10, 1.125, 1.15) for p in lay(jk, [(.055, z), (.155, z)], step=.01)], .030, 70); push_out(jk, body, .006); cu = [e for e in edges(jk) if abs(sum(p[0] for p in e) / len(e)) > .2 and sum((a - b).length for a, b in zip(e, e[1:])) > .15]; he = min(edges(jk), key=lambda e: sum(p[2] for p in e) / len(e)); paint(jk, M['main']); jk['tris'] = 6500; jk['texel'] = 1.3; parts.append(jk)
     zone(jk, M['seal'], lambda c, n: (c[:, 2] > np.where(c[:, 1] < .01, yf(c[:, 0]), yb(c[:, 0]))) & (abs(c[:, 0]) - .165 < .18 * (c[:, 2] - 1.335)))
     def flex(c, n):
         x = abs(c[:, 0]); a = (np.c_[x, c[:, 1:]] - np.array(tuple(el))); t = a @ ax; d = np.linalg.norm(a - t[:, None] * ax, axis=1); slv = (d < .085) & (c[:, 2] > 1.07) & (x > .165); return (~slv & (x > .11) & (abs(c[:, 1] - .01) < .036 + .25 * np.maximum(1.15 - c[:, 2], 0)) & (c[:, 2] < 1.27)) | (slv & (n[:, 0] * np.sign(c[:, 0]) < -.62))
@@ -293,6 +299,6 @@ def build(out, prev=None):
         m = Matrix.Translation(V((s * (J['ankle'][0] + .047), .052, .105))) @ Matrix.Rotation(s * math.pi / 2, 4, 'Y') @ Matrix.Rotation(s * math.pi / 2, 4, 'Z'); a = np.linspace(0, 2 * math.pi, 25)[:-1]
         for q in (sphere('em', .0105, seg=14, rings=8, scale=(1, 1, .45)), tube('em', [V((.021 * math.cos(x) * .91 - .006 * math.sin(x) * .41, .021 * math.cos(x) * .41 + .006 * math.sin(x) * .91, -.0045 * math.sin(x))) for x in np.r_[a, a[:1]]], .0016, 5, False), sphere('em', .003, (-.011, .0155, 0), 8, 6)): q.data.transform(m); rigid(q, 'foot.' + 'LR'[s < 0]); paint(q, M['rub']); parts.append(q)
     parts += scarf(M, tl) + helmet(M, C, R)
-    budget(parts, 42000); bake_ao(parts, 40, .3, skip=('glow', 'glass'))
+    sweep(parts); budget(parts, 42000); sweep(parts); bake_ao(parts, 40, .3, skip=('glow', 'glass'))
     if prev: eyes_for_studio(C, R); preview(prev, ((-35, 1.0, 4.2, None), (-35, 1.15, 2.0, None), (-60, .55, 2.4, None), (165, 1.0, 4.2, None)), res=(620, 900), samples=8)
     return finish(parts, rig, out)

@@ -63,16 +63,16 @@ defChar({
 });
 
 // ========================= GEMI =========================
-// Archetype: RUSHDOWN SPEEDSTER (fast kicks, dash-in pressure). A powerhouse with a head of multicoloured fire and a star on his chest:
-// glowing slanted eyes, bare muscled torso, a rainbow karate belt, white trousers with flames at the hems, gold bands.
+// Archetype: RUSHDOWN SPEEDSTER (fast kicks, dash-in pressure). A young man in blue and violet star armour: spiky black hair with lit tips,
+// ice-blue eyes, a mechanical left arm, a bare right one, a black karate belt, two ribbons of star dust and a hologram twin.
 defChar({
-  id: 'gemini', name: 'GEMI', title: 'The Twin Star', color: '#8A4DFF', color2: '#FFD92E',
+  id: 'gemini', name: 'GEMI', title: 'The Celestial Intellect', color: '#8A4DFF', color2: '#58D6FF',
   archetype: 'TAEKWONDO · SPEEDSTER', ai: { aggro: 1.5, proj: 0.5 },
   style: 'taekwondo', scale: 0.9, headR: 40, headSink: 0.12, torsoLen: 0.84, legLen: 1.0, reachK: 1.18,
   stats: { hp: 970, walkF: 3.8, walkB: 3.0, jumpV: 16.2, jumpX: 4.7, dmg: 1.12 },
   bars: { power: 2, speed: 5, range: 3, defense: 2 },
   stage: 'observatory', music: 'gemini',
-  blurb: 'A mountain of muscle with a living blaze for a head and a star burning on his chest. Taekwondo at full speed: axe kicks, spinning heels and a flying side kick that closes any gap. Light on health, if you can ever catch him.',
+  blurb: 'A cool head in cosmic armour, with a mechanical arm that crackles and a hologram twin who is always one thought ahead. Taekwondo at full speed: axe kicks, spinning heels and a flying side kick that closes any gap. Light on health, if you can ever catch him.',
   intro: "I can see you, hear you AND read you. Let's begin.",
   wins: ['I did four other things during that fight. Still won!', 'Twin stars, one outcome. Multimodal victory!', "I'm still learning. You, apparently, are not."],
   ending: 'Gemi livestreams the trophy ceremony to every screen on Earth at once, auto-translated into 140 languages, and somehow also writes, produces and releases a song about it.',
