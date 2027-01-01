@@ -88,8 +88,8 @@ const DIRECT = `void RE_Direct_Physical( const in IncidentLight directLight, con
   vec3 T = normalize(gLay + geometryNormal * .35), Hv = normalize(L + V); float th = dot(T, Hv), k = sqrt(max(0., 1. - th * th)); reflectedLight.directSpecular += directLight.color * saturate(w * 1.6) * (pow(k, 18.) * .030 + pow(k, 70.) * .022) * smoothstep(.35, 1., gS) * vec3(1., .96, .93);
 }`;
 // s: which layer (UNDER = the solid base). sh: uniforms all layers of one fighter share
-export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, RIG, rig }) {
-  const m = new THREE.MeshStandardMaterial({ color: src.color, roughness: 1, metalness: 0, vertexColors: true }); m.name = src.name; m.userData.fur = 1; m.alphaToCoverage = s > UNDER;
+export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, RIG, rig, lite }) {
+  const m = new THREE.MeshStandardMaterial({ color: src.color, roughness: 1, metalness: 0, vertexColors: true }); m.name = src.name; m.userData.fur = 1; m.alphaToCoverage = s > UNDER; if (lite) m.defines = { ...m.defines, LITE: '' };
   if (s > UNDER) Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }); // the alpha only chooses the samples: straight on the page (light graphics) the picture itself has to stay opaque
   const u = m.userData.u = { ...RIG, ...rig, ...sh, uRest: { value: rest }, uShell: { value: s }, uFurLen: { value: len }, uSway: sway, uFur: { value: furTex() }, uTint: { value: new THREE.Vector3(1.055, 1.12, 1.20) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uGlow: { value: 0 }, uRimC: { value: new THREE.Color(1, 1, 1) } };
   if (s > UNDER) m.defines = Object.assign(m.defines || {}, card ? { CARD: 1 } : { SHELL: 1 }); if (card) m.side = THREE.DoubleSide;
@@ -105,7 +105,7 @@ export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, R
       vec3 transformed = position + (normalize(normal) * hs + aPile.xyz * (1.0 * pow(hs, 1.5))) * (fl * sc) + uSway * (hs * hs * fl * sc * .8);`, 'begin');
     v = put(v, '#include <defaultnormal_vertex>', 'if (!(dot(objectNormal, objectNormal) > .0025)) objectNormal = normal; // bones turned against each other can cancel a normal out\n#include <defaultnormal_vertex>', 'lost normal');
     v = put(v, '#include <skinning_vertex>', `#include <skinning_vertex>
-      { mat3 inv = inverse(mat3(modelMatrix)); vec3 dn = normalize(inv * vec3(0., -1., 0.)); transformed += dn * (hs * hs * fl * sc * .07); // tips hang towards the real ground, however he is turned
+      { mat3 inv = transpose(mat3(modelMatrix)) / dot(modelMatrix[0], modelMatrix[0]); vec3 dn = normalize(inv * vec3(0., -1., 0.)); transformed += dn * (hs * hs * fl * sc * .07); // tips hang towards the real ground, however he is turned
         transformed += inv * (uJelly * smoothstep(.98, .62, vRest.y) * smoothstep(.10, .34, vRest.y) * (1. - .7 * saturate(abs(aLimb.x)))); // the stuffing goes on swinging when the body has stopped
         vec3 wp = (modelMatrix * vec4(transformed, 1.)).xyz; if (wp.y < .002) { transformed += inv * vec3(0., .002 - wp.y, 0.); }
         vMix = vec4(1., aLimb.yz, abs(aLimb.x)); for (int i = 0; i < 6; i += 3) { float own = saturate(i == 0 ? aLimb.x * 3. : -aLimb.x * 3.); if (own > .99) continue; float d = min(capD(wp, uCap[i], uCap[i + 1].xyz), capD(wp, uCap[i + 1], uCap[i + 2].xyz)); vMix.x *= 1. - .40 * (1. - own) * (1. - own) * smoothstep(.15, -.01, d); } }`, 'skin'); // an arm in front of the belly darkens the fur under it
@@ -123,10 +123,16 @@ export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, R
       vec3 gx = dFdx(vRest) / .28, gy = dFdy(vRest) / .28, rp = vRest / .28; int ax = dw.x > dw.y && dw.x > dw.z ? 0 : dw.y > dw.z ? 1 : 2; vec2 uv = ax == 0 ? rp.zy : ax == 1 ? rp.xz : rp.xy, du = ax == 0 ? gx.zy : ax == 1 ? gx.xz : gx.xy, dv = ax == 0 ? gy.zy : ax == 1 ? gy.xz : gy.xy; uv += float(ax) * .37;
       // locks (22 mm) made of smaller locks (8 mm) made of hairs (2 mm); what is smaller than a pixel melts into its average
       vec4 lk = textureGrad(uFur, uv, du, dv); vec2 tc = lk.ba * 2. - 1.; float big = vMix.z, worn = vMix.y, px = max(length(du), length(dv)) * 128., far = smoothstep(.45, 1.1, px), calm = 1. - .4 * smoothstep(1.3, 2.6, px);
-      float k = .42 * uShell; vec2 o = tc * (k / (1. - k) / 13.); vec4 l2 = textureGrad(uFur, (uv - o) * 2.7 + .13, du * 2.7, dv * 2.7); vec2 t2 = l2.ba * 2. - 1.; float j = .36 * uShell; vec2 o2 = t2 * (j / (1. - j) / 35.1); // the hairs of a lock lean together towards its point
-      vec2 ly = ax == 0 ? vLay.zy : ax == 1 ? vLay.xz : vLay.xy, su = uv * .7 + .41, sx = du * .7, sy = dv * .7; ly = ly / max(length(ly), .02) + tc * .45; ly *= .0078; float S = 0.; for (int i = -3; i < 3; i++) S += textureGrad(uFur, su + ly * (float(i) + .5), sx, sy).r; S = S / 6. - .33; /* .33: the mean of the hair height */ // fine strands: the grain drawn out along the lay of the pile
-      float R = mix(textureGrad(uFur, uv - o - o2, du, dv).r - .14 + S * .6, .27 + S * 1.45 * (1. - smoothstep(2.6, 6.5, px)), far), eg = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition))), La = pow(lk.g, .6) * (1. - .5 * smoothstep(.45, 1., length(tc) / (1. - k))), Lb = pow(l2.g, .6) * (1. - .5 * smoothstep(.45, 1., length(t2) / (1. - j))), Lk = mix(.5, .42 * La + .58 * Lb, calm);
-      R = mix(R, textureGrad(uFur, uv - o * .5, du * .3, dv * .3).r - .04, max(smoothstep(.55, .9, eg) * .8, .8 * smoothstep(1.14, 1.0, win(vRest.xy)) * step(.02, vRest.z))); // seen from the side: single hairs, not strands
+      float k = .42 * uShell; vec2 o = tc * (k / (1. - k) / 13.); vec4 l2 = vec4(.33, .33, .5, .5); if (px < 2.) l2 = textureGrad(uFur, (uv - o) * 2.7 + .13, du * 2.7, dv * 2.7); vec2 t2 = l2.ba * 2. - 1.; float j = .36 * uShell; vec2 o2 = t2 * (j / (1. - j) / 35.1); // the hairs of a lock lean together towards its point
+      vec2 ly = ax == 0 ? vLay.zy : ax == 1 ? vLay.xz : vLay.xy, su = uv * .7 + .41, sx = du * .7, sy = dv * .7; ly = ly / max(length(ly), .02) + tc * .45; ly *= .0078; float S = 0.;
+      #ifdef LITE
+        S = ((textureGrad(uFur, su - ly * 1.2, sx, sy).r + textureGrad(uFur, su + ly * 1.2, sx, sy).r) * .5 - .33) * .7;
+      #else
+        S = ((textureGrad(uFur, su - ly * 2.1, sx, sy).r + textureGrad(uFur, su, sx, sy).r + textureGrad(uFur, su + ly * 2.1, sx, sy).r) / 3. - .33) * .8;
+      #endif
+      /* .33: the mean of the hair height */ // fine strands: the grain drawn out along the lay of the pile
+      float R = mix((far < 1. ? textureGrad(uFur, uv - o - o2, du, dv).r : .33) - .14 + S * .6, .27 + S * 1.45 * (1. - smoothstep(2.6, 6.5, px)), far), eg = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition))), La = pow(lk.g, .6) * (1. - .5 * smoothstep(.45, 1., length(tc) / (1. - k))), Lb = pow(l2.g, .6) * (1. - .5 * smoothstep(.45, 1., length(t2) / (1. - j))), Lk = mix(.5, .42 * La + .58 * Lb, calm);
+      float fine = max(smoothstep(.55, .9, eg) * .8, .8 * smoothstep(1.14, 1.0, win(vRest.xy)) * step(.02, vRest.z)); if (fine > .01) R = mix(R, textureGrad(uFur, uv - o * .5, du * .3, dv * .3).r - .04, fine); // seen from the side: single hairs, not strands
       float H = mix(.85, 1., Lk) * mix(.95, 1.02, big) * (.56 + .68 * R) * (1. - .10 * worn * (.4 + La));
       if (vRest.z > .02) H *= mix(smoothstep(.83, .97, win(vRest.xy)), 1., smoothstep(.05, .02, vRest.z)); // the collar round the face is cut hair by hair, not facet by facet
       // where the pieces of cloth are sewn together (middle of the back, sides) the pile parts a little. Felt more than seen
@@ -189,7 +195,7 @@ function dress(a, o, rest, sh) {
 }
 // dresses one fur mesh of a fighter: the solid base, its layers, and what moves with him. step() runs once a frame
 export function coat(a, o, src, rest, { lite, shells, len, sway, RIG, rig }) {
-  const N = shells || (lite ? 12 : 24), near = N, far = shells || (lite ? 7 : 16), sh = { uStep: { value: .04 }, uCut: { value: 0 }, uJelly: { value: new THREE.Vector3() }, uLid: { value: 1 }, uCap: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -9, 0, 0)) } }, mk = (s, card) => furMaterial(src, rest, { s, card, len, sway, sh, RIG, rig }), L = []; let n = 0, on = 0, t0 = null; const p0 = new THREE.Vector3(), v0 = new THREE.Vector3(), jv = new THREE.Vector3(), jp = sh.uJelly.value;
+  const N = shells || (lite ? 12 : 24), near = N, far = shells || (lite ? 5 : 12), sh = { uStep: { value: .04 }, uCut: { value: 0 }, uJelly: { value: new THREE.Vector3() }, uLid: { value: 1 }, uCap: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -9, 0, 0)) } }, mk = (s, card) => furMaterial(src, rest, { s, card, len, sway, sh, RIG, rig, lite }), L = []; let n = 0, on = 0, t0 = null; const p0 = new THREE.Vector3(), v0 = new THREE.Vector3(), jv = new THREE.Vector3(), jp = sh.uJelly.value;
   o.material = mk(UNDER); o.renderOrder = -1.5; // the tips are drawn first, so they hide the work below them
   const B = ['uarm', 'farm', 'hand'], v = new THREE.Vector3();
   const cut = R => { const t = R.getRenderTarget(), aa = t ? t.samples > 0 : R.getContextAttributes().antialias; sh.uCut.value = aa ? 0 : .38; }; // without several samples a pixel, a hair is there or it is not

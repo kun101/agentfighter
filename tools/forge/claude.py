@@ -29,8 +29,22 @@ def tidy(parts):
     for o in parts:
         b = bmesh.new(); b.from_mesh(o.data); n = len(b.faces); far = [v for v in b.verts if not all(math.isfinite(x) and abs(x) < 3 for x in v.co)]
         if far: print('!! wild points', o.name, len(far)); bmesh.ops.delete(b, geom=far, context='VERTS')
-        bmesh.ops.dissolve_degenerate(b, dist=2e-4, edges=b.edges[:]); bmesh.ops.triangulate(b, faces=[f for f in b.faces if len(f.verts) > 3]); bad = [f for f in b.faces if f.calc_area() < 2e-9]
+        bmesh.ops.dissolve_degenerate(b, dist=2e-4, edges=b.edges[:]); bmesh.ops.triangulate(b, faces=[f for f in b.faces if len(f.verts) > 3]); b.verts.index_update(); seen = set(); bad = []
+        for f in b.faces:                                                      # needles and doubled faces break the unwrapping
+            k = frozenset(v.index for v in f.verts); thin = 2 * f.calc_area() / max(e.calc_length() for e in f.edges) < 4e-5
+            if thin or k in seen: bad.append(f)
+            seen.add(k)
         if bad: bmesh.ops.delete(b, geom=bad, context='FACES')
+        if o.data.materials[0].name in ('main_linen', 'dark_canvas', 'wrap_linen'):   # scraps of cloth that hang on nothing
+            left = set(b.faces); drop = []
+            while left:
+                st = [left.pop()]; isl = [st[0]]
+                while st:
+                    for v in st.pop().verts:
+                        for f in v.link_faces:
+                            if f in left: left.remove(f); st.append(f); isl.append(f)
+                if len(isl) <= 40: drop += isl; print('scrap', o.name, len(isl), tuple(round(x, 3) for x in isl[0].calc_center_median()))
+            if drop: bmesh.ops.delete(b, geom=drop, context='FACES')
         loose = [v for v in b.verts if not v.link_faces]; bmesh.ops.delete(b, geom=loose, context='VERTS'); k = n - len(b.faces)
         if k: print('tidy', o.name, n, '->', len(b.faces))
         b.to_mesh(o.data); b.free(); o.data.update()

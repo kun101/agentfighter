@@ -99,7 +99,8 @@ def lapels(K, o):
 def sleeves(K):
     M, body, J = K.M, K.body, K.J; el, wr, sh = V(J['elbow']), V(J['wrist']), V(J['shoulder'])
     def along(c): q = V((abs(c[0]), c[1], c[2])); return (q - el).dot(wr - el) / (wr - el).length_squared
-    def keep(c, n, f): x = abs(c.x); return (x - AP[0]) * AN[0] + (c.z - AP[2]) * AN[2] > -.030 and x > .135 and along(c) < .30 and (c.z > 1.19 or x > .20)
+    def keep(c, n, f): x = abs(c.x); return (x - AP[0]) * AN[0] + (c.z - AP[2]) * AN[2] > -.030 and x > .135 and along(c) < .30 and (c.z > 1.215 or armw(c) > .42)
+    bn, bW = weights_of(body); bt = cKDTree(co(body)); bw = bW[:, [i for i, n in enumerate(bn) if n.startswith(('uarm', 'farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4'))]].sum(1); armw = lambda c: bw[bt.query(tuple(c), 24)[1]].mean()      # under the armpit the bones tell arm from flank
     def off(c): a = along(c); return .010 + .013 * float(smoothstep(-.9, -.5, a)) * float(smoothstep(.20, .02, a))
     o, (nm, W), F = bodyshell(K, keep, off, 'sleeve', 2); nm, W = move(nm, W, ('hand', 'f0', 'f1', 'f2', 'f3', 'f4'), 'farm.L', 0.)
     simulate(o, body, frames=30, pin=lambda c: 1. if (abs(c.x) - AP[0]) * AN[0] + (c.z - AP[2]) * AN[2] < .02 or along(c) > .20 else 0, grow=.10, gravity=.7, bend=.3, stiff=15); push_out(o, body, .005); set_weights(o, nm, W, smooth=2); folds(o, J, 'elbow', 'gi', body=body, k=1.5); L = []; rn = np.random.RandomState(8)
@@ -152,7 +153,7 @@ def steel(K):
     M = K.M; out = []; P = [((.166, .006, 1.349), (.80, 0, -.60), .100, .093, .010, 80, 'clav.L'), ((.212, .008, 1.316), (.64, 0, -.77), .090, .0900, .010, 78, 'uarm.L'), ((.240, .010, 1.271), (.52, 0, -.85), .080, .0845, .009, 76, 'uarm.L'), ((.258, .011, 1.224), (.45, 0, -.89), .073, .0790, .008, 74, 'uarm.L')]
     for i, (c, d, H, R, fl, sp, b) in enumerate(P):
         S = Shell(c, d, H, R, fl, sp, 1, .85); hu = 2 * sp * D2R * R * .95; f = hu / 2; sc = [(f * .62, H * .56, .80 if i else .55, 1)] + ([(f * .05, H * .60, .75, -1), (-f * .60, H * .58, .75, -1)] if i else []); o = armour('pauldron', S, hu, H, M['bronze'], b, bronzeplate(40 + i, sc), (6, 13), None, .0055, None, texel=1.6, step=.0015); out.append(o)
-    S = Shell((.158, .004, 1.349), (.80, 0, -.60), .090, .085, .006, 62, -1, .9); out.append(armour('spauld', S, 2 * 62 * D2R * .08, .088, M['bronze'], 'clav.R', bronzeplate(50, [(-.045, .05, .6, 1)], .006, C['bronze'] * .8), (5, 9), None, .005, texel=1.4)); S = Shell((.230, .006, 1.265), (.46, 0, -.88), .125, .079, .004, 42, -1, 1.)
+    S = Shell((.158, .004, 1.349), (.80, 0, -.60), .090, .085, .006, 62, -1, .9); out.append(armour('spauld', S, 2 * 62 * D2R * .08, .088, M['bronze'], 'clav.R', bronzeplate(50, [(-.045, .05, .6, 1)], .006, C['bronze'] * .8), (5, 9), None, .005, texel=1.4)); S = Shell((.230, .006, 1.265), (.46, 0, -.88), .125, .0800, -.0125, 42, -1, 1.)
     out.append(armour('spauld', S, 2 * 42 * D2R * .078, .125, M['bronze'], 'uarm.R', bronzeplate(51, (), .006, C['bronze'] * .7), (6, 6), None, .005, lambda v: np.interp(v, [0, .7, 1], [1, 1, .86]), texel=1.3)); return out
 def parts(K):
     v = vest(K); s = sleeves(K); K.over = [bvh_of(v), bvh_of(s)]; K.sleeve = s; lp = lapels(K, v); out = [v, s, undershirt(K)] + lp; out += strapring(K, [v] + lp); out += [armstrap(K, s, 1, .66), armstrap(K, s, -1, .56)]; return out
