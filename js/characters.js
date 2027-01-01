@@ -1217,6 +1217,8 @@ defChar({
   wins: ['Aww, you look sleepy. Sweet dreams!', 'Fluff is undefeated. Fluff is eternal.', 'Hugged to victory. That one totally counts!'],
   ending: 'Musie tours every plaza on the planet, handing out hugs to anyone who stands still long enough. Global stress levels drop by forty percent. Nobody can explain it.',
   poses: {
+    // paws up, ready to bop
+    stance: P({ lean: 3, head: 0, fa: [46, 82], ba: [-24, 20], fl: [11, 0], bl: [-11, 0] }),
     taunt: P({ lean: -4, head: -8, fa: [160, 172], ba: [24, 40], fl: [14, 0], bl: [-14, 0] }),
     win: P({ lean: -6, head: -10, fa: [165, 172], ba: [150, 170], fl: [14, 0], bl: [-14, 0] }),
   },
@@ -1235,13 +1237,6 @@ defChar({
       else { ctx.ellipse(ex, ey, R * .115, R * (mad ? .085 : .125), 0, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; circle(ctx, ex + R * .03, ey - R * .045, R * .032); ctx.fill(); ctx.fillStyle = INK; } });
     ctx.lineWidth = R * .05; ctx.beginPath(); const my = fy + R * .22;
     if (expr === 'hurt' || expr === 'ko') { ctx.ellipse(fx, my + R * .08, R * .07, R * .08, 0, 0, 7); ctx.fill(); } else if (expr === 'happy') { ctx.arc(fx, my, R * .15, 0, Math.PI); ctx.closePath(); ctx.fillStyle = '#B9444F'; ctx.fill(); ctx.stroke(); } else { ctx.arc(fx, my - R * .06, R * .15, Math.PI * .2, Math.PI * .8); ctx.stroke(); }
-  },
-  drawUpper(ctx, rig, t) {
-    // violet fighter's belt with a star medal
-    const s = rig.s, h = rig.L.torso, rx = 52 * s, y = -h * .02, sw = Math.sin(t * .09) * 2.5 * s; ctx.rotate(rig.torsoAng); ctx.scale(rig.face, 1); ctx.lineJoin = 'round';
-    for (const d of [-6, 8]) cel(ctx, c => { c.beginPath(); c.moveTo((8 + d - 5) * s, y); c.lineTo((8 + d + 5) * s, y); c.lineTo((8 + d * 1.6 + 6) * s + sw, y + 30 * s); c.lineTo((8 + d * 1.6 - 6) * s + sw, y + 28 * s); c.closePath(); }, MU.bandDk, { k: 2 * s });
-    cel(ctx, c => { c.beginPath(); c.moveTo(-rx * .96, y - 16 * s); c.quadraticCurveTo(2 * s, y + 4 * s, rx * 1.0, y - 17 * s); c.lineTo(rx * .97, y - 3 * s); c.quadraticCurveTo(2 * s, y + 18 * s, -rx * .92, y - 2 * s); c.closePath(); }, MU.band, { k: 3 * s });
-    ctx.fillStyle = MU.gold; ctx.strokeStyle = OUT; ctx.lineWidth = 3; circle(ctx, 8 * s, y + 1 * s, 9 * s); ctx.fill(); ctx.stroke(); ctx.fillStyle = MU.band; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = (i % 2 ? 2.6 : 6) * s; ctx.lineTo(8 * s + Math.cos(a) * q, y + s + Math.sin(a) * q); } ctx.closePath(); ctx.fill();
   },
   drawChest(ctx, s, h, ws) {
     // short fur strokes

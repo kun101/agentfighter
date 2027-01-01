@@ -19,7 +19,7 @@ function frame(out, d, n, m = new THREE.Matrix4()) { const y = d.clone().normali
 
 // how each fighter carries itself in 3D: chest = how far the chest opens to the camera, fist/palm hands, arm twist, scale over the sculpt
 export const BUILD = {
-  claude: { k: 1.02, chest: 50, hands: 'open' }, gpt: { k: 1.0, chest: 20, hands: 'fist', stiff: 1, fur: .024, face: [0, 1.39, .25], lean: .45, look: 20 }, gemini: { k: 1.2, chest: 62, hands: 'fist', look: 34 }, grok: { k: 1.04, chest: 46, hands: 'fist', look: 30 }, deepseek: { k: 1.08, chest: 40, hands: 'fist', look: 52 }, muse: { k: 1.12, chest: 26, hands: 'fist', stiff: 1, fur: .040, face: [0, 1.239, .01], lean: .7, look: 24 },
+  claude: { k: 1.02, chest: 50, hands: 'open' }, gpt: { k: 1.0, chest: 20, hands: 'fist', stiff: 1, fur: .024, face: [0, 1.39, .25], lean: .45, look: 20 }, gemini: { k: 1.2, chest: 62, hands: 'fist', look: 34 }, grok: { k: 1.04, chest: 46, hands: 'fist', look: 30 }, deepseek: { k: 1.08, chest: 40, hands: 'fist', look: 52 }, muse: { k: 1.12, chest: 26, hands: 'fist', stiff: 1, stub: 1, fur: .040, face: [0, 1.239, .01], lean: .7, look: 24 },
 };
 const KEYS = ['lean', 'head', 'fa0', 'fa1', 'ba0', 'ba1', 'fl0', 'fl1', 'bl0', 'bl1', 'dy', 'dx', 'hx', 'grip'];
 
@@ -53,7 +53,7 @@ export class Actor3D {
       for (const k of ['uarm', 'farm', 'thigh', 'shin', 'foot']) L[k] = this.dir[k + s].length();
       this.hinge['arm' + s] = new V3().crossVectors(this.dir['uarm' + s], Z).normalize(); this.hinge['leg' + s] = new V3(1, 0, 0);
     }
-    this.L = L; this.ankleH = R.footL.p.y; this.legLen = L.thigh + L.shin + this.ankleH;
+    this.tuck = {}; this.L = L; this.ankleH = R.footL.p.y; this.legLen = L.thigh + L.shin + this.ankleH;
     // spring chains: every bone outside the humanoid set, grouped by name
     const core = /^(hips|spine|chest|neck|head|clav|uarm|farm|hand|thigh|shin|foot|toe|f\d\d|eye|brow|mouth|lid|ring)/; this.chains = {};
     for (const k in this.bones) if (!core.test(k)) { const m = /^(.*?)(\d+)$/.exec(k); if (m) (this.chains[m[1]] = this.chains[m[1]] || [])[+m[2]] = k; }
@@ -131,6 +131,11 @@ export class Actor3D {
     const hy = p.fit ? Math.min(this.cy, base + .05) : base;
     for (const side of ['L', 'R']) {
       const G = legs[side], th = 'thigh' + side, sh = 'shin' + side, fo = 'foot' + side; let { u, f } = G; const plant = c.grounded && p.fit && Math.abs(this.rot) < 8 && G.k < .5;
+      if (B.stub) { // plush legs: one soft piece that swings from the hip and tucks up into the belly when the body sinks
+        const d = G.a.clone().sub(pos[th]), len = d.length() || 1e-4; d.multiplyScalar(1 / len); const Yw = yr(new Q4(), hips), R1 = new Q4().setFromUnitVectors(new V3(0, -1, 0), d).multiply(Yw); this.tuck[side] = d.clone().multiplyScalar(len - L.thigh - L.shin);
+        for (const k of [th, sh]) W[k] = { R: R1, q: R1.clone().multiply(Rb[k].q) }; pos[th].add(this.tuck[side]); step(sh, th, R1); step(fo, sh, R1);
+        const RT = R1.clone().slerp(Yw, plant ? 1 - sm(.05, .25, pos[fo].y + hy - this.ankleH) : 0); W[fo] = { R: RT, q: RT.clone().multiply(Rb[fo].q) }; continue;
+      }
       if (plant) { // two-bone reach to the planted spot
         const tg = G.a.clone(), fy = tg.y + hy - this.ankleH; if (fy < .24) { tg.y -= fy * (1 - sm(.12, .24, fy)); const o = pos[th], dv = tg.clone().sub(o); let dl = dv.length(); const mx = (L.thigh + L.shin) * .9985; if (dl > mx) { dv.multiplyScalar(mx / dl); dl = mx; } const ca = clamp((L.thigh ** 2 + dl ** 2 - L.shin ** 2) / (2 * L.thigh * dl), -1, 1), an = Math.acos(ca), dn = dv.clone().normalize(), pole = new V3(Math.sin((side === 'L' ? 78 : 40) * D), .25, Math.cos((side === 'L' ? 78 : 40) * D)).addScaledVector(dn, -dn.dot(new V3(Math.sin((side === 'L' ? 78 : 40) * D), .25, Math.cos((side === 'L' ? 78 : 40) * D)))).normalize(); u = dn.clone().multiplyScalar(Math.cos(an)).addScaledVector(pole, Math.sin(an)).normalize(); f = o.clone().add(dv).sub(o.clone().addScaledVector(u, L.thigh)).normalize(); }
       }
@@ -143,6 +148,7 @@ export class Actor3D {
     // --- write bones
     const wq = {}; for (const k in W) wq[k] = W[k].q; const par = k => { let b = this.bones[k].parent; return b && b.isBone ? b.name.replace(/[.\s]/g, '') : null; };
     for (const k in W) { const b = this.bones[k], pk = par(k); if (pk && wq[pk]) b.quaternion.copy(wq[pk]).invert().multiply(wq[k]); else if (!pk) b.quaternion.copy(this.armQ(b)).invert().multiply(wq[k]); }
+    if (B.stub) for (const side of ['L', 'R']) { const k = 'thigh' + side; this.bones[k].position.copy(Rb[k].lp).add(this.tuck[side].clone().applyQuaternion(wq.hips.clone().invert())); }
     for (const side of ['L', 'R']) { const t = this.bones['toe' + side], r = Rb['toe' + side]; if (t) t.quaternion.copy(r.lq); }
     // --- place
     const K = B.k * (c.scale || 1); this.body.scale.set(c.face * K, K, K); this.sc.position.copy(Rb.hips.p).negate(); this.pivot(rt, hy); this.root.position.set(c.x + (s.dx || 0) * .01 * c.face, c.y, c.z || 0);

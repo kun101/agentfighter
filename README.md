@@ -53,7 +53,7 @@ Six fighters, one fighting-game archetype each, with their own body, stance, per
 | **Gemi**: The Twin Star | Rushdown / speedster | head of multicoloured fire, a rainbow star burning on the chest, white war vest, spiked pauldrons and gauntlets; fast taekwondo kicks |
 | **Grokium**: The Unfiltered | Brawler / mixups | street ninja with a glossy black ball head and orbit ring, white scarf, striped pants, high-tops; haymakers, big boot, overhead knee |
 | **SeekDeep**: The Leviathan | Grappler / big body | blue whale karateka in a torn gi, purple belt and red gloves; heavy karate, whale spirit blast, Deep Dive Slam |
-| **Musie**: The Cuddly Colossus | Unorthodox / big body | one huge blush-pink plush with a smooth oval face, bead eyes, mitten paws and a violet belt; paw bops and bum attacks |
+| **Musie**: The Cuddly Colossus | Unorthodox / big body | one huge blush-pink plush with a smooth oval face, bead eyes, a small smile, mitten paws and stubby legs; paw bops and bum attacks |
 
 ## Modes
 
