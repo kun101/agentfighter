@@ -10,7 +10,7 @@ function glow(m, u, code) { // adds light to a finished material without touchin
 function warm(m, u) { // firelight from both fists on skin, leather and cloth near them, worked out per pixel: no extra lamp in the scene
   Object.assign(m.userData.u, u); const old = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = (s, r) => { old.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('void main()', `uniform vec4 uFsR, uFsL; uniform vec3 uFsC;
 vec3 fistLight(vec4 f, vec3 n, vec3 v){ vec3 d = (viewMatrix * vec4(f.xyz, 1.)).xyz + v; float q = dot(d, d), l = sqrt(q) + 1e-4; return uFsC * f.w * (.22 + .78 * max(0., dot(n, d / l))) * smoothstep(.72, .10, l) / (1. + q * 26.); }
-void main()`).replace('#include <opaque_fragment>', 'outgoingLight += (min(diffuseColor.rgb, vec3(.30)) + .012) * (fistLight(uFsR, normal, vViewPosition) + fistLight(uFsL, normal, vViewPosition));\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => key.call(m) + 'fist'; m.needsUpdate = true;
+void main()`).replace('#include <opaque_fragment>', 'outgoingLight += (min(diffuseColor.rgb, vec3(.42)) + .012) * (fistLight(uFsR, normal, vViewPosition) + fistLight(uFsL, normal, vViewPosition));\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => key.call(m) + 'fist'; m.needsUpdate = true;
 }
 const NOISE = `float ch(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); } float cn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 e = vec2(0., 1.); return mix(mix(mix(ch(i), ch(i + e.yxx), f.x), mix(ch(i + e.xyx), ch(i + e.yyx), f.x), f.y), mix(mix(ch(i + e.xxy), ch(i + e.yxy), f.x), mix(ch(i + e.xyy), ch(i + e.yyy), f.x), f.y), f.z); }`;
 export function claw(a) {
@@ -34,7 +34,7 @@ export function claw(a) {
     H.call(a, side, g, floor, c, s); };
 }
 const SWEEP = { skirtT: 1, skirtM: .95, skirtL: .30, capeE: .95, tabB: .45 }; // how far a breeze in the scene turns each piece to the side he faces
-const RISE = { skirtT: .50, skirtM: .98 }; // and how steeply it falls there: the long edge high, the torn edge below it
+const RISE = { skirtT: .62, skirtM: 1.18 }; // and how steeply it falls there: the long edge high, the torn edge below it
 const AWAY = { skirtT: 1, capeE: 1, skirtM: .55, skirtL: .15, tabB: .5 };
 // two helper bones on each side: the shoulder plates and the top of the sleeve follow the swing of the arm without its turning, and the knee cap takes half the bend of the knee
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion();

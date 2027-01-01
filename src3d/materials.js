@@ -136,7 +136,7 @@ export function makeMaterial(src, rest, opts = {}) {
         roughnessFactor = clamp(roughnessFactor - gDet * uDetK.w * 1.4, .04, 1.);`)
       .replace(own ? '~~' : '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { float h = gDet * uDetK.y * 2.; vec2 dh = vec2(dFdx(h), dFdy(h)); vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); vec3 R1 = cross(sy, normal), R2 = cross(normal, sx); float det = dot(sx, R1); float fade = clamp(1.4 - length(fwidth(vRest)) * uDetK.x * 46., 0., 1.);
-          vec3 gr = sign(det) * (dh.x * R1 + dh.y * R2) * fade; normal = normalize(abs(det) * normal - gr); }`)
+          vec3 gr = sign(det) * (dh.x * R1 + dh.y * R2) * fade, bn = abs(det) * normal - gr; if (dot(bn, bn) > 1e-30) normal = normalize(bn); }`)
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + RIG_F)
       .replace('#include <opaque_fragment>', `{ outgoingLight += outgoingRim; float nv = 1. - saturate(dot(normal, normalize(vViewPosition))); outgoingLight += diffuseColor.rgb * uFuzz * pow(nv, 2.5) * (reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(.02)) * .9 + .05);
           outgoingLight += uRimC * pow(nv, 3.5) * uGlow; outgoingLight = mix(outgoingLight, uFlash.rgb * 1.15, uFlash.w * (.15 + .85 * nv * nv)); }
