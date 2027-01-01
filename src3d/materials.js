@@ -34,7 +34,8 @@ export function makeMaterial(src, rest, opts = {}) {
   const phys = sf.coat && !opts.lite, M = phys ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
   const m = new M({ color: src.color, roughness: src.roughness, metalness: src.metalness, vertexColors: true, envMapIntensity: 1 });
   if (phys) { m.clearcoat = sf.coat; m.clearcoatRoughness = surfOf(name) === 'skin' ? .28 : .06; }
-  if (sf.holo) { m.emissive.set(0xffffff); m.emissiveIntensity = .22; }
+  const lit = sf.holo || /^(petal|halo)/.test(name); // parts that carry their own colour into dark arenas
+  if (lit) { m.emissive.set(0xffffff); m.emissiveIntensity = sf.holo ? .22 : .5; }
   m.name = name;
   const u = m.userData.u = { uRest: { value: rest }, uDet: { value: TEX[sf.tex] || white }, uDetK: { value: new THREE.Vector4(sf.k || 1, (sf.bump || 0) * .0016, sf.tint || 0, sf.rk || .12) }, uFuzz: { value: new THREE.Vector3(sf.fuzz || 0, sf.fuzz || 0, sf.fuzz || 0) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uGlow: { value: 0 }, uRimC: { value: new THREE.Color(1, 1, 1) } };
   if (opts.shell != null) { u.uShell = { value: opts.shell }; u.uFurLen = { value: opts.furLen }; u.uSway = opts.sway; u.uFace = { value: new THREE.Vector3(...(opts.face || [0, 0, .01])) }; m.defines = Object.assign(m.defines || {}, { SHELL: 1 }); m.alphaToCoverage = true; }
@@ -66,8 +67,8 @@ export function makeMaterial(src, rest, opts = {}) {
       .replace('#include <opaque_fragment>', `{ float nv = 1. - saturate(dot(normal, normalize(vViewPosition))); outgoingLight += diffuseColor.rgb * uFuzz * pow(nv, 2.5) * (reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(.02)) * .9 + .05);
           outgoingLight += uRimC * pow(nv, 3.5) * uGlow; outgoingLight = mix(outgoingLight, uFlash.rgb * 1.6, uFlash.w * (.35 + .65 * nv)); }
         #include <opaque_fragment>`);
-    if (sf.holo) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= diffuseColor.rgb;');
+    if (lit) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= diffuseColor.rgb;');
   };
-  m.customProgramCacheKey = () => 'f' + (opts.shell != null ? 's' : '') + (sf.holo ? 'h' : '') + (phys ? 'p' : '');
+  m.customProgramCacheKey = () => 'f' + (opts.shell != null ? 's' : '') + (lit ? 'h' : '') + (phys ? 'p' : '');
   return m;
 }

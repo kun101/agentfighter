@@ -43,7 +43,7 @@ function floorMat() {
   };
   return m;
 }
-G3.size = function (w, h) { G3.w = Math.max(2, w | 0); G3.h = Math.max(2, h | 0); R.setPixelRatio(1); R.setSize(G3.w, G3.h, false); if (G3.tier > 1) post.size(G3.w, G3.h); else post.free(); };
+G3.size = function (w, h) { G3.w = Math.max(2, w | 0); G3.h = Math.max(2, h | 0); R.setPixelRatio(1); R.setSize(G3.w, G3.h, false); if (G3.tier > 0) post.size(G3.w, G3.h, G3.tier > 1 ? 4 : 2); else post.free(); };
 G3.setTier = function (t) { if (!G3.ok || G3.tier === t) return; G3.tier = t; G3.size(G3.w || 2, G3.h || 2); };
 G3.preload = ids => detail.then(() => Promise.all(ids.map(i => model(i))));
 G3.stage = k => detail.then(() => data('stage_' + (k in LOOK ? k : 'library'))).catch(e => { console.warn('[3D]', e.message); });
@@ -65,8 +65,8 @@ function planeCam(x0, x1, y0, y1, ex, ey, d) { cam.position.set(ex, ey, d); cam.
 function lookCam(p, t, fov, roll = 0) { cam.position.copy(p); cam.up.set(Math.sin(roll), Math.cos(roll), 0); cam.lookAt(t); cam.updateMatrixWorld(); cam.near = .1; cam.far = 160; cam.fov = fov; cam.aspect = G3.w / G3.h; cam.updateProjectionMatrix(); }
 const mir = new THREE.PerspectiveCamera(), FLIP = new THREE.Matrix4().makeScale(1, -1, 1);
 function reflect() {
-  const fu = floor.material.userData.u; if (G3.tier < 2 || stage.look.gloss < .2) { fu.uGloss.value = 0; return; } fu.uGloss.value = stage.look.gloss;
-  const w = G3.w >> 1, h = G3.h >> 1; if (!refl || refl.width !== w || refl.height !== h) { if (refl) refl.dispose(); refl = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); } fu.uRef.value = refl.texture; fu.uRes.value.set(G3.w, G3.h);
+  const fu = floor.material.userData.u; if (G3.tier < 1 || stage.look.gloss < .2) { fu.uGloss.value = 0; return; } fu.uGloss.value = stage.look.gloss;
+  const half = G3.tier > 1 ? 1 : 2, w = G3.w >> half, h = G3.h >> half; if (!refl || refl.width !== w || refl.height !== h) { if (refl) refl.dispose(); refl = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); } fu.uRef.value = refl.texture; fu.uRes.value.set(G3.w, G3.h);
   // draw the world upside down through the floor; the winding flips with it
   const v = floor.visible, sh = key.castShadow, V = cam.matrixWorldInverse.clone(), M = cam.matrixWorld.clone(); floor.visible = false; cam.matrixAutoUpdate = false; R.shadowMap.autoUpdate = false; const P = cam.projectionMatrix.clone(); cam.matrixWorldInverse.copy(V).multiply(FLIP); cam.matrixWorld.copy(cam.matrixWorldInverse).invert();
   cam.projectionMatrix.premultiply(new THREE.Matrix4().makeScale(-1, 1, 1)); cam.matrixWorldAutoUpdate = false; R.setRenderTarget(refl); R.render(scene, cam); R.setRenderTarget(null); fu.uRef.value = refl.texture;
@@ -74,7 +74,7 @@ function reflect() {
 }
 function present() {
   vfx.flush(tFrame); const U = post.fin.uniforms; U.time.value = tFrame % 997; if (stage) { stage.time.value = tFrame; }
-  if (G3.tier > 1) { R.toneMapping = THREE.NoToneMapping; reflect(); post.render(scene, cam); } else { reflect(); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .92; R.setRenderTarget(null); R.render(scene, cam); }
+  if (G3.tier > 0) { R.toneMapping = THREE.NoToneMapping; reflect(); post.render(scene, cam); } else { reflect(); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.15; R.setRenderTarget(null); R.render(scene, cam); }
 }
 function actorFor(slot, def, opts) { let a = fightActors[slot]; if (!a || a.def !== def || a.lite !== (G3.tier < 2)) { if (a) a.dispose(); a = fightActors[slot] = new Actor3D(def, Object.assign({ lite: G3.tier < 2 }, opts)); a.lite = G3.tier < 2; scene.add(a.root); } return a; }
 function dropActors(n = 0) { for (let i = n; i < fightActors.length; i++) if (fightActors[i]) { fightActors[i].dispose(); fightActors[i] = null; } }

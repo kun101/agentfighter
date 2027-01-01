@@ -31,7 +31,7 @@
     if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
     css(canvas, 'width', cw + 'px'); css(canvas, 'height', ch + 'px');
     css(canvas, 'transform', `translate(${x}px,${y}px)`);
-    if (in3) { const hi = Settings.gfx === 1, lo = Settings.gfx === 2 || (!hi && Render.lite); gl.hidden = !in3d(); G3.setTier(!hi && (lo || TOUCH) ? 1 : 2); const q = Math.min(1, Math.sqrt((lo ? 5e5 : TOUCH && !hi ? 1.1e6 : 2.4e6) / (pw * ph))); css(gl, 'width', cw + 'px'); css(gl, 'height', ch + 'px'); css(gl, 'transform', `translate(${x}px,${y}px)`); G3.size(pw * q, ph * q); }
+    if (in3) { const hi = Settings.gfx === 1, lo = Settings.gfx === 2 || (!hi && Render.lite); gl.hidden = !in3d(); G3.setTier(lo ? 0 : TOUCH && !hi ? 1 : 2); const q = Math.min(1, Math.sqrt((lo ? 5e5 : TOUCH && !hi ? 1.1e6 : 2.4e6) / (pw * ph))); css(gl, 'width', cw + 'px'); css(gl, 'height', ch + 'px'); css(gl, 'transform', `translate(${x}px,${y}px)`); G3.size(pw * q, ph * q); }
     Render.px = rs; Render.rs = clamp(Math.ceil(rs * 2) / 2, 1, TOUCH ? 1.5 : 2);
     Render.insL = Math.max(0, v.sl - x) / scale; Render.insR = Math.max(0, v.sr - x) / scale; Render.insT = Math.max(0, v.st - y) / scale;
     Render.portrait = v.portrait; Render.scale = scale;

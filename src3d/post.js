@@ -17,7 +17,7 @@ export class Post {
         c = mix(c * 12.92, 1.055 * pow(max(c, vec3(.0001)), vec3(1. / 2.4)) - .055, step(.0031308, c)); c += (h(gl_FragCoord.xy + fract(time) * 91.) - .5) * .018; c = mix(c, fade.rgb, fade.a); gl_FragColor = vec4(c, 1.); }`,
     { t: { value: null }, b: { value: null }, grade: { value: new THREE.Vector3(1, 1, 1) }, smear: { value: new THREE.Vector4(.5, .5, 0, 0) }, vig: { value: .75 }, time: { value: 0 }, bloom: { value: .55 }, expo: { value: 1.05 }, sat: { value: 1.08 }, fade: { value: new THREE.Vector4(0, 0, 0, 0) } });
   }
-  size(w, h) { if (this.w === w && this.h === h) return; this.free(); this.w = w; this.h = h; const o = { type: THREE.HalfFloatType, depthBuffer: true, samples: 4 }; this.hdr = new THREE.WebGLRenderTarget(w, h, o); this.mips = []; let a = w, b = h; for (let i = 0; i < 5; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.mips.push(new THREE.WebGLRenderTarget(a, b, { type: THREE.HalfFloatType, depthBuffer: false })); } }
+  size(w, h, aa = 4) { if (this.w === w && this.h === h && this.aa === aa) return; this.free(); this.w = w; this.h = h; this.aa = aa; const o = { type: THREE.HalfFloatType, depthBuffer: true, samples: aa }; this.hdr = new THREE.WebGLRenderTarget(w, h, o); this.mips = []; let a = w, b = h; for (let i = 0; i < 5; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.mips.push(new THREE.WebGLRenderTarget(a, b, { type: THREE.HalfFloatType, depthBuffer: false })); } }
   free() { if (this.hdr) { this.hdr.dispose(); for (const m of this.mips) m.dispose(); this.hdr = null; this.w = 0; } }
   pass(m, to) { this.mesh.material = m; this.r.setRenderTarget(to); this.r.render(this.sc, this.cam); }
   render(scene, cam, out = null) {
