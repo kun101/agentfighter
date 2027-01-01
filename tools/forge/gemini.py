@@ -5,7 +5,7 @@ from core import *
 import types, importlib, gemi_pose as RP
 from mathutils.geometry import delaunay_2d_cdt
 from scipy.ndimage import gaussian_filter
-MODULES = ('head', 'torso', 'arms', 'legs'); SHARE = dict(head=15000, torso=7200, arms=10900, legs=11500)                 # triangles each module may use in the game
+MODULES = ('head', 'torso', 'arms', 'legs'); SHARE = dict(head=15000, torso=7200, arms=12700, legs=15600)                 # triangles each module may use in the game
 # ---------------------------------------------------------------- colours, sampled from the picture
 HEX = dict(blue='#2F4A8E', violet='#7C62BC', dark='#372C60', abs='#232E48', under='#1A1E27', silver='#C4D2DE', steel='#7D8796', gun='#3A414E', star='#9DEEFB', pink='#E9B6F2', strip='#5FE3FF', navy='#2C3552', rust='#6A4A30', belt='#24262B', strap='#22242B',
     pouch='#3C2B39', boot='#2B2C33', sole='#3A3B40', skin='#CD9F86', lip='#AE665C', hair='#191A1F', hairblue='#2E7BD6', hairviolet='#8C5CE0', iris='#81ACCD', irishot='#8FE4FF', lid='#3A2434', rib0='#4FC3F2', rib1='#A88BEA')
@@ -15,12 +15,12 @@ C = Colours({k: hexc(v) for k, v in HEX.items()})
 def mixc(a, b, t): a, b = ((hexc(q) if q[0] == '#' else C[q]) if isinstance(q, str) else q for q in (a, b)); return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
 def materials():
     """Every look he is made of. Colour comes from the vertex paint (most bases are white), so one material carries many colours and the game draws few pieces."""
-    W = (1, 1, 1); M = dict(paint=material('main_enamel', W, .25), steel=material('trim_metal', W, .30, 1), iris=material('accent_metal', W, .20, 1), under=material('dark_rubber', W, .52), leather=material('gear_leather', W, .48), pants=material('pants_leather', W, .46),
+    W = (1, 1, 1); M = dict(paint=material('main_enamel', W, .25), steel=material('trim_metal', W, .30, 1), iris=material('accent_metal', W, .20, 1), under=material('dark_rubber', W, .52), leather=material('gear_leather', W, .58), pants=material('pants_leather', W, .84),
         belt=material('belt_canvas', W, .78), skin=material('face_flesh', W, .47), hair=material('face_hair', W, .42), eye=material('face_glass', W, .07), glow=material('line_glow', W, 1, 0, W), star=material('star_glow', W, 1, 0, W), aura=material('ribbon_aura', W, .4))
     M['sole'], M['boot'] = M['under'], M['leather']; S = bake.SURFACES; r = bake.recipe
     S['main_enamel'] = dict(r('main_enamel'), scan=None, noise=[(30, 0, .05, .05), (6, 0, .08, .06)], wear=.25, dip=.35, scratch=.04)
     S['trim_metal'] = dict(r('trim_metal'), scan=None, noise=[(30, 0, .05, .08)], wear=.4, dip=.5); S['accent_metal'] = dict(r('accent_metal'), scan=None, noise=[(30, 0, .05, .08), (6, 0, .08, .08)], wear=.3, dip=.45, scratch=.10)
-    S['pants_leather'] = dict(r('pants_leather'), scan=None, noise=[(50, 0, .07, .10), (8, 0, .12, .12)], wear=1., dirt=.35); S['gear_leather'] = dict(r('gear_leather'), scan=None, noise=[(40, 0, .06, .08)], wear=.7, dirt=.3)
+    S['pants_leather'] = dict(r('pants_leather'), scan=None, noise=[(50, 0, .07, .06), (8, 0, .10, .06)], wear=.5, dip=.55, dirt=.35); S['gear_leather'] = dict(r('gear_leather'), scan=None, noise=[(40, 0, .06, .08)], wear=.7, dirt=.3)
     for k in ('belt_canvas', 'dark_rubber'): S[k] = dict(r(k), scan=None, noise=[(40, 0, .06, .07)])                       # grain and weave come from the game's own tiles: the maps only hold shapes
     S['face_glass'] = dict(noise=[], dip=0); S['face_flesh'] = dict(noise=[(60, .02, .04, .06), (7, 0, .05, .06)], dip=.10); S['face_hair'] = dict(noise=[], dip=.25)
     bake.RAW = tuple({*bake.RAW, 'aura'}); return M                          # aura: see-through ribbons, shaded in src3d/gemi.js, never baked
@@ -113,6 +113,17 @@ def plate(on, outline, mat, bone, col='blue', th=.007, lift=.003, bev=.003, step
     at = o.data.attributes.new('rimw', 'FLOAT', 'POINT'); at.data.foreach_set('value', np.array(W, float))                     # where the cut edge runs: gemi_paint.py chips the paint off there
     if tris or bake.raw(o): o['tris'] = int(tris or len(o.data.polygons) * 2); return rigid(o, bone)
     q = mesh(max(lstep, step), name, False)[0]; paint(q, mat); return pair(rigid(q, bone), rigid(o, bone))
+def rim(on, outline, w, h, mat, bone, col='#C6D0DC', lift=0., name='rim', lstep=.030):
+    """A clean steel moulding that runs round a closed outline of (u, v): w half width, h height. Its own mesh, so the edge stays straight at any size."""
+    k = np.array(on.k); Q = np.array(outline, float) * k; L = [(-1., -.5), (-.55, 1.), (.55, 1.), (1., -.5)]; H = [(-1., -.5), (-1., .25), (-.90, .72), (-.62, .98), (0., 1.04), (.62, .98), (.90, .72), (1., .25), (1., -.5)]
+    def mesh(nm, step, pr):
+        R = []; [R.extend(a + (b - a) * i / m for i in range(m)) for a, b in zip(Q, np.roll(Q, -1, 0)) for m in (max(1, int(math.ceil(np.linalg.norm(b - a) / step - .25))),)]; n = len(R); A = [on.at(*(q / k), lift) for q in R]; P = []
+        for i in range(n):
+            p, nr = A[i]; a, b = (p - A[i - 1][0]).normalized(), (A[(i + 1) % n][0] - p).normalized(); t = (a + b).normalized(); s = t.cross(nr).normalized(); m = min(1.5, 1 / max(.5, abs(a.cross(nr).normalized().dot(s)))); P += [p + s * (x * w * m) + nr * (y * h) for x, y in pr]
+        c = len(pr); o = from_data(nm, P, [(i * c + j, i * c + (j + 1) % c, (i + 1) % n * c + (j + 1) % c, (i + 1) % n * c + j) for i in range(n) for j in range(c)]); f = o.data.polygons[1 if c < 6 else 4]
+        if f.normal.dot(A[0][1]) < 0: o.data.flip_normals()
+        return o
+    lo, hi = mesh(name, lstep, L), mesh(name, .006, H); hi.data.set_sharp_from_angle(angle=40 * D2R); paint(hi, mat, color=C[col]); paint(lo, mat); return pair(rigid(lo, bone), rigid(hi, bone))
 def pair(lo, hi):
     """lo = the clean game mesh, hi = the full one it takes its maps from."""
     hi.name = 'hi_' + lo.name; hi.hide_render = True; hi.hide_set(True); lo['hi'] = hi.name; lo['tris'] = 99999; lo['nocull'] = 1; return lo
