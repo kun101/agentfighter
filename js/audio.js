@@ -180,7 +180,7 @@ const Sound = (() => {
     deepseek: { rate: .84, fist: ['slap', .35, .65], foot: ['slap', .35, .65], body: ['slap', .45, .6], step: 'stepBare', srate: .68, sk: 1.8, w: .78 },
     muse: { rate: 1.08, fist: ['plush', .6, 1], foot: ['plush', .6, 1], body: ['plush', .8, 1], step: 'stepSoft', w: 1 },
   }, who = f => WHO[f.id] || WHO.claude, KICK = /kick|knee|sweep|short|hop|round|stomp/;
-  const ELEMENT = { claude: ['fire', .5, 1], gemini: ['fire', .5, 1], deepseek: ['water', .7, 1], gpt: ['ram', .6, 1], grok: ['glass', .5, 1], muse: ['plush', .7, 1] };
+  const ELEMENT = { claude: ['fire', .5, 1], gemini: ['glass', .45, 1.35], deepseek: ['water', .7, 1], gpt: ['ram', .6, 1], grok: ['glass', .5, 1], muse: ['plush', .7, 1] };
   const element = (id, k, o) => { const e = ELEMENT[id]; if (!e) return; for (let i = 0; i < (id === 'gpt' ? 3 : 1); i++) shot(e[0], e[1] * k, Object.assign({ rate: e[2] * wob(), pri: 2, as: 'e' + i }, o, { at: (o && o.at || 0) + i * .08 })); };
 
   // a clean hit. pow 1 light, 2 heavy, 3 finisher
@@ -194,7 +194,7 @@ const Sound = (() => {
     if (mv.proj && att.id === 'gpt' && !mv.super) add('ram', .8, wob()); else if (!mv.proj) { const s = kick ? A.foot : A.fist; add(s[0], s[1] * (low ? 1.8 : 1.4), s[2] * rate / A.rate); }
     else if (!mv.super) { const e = att.id === 'grok' ? ELEMENT.claude : ELEMENT[att.id]; if (e) add(e[0], e[1], e[2] * wob()); }
     if (def.id === 'grok' && head) add('glass', .5, wob(), { as: 'b' }); else add(D.body[0], D.body[1] * (head ? 1 : 1.5), D.body[2] * wob(), { as: 'b' });
-    if (att.id === 'gemini' && !mv.proj) add('fire', .35 + .12 * (att.heat || 0), wob()); else if (att.id === 'deepseek' && mv.special) add('water', .6, wob()); else if (A.own && !mv.proj) add(A.own[0], A.own[1], A.own[2] * wob(), { as: 'o' });
+    if (att.id === 'gemini' && !mv.proj) add('glass', .28 + .1 * (att.heat || 0), 1.4 * wob()); else if (att.id === 'deepseek' && mv.special) add('water', .6, wob()); else if (A.own && !mv.proj) add(A.own[0], A.own[1], A.own[2] * wob(), { as: 'o' });
     for (const [n, v, o] of L.slice(0, 4)) shot(n, v, o);
     if (counter) shot('counter', .6, { x, pri: 3 }); else if (punish) shot('counter', .35, { rate: 1.25, x, pri: 3 });
     if (core[0] === 'hitX') hitDuck(-7, .3); else if (core[0] === 'hitH') hitDuck(-4, .15); else if (core[0] === 'hitM') hitDuck(-1.5, .07);

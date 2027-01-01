@@ -15,7 +15,7 @@ const RAMPS = {
 };
 const SKINS = [
   { id: 'std', name: 'Original', cost: 0 },
-  { id: 'remix', name: 'Remix', cost: 250, fn: (h, s, l, id) => id === 'grok' ? (l < .5 ? [350, .78, l * .9 + .1] : [350, .1, l]) : id === 'gemini' ? (s > .45 ? [(h + 180) % 360, s, l] : [330, .3, l < .4 ? l + .05 : l]) : [(h + HUE_SHIFT[id]) % 360, s, l] },
+  { id: 'remix', name: 'Remix', cost: 250, fn: (h, s, l, id) => id === 'grok' ? (l < .5 ? [350, .78, l * .9 + .1] : [350, .1, l]) : id === 'gemini' ? [(h + 110) % 360, s * .9, l] : [(h + HUE_SHIFT[id]) % 360, s, l] },
   { id: 'ink', name: 'Manga Ink', cost: 600, fn: (h, s, l) => RAMPS.ink(clamp(l + (h > 30 && h < 70 ? s * .16 : 0), 0, 1)) },
   { id: 'gold', name: 'Solid Gold', cost: 0, need: 'arcade', how: 'Clear Arcade with this fighter', fn: (h, s, l) => RAMPS.gold(l) },
   { id: 'shadow', name: 'Shadow', cost: 0, need: 'g10', how: 'Reach Gauntlet fight 10 with this fighter', fn: (h, s, l) => RAMPS.shadow(l) },

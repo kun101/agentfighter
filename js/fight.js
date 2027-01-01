@@ -300,7 +300,7 @@ class FightScene {
   }
   // the fight view: closer when the fighters are close, and it jumps in on heavy hits. The dramatic shots live in the 3D layer and always come back to this picture
   camera() { // never read by the rules: on a narrow screen it pulls back until both fighters fit
-    const [a, b] = this.fighters, P = Render.portrait, d = Math.abs(a.x - b.x), fit = W / (d + (P ? 130 : 170)), calm = REDUCED_MOTION, e = this.endInfo, TALL = { gemini: 250, deepseek: 215 };
+    const [a, b] = this.fighters, P = Render.portrait, d = Math.abs(a.x - b.x), fit = W / (d + (P ? 130 : 170)), calm = REDUCED_MOTION, e = this.endInfo, TALL = { gemini: 215, deepseek: 215 };
     let z = Math.min(fit, clamp(W * .92 / (d + 260), 1, P ? 1.3 : 1.55)), k = this.phase === 'call' ? .14 : .08;
     const tall = Math.max(...this.fighters.map(f => GROUND - f.y + (f.state === 'juggle' ? 165 : TALL[(f.def.base || f.def).id] || 200) * f.s)), up = (GROUND + 34 - 92) / (tall + 34); z = Math.min(z, Math.max(up, .8)); // and up, when somebody is high in the air
     if (this.wide > 0) { if (--this.wide < 46) z *= .9; }
