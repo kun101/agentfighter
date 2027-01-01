@@ -45,6 +45,9 @@ class Projectile {
 }
 
 // ---------- particles ----------
+// One blow is one tagged part, and the 3D side builds the whole effect from it: k kind, dir away from the attacker, pw 1-3, att attacker, who was struck.
+// n = how many parts there were before; of the parts added since, the first carries the tag and only words and numbers stay. Nothing here feeds the rules
+function tagFx(g, n, o) { const L = g.parts; if (n >= L.length) return; Object.assign(L[n], o); let j = n + 1; for (let i = j; i < L.length; i++) if (L[i].type === 'text' || L[i].type === 'num') L[j++] = L[i]; L.length = j; }
 function updatePart(p) {
   p.t = (p.t || 0) + 1;
   p.x += p.vx || 0; p.y += p.vy || 0;
@@ -52,16 +55,11 @@ function updatePart(p) {
   if (p.drag) { p.vx *= p.drag; p.vy *= p.drag; }
   return p.t < p.life;
 }
-// what belongs on the glass in front of the 3D world: swipes, damage numbers and callouts. Everything else is drawn in 3D
+// what belongs on the glass in front of the 3D world: swipes, damage numbers and callouts. Everything else, 'cut' included, is drawn in 3D
 function drawPart(ctx, p) {
   const k = p.t / p.life, a = 1 - k;
   ctx.save();
   switch (p.type) {
-    case 'cut': {
-      // thin flash line through the point of impact
-      ctx.translate(p.x, p.y); ctx.rotate(p.rot); const L = p.size * (1 + Ease.outCubic(k) * 1.4), w = p.w * (1 - k);
-      ctx.fillStyle = p.col; ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(0, -w); ctx.lineTo(L, 0); ctx.lineTo(0, w); ctx.fill(); break;
-    }
     case 'swoosh': {
       const f = p.f, q = p.face, x0 = f.x + p.a.x * q, y0 = f.y + p.a.y, x1 = f.x + p.b.x * q, y1 = f.y + p.b.y;
       const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, side = ny > 0 ? -1 : 1, bow = L * .32 * side, w = p.w * (1 - k);
@@ -72,13 +70,12 @@ function drawPart(ctx, p) {
     }
     case 'num': {
       const pop = k < .14 ? lerp(1.9, 1, k / .14) : 1; ctx.globalAlpha = Math.min(1, a * 3);
-      ctx.translate(p.x, p.y); ctx.scale(pop, pop); disp(ctx, p.text, 0, 0, p.size, p.col, { align: 'center', sw: p.size * .24 }); break;
+      ctx.translate(p.x, p.y); ctx.scale(pop, pop); disp(ctx, p.text, 0, 0, p.size, p.col, { align: 'center', stroke: '#0d0b11' }); break;
     }
     case 'text': {
-      ctx.globalAlpha = Math.min(1, a * 3);
-      const sc = k < .15 ? Ease.outBack(k / .15) : 1;
-      ctx.translate(p.x, p.y - k * 20); ctx.scale(sc, sc);
-      disp(ctx, p.text, 0, 0, p.size || 26, p.col || '#fff', { align: 'center' }); break;
+      // a callout slides in from the side and fades: white words over a thin line in the colour of the event
+      const q = Ease.outCubic(Math.min(1, k / .12)); ctx.globalAlpha = Math.min(1, a * 3) * q; ctx.translate(p.x - 14 * (1 - q), p.y);
+      disp(ctx, p.text, 0, 0, 22, '#fff', { align: 'center', font: 'ui' }); const w = ctx.measureText ? (ctx.font = `800 22px ${FONT_UI}`, ctx.measureText(p.text).width) : 120; ctx.fillStyle = p.col || '#fff'; ctx.fillRect(-w / 2, 8, w * q, 3); break;
     }
   }
   ctx.restore();

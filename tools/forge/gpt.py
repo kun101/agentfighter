@@ -16,12 +16,13 @@ FACE = [((58, -98, 1553), (15, 18, 10), (2.4, -1.3, .6)), ((50, -95, 1516), (17,
     ((31, -142, 1502), (6, 8, 5), (-3.2, .6, 1.0)), ((16, -148, 1502), (12, 10, 9), (-1.0, 0, 0)),                                       # mouth: narrower, corners up
     ((8, -154, 1509), (10, 7, 4), (0, -1.0, .9)), ((0, -153, 1496), (13, 8, 4.5), (0, -1.7, -1.1)), ((0, -146, 1487), (14, 10, 4), (0, 1.2, 0)), # lips and the crease under them
     ((22, -60, 1445), (9, 20, 26), (1.5, -2., 0)), ((0, -78, 1443), (7, 12, 9), (0, -2.5, 0)),                                          # neck cords, Adam's apple
-    ((34, -136, 1561), (13, 10, 5), (0, -.5, 0)), ((42, -128, 1584), (14, 12, 5), (0, -.8, -.8)), ((34, -134, 1577.5), (13, 7, 3.2), (0, 0, 1.3))]   # lower lid pad, outer hood, upper lid a little higher
+    ((34, -136, 1561), (13, 10, 5), (0, -.5, 0)), ((42, -128, 1584), (14, 12, 5), (0, -.8, -.4)), ((34, -134, 1577.5), (13, 7, 3.2), (0, 0, 1.3))]   # lower lid pad, outer hood, upper lid a little higher
 def warp(P):
     """Base sculpt to finished head, for any points of the body: an invented, handsome young face whose two halves are not alike."""
     P = np.asarray(P, float).reshape(-1, 3); s = np.where(P[:, 0] > 0, 1., -1.); q = P.copy(); q[:, 0] = np.abs(q[:, 0]); f = smoothstep(-.02, -.08, P[:, 1]) * smoothstep(1.42, 1.45, P[:, 2])
     d = q - EYE0; r = np.linalg.norm(d, axis=1); m = q + d * (EB - 1) * np.exp(-(r / .0235) ** 4)[:, None]; m[:, 2] += .0016 * smoothstep(.022, .050, q[:, 0]) * np.exp(-(r / .022) ** 4)
     for c, k, p in FACE: m += np.exp(-(((q - np.array(c) / 1e3) / (np.array(k) / 1e3)) ** 2).sum(1))[:, None] * np.array(p) / 1e3
+    m[:, 0] = q[:, 0] + (m[:, 0] - q[:, 0]) * np.minimum(1, q[:, 0] / .006)                                                         # no sideways push on the middle line, or the two halves would fold over each other
     m[:, 0] *= 1 - .035 * f * np.exp(-((P[:, 2] - 1.50) / .03) ** 2); m[:, 2] -= .003 * f * smoothstep(1.487, 1.455, P[:, 2]); L = smoothstep(-.004, .004, P[:, 0]); x, z = m[:, 0] * s, m[:, 2]
     x = x + .0008 * np.exp(-((P[:, 2] - 1.556) / .016) ** 2) * smoothstep(.02, .004, q[:, 0]) * f                                      # nose bends a little to his left, left brow and mouth corner higher, right ear lower
     z = z + .0010 * L * f * np.exp(-((P[:, 2] - 1.592) / .010) ** 2) * smoothstep(.005, .02, q[:, 0]) + .0012 * L * np.exp(-(((q - np.array((.031, -.142, 1.502))) / .010) ** 2).sum(1)) - .0015 * (1 - L) * smoothstep(.072, .080, q[:, 0]) * smoothstep(1.60, 1.58, P[:, 2]) * smoothstep(1.50, 1.52, P[:, 2])
@@ -62,7 +63,7 @@ def skin_paint(cut, brows, EC):
         # lips, drawn on their own outline
         x = q[:, 0] * 1e3; n = .5 * fog(p, 350, 2, 4) + .5 * fog(p, 120, 2, 9); top = np.interp(x, [0, 2, 6, 14, 22, 27.5, 29], [1510.3, 1510.5, 1511.4, 1509.2, 1506., 1503.3, 1502.6]) / 1e3; bot = np.interp(x, [0, 8, 15, 22, 27.5, 29], [1491.6, 1492.2, 1494.3, 1498., 1501.8, 1502.4]) / 1e3; e = .0006 + n * .0006
         z = b[:, 2] - .0009 * (b[:, 0] > 0) * smoothstep(.015, .03, q[:, 0]); lip = smoothstep(-e, e + .0005, top - z) * smoothstep(-e, e + .0005, z - bot) * smoothstep(-.130, -.136, b[:, 1]) * (x < 29.5); low = z < 1.5023
-        zone((.90, .62, .60), .80 * lip); zone((1.06, 1.06, 1.06), lip * low); seam = np.exp(-((z - 1.5024) / .0011) ** 2) * smoothstep(-.130, -.136, b[:, 1]) * smoothstep(.0315, .027, q[:, 0]); zone((.42, .24, .24), .8 * seam); inn = smoothstep(-.1478, -.1465, b[:, 1]) * np.exp(-((z - 1.5024) / .0016) ** 2) * smoothstep(.026, .022, q[:, 0]) * lip; zone((.3, .14, .14), inn)
+        zone((.90, .58, .56), .85 * lip); zone((1.06, 1.06, 1.06), lip * low); seam = np.exp(-((z - 1.5024) / .0011) ** 2) * smoothstep(-.130, -.136, b[:, 1]) * smoothstep(.0315, .027, q[:, 0]); zone((.42, .24, .24), .8 * seam); inn = smoothstep(-.1478, -.1465, b[:, 1]) * np.exp(-((z - 1.5024) / .0016) ** 2) * smoothstep(.026, .022, q[:, 0]) * lip; zone((.3, .14, .14), inn)
         # lids: a pink wet rim where the skin meets the ball
         rim = 0
         for s in (1, -1): d = np.linalg.norm(p - EC * np.array((s, 1, 1)), axis=1); rim = rim + smoothstep(.0172, .0164, d) * (p[:, 1] < EC[1] - .002)
@@ -72,7 +73,7 @@ def skin_paint(cut, brows, EC):
         cell = vnoise(p * 1500, 21); st = smoothstep(.80, .90, cell) * beard; zone((.62, .55, .52), .38 * st); fr = smoothstep(.80, .87, vnoise(p * 620, 31)) * smoothstep(.42, .6, vnoise(p * 90, 33)) * np.clip(cheek + nose, 0, 1); zone((.88, .80, .74), .5 * fr)
         for mo in ((.0405, -.118, 1.5275), (-.046, -.052, 1.455)): zone((.40, .30, .27), .85 * smoothstep(.0011, .0006, np.linalg.norm((b - np.array(mo)) * np.array((1, .25 if mo[0] > 0 else 1, 1)), axis=1)))
         # clipped hair on the scalp: a fade into the haircut, drawn as short streaks along the combed direction
-        o = cut.over(p) + 7 * fog(p, 60, 2, 41); tp = cut.top(p); fl = cut.flow(p); d = p - cut.C; al = (d * fl).sum(1)[:, None]; sk = vnoise((d - fl * al) * 1700 + fl * al * 150, 51); sk2 = vnoise((d - fl * al) * 900 + fl * al * 90, 53); wide = np.where(tp > .5, 7., 16.); den = smoothstep(-wide * .75, wide * .35, o) * smoothstep(1.43, 1.47, p[:, 2])
+        o = cut.over(p) + 7 * fog(p, 60, 2, 41); tp = cut.top(p); fl = cut.flow(p); d = p - cut.C; al = (d * fl).sum(1)[:, None]; sk = vnoise((d - fl * al) * 1700 + fl * al * 150, 51); sk2 = vnoise((d - fl * al) * 900 + fl * al * 90, 53); wide = np.where(tp > .5, 7., 16.); den = smoothstep(-wide * .8, wide * .15, o) * smoothstep(1.43, 1.47, p[:, 2])
         den = den * (1 - .96 * smoothstep(.0765, .078, q[:, 0]) * smoothstep(-.062, -.055, b[:, 1]) * smoothstep(.004, -.004, b[:, 1]) * smoothstep(1.588, 1.583, b[:, 2])); cov = np.clip(den * 1.25 - .55 * sk - .25 * sk2, 0, 1) * smoothstep(0, .12, den); cov = np.clip(cov * 1.7, 0, .93)
         # brows: a dark ground and single hairs over it
         ba = np.zeros(len(p)); bt = ba.copy()
@@ -114,28 +115,29 @@ def head_parts(body, M, C, EC, line, part, out):
         elif b[1] < -.045 and abs(b[0]) < .045 and 1.462 < b[2] < 1.545 and all(inside(p, n) for p in (c, *(nc[i] * .8 + c * .2))): kill.append(f)
         elif cut.over(c[None])[0] > 16: kill.append(f)
     print('head: faces', len(bm.faces), 'hidden', len(kill)); bmesh.ops.delete(bm, geom=kill, context='FACES'); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bm.to_mesh(lo.data); bm.free(); lo.data.shade_smooth()
-    g = lo.vertex_groups.new(name='keep'); bq = base(co(lo)); bq[:, 0] = np.abs(bq[:, 0]); ky = np.clip(soft(bq, EYE0 + np.array((0, -.008, 0)), (.021, .02, .015)) * 1.6 + soft(bq, (0, -.15, 1.502), (.030, .02, .014)) * 1.3 + .8 * soft(bq, (.008, -.155, 1.537), (.016, .02, .012)) + .30 + .15 * (bq[:, 1] < -.05) + .25 * (bq[:, 0] > .077), 0, 1)
+    g = lo.vertex_groups.new(name='keep'); bq = base(co(lo)); bq[:, 0] = np.abs(bq[:, 0]); ky = np.clip(soft(bq, EYE0 + np.array((0, -.008, 0)), (.021, .02, .015)) * 1.6 + soft(bq, (0, -.15, 1.502), (.030, .02, .014)) * 1.3 + .8 * soft(bq, (.008, -.155, 1.537), (.016, .02, .012)) + soft(bq, (.077, -.054, 1.527), (.009, .012, .016)) + .30 + .15 * (bq[:, 1] < -.05) + .42 * (bq[:, 0] > .076), 0, 1)
     for i, k in enumerate(ky): g.add([i], float(1 - k * .97), 'REPLACE')
     mod(lo, 'TRIANGULATE', quad_method='BEAUTY'); n1 = len(lo.data.polygons); mod(lo, 'DECIMATE', ratio=min(1, 7800 / n1), vertex_group='keep', vertex_group_factor=2.5); kq = base(co(lo)); print('thinned', n1, '->', len(lo.data.polygons), 'points near eyes', int(((np.abs(np.abs(kq[:, 0]) - .034) < .02) & (np.abs(kq[:, 2] - 1.5725) < .013) & (kq[:, 1] < -.1)).sum()), 'lips', int(((np.abs(kq[:, 0]) < .032) & (np.abs(kq[:, 2] - 1.502) < .012) & (kq[:, 1] < -.12)).sum()), 'of', len(kq)); lo.vertex_groups.clear()
-    copy_weights(body, lo, 1); nm, W = weights_of(lo); P = co(lo); add = {k: np.zeros(len(P)) for k in ('lidL0', 'lidR0', 'browL0', 'browR0')}
+    copy_weights(body, lo, 1); nm, W = weights_of(lo); P = co(lo); b = base(P); zl = np.clip(1.460 + (b[:, 1] + .13) * .42, 1.460, 1.502); hw = smoothstep(zl - .038, zl, b[:, 2])[:, None]; W = W / np.maximum(W.sum(1, keepdims=True), 1e-9) * (1 - hw) + hw * (np.array(nm) == 'head')   # skull and jaw are bone: they go with the head alone, or the face slides off its own eyes and glasses. The throat does the bending
+    add = {k: np.zeros(len(P)) for k in ('lidL0', 'lidR0', 'browL0', 'browR0')}
     for s, L in ((1, 'L'), (-1, 'R')):                                  # the upper lid turns about the ball with its bone: most at the edge, nothing at the fold. A little of the forehead follows the brow
         e = P - EC * np.array((s, 1, 1)); r = np.linalg.norm(e, axis=1); el = np.degrees(np.arctan2(e[:, 2], np.hypot(e[:, 0], e[:, 1]))); az = np.degrees(np.arctan2(e[:, 0] * s, -e[:, 1])); rim = 14 - 12 * (az / 62) ** 2
         add['lid%s0' % L] = .68 * smoothstep(30, 15, el - (rim - 14) * .6) * smoothstep(rim - 9, rim - 4, el) * smoothstep(.0215, .0185, r) * smoothstep(74, 56, np.abs(az)) * (e[:, 1] < 0)
         b = base(P); add['brow%s0' % L] = .36 * np.exp(-((b[:, 2] - 1.5955) / .0085) ** 2) * smoothstep(.004, .016, b[:, 0] * s) * smoothstep(.066, .052, b[:, 0] * s) * smoothstep(-.09, -.11, b[:, 1])
     A = np.stack([add[k] for k in add], 1); W = np.hstack([W * (1 - A.sum(1, keepdims=True)), A]); set_weights(lo, nm + list(add), W, top=4)
     flat_uv(lo)
-    paint(hi, M['skin']); paint(lo, M['skin']); lo['hi'] = hi.name; lo['uvkeep'] = lo['tight'] = lo['nocull'] = 1; lo['texel'] = 8; lo['tris'] = len(lo.data.polygons); print('head tris', lo['tris']); parts.append(lo)
+    paint(hi, M['skin']); paint(lo, M['skin']); lo['hi'] = hi.name; lo['uvkeep'] = lo['tight'] = lo['nocull'] = 1; lo['texel'] = 13; lo['tris'] = len(lo.data.polygons); print('head tris', lo['tris']); parts.append(lo)
     # a dark plug behind the lips, so no light ever shines through the mouth
-    x = np.linspace(-.0275, .0275, 13); g = warp([(a, y + 5.5 * a * a, z) for z, y in ((1.5055, -.1462), (1.5023, -.1472), (1.4985, -.1462)) for a in x]); o = from_data('plug', g, [(j * 13 + i, j * 13 + i + 1, (j + 1) * 13 + i + 1, (j + 1) * 13 + i) for j in range(2) for i in range(12)])
+    x = np.linspace(-.024, .024, 13); g = warp([(a, np.interp(abs(a), (0, .010, .015, .020, .024), (-.1510, -.1504, -.1486, -.1455, -.1412)) + y, z) for z, y in ((1.5050, .0045), (1.5022, .0030), (1.4990, .0045)) for a in x]); o = from_data('plug', g, [(j * 13 + i, j * 13 + i + 1, (j + 1) * 13 + i + 1, (j + 1) * 13 + i) for j in range(2) for i in range(12)])
     if normals(o)[:, 1].mean() > 0: o.data.flip_normals()
     rigid(o, 'head'); paint(o, M['skin'], color=(.10, .045, .045)); parts.append(o)
     for s in (1, -1):
         L = 'LR'[s < 0]; c = EC * np.array((s, 1, 1)); look = V(LOOK * np.array((s, 1, 1))).normalized(); Q = look.to_track_quat('Z', 'Y').to_matrix()
-        ring = [1e-3, 7, 14, 20, 24, 28, 34, 46, 62, 80, 98]; bulge = lambda a: 1 + .060 * float(smoothstep(27, 8, a))
-        o = from_data('eye', [V(c) + Q @ V((math.sin(a * D2R) * math.cos(t), math.sin(a * D2R) * math.sin(t), math.cos(a * D2R))) * (ER * bulge(a)) for a in ring for t in np.linspace(0, 2 * math.pi, 33)[:-1]], [(j * 32 + i, j * 32 + (i + 1) % 32, (j + 1) * 32 + (i + 1) % 32, (j + 1) * 32 + i) for j in range(len(ring) - 1) for i in range(32)]); weld(o, .00005)
+        ring = [1e-3, 8, 16, 23, 28, 36, 50, 70, 92]; bulge = lambda a: 1 + .060 * float(smoothstep(27, 8, a))
+        o = from_data('eye', [V(c) + Q @ V((math.sin(a * D2R) * math.cos(t), math.sin(a * D2R) * math.sin(t), math.cos(a * D2R))) * (ER * bulge(a)) for a in ring for t in np.linspace(0, 2 * math.pi, 25)[:-1]], [(j * 24 + i, j * 24 + (i + 1) % 24, (j + 1) * 24 + (i + 1) % 24, (j + 1) * 24 + i) for j in range(len(ring) - 1) for i in range(24)]); weld(o, .00005)
         e = co(o) - c
         if (normals(o) * e).sum() < 0: o.data.flip_normals()
-        rigid(o, 'head'); paint(o, M.get('ball', M['eye'])); o['texel'] = 4; o['tight'] = o['nocull'] = 1; parts.append(o)
+        rigid(o, 'head'); paint(o, M.get('ball', M['eye'])); o['texel'] = 12; o['tight'] = o['nocull'] = 1; parts.append(o)
         # the edge of the upper lid, found on the finished surface by looking out from the ball; lashes stand on it, a wet line lies on the lower one
         up, dn = [], []
         for az in np.linspace(-60, 62, 25):
@@ -216,7 +218,7 @@ def glasses(HB, M, EC):
     """Dark acetate front with a bevel, nose pads, hinges and slim metal arms that hook behind the ears."""
     out = []; w, hh, cx, cz = .0272, .0196, .0388, EC[2] - .0015; sq = lambda v, e: math.copysign(abs(v) ** e, v)
     def rim(s, a, k=1., dy=0.): x = s * (cx + sq(math.cos(a), .62) * w * k); z = cz + sq(math.sin(a), .70) * hh * k * (1 - .06 * (math.sin(a) < 0) * abs(math.cos(a))) + .0022 * math.cos(a) * (math.sin(a) > 0); return x, z, 2.6 * x * x
-    An = np.linspace(0, 2 * math.pi, 41)[:-1]; gy = min(front(HB, x, z, 0)[0].y - b for s in (1, -1) for a in An for x, z, b in (rim(s, a, 1.05),)) - .0012
+    An = np.linspace(0, 2 * math.pi, 33)[:-1]; gy = min(front(HB, x, z, 0)[0].y - b for s in (1, -1) for a in An for x, z, b in (rim(s, a, 1.05),)) - .0012
     for s in (1, -1):
         prof = [(-1, -1), (-.55, -1.25), (.55, -1.25), (1, -1), (1, 1), (-1, 1)]; vs = []                # across the rim, through the rim (forward is -y)
         for a in An:
@@ -228,9 +230,9 @@ def glasses(HB, M, EC):
         e = V((s * (cx + w + .0010), gy + 2.6 * (cx + w) ** 2 + .0012, cz + .0105)); side = lambda y, z, l: (lambda h: h[0] + h[1] * l)(HB.ray_cast(V((s * .4, y, z)), V((-s, 0, 0)), .5)); o = box('hinge', (.0060, .0052, .0072), e, bev=.0012); rigid(o, 'head'); paint(o, M['frame']); out.append(o)
         za = cz + .0115; pts = [e + V((s * .0016, .002, .0005)), e + V((s * .0060, .012, .0008))]; y0 = pts[-1].y; xs = pts[-1].x
         for y in (-.090, -.068, -.050, -.034): h = side(y, za + .001, .0030); xs = h.x; pts.append(V((h.x, y, za + .0006)))
-        pts += [V((xs + s * .0005, -.020, za - .006)), V((xs - s * .001, -.010, za - .022))]; o = tube('arm', spline(pts, 22), .0016, 6, flat=(.75, 1.25)); rigid(o, 'head'); paint(o, M['metal']); out.append(o)
-        q = V((s * .0098, gy + .0075, cz - .0035)); q = front(HB, s * .0105, cz - .004, .0012)[0]; o = sphere('pad', .0036, q, 10, 7, (.45, .6, 1.25)); rigid(o, 'head'); paint(o, M['frame'], color=(2, 2, 2)); out.append(o); o = tube('padarm', spline([q, q + V((s * .002, -.0035, .002)), V((s * .0135, gy + .0008, cz + .002))], 6), .0007, 5); rigid(o, 'head'); paint(o, M['metal']); out.append(o)
-    xi = cx - w; o = tube('bridge', spline([V((xi + .0006, gy + .0006, cz + .0062)), V((xi * .5, gy - .0006, cz + .0092)), V((0, gy - .0012, cz + .0100)), V((-xi * .5, gy - .0006, cz + .0092)), V((-xi - .0006, gy + .0006, cz + .0062))], 13), .0019, 8, flat=(1, 1.05)); rigid(o, 'head'); paint(o, M['frame']); out.append(o); return out
+        pts += [V((xs + s * .0005, -.020, za - .006)), V((xs - s * .001, -.010, za - .022))]; o = tube('arm', spline(pts, 15), .0016, 6, flat=(.75, 1.25)); rigid(o, 'head'); paint(o, M['metal']); out.append(o)
+        q = V((s * .0098, gy + .0075, cz - .0035)); q = front(HB, s * .0105, cz - .004, .0012)[0]; o = sphere('pad', .0036, q, 7, 5, (.45, .6, 1.25)); rigid(o, 'head'); paint(o, M['frame'], color=(2, 2, 2)); out.append(o); o = tube('padarm', spline([q, q + V((s * .002, -.0035, .002)), V((s * .0135, gy + .0008, cz + .002))], 6), .0007, 5); rigid(o, 'head'); paint(o, M['metal']); out.append(o)
+    xi = cx - w; o = tube('bridge', spline([V((xi + .0006, gy + .0006, cz + .0062)), V((xi * .5, gy - .0006, cz + .0092)), V((0, gy - .0012, cz + .0100)), V((-xi * .5, gy - .0006, cz + .0092)), V((-xi - .0006, gy + .0006, cz + .0062))], 9), .0019, 7, flat=(1, 1.05)); rigid(o, 'head'); paint(o, M['frame']); out.append(o); return out
 
 BASE0 = None
 def build(out, prev=None):
@@ -245,14 +247,14 @@ def build(out, prev=None):
     if sees('eye'): M['ball'] = material('face_eye', (1, 1, 1), .07); bake.RAW = tuple({*bake.RAW, 'eye'})
     if sees('lens'): M['lens'] = material('lens_lens', (.82, .93, .90), .03); bake.RAW = tuple({*bake.RAW, 'lens'})
     # ---- head: hairline as (azimuth, elevation) from the centre of the skull
-    LINE = [(0, 34), (20, 35), (36, 31), (48, 24), (58, 12), (66, -6), (73, -24), (79, -27), (86, -8), (92, 1), (106, 3), (118, -12), (134, -36), (156, -50), (180, -53)]; part = .030
+    LINE = [(0, 34), (20, 35), (36, 31), (48, 24), (58, 12), (66, -6), (73, -24), (79, -27), (85, -9), (91, 0), (104, 1), (113, -5), (121, -22), (130, -41), (150, -52), (180, -53)]; part = .030
     parts, bh, cut = head_parts(body, M, C, EC, LINE, part, out); parts += glasses(bh, M, EC)
     def side(y, z, s=1, l=.0009): h = bh.ray_cast(V((s * .4, y, z)), V((-s, 0, 0)), .5); return h[0] + h[1] * l
     # ---- the giveaway: a lit seam from the temple to the jaw and a port behind it
     for s in (1, -1):
         for ln in ([(-.078, 1.566), (-.069, 1.551), (-.067, 1.524), (-.083, 1.497)], [(-.069, 1.551), (-.088, 1.540)]):
-            o = tube('seam', spline([side(y, z, s, .0002) for y, z in ln], 24), .0007, 6); rigid(o, 'head'); paint(o, M['glow'], color=(.5, .5, .5)); parts.append(o)
-        o = sphere('node', .0021, side(-.083, 1.497, s, .0002), 12, 8); rigid(o, 'head'); paint(o, M['glow'], color=(.5, .5, .5)); parts.append(o)
+            o = tube('seam', spline([side(y, z, s, .0002) for y, z in ln], 13), .0007, 4); rigid(o, 'head'); paint(o, M['glow'], color=(.5, .5, .5)); parts.append(o)
+        o = sphere('node', .0021, side(-.083, 1.497, s, .0002), 8, 5); rigid(o, 'head'); paint(o, M['glow'], color=(.5, .5, .5)); parts.append(o)
     if os.environ.get('ONLY') == 'head':                                # quick look at the head alone: ONLY=head
         budget(parts, 42000); preview(prev, ((0, 1.585, .86, None), (-38, 1.585, .86, None), (38, 1.585, .86, None), (90, 1.585, .86, None), (180, 1.585, .9, None)), res=(620, 800), samples=10) if prev else None; return finish(parts, rig, out)
     # ---- shirt collar, knit, blazer

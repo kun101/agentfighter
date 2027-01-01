@@ -36,7 +36,7 @@ class FightScene {
     this.round = 1; this.frame = 0; this.t = 0;
     this.projs = []; this.parts = [];
     this.camX = (STAGE_W - W) / 2; this.cx = STAGE_W / 2; this.shake = 0; this.slow = 0; this.freeze = 0; this.freezeBy = null; this.freezeMove = null; this.koInfo = null; this.endInfo = null; this.fd = null;
-    this.zoom = 1; this.fx = W / 2; this.flash = 0; this.frameFx = null; this.punch = 0;
+    this.zoom = 1; this.fx = W / 2; this.flash = 0; this.frameFx = null; this.zb = 0; this.kick = null; this.kz = 0; this.wide = 0; this.sub = 1; this.rt = 0; this.koRt = 0; // rt counts real frames, pauses left out: only pictures read it
     this.paused = false; this.view = null;
     this.combos = [{ n: 0, t: 0, dmg: 0 }, { n: 0, t: 0, dmg: 0 }];
     this.matchFrames = 0; this.hpLeft = 0;
@@ -64,8 +64,9 @@ class FightScene {
     this.camX = (STAGE_W - W) / 2; this.cx = STAGE_W / 2; this.fx = W / 2;
     this.timer = this.timerMax; this.timerF = 0;
     this.phase = this.training ? 'fight' : (first && !this.opts.quick ? 'intro' : 'call');
-    this.pt = 0; this.koInfo = null; this.slow = 0; this.freeze = 0; this.zoom = 1; this.tookHit = false;
+    this.pt = 0; this.koInfo = null; this.slow = 0; this.freeze = 0; this.zb = 0; this.kick = null; this.kz = 0; this.wide = 0; this.sub = 1; this.tookHit = false;
     if (this.phase === 'fight') { a.state = 'stand'; b.state = 'stand'; }
+    this.camera();
   }
 
   // --- api used by fighters
@@ -79,7 +80,7 @@ class FightScene {
     for (let i = 0; i < power * 5; i++) this.addPart({ type: 'spark', x, y, vx: dir * rand(1, 6 + power * 4), vy: rand(-7, 5), grav: .35, life: 12 + power * 4, col: i % 2 ? '#fff' : col, size: 2 + power });
     if (power > 1) this.addPart({ type: 'ring', x, y, life: 13, col: '#fff', size: 34 + power * 16 });
     if (power > 2) for (let i = 0; i < 6; i++) this.addPart({ type: 'dust', x: x + rand(-30, 30), y: GROUND - 4, vx: dir * rand(-1, 5), vy: rand(-2, 0), life: 30, size: rand(12, 22) });
-    this.punch = Math.max(this.punch, power * .018);
+    this.hitCam([0, 0, .05, .11][power], dir);
     if (this.fighters[0].human) buzz([0, 0, 16, 45][power]);
   }
   number(f, n, kind) {
@@ -87,18 +88,20 @@ class FightScene {
     const side = f.side ? 1 : -1, big = kind === 'crit' || kind === 'big';
     this.addPart({ type: 'num', x: f.x + side * rand(24, 54), y: f.y - rand(110, 165) * f.s, vx: side * rand(.5, 1.4), vy: -3.2, grav: .16, life: kind === 'burn' ? 26 : 40, text: String(Math.round(n)), size: kind === 'crit' ? 44 : big ? 31 : kind === 'burn' ? 16 : 22, col: kind === 'crit' ? '#FF4D9D' : kind === 'burn' ? '#FF8A1E' : big ? '#FFD02E' : '#fff' });
   }
+  // a blow moves the camera: p how far it jumps in, d which way the blow went. A weaker one never cuts a fresh strong one short
+  hitCam(p, d = 0) { const k = this.kick; if (p && !(k && k.p > p && k.n < 12)) this.kick = { p, d, n: 0 }; }
   // the biggest hits: the 3D camera smears towards them for a few frames
-  impactFrame(x, y, col) { if (Settings.flashes) this.frameFx = { t: 0, x, y, col }; }
+  impactFrame(x, y, col) { this.hitCam(.09, this.kick ? this.kick.d : 0); if (Settings.flashes) this.frameFx = { t: 0, x, y, col }; }
   parry(f, x, y, text) {
     Sound.play('parry'); if (text === 'PERFECT GUARD') Sound.voice('pguard');
     this.addPart({ type: 'ring', x, y, life: 20, col: '#4DE3FF', size: 95 }); this.addPart({ type: 'ring', x, y, life: 14, col: '#fff', size: 55 });
     for (let i = 0; i < 4; i++) this.addPart({ type: 'cut', x, y, life: 14, col: i % 2 ? '#4DE3FF' : '#fff', size: 90, w: 5, rot: i * Math.PI / 4 + .3 });
-    this.addPart({ type: 'text', x: f.x, y: f.y - 225, text, col: '#4DE3FF', life: 50, size: 28 }); this.punch = .06; buzz(30);
+    this.addPart({ type: 'text', x: f.x, y: f.y - 225, text, col: '#4DE3FF', life: 50, size: 28 }); this.hitCam(.06); buzz(30);
   }
   ghost(f) { if (!this.opts.headless) this.addPart({ type: 'ghost', def: f.def, x: f.x, y: f.y, face: f.drawFacing, pose: f.currentPose(this.frame), ft: this.frame, life: 14 }); }
-  exFlash(f) { f.flash = 2; Sound.play('power'); this.addPart({ type: 'ring', x: f.x, y: f.y - 110, life: 18, col: '#4DE3FF', size: 90 }); this.punch = Math.max(this.punch, .03); }
+  exFlash(f) { f.flash = 2; Sound.play('power'); this.addPart({ type: 'ring', x: f.x, y: f.y - 110, life: 18, col: '#4DE3FF', size: 90 }); this.hitCam(.03); }
   // somebody hits the edge of the arena hard enough to stick to it
-  wallHit(f, d) { const x = f.x + d * 22, y = f.y - 110; this.addPart({ type: 'burst', x, y, life: 16, col: '#fff', size: 90, rot: 0 }); this.addPart({ type: 'shock', x, y: GROUND, life: 24, size: 130, col: '#fff' }); for (let i = 0; i < 16; i++) this.addPart({ type: 'spark', x, y: y + rand(-70, 70), vx: -d * rand(1, 8), vy: rand(-6, 3), grav: .35, life: 26, col: i % 2 ? '#fff' : '#FFD02E', size: 3 }); for (let i = 0; i < 8; i++) this.addPart({ type: 'dust', x, y: y + rand(-60, 90), vx: -d * rand(0, 3), vy: rand(-1, 1), life: 30, size: rand(12, 20) }); this.addPart({ type: 'text', x: f.x - d * 60, y: f.y - 235, text: 'WALL SPLAT', col: '#FFD02E', life: 45, size: 28 }); this.punch = .05; buzz(45); }
+  wallHit(f, d) { const x = f.x + d * 22, y = f.y - 110; this.addPart({ type: 'burst', x, y, life: 16, col: '#fff', size: 90, rot: 0 }); this.addPart({ type: 'shock', x, y: GROUND, life: 24, size: 130, col: '#fff' }); for (let i = 0; i < 16; i++) this.addPart({ type: 'spark', x, y: y + rand(-70, 70), vx: -d * rand(1, 8), vy: rand(-6, 3), grav: .35, life: 26, col: i % 2 ? '#fff' : '#FFD02E', size: 3 }); for (let i = 0; i < 8; i++) this.addPart({ type: 'dust', x, y: y + rand(-60, 90), vx: -d * rand(0, 3), vy: rand(-1, 1), life: 30, size: rand(12, 20) }); this.addPart({ type: 'text', x: f.x - d * 60, y: f.y - 235, text: 'WALL SPLAT', col: '#FFD02E', life: 45, size: 28 }); this.hitCam(.11, d); buzz(45); }
   // what training mode prints: how fast the move was and who moves first afterwards
   frameData(att, mv, adv, kind) { if (mv.name) this.fd = { side: att.side, name: mv.name, su: mv.su + 1, lv: mv.lv, adv, kind, t: this.frame }; }
   overclock(f) {
@@ -106,7 +109,7 @@ class FightScene {
     this.addPart({ type: 'text', x: f.x, y: f.y - 240, text: 'OVERCLOCK', col: '#FF5A3C', life: 70, size: 34 });
     this.addPart({ type: 'shock', x: f.x, y: GROUND, life: 26, size: 150, col: f.def.color });
     this.addPart({ type: 'ring', x: f.x, y: f.y - 100, life: 24, col: '#FF5A3C', size: 120 });
-    f.flash = 3; this.punch = .08; if (f.human) Sound.intensity(1);
+    f.flash = 3; this.hitCam(.11); if (f.human) Sound.intensity(1);
   }
   comboShow(att, n) {
     if (n < 2) return;
@@ -116,7 +119,7 @@ class FightScene {
     const r = COMBO_RANKS.find(q => n >= q[0]); if (r && r[3] && c.said !== r[3]) { c.said = r[3]; Sound.voice(r[3]); }
   }
   superFlash(f, mv) {
-    this.freeze = 46; this.freezeBy = f; this.freezeMove = mv;
+    this.freeze = 46; this.freezeBy = f; this.freezeMove = mv; this.wide = mv && mv.rush ? 0 : 84; // beams and waves need room once the freeze is over
     Sound.play('super'); Sound.duck(.8);
     this.addPart({ type: 'flash', x: f.x, y: f.y - 110, life: 30, col: f.def.specials.super.fx || '#fff', size: 160 });
     if (f.human) buzz(60);
@@ -130,7 +133,7 @@ class FightScene {
     }
     if (this.koInfo) { if (this.koInfo.def !== def) this.koInfo.double = true; return; }
     this.koInfo = { att, def, t: 0, double: false, sup: att.lastSuper };
-    this.phase = 'ko'; this.pt = 0; this.slow = 84;
+    this.phase = 'ko'; this.pt = 0; this.slow = 77; this.koRt = this.rt;
     this.impactFrame(def.x, def.y - 100, att.def.color);
     Sound.play('ko', att.lastSuper); Sound.duck(1.2); Sound.voice(att.lastSuper ? 'superko' : 'ko', .45);
     this.projs = this.projs.filter(p => p.owner !== def);
@@ -218,9 +221,10 @@ class FightScene {
       Touch.fighting = this.phase === 'fight' || this.phase === 'ko';
       Touch.update(this.fighters[0]);
     }
-    if (this.frameFx && ++this.frameFx.t > 6) this.frameFx = null;
-    // slow motion on a K.O.: very slow at the moment of impact, easing back to speed
-    if (this.slow > 0) { this.slow--; if (this.slow > 56 ? this.slow % 4 : this.slow % 2) { this.camera(); return; } }
+    this.rt++; if (this.frameFx && ++this.frameFx.t > 6) this.frameFx = null;
+    // K.O.: the stop itself runs at full speed, then quarter speed, then half. sub = how far the picture is between the last two steps, so the body moves on every frame
+    this.sub = 1;
+    if (this.slow > 0 && !(this.koInfo && this.koInfo.def.hitstop > 0)) { const n = --this.slow > 36 ? 4 : 2, r = this.slow % n; this.sub = r ? (n + 1 - r) / n : this.slow ? 1 / n : 1; if (r) { this.camera(); return; } }
     this.step(); if (!this.opts.headless) Sound.watch(this);
   }
   // one input word per player: read from a person, a CPU, the dummy, or a saved match
@@ -294,20 +298,18 @@ class FightScene {
     for (const c of this.combos) { if (c.t > 0) c.t--; if (c.pop > 0) c.pop--; }
     this.updateParts(); this.camera();
   }
-  // zoom: closer when the fighters are close, a punch-in on hits, dramatic on supers and the final blow
+  // the fight view: closer when the fighters are close, and it jumps in on heavy hits. The dramatic shots live in the 3D layer and always come back to this picture
   camera() { // never read by the rules: on a narrow screen it pulls back until both fighters fit
-    const [a, b] = this.fighters, d = Math.abs(a.x - b.x), fit = W / (d + (Render.portrait ? 130 : 170));
-    let z = Math.min(fit, clamp((W * .86) / (d + 330), 1, Render.portrait ? 1.16 : 1.42)), cx = (a.x + b.x) / 2, k = .08;
-    const tall = Math.max(...this.fighters.map(f => GROUND - f.y + (f.state === 'juggle' ? 165 : 205) * f.s)), up = (GROUND + 34 - 92) / (tall + 34); z = Math.min(z, Math.max(up, .8)); // and up, when somebody is high in the air
-    if (this.freeze > 0) { z = 1.45; cx = this.freezeBy.x; k = .22; }
-    else if (this.phase === 'ko' && this.koInfo && this.koInfo.t < 60) { z = 1.38; cx = this.koInfo.def.x; k = .12; }
-    else if (this.phase === 'intro') { z = 1.25; cx = (this.pt < 75 ? a : b).x; k = .07; }
-    else if (this.phase === 'roundEnd' && this.endInfo && this.endInfo.winner) { z = 1.28; cx = this.endInfo.winner.x; k = .05; }
-    else if (a.state === 'superlock' || b.state === 'superlock') { z = Math.min(1.32, fit); k = .1; }
-    if (REDUCED_MOTION) z = Math.min(1, fit);
-    if (z < this.zoom && this.zoom > Math.min(fit, up)) k = Math.max(k, .2); // never lose a fighter off the edge
-    this.zoom = clamp(lerp(this.zoom, z, k) + this.punch, .5, 1.6); this.punch *= .5; if (this.punch < .002) this.punch = 0;
-    const hw = W / 2 / this.zoom, m = Math.min(hw, STAGE_W / 2), over = 70, c = this.cx = clamp(lerp(this.cx, cx, Math.max(.16, k)), m - over, STAGE_W - m + over);
+    const [a, b] = this.fighters, P = Render.portrait, d = Math.abs(a.x - b.x), fit = W / (d + (P ? 130 : 170)), calm = REDUCED_MOTION, e = this.endInfo, TALL = { gemini: 250, deepseek: 215 };
+    let z = Math.min(fit, clamp(W * .92 / (d + 260), 1, P ? 1.3 : 1.55)), k = this.phase === 'call' ? .14 : .08;
+    const tall = Math.max(...this.fighters.map(f => GROUND - f.y + (f.state === 'juggle' ? 165 : TALL[(f.def.base || f.def).id] || 200) * f.s)), up = (GROUND + 34 - 92) / (tall + 34); z = Math.min(z, Math.max(up, .8)); // and up, when somebody is high in the air
+    if (this.wide > 0) { if (--this.wide < 46) z *= .9; }
+    if (this.phase === 'roundEnd' && e && !e.winner) z = Math.min(z, 1.15); if (calm) z = Math.min(z, 1.2);
+    if (!this.zb) this.zb = this.phase === 'call' && !calm ? z * .86 : z; else if (z < this.zb && this.zb > Math.min(fit, up)) k = Math.max(k, .2); // never lose a fighter off the edge
+    this.zb = clamp(lerp(this.zb, z, k), .5, 1.6);
+    const K = this.kick; if (K) { if (++K.n < 3) this.kz = lerp(this.kz, K.p, K.n === 1 ? .6 : 1); else if (!(a.hitstop > 0 || b.hitstop > 0)) { this.kz *= .86; if (this.kz < .0008) { this.kz = 0; this.kick = null; } } } // in within two frames, held for the whole stop, then away
+    this.zoom = Math.min(this.zb * (1 + this.kz * (calm ? 0 : Settings.shake ? 1 : .4)), Math.max(this.zb, Math.min(fit, up * 1.06)));
+    const hw = W / 2 / this.zb, m = Math.min(hw, STAGE_W / 2), over = 70, c = this.cx = clamp(lerp(this.cx, (a.x + b.x) / 2, Math.max(.16, k)), m - over, STAGE_W - m + over);
     this.camX = c - W / 2; this.fx = W / 2;
   }
   updateParts() { let j = 0; for (const p of this.parts) if (updatePart(p)) this.parts[j++] = p; this.parts.length = j; }
@@ -417,24 +419,28 @@ class FightScene {
       if (pt < go) {
         const last = this.roundsToWin > 1 && this.round >= this.roundsToWin * 2 - 1;
         const s = this.opts.boss ? 'BOSS FIGHT' : this.opts.label || (last ? 'FINAL ROUND' : 'ROUND ' + this.round);
-        bigText(ctx, s, pt / go, { size: 120, col: this.opts.boss ? '#FF3B5C' : this.p2def.color });
-      } else bigText(ctx, 'FIGHT!', (pt - go) / 20 * .8, { size: 170, col: '#FF4A3D', text: '#FFD02E' });
+        bigText(ctx, s, pt / go, { size: 92, y: H * .78, /* under the faces */ col: this.opts.boss ? '#FF3B5C' : this.p2def.color });
+      } else bigText(ctx, 'FIGHT!', (pt - go) / 20 * .8, { size: 150, col: '#FF4A3D', text: '#FFD02E' });
     }
-    if (this.phase === 'ko' && this.koInfo && this.koInfo.t < 80 && this.koInfo.t > 5) bigText(ctx, this.koInfo.sup ? 'SUPER K.O.' : 'K.O.', Math.min(.85, (this.koInfo.t - 5) / 60), { size: 150, y: H * .78, col: '#FF4A3D' });
+    const kr = this.rt - this.koRt - 46; if (this.phase === 'ko' && this.koInfo && kr >= 0 && kr < 44) bigText(ctx, this.koInfo.sup ? 'SUPER K.O.' : 'K.O.', kr / 44, { size: 110, y: H * .84, band: false, hot: 1, col: '#FF4A3D' }); // after the blow has been seen, and under the bodies
     if (this.phase === 'roundEnd' && pt > 12) {
       const e = this.endInfo, w = e.winner;
       const s = e.double ? 'DOUBLE K.O.' : !w ? 'DRAW' : this.two && !e.perfect && !e.time ? `PLAYER ${w.side + 1} WINS` : w === a || this.opts.demo ? (e.perfect ? 'PERFECT' : e.time ? 'TIME UP' : 'YOU WIN') : 'YOU LOSE';
-      bigText(ctx, s, Math.min(.84, (pt - 12) / 60), { size: 110, y: H * .8, col: w ? w.def.color : '#fff', text: w === b && !this.opts.demo && !this.two ? '#B9B2C9' : '#fff' });
+      bigText(ctx, s, Math.min(.84, (pt - 12) / 60), { size: 84, y: H * .86, col: w ? w.def.color : '#fff', text: w === b && !this.opts.demo && !this.two ? '#B9B2C9' : '#fff' });
     }
     if (this.overlay) this.overlay(ctx);
   }
-  view3() { const sh = this.shake > 0 && Settings.shake; return { W, H, GROUND, zoom: this.zoom, fx: this.fx, sx: sh ? Math.sin(this.frame * 2.3) * this.shake : 0, sy: sh ? Math.cos(this.frame * 3.1) * this.shake * .55 : 0 }; }
+  view3() { const s = Settings.shake && !REDUCED_MOTION ? Math.min(9, this.shake) : 0, t = this.rt; return { W, H, GROUND, zoom: this.zoom, fx: this.fx, sx: s ? (Math.sin(t * 2.3) * .65 + Math.sin(t * 3.7) * .35) * s : 0, sy: s ? (Math.cos(t * 3.1) * .65 + Math.cos(t * 1.9) * .35) * s * .55 : 0 }; }
   // the 3D world lives on its own canvas underneath; this layer only adds what belongs on the glass
   drawWorld(ctx) {
     const v = this.view3(), ay = GROUND + 34;
     G3.fight(this, v);
     ctx.clearRect(0, 0, W, H);
-    if (G3.cine > 0) return;
+    if (G3.cine > .02) { // a dramatic camera: words and numbers follow their place in the picture, everything flat stays away
+      if (!/^[RT]/.test(G3.cineId || 'T')) return;
+      for (const p of this.parts) if (p.type === 'text' || p.type === 'num' && this.training) { const q = G3.project(p.x, p.y, v), x = p.x, y = p.y; p.x = q[0]; p.y = Math.max(128, q[1]); drawPart(ctx, p); p.x = x; p.y = y; }
+      return;
+    }
     ctx.save(); ctx.translate(v.sx, v.sy); ctx.translate(this.fx, ay); ctx.scale(this.zoom, this.zoom); ctx.translate(-this.fx - this.camX, -ay);
     for (const p of this.parts) if (p.type === 'swoosh' || p.type === 'cut') drawPart(ctx, p);
     this.words_(ctx);
@@ -442,7 +448,7 @@ class FightScene {
     ctx.restore();
   }
   // numbers and callouts stay below the health bars however far the camera moves
-  words_(ctx) { const ay = GROUND + 34, top = ay - (ay - 128) / this.zoom; for (const p of this.parts) if (p.type === 'num' || p.type === 'text') { const y = p.y; p.y = Math.max(y, top); drawPart(ctx, p); p.y = y; } }
+  words_(ctx) { const ay = GROUND + 34, top = ay - (ay - 128) / this.zoom; for (const p of this.parts) if (p.type === 'text' || p.type === 'num' && this.training) { const y = p.y; p.y = Math.max(y, top); drawPart(ctx, p); p.y = y; } }
   drawBoxes(ctx) {
     for (const f of this.fighters) {
       ctx.lineWidth = 2;
@@ -473,27 +479,29 @@ class FightScene {
     if (this.wait3 > 900) { ctx.font = `600 22px ${FONT_UI}`; ctx.textAlign = 'center'; ctx.fillStyle = '#F2ECFF'; ctx.fillText('Still waiting for the arena. Check your connection.', W / 2, H * .5 + 44); }
   }
   drawHUD(ctx) {
-    const [a, b] = this.fighters, t = this.t;
+    const [a, b] = this.fighters, t = this.t, on = G3.hud == null ? 1 : G3.hud; // the bars slide out of the picture for entrances, the fall and the win pose
+    ctx.save(); ctx.translate(0, (on - 1) * 110);
     drawHudSide(ctx, a, 0, t, this); drawHudSide(ctx, b, 1, t, this);
     const endless = this.training || !this.timerMax;
     if (this.mode === 'gauntlet') drawTimer(ctx, String(this.opts.wave), false, t);
     else drawTimer(ctx, endless ? '--' : String(this.timer).padStart(2, '0'), !endless && this.timer <= 10, this.timerF);
+    ctx.restore();
     this.combos.forEach((c, i) => {
-      if (c.t <= 0 || c.n < 2) return;
+      if (c.t <= 0 || c.n < 2 || on <= 0) return;
       const left = i === 0, pad = !Render.portrait && typeof Touch !== 'undefined' && Touch.visible, x = left ? 26 + (Render.insL || 0) : W - 26 - (Render.insR || 0) - (pad ? 150 : 0), al = left ? 'left' : 'right', r = COMBO_RANKS.find(q => c.n >= q[0]);
-      const pop = 1 + (c.pop / 8) * .35, y = Render.portrait ? 168 : 178, size = 62 + Math.min(20, c.n);
-      ctx.save(); ctx.globalAlpha = Math.min(1, c.t / 14);
-      ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop); disp(ctx, String(c.n), 0, 0, size, r[2], { align: al, drop: 3 }); ctx.restore();
+      const pop = 1 + (c.pop / 8) * .35, y = Render.portrait ? 168 : 178, size = 58 + Math.min(16, c.n);
+      ctx.save(); ctx.globalAlpha = Math.min(1, c.t / 14) * on;
+      ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop); disp(ctx, String(c.n), 0, 0, size, '#fff', { align: al }); ctx.restore();
       ctx.font = `400 ${size}px ${FONT}`; const nw = ctx.measureText(String(c.n)).width + 14;
-      disp(ctx, 'HITS', x + (left ? nw : -nw), y, 27, '#fff', { align: al });
-      if (r[1]) disp(ctx, r[1], x, y + 32, 27, r[2], { align: al });
-      if (c.t < 85 && c.dmg > 0) disp(ctx, c.dmg + ' damage', x, y + (r[1] ? 56 : 27), 17, '#fff', { align: al, sw: 4 });
+      disp(ctx, 'HITS', x + (left ? nw : -nw), y, lab(20), '#fff', { align: al });
+      if (r[1]) disp(ctx, r[1], x, y + 30, lab(24), r[2], { align: al });
+      if (c.t < 85 && c.dmg > 0) disp(ctx, c.dmg + ' damage', x, y + (r[1] ? 55 : 27), lab(20), '#ffc247', { align: al, font: 'ui' });
       ctx.restore();
     });
-    if (this.training && !this.steps) { const tr = this.tr; disp(ctx, `${tr.curHits || tr.lastHits} ${(tr.curHits || tr.lastHits) === 1 ? 'hit' : 'hits'}   ${tr.curHits ? tr.curDmg : tr.lastDmg} damage`, W / 2, 112, 20, '#fff', { align: 'center' });
-      if (tr.rec) disp(ctx, tr.rec.length ? `Recording ${((300 - tr.rec.length) / 60).toFixed(1)}` : 'Recording starts with your first input', W / 2, 166, 20, '#FF5A3C', { align: 'center' });
-      const d = this.fd; if (tr.data && d && this.frame - d.t < 400) { const L = { high: 'high', mid: 'mid', low: 'low', over: 'overhead', any: 'any height' }[d.lv]; disp(ctx, `${d.name}: hits on frame ${d.su}, ${L}`, W / 2, 138, 17, '#CFE9FF', { align: 'center', sw: 4 }); disp(ctx, d.adv == null ? (d.kind === 'hit' ? 'knocks down' : d.kind + ', knocks down') : `${d.kind}, ${d.side ? 'foe' : 'you'} ${d.adv >= 0 ? '+' : ''}${d.adv}`, W / 2, 160, 17, d.adv == null || d.adv > 0 ? '#7CF28A' : d.adv < -9 ? '#FF7A5A' : '#FFD02E', { align: 'center', sw: 4 }); } }
-    if (this.opts.replay) disp(ctx, 'REPLAY', W / 2, 100, 20, (this.t >> 5) % 2 ? '#FF5A3C' : '#fff', { align: 'center' });
+    if (this.training && !this.steps) { const tr = this.tr; disp(ctx, `${tr.curHits || tr.lastHits} ${(tr.curHits || tr.lastHits) === 1 ? 'hit' : 'hits'}   ${tr.curHits ? tr.curDmg : tr.lastDmg} damage`, W / 2, 112, lab(20), '#fff', { align: 'center', font: 'ui' });
+      if (tr.rec) disp(ctx, tr.rec.length ? `Recording ${((300 - tr.rec.length) / 60).toFixed(1)}` : 'Recording starts with your first input', W / 2, 186, lab(20), '#FF5A3C', { align: 'center', font: 'ui' });
+      const d = this.fd; if (tr.data && d && this.frame - d.t < 400) { const L = { high: 'high', mid: 'mid', low: 'low', over: 'overhead', any: 'any height' }[d.lv]; disp(ctx, `${d.name}: hits on frame ${d.su}, ${L}`, W / 2, 138, lab(17), '#CFE9FF', { align: 'center', font: 'ui' }); disp(ctx, d.adv == null ? (d.kind === 'hit' ? 'knocks down' : d.kind + ', knocks down') : `${d.kind}, ${d.side ? 'foe' : 'you'} ${d.adv >= 0 ? '+' : ''}${d.adv}`, W / 2, 160, lab(17), d.adv == null || d.adv > 0 ? '#7CF28A' : d.adv < -9 ? '#FF7A5A' : '#FFD02E', { align: 'center', font: 'ui' }); } }
+    if (this.opts.replay) disp(ctx, 'REPLAY', W / 2, 100, lab(20), (this.t >> 5) % 2 ? '#FF5A3C' : '#fff', { align: 'center', font: 'ui' });
     if (Settings.inputDisplay) this.fighters[0].dirHist.slice(-9).forEach((e, i) => { const x = 26 + (Render.insL || 0), y = 130 + i * 22; if (e.d !== 5) drawArrow(ctx, x, y, 8, e.d, '#fff'); else { ctx.fillStyle = '#fff'; circle(ctx, x, y, 2.5); ctx.fill(); } });
   }
 }

@@ -122,14 +122,14 @@ def groom(cut, solid):
             d = p - C; fr = float(smoothstep(.03, -.07, d[1])); H = float(cut.height(p[None])[0]); left = p[0] > cut.part; L = (.056 + .034 * fr) * (.62 if left else 1) * lk * J(); H = max(H, .007 if left else .011 + .010 * fr)
             P, N = cut.spine(p, L, H * hk * J(.13), ln, (.10, .74, 1, .82, .40 if lay != 'loose' else r.uniform(.45, 1.0)), math.radians(r.gauss(0, 5 if lay != 'loose' else 11)))
             K.add(lay, P, N, r.uniform(*wd), tile if lay != 'loose' or r.random() < .6 else 'wisp', .16, math.radians(r.gauss(0, 6 if lay != 'loose' else 15)), seed=r.random())
-    for i in range(15):                                                         # both banks of the parting, so no scalp or cap shows along it
+    for i in range(12):                                                         # both banks of the parting, so no scalp or cap shows along it
         for sd in (1, -1):
-            y = -.070 + .0075 * i + r.uniform(-.002, .002); q = cut.b.ray_cast(V((cut.part + sd * .0015, C[1] + y, C[2] + .2)), V((0, 0, -1)), .5); p = np.array(q[0]) if q[0] is not None else None
+            y = -.070 + .0095 * i + r.uniform(-.002, .002); q = cut.b.ray_cast(V((cut.part + sd * .0015, C[1] + y, C[2] + .2)), V((0, 0, -1)), .5); p = np.array(q[0]) if q[0] is not None else None
             if p is None or ov(p[None])[0] < 2: continue
             fr = float(smoothstep(.03, -.07, y)); P, N = cut.spine(p, (.036 if sd > 0 else .050 + .02 * fr) * J(), (.0065 if sd > 0 else .011 + .007 * fr) * J(.12), 6, (.04, .62, 1, .85, .4), math.radians(r.gauss(0, 7))); K.add('part', P, N, r.uniform(.009, .0125), 'clumpA', .16, math.radians(r.gauss(0, 6)), seed=r.random())
     # short sides and back: small, flat, shorter towards the edge
-    for p in cut.roots(lambda P: np.full(len(P), .0098), lambda P: (top(P) <= .60) & (ov(P) > 1)):
-        k = float(smoothstep(0, 26, ov(p[None])[0])); tt = float(top(p[None])[0]); P, N = cut.spine(p, (.015 + .019 * k + .020 * tt) * J(), (.0014 + .0014 * k + .008 * tt) * J(), 3, (.3, .9, 1, .8, .25), math.radians(r.gauss(0, 7))); K.add('sides', P, N, r.uniform(.0034, .0062) if solid else r.uniform(.0085, .012), 'fine' if r.random() < .6 else 'clumpB', 0, math.radians(r.gauss(0, 10)), thin=True, seed=r.random())
+    for p in cut.roots(lambda P: np.full(len(P), .0106), lambda P: (top(P) <= .60) & (ov(P) > 1)):
+        k = float(smoothstep(0, 26, ov(p[None])[0])); tt = float(top(p[None])[0]); P, N = cut.spine(p, (.017 + .021 * k + .020 * tt) * J(), (.0014 + .0014 * k + .008 * tt) * J(), 3, (.3, .9, 1, .8, .25), math.radians(r.gauss(0, 7))); K.add('sides', P, N, r.uniform(.0028, .0050) if solid else r.uniform(.0085, .012), 'fine' if r.random() < .6 else 'clumpB', 0, math.radians(r.gauss(0, 10)), thin=True, seed=r.random())
     # hairline: single thin hairs in three staggered rows that step off the skin
     for row in range(3):
         a = -74.

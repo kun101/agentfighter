@@ -23,6 +23,17 @@ const framing = d => FRAMING[(d.base || d).id] || FRAMING.gpt;
 const taunt = d => [].concat(poseOf(d, 'taunt'))[0];
 // the health bars of the coming fight need these faces; asking early means no empty plates
 const busts = (...defs) => { for (const d of defs) for (const e of ['angry', 'hurt']) G3.portrait(d, e); };
+// One fighter close up, filling the height: the camera looks for his head, so a bow, a squat or a handstand stays in the picture.
+// at: where the head goes, from the left and from the top; h: metres of world from the top of the picture to the bottom
+function heroShot(s, d, pose, at, h, o = {}) {
+  const A = (G3.ok ? G3.debug().actors : [])[0], F = framing(d), T = F[0], hd = s.hd || (s.hd = [0, T * .84]), fresh = s.t < 3 || !s.seen;
+  if (A && A.id === (d.base || d).id && A.ready && s.t > 1) { const e = A.bones.head.matrixWorld.elements, k = s.seen ? .07 : 1; s.seen = 1; hd[0] += (e[12] - hd[0]) * k; hd[1] += (Math.max(.5, e[13]) - hd[1]) * k; }
+  h *= F[3]; const f = o.face || -1, x = hd[0] + (.5 - at[0]) * h * W / H, y = hd[1] + (at[1] - .5) * h;
+  Menu3.custom = { id: s, stage: Menu3.stage, dim: o.dim || .5, actors: [{ def: d, pose, x: 0, z: 0, face: f, yaw: o.yaw || 54, look: o.look == null ? 58 : o.look, expr: o.expr, reset: fresh }], cam: { p: [x + (REDUCED_MOTION ? 0 : Math.sin(s.t * .005) * .13 * h) - f * .15, Math.max(.25, y - .06), h / 2 / Math.tan(13 * D2R)], t: [x, y, 0], fov: 26 } };
+}
+const short = () => typeof innerHeight !== 'undefined' && innerHeight <= 520 && !Render.portrait; // a phone held sideways
+// smoked steel under a column of text, clear again where the picture starts
+function smoke(ctx, x, k) { const g = ctx.createLinearGradient(0, 0, x, 0); for (const [q, a] of [[0, .9], [.66, .84], [.8, .6], [.92, .2], [1, 0]]) g.addColorStop(q, `rgba(17,15,22,${a * k})`); ctx.fillStyle = g; ctx.fillRect(0, 0, x, H); }
 class MenuBase {
   constructor() { this.t = 0; }
   update() { this.t++; if (Input.pressed('fullscreen')) toggleFullscreen(); }
@@ -52,7 +63,7 @@ class TitleScene extends MenuBase {
     // the whole roster in the arena, camera pushing in
       const L = P ? [['claude', 0, .5, 1], ['grok', -.78, -.7, 1], ['gemini', .8, -.6, -1], ['gpt', -.75, -2.4, 1], ['muse', .85, -2.4, -1], ['deepseek', .05, -3.4, 1]] : [['claude', -.35, .7, 1], ['grok', .62, .35, -1], ['gpt', -1.65, -.2, 1], ['gemini', 1.72, -.1, -1], ['deepseek', -2.75, -1.1, 1], ['muse', 2.85, -1.1, -1]];
       const e = Ease.outCubic(clamp(t / 120, 0, 1)), dr = REDUCED_MOTION ? 0 : Math.sin(t * .005) * .35;
-      Menu3.custom = { id: this, stage: 'core', dim: .62, actors: L.map(([id, x, z, f], i) => ({ def: CHARS[id], pose: idlePose(t + i * 17, CHARS[id]), x, z, face: f, yaw: 40, look: 50, expr: 'angry', reset: t < 3 })), cam: P ? { p: [dr, .75, 8.6 - e * 1.1], t: [0, 1.95, 0], fov: 40 } : { p: [dr, .62, 7.4 - e * 1.2], t: [0, 1.72, 0], fov: 37 } };
+      Menu3.custom = { id: this, stage: 'core', dim: .62, actors: L.map(([id, x, z, f], i) => ({ def: CHARS[id], pose: idlePose(t + i * 17, CHARS[id]), x, z, face: f, yaw: 40, look: 50, expr: 'angry', reset: t < 3 })), cam: P ? { p: [dr, .55, 9.9 - e * 1.1], t: [0, 2.05, 0], fov: 36 } : { p: [dr, .45, 8.1 - e * 1.2], t: [0, 1.82, 0], fov: 34 } };
       const g = ctx.createLinearGradient(0, 0, 0, H * .45); g.addColorStop(0, 'rgba(6,4,10,.75)'); g.addColorStop(1, 'rgba(6,4,10,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * .45);
   }
 }
@@ -64,9 +75,9 @@ class MenuScene extends MenuBase {
     this.def = myDef(me());
     const L = levelInfo(Progress.xp), d = Progress.daily, isToday = d.day === today(), clr = Object.keys(Progress.cleared).length;
     const first = !Progress.tutorial;
-    const G = `<button class="slab hero" data-a="gauntlet" ${first ? '' : 'data-first'}><b>Gauntlet</b><span>One health bar, endless fights. Pick an upgrade after every win.</span>${Progress.gBest ? `<i>Best: fight ${Progress.gBest}</i>` : ''}</button>`;
+    const G = `<button class="slab hero" data-a="gauntlet" ${first ? '' : 'data-first'}><b>Gauntlet</b><span>Endless fights on one health bar</span>${Progress.gBest ? `<i>Best: fight ${Progress.gBest}</i>` : ''}</button>`;
     UI.mount(this, 'menu', `<header><button class="prof" data-a="feats"><b>${L.lv}</b><span><strong>${esc(L.title)}</strong><i class="bar"><u style="width:${L.have / L.need * 100}%"></u></i></span></button>${wallet()}</header>
-      <nav>${first ? '<button class="slab hero learn" data-a="tutorial" data-first><b>Learn to fight</b><span>Ten short lessons, about two minutes. Pays 100 credits.</span></button>' : ''}${G}
+      <nav>${first ? '<button class="slab hero learn" data-a="tutorial" data-first><b>Learn to fight</b><span>Ten short lessons, 100 credits</span></button>' : ''}${G}
       <button class="slab" data-a="daily"><b>Daily run</b><span>${isToday && d.wave ? `Today: fight ${d.wave}` : 'New fights every day'}</span></button>
       <button class="slab" data-a="arcade"><b>Arcade</b><span>${clr ? `Cleared with ${clr} of 6` : 'Six fights, one final boss'}</span></button>
       <button class="slab" data-a="versus"><b>Versus</b><span>Against the CPU or a friend</span></button>
@@ -87,11 +98,10 @@ class MenuScene extends MenuBase {
     const t = this.t, d = this.def, P = Render.portrait;
     posterBg(ctx, { def: d });
     const cut = P ? this.topOf('nav', H * .5) - 6 : 0;
-    if (P) glass(ctx, [[-20, cut - 2], [W + 20, cut - 22], [W + 20, H + 20], [-20, H + 20]], me().color);
-    else glass(ctx, [[-20, -20], [H * .985, -20], [H * .93, H + 20], [-20, H + 20]], me().color);
-    const p = spot(), k = Ease.outCubic(clamp(t / 18, 0, 1));
-    if (P) { p.y = cut - 8; p.s = Math.min(H * .4, cut - 78 - (Render.insT || 0)) / 245; }
-    menuActor(ctx, 'menu', d, t, { at: { x: p.x + (1 - k) * 120, y: p.y, s: p.s }, face: P ? 1 : -1, pose: t % 620 > 520 ? lerpPose(idlePose(t, d), [].concat(poseOf(d, 'taunt'))[0], Math.sin((t % 620 - 520) / 100 * Math.PI)) : undefined });
+    if (P) glass(ctx, [[-20, cut - 2], [W + 20, cut - 22], [W + 20, H + 20], [-20, H + 20]]); else smoke(ctx, 128 * Math.min(H, W * .57) / 100, 1);
+    // he stands nearly as tall as the screen, and every nine seconds he shows off for a moment
+    const k = Ease.outCubic(clamp(t / 18, 0, 1)), v = t % 540 - 420, q = Ease.inOut(clamp(Math.min(v, 100 - v) / 26, 0, 1)), T = framing(d)[0], room = P ? cut - 12 - 78 - (Render.insT || 0) : H * .92, h = T * H / room, y0 = -(P ? H - cut + 12 : H * .035) / H * h, w = h * W / H, x0 = -(P ? .5 : .72) * w;
+    Menu3.custom = { id: this, stage: Menu3.stage, dim: Menu3.dim, actors: [{ def: d, pose: q > 0 ? lerpPose(idlePose(t, d), taunt(d), q) : idlePose(t, d), x: (1 - k) * .5, z: 0, face: P ? 1 : -1, yaw: 48, look: 52, expr: 'normal', reset: t < 3 }], cam: { plane: [x0, x0 + w, y0, y0 + h, REDUCED_MOTION ? 0 : Math.sin(t * .006) * .16, 1.05, h * 2.35] } };
   }
 }
 
@@ -176,7 +186,7 @@ class SelectScene extends MenuBase {
     if (this.key !== d) { this.key = d; this.fresh = 2; this.from = this.C; }
     // the picture: w by h metres of the line they stand on, from height y0 up, and the place x of the one being chosen
     let w, h, y0, x = 0, x0, one = 0;
-    if (P) { const floor = this.topOf('.tiles', H * .7, .8) - 18, room = floor - Math.min(H * .5, this.edgeOf('.detail', 'bottom', H * .25)) - (two ? 14 : -8); w = Math.max(two ? 2.95 : back * .55 + front + .5, (two ? 2.4 : T) * W / room); h = w * H / W; y0 = -(1 - floor / H) * h; x0 = two ? -w / 2 : front + .07 - w; }
+    if (P) { const floor = this.topOf('.tiles', H * .7, .8) - 18, room = floor - Math.min(H * .5, this.edgeOf('.detail', 'bottom', H * .25)) - (two ? 14 : -8); w = Math.max(two ? 2.95 : back * .55 + front + .5, (two ? 2.4 : T) * W / room); h = w * H / W; y0 = -(1 - floor / H) * h; x0 = two ? -w / 2 : Math.max(front + .07 - w, -.58 * w); }
     else { const top = Math.max(...(two ? [T, framing(this.p1)[0]] : [T])), m = lerp(top, 2.3, .4); h = m * .655 / (1 - 27 * u / H - .065); if (two) h = Math.max(h, 2.75 / (1 - col) * H / W); w = h * W / H; y0 = top * .6 + m * .4 + .065 * h - h; x0 = -(two ? .5 - col / 2 : .5 + col * .42) * w; }
     if (two) { const gap = P ? .75 : .74; x = gap; one = -gap; }
     const slide = (1 - k) * h / 6, L = [], mv = Ease.inOut(clamp((t - this.p2t) / 24, 0, 1)); let eye = two ? 0 : x;
@@ -220,7 +230,7 @@ class VsScene extends MenuBase {
     if (split) { S.cam = this.close(0, [.42, .535], 1.16, k); S.half = { ...S, cam: this.close(1, [.42, .16], 1.16, k) }; }
     else if (shot < 2) S.cam = P ? this.close(shot, [.46, .15], 1.2, k) : this.close(shot, [.42, .15], 2.5, k);
     else { // both in one picture, wide enough for the two of them on any screen; it jolts as VS lands
-      const T = Math.min(2.55, Math.max(framing(a)[0], framing(b)[0])), h = Math.max(1.5, (wide + .7 * (framing(a)[3] + framing(b)[3])) * H / W) * (1 - .05 * k) * (1 - (calm ? 0 : .03) * Math.max(0, 1 - (t - t0) / 8)); S.cam = { p: [.1 - .2 * k, T + .1 * h - h / 2 - .1, h / 2 / Math.tan(13 * D2R)], t: [0, T + .1 * h - h / 2, 0], fov: 26, roll: -.02 };
+      const T = Math.min(2.55, Math.max(framing(a)[0], framing(b)[0])), h = Math.max(1.5, (wide + .76 * (framing(a)[3] + framing(b)[3])) * H / W) * (1 - .05 * k) * (1 - (calm ? 0 : .03) * Math.max(0, 1 - (t - t0) / 8)); S.cam = { p: [.1 - .2 * k, T + .1 * h - h / 2 - .1, h / 2 / Math.tan(13 * D2R)], t: [0, T + .1 * h - h / 2, 0], fov: 26, roll: -.02 };
     }
     const top = Render.insT || 0, y0 = H * .45, y1 = H * .55;
     if (split && Menu3.cut) { ctx.save(); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, y1); ctx.lineTo(0, y0); ctx.closePath(); ctx.clip(); ctx.drawImage(Menu3.cut, 0, 0, W, H); ctx.restore(); }
@@ -260,9 +270,30 @@ class VsScene extends MenuBase {
 }
 
 // ---------- shared result pieces ----------
-function rewardHtml(pay, feats) {
-  const L = pay.after, from = pay.ups ? 0 : pay.before.have / pay.before.need * 100;
-  return `<div class="reward"><div class="lvl"><b>${L.lv}</b><span><strong>${esc(L.title)}</strong><i class="bar"><u style="--from:${from}%;--to:${L.have / L.need * 100}%"></u></i></span></div><p><em>+${pay.xp} XP</em><em>${CREDIT}+${pay.coins + pay.bonus + feats.reduce((n, f) => n + f.pay, 0)}</em></p>${pay.ups ? `<p class="up">Level up! You are now level ${L.lv}.</p>` : ''}${feats.map(f => `<p class="up">Feat: ${esc(f.name)}. ${esc(f.desc)}.</p>`).join('')}</div>`;
+function rewardHtml(pay, feats, most = 2) {
+  const L = pay.after, from = pay.ups ? 0 : pay.before.have / pay.before.need * 100, more = feats.length - most;
+  return `<div class="reward"><div class="lvl${pay.ups ? ' up' : ''}"><b>${L.lv}</b><i class="bar"><u style="--from:${from}%;--to:${L.have / L.need * 100}%"></u></i></div><em>+${num(pay.xp)} XP</em><em>${CREDIT}+${num(pay.coins + pay.bonus + feats.reduce((n, f) => n + f.pay, 0))}</em></div>${feats.slice(0, most).map(f => `<p class="won"><span>Feat: ${esc(f.name)}</span><b>${CREDIT}${f.pay}</b></p>`).join('')}${more > 0 ? `<p class="won">${more} more ${more > 1 ? 'feats' : 'feat'}</p>` : ''}`;
+}
+const num = n => `<span data-n="${n}">${n.toLocaleString('en-US')}</span>`;
+const says = s => s.replace(/^1 hits$/, '1 hit').replace(/^(\d+)s a round$/, '$1 s a round');
+// The winner first, then the card: it slides in after half a second, or at once on any input. Numbers count up as it lands.
+const CARD = 33;
+class ReportScene extends MenuBase {
+  reveal() { if (this.up != null) return false; this.up = Math.min(this.t, CARD); if (this.t < CARD) UI.$$('.card, blockquote').forEach(e => e.classList.add('now')); return true; }
+  early(el) { return !!el && this.up == null && this.reveal(); } // the press that brings the card never also picks a button on it
+  tap() { this.reveal(); }
+  update() {
+    super.update(); if (this.up == null && (this.t >= CARD || Input.any() || REDUCED_MOTION)) this.reveal(); if (this.up == null) return;
+    const u = this.t - this.up, q = REDUCED_MOTION ? 1 : Ease.outCubic(clamp((u - 8) / 40, 0, 1)); if (u === 21 && this.g) Sound.play('stamp'); if (u === 30 && this.pay) Sound.play('coin');
+    if (!this.cnt) this.cnt = UI.$$('.card [data-n]'); if (u < 52) for (const e of this.cnt) e.textContent = Math.round(e.dataset.n * q).toLocaleString('en-US');
+  }
+  // who: the one in the picture; the card covers the left on a wide screen and the lower part on an upright one
+  hero(ctx, d, name, o = {}) {
+    const t = this.t, P = Render.portrait, k = this.up == null ? 0 : REDUCED_MOTION ? 1 : Ease.outCubic(clamp((t - this.up) / 11, 0, 1)), S = (STYLES[d.style] || {}).seq, L = S && S.winLoop ? S.winLoop[0] : 0;
+    const pose = o.pose || (o.idle ? idlePose(t, d) : seqPose(d, 'win', t + L) || d.winPose || [].concat(poseOf(d, 'win'))[0]), u = Math.min(H, W * .57) / 100;
+    if (P) { const c = Math.min(H * .56, this.edgeOf('.card', 'top', H * .42)), room = c - 46 - (Render.insT || 0); heroShot(this, d, pose, [.5, (46 + (Render.insT || 0) + room * .46) / H], 1.25 * H / room, { expr: o.expr, face: 1 }); if (k) { ctx.globalAlpha = k; glass(ctx, [[-20, c + 14], [W + 20, H + 20]]); ctx.globalAlpha = 1; } }
+    else { heroShot(this, d, pose, [short() ? .79 : .71, .36], 1.42, { expr: o.expr }); if (k) smoke(ctx, (short() ? 150 : 110) * u * (.8 + .2 * k), k); }
+  }
 }
 function nextSkinHint(def) {
   const b = def.base || def, s = SKINS.find(q => q.cost && !skinOwned(b.id, q.id)); if (!s) return '';
@@ -271,28 +302,28 @@ function nextSkinHint(def) {
 }
 
 // ============ RESULT ============
-class ResultScene extends MenuBase {
+class ResultScene extends ReportScene {
   constructor(info) {
     super(); this.info = info; const w = info.result === 'win'; if (info.opts.two) return; // friends play for pride, not credits
     this.g = gradeMatch(info); this.pay = payout((w ? 70 : 30) + Math.round(this.g.total / 8), (w ? 20 : 6) + Math.round(this.g.total / 40), (info.p1.base || info.p1).id); this.feats = checkFeats();
   }
   enter() {
-    const i = this.info, r = i.result, arc = i.opts.arcade, who = r === 'lose' ? i.p2 : i.p1; this.who = who; this.line = choice(who.wins);
-    Sound.playMusic(r === 'win' ? 'select' : 'title'); if (this.pay && this.pay.ups) Sound.voice('levelup', 1.6);
+    const i = this.info, r = i.result, arc = i.opts.arcade, who = r === 'lose' ? i.p2 : i.p1; this.who = who; this.cnt = null; if (!this.line) this.line = choice(who.wins);
+    Sound.playMusic(r === 'win' ? 'select' : 'title'); if (this.pay && this.pay.ups && this.t < 30) Sound.voice('levelup', 1.6);
     const two = i.opts.two;
-    UI.mount(this, 'result', `<div class="card"><header><h1>${r === 'draw' ? 'Draw' : two ? `Player ${r === 'win' ? 1 : 2} wins` : r === 'win' ? 'You win' : 'You lose'}</h1>${two ? '' : `<div class="grade g${this.g.grade}">${this.g.grade}</div>`}</header>
-      ${two ? '' : `<table>${this.g.parts.map(p => `<tr><td>${p[0]}</td><td>${p[1]}</td><td>${p[2]}</td></tr>`).join('')}</table>${rewardHtml(this.pay, this.feats)}${nextSkinHint(i.p1)}`}
-      <div class="btns">${arc ? '<button class="big" data-a="next" data-first>Next fight</button>' : '<button class="big" data-a="again" data-first>Rematch</button><button class="row" data-a="change"><span>Change fighters</span></button>'}<button class="row" data-a="watch"><span>Watch replay</span></button><button class="row" data-a="menu"><span>${arc ? 'Leave Arcade' : 'Menu'}</span></button></div></div><blockquote>${esc(this.line)}</blockquote>`);
+    UI.mount(this, 'result', `<div class="card"><header><h1>${r === 'draw' ? 'Draw' : two ? `Player ${r === 'win' ? 1 : 2} wins` : r === 'win' ? 'You win' : 'You lose'}</h1>${two ? '' : `<div class="grade g${this.g.grade}" aria-label="Grade ${this.g.grade}">${this.g.grade}</div>`}</header>
+      ${two ? '' : `<table>${this.g.parts.map(p => `<tr><td>${p[0]}</td><td>${says(p[1])}</td><td>${num(p[2])}</td></tr>`).join('')}</table>${rewardHtml(this.pay, this.feats)}${this.feats.length ? '' : nextSkinHint(i.p1)}`}
+      <div class="btns">${arc ? '<button class="big" data-a="next" data-first>Next fight</button>' : '<button class="big" data-a="again" data-first>Rematch</button><button class="row" data-a="change"><span>Change fighters</span></button>'}<button class="row" data-a="watch"><span>Watch replay</span></button><button class="row" data-a="menu"><span>${arc ? 'Leave Arcade' : 'Menu'}</span></button></div></div>${r === 'draw' ? '' : winnerLine(who, this.line)}`);
   }
-  update() { super.update(); if (this.info.opts.two) return; if (this.t === 32) Sound.play('stamp'); if (this.t === 60) Sound.play('coin'); }
-  act(a) {
-    if (this.t < 20) return; Sound.play('confirm'); const i = this.info;
-    if (a === 'watch') { const r = Replays.list[0], back = () => { Game.scene = null; this.t = 99; Game.go(this); }; if (r) Game.go(openReplay(r, { onEnd: back, onQuit: back })); return; }
+  act(a, el) {
+    if (this.early(el) || this.t < 20) return; Sound.play('confirm'); const i = this.info;
+    if (a === 'watch') { const r = Replays.list[0], back = () => { Game.scene = null; this.t = 99; this.up = CARD; this.seen = 0; Game.go(this); }; if (r) Game.go(openReplay(r, { onEnd: back, onQuit: back })); return; }
     if (a === 'next') i.opts.arcade.next(); else if (a === 'again') Game.go(new FightScene(i.p1, i.p2, i.stage, i.opts)); else if (a === 'change') Game.go(new SelectScene('versus')); else Game.go(new MenuScene());
   }
   back() { Game.go(new MenuScene()); }
-  draw(ctx) { const d = this.who; posterBg(ctx, { stage: this.info.stage }); menuActor(ctx, 'res', d, this.t, { face: Render.portrait ? 1 : -1, at: Render.portrait ? { x: W * .72, y: H * .35, s: H * .27 / 225 } : { x: W * .77, y: H * .98, s: 1.7 }, pose: lerpPose(idlePose(this.t, d), [].concat(poseOf(d, 'win'))[0], .9), expr: 'happy' }); }
+  draw(ctx) { posterBg(ctx, { stage: this.info.stage }); this.hero(ctx, this.who, '', { idle: this.info.result === 'draw', expr: this.info.result === 'draw' ? 'normal' : 'happy' }); }
 }
+const winnerLine = (d, line) => `<blockquote><b>${nm(d)} wins</b>${line ? `<span>${esc(line)}</span>` : ''}</blockquote>`;
 
 // ============ ARCADE ============
 class ArcadeRun {
@@ -319,22 +350,25 @@ class ContinueScene extends MenuBase {
   enter() {
     Sound.stopMusic(); Sound.voice('cont');
     const foe = this.info.p2;
-    UI.mount(this, 'cont', `<h1>Continue?</h1><div class="count">10</div><p>${esc(choice(foe.wins))}</p><div class="btns"><button class="big" data-a="yes" data-first>Try again</button><button class="row" data-a="no"><span>Give up</span></button></div>`);
+    UI.mount(this, 'cont', `<h1>Continue?</h1><p>${nm(foe)}: “${esc(choice(foe.wins))}”</p><div class="count">10</div><div class="btns"><button class="big" data-a="yes" data-first>Try again</button><button class="row" data-a="no"><span>Give up</span></button></div>`);
   }
-  update() { super.update(); if (this.t % 66 === 0) { if (--this.count < 0) { this.act('no'); return; } const c = UI.$('.count'); if (c) { c.textContent = this.count; c.classList.remove('p'); void c.offsetWidth; c.classList.add('p'); } Sound.play('tick'); } }
+  update() { super.update(); if (this.t % 66 === 0) { if (--this.count < 0) { this.act('no'); return; } const c = UI.$('.count'); if (c) { c.textContent = this.count; c.classList.toggle('hot', this.count < 4); c.classList.remove('p'); void c.offsetWidth; c.classList.add('p'); } Sound.play('tick'); } }
   act(a) { if (this.t < 15) return; if (a === 'yes') { Sound.play('confirm'); this.run.continues++; this.run.next(); } else { Sound.voice('gameover'); Game.go(new MenuScene()); } }
   back() { this.act('no'); }
-  draw(ctx) { super.draw(ctx); const d = this.run.p1, P = Render.portrait; menuActor(ctx, 'con', d, this.t, { at: P ? { x: W / 2, y: H * .9, s: 1.5 } : { x: W * .77, y: H * .95, s: 1.7 }, pose: [].concat(poseOf(d, 'lose'))[0], expr: 'hurt' }); }
+  draw(ctx) {
+    const d = this.run.p1, P = Render.portrait, u = Math.min(H, W * .57) / 100; posterBg(ctx, { stage: this.info.stage || this.info.p2.stage });
+    heroShot(this, d, seqPose(d, 'lose', this.t + 200) || [].concat(poseOf(d, 'lose'))[0], P ? [.5, .6] : [.72, .42], P ? 2.5 : 1.75, { expr: 'hurt', dim: .34, face: P ? 1 : -1, look: 24 }); if (!P) smoke(ctx, 120 * u, 1);
+  }
 }
-class EndingScene extends MenuBase {
-  constructor(run) { super(); this.run = run; }
+class EndingScene extends ReportScene {
+  constructor(run) { super(); this.run = run; this.pay = run.pay; }
   enter() {
     Sound.playMusic('ending'); Sound.voice('victory');
     const r = this.run, d = r.p1;
-    UI.mount(this, 'result ending', `<div class="card"><header><h1>Arcade clear</h1></header><p class="story">${esc(d.ending)}</p><table><tr><td>Fight time</td><td>${clock(r.frames)}</td></tr><tr><td>Continues</td><td>${r.continues}</td></tr></table>${rewardHtml(r.pay, r.feats)}${r.firstClear ? `<p class="up">Solid Gold unlocked for ${nm(d.base || d)}.</p>` : ''}<div class="btns"><button class="big" data-a="credits" data-first>Continue</button></div></div>`);
+    UI.mount(this, 'result ending', `<div class="card"><header><h1>Arcade clear</h1></header><p class="story">${esc(d.ending)}</p><table><tr><td>Fight time</td><td>${clock(r.frames)}</td></tr><tr><td>Continues</td><td>${r.continues}</td></tr></table>${rewardHtml(r.pay, r.feats)}${r.firstClear ? `<p class="won">Solid Gold unlocked for ${nm(d.base || d)}.</p>` : ''}<div class="btns"><button class="big" data-a="credits" data-first>Continue</button></div></div>`);
   }
-  act() { if (this.t > 40) { Sound.play('confirm'); Game.go(new CreditsScene()); } }
-  draw(ctx) { super.draw(ctx); const b = this.run.p1, d = this.run.firstClear ? skinDef(b.base || b, 'gold') : b, P = Render.portrait; menuActor(ctx, 'end', d, this.t, { face: P ? 1 : -1, at: P ? { x: W * .5, y: H * .36, s: H * .32 / 225 } : { x: W * .77, y: H * .98, s: 1.9 }, pose: lerpPose(idlePose(this.t, d), [].concat(poseOf(d, 'win'))[0], .9), expr: 'happy' }); }
+  act(a, el) { if (!this.early(el) && this.t > 40) { Sound.play('confirm'); Game.go(new CreditsScene()); } }
+  draw(ctx) { posterBg(ctx, { stage: 'core' }); const b = this.run.p1; this.hero(ctx, this.def || (this.def = this.run.firstClear ? skinDef(b.base || b, 'gold') : b), '', { expr: 'happy' }); }
 }
 class CreditsScene extends MenuBase {
   enter() {
@@ -392,33 +426,44 @@ class GauntletRun {
     Game.go(new RunOverScene(this, info));
   }
 }
-const perkIcon = t => `<svg viewBox="0 0 40 40" aria-hidden="true">${t === 3 ? '<path d="M20 2l5.500 11.500L38 15l-9 8.700L31 36l-11-6.300L9 36l2-12.300L2 15l12.500-1.500z"/>' : t === 2 ? '<path d="M20 2l16 18-16 18L4 20z"/>' : '<path d="M20 3l15 8.500v17L20 37 5 28.500v-17z"/>'}</svg>`;
+// one line drawing per upgrade, 24 x 24
+const GLYPH = {
+  fist: 'M4 13V9.500a2 2 0 0 1 4 0V8a2 2 0 0 1 4 0v.5a2 2 0 0 1 4 0V10a2 2 0 0 1 4 0v4.500c0 3.500-2.500 6-6 6h-3.500C7 20.500 4 18 4 14.500zM8 9.500V12M12 8.500V12M16 10v2M4.500 14.500H11',
+  boot: 'M8 3h6.500v8.500c3 .5 6.500 1.500 6.500 5V20H8zM8 16.500h13M3 7h3M2 11h4M3 15h3', wing: 'M3 5c8 0 14 2.500 18 7.500-3.500 1-6 1-8 .5 1.500 2 1.500 4 .5 7C12 15 8 11.500 3 5zM7.500 9.500c2 1 4 2.500 5.500 3.500',
+  shield: 'M12 2.500l8 3v6c0 5-3.200 8.300-8 10-4.800-1.700-8-5-8-10v-6zM8.500 11.500l2.500 2.800 4.500-5', thorn: 'M12 6l5.500 2v4c0 3.500-2.300 5.800-5.500 7-3.200-1.200-5.500-3.500-5.500-7V8zM12 6V1.500M17.500 8.500l4-2.500M6.500 8.500l-4-2.500M17 14l4.500 2M7 14l-4.500 2M12 19v3.500',
+  heart: 'M12 20.500C6 16 3 12.800 3 9a4.700 4.700 0 0 1 9-2 4.700 4.700 0 0 1 9 2c0 3.800-3 7-9 11.500zM12 9.500v6M9 12.500h6', drop: 'M12 2.500c4 5 6.500 8 6.500 12a6.500 6.500 0 0 1-13 0c0-4 2.500-7 6.500-12zM9 14.500a3 3 0 0 0 3 3',
+  bolt: 'M13.500 2L4.500 13.500h6L9.500 22l10-12h-6.500z', clock: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 7.500V12l3.500 2.500', flame: 'M12 2c1 4.500 6.500 6.500 6.500 12.500a6.500 6.500 0 0 1-13 0c0-3 1.500-4.500 2.800-6 .2 2 .9 3 2 3.500C10 8 10.500 5 12 2zM12 20c-3-2-2-4.500 0-6.500 2 2 3 4.500 0 6.500z',
+  chain: 'M10 14l4-4M8.500 11l-3 3a3.500 3.500 0 0 0 5 5l3-3M15.500 13l3-3a3.500 3.500 0 0 0-5-5l-3 3', snow: 'M12 2v20M3.300 7l17.400 10M20.700 7L3.300 17M9.500 3.500L12 6l2.500-2.500M9.500 20.500L12 18l2.500 2.500M3.500 10.500L7 9.500l-1-3.500M20.500 13.500l-3.500 1 1 3.500M20.500 10.500L17 9.500l1-3.500M3.500 13.500l3.500 1-1 3.500',
+  chip: 'M6.500 6.500h11v11h-11zM10 10h4v4h-4zM9 6.500v-4M15 6.500v-4M9 21.500v-4M15 21.500v-4M6.500 9h-4M6.500 15h-4M21.500 9h-4M21.500 15h-4', coin: 'M12 2.500l8.500 4.800v9.400L12 21.500l-8.500-4.800V7.300zM12 7.500l4 2.300v4.400l-4 2.300-4-2.300V9.800z', eye: 'M2 12c2.500-4.500 6-6.500 10-6.500S19.500 7.500 22 12c-2.500 4.500-6 6.500-10 6.500S4.500 16.500 2 12zM12 8.700a3.300 3.300 0 1 1 0 6.600 3.300 3.300 0 0 1 0-6.600z',
+  twin: 'M3.500 8.500h10v10h-10zM9 8.500v-5h11.500V15h-7', star: 'M12 2.500l2.900 6.300 6.800.8-5 4.700 1.300 6.800L12 17.700l-6 3.400 1.300-6.800-5-4.700 6.800-.8z', cell: 'M3 7.500h15.500v9H3zM21.500 10.500v3M6 10.500v3', aim: 'M12 4.500a7.500 7.500 0 1 1 0 15 7.500 7.500 0 0 1 0-15zM12 1.500v6M12 16.500v6M1.500 12h6M16.500 12h6', again: 'M4.500 12a7.500 7.500 0 1 1 2.500 5.600M7 22v-4.500h4.500',
+};
+const PICON = { finetune: 'fist', params: 'chip', quant: 'boot', cooling: 'snow', stream: 'bolt', patch: 'heart', cache: 'clock', air: 'wing', fewshot: 'aim', tools: 'star', distill: 'drop', cot: 'chain', temp: 'eye', gpu: 'flame', rlhf: 'shield', red: 'thorn', jail: 'cell', agents: 'twin', opus: 'star', backup: 'again', cheap: 'coin' };
+const perkIcon = id => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${GLYPH[PICON[id]] || GLYPH.star}"/></svg>`;
 class PerkScene extends MenuBase {
   constructor(run) { super(); this.run = run; }
   enter() {
     const r = this.run, n = id => r.perks.filter(x => x === id).length; Sound.playMusic('select');
     UI.mount(this, 'perks', `<header><h1>Pick an upgrade</h1><p>Fight ${r.wave} won, <b>+${r.last.pts.toLocaleString('en-US')}</b> points. Score ${r.score.toLocaleString('en-US')}.</p><div class="hp"><i><u style="--from:${(r.hp - r.heal) * 100}%;--to:${r.hp * 100}%"></u></i><span>${Math.round(r.hp * 100)}% health</span></div></header>
-      <div class="cards">${r.offer.map((p, i) => `<button class="perk t${p.t}" data-a="${i}" style="--i:${i}" ${i === 1 && !Render.portrait || i === 0 && Render.portrait ? 'data-first' : ''}>${perkIcon(p.t)}<b>${esc(p.name)}</b><span>${esc(p.desc)}</span><em>${PERK_TIER[p.t]}${n(p.id) ? `, level ${n(p.id) + 1}` : ''}</em></button>`).join('')}</div>
+      <div class="cards">${r.offer.map((p, i) => `<button class="perk t${p.t}" data-a="${i}" style="--i:${i}" ${i === 1 && !Render.portrait || i === 0 && Render.portrait ? 'data-first' : ''}>${perkIcon(p.id)}<b>${esc(p.name)}</b><span>${esc(p.desc)}</span><em>${PERK_TIER[p.t]}${n(p.id) ? `, level ${n(p.id) + 1}` : ''}</em></button>`).join('')}</div>
       ${r.perks.length ? `<p class="have">You have: ${[...new Set(r.perks)].map(id => esc(PERK[id].name) + (n(id) > 1 ? ' x' + n(id) : '')).join(', ')}</p>` : ''}`);
   }
   act(a) { if (this.t < 24 || this.done) return; this.done = true; const p = this.run.offer[+a]; Sound.play(p.t === 3 ? 'power' : 'star'); this.run.pick(p); }
   back() { UI.toast('Pick one to go on', 'You can end the run from the pause menu.', '#FFD02E'); }
   draw(ctx) { posterBg(ctx, { dim: .32 }); }
 }
-class RunOverScene extends MenuBase {
-  constructor(run, info) { super(); this.run = run; this.info = info; }
+class RunOverScene extends ReportScene {
+  constructor(run, info) { super(); this.run = run; this.info = info; this.pay = run.pay; }
   enter() {
     const r = this.run, n = id => r.perks.filter(x => x === id).length; Sound.playMusic('title'); Sound.voice(r.record ? 'record' : 'gameover');
     const near = !r.record && r.prevBest ? (r.prevBest - r.wave <= 2 ? `So close. Your best is fight ${r.prevBest}.` : `Your best is fight ${r.prevBest}.`) : '';
-    UI.mount(this, 'result over', `<div class="card"><header><h1>Fight ${r.wave}</h1>${r.record ? '<div class="grade gS">New best</div>' : ''}</header><p class="hint">${this.info.result === 'quit' ? '' : near}</p>
-      <table><tr><td>Score</td><td>${r.score.toLocaleString('en-US')}</td></tr><tr><td>Best combo</td><td>${r.best} hits</td></tr><tr><td>Fight time</td><td>${clock(r.frames)}</td></tr></table>
-      ${r.perks.length ? `<p class="have">${[...new Set(r.perks)].map(id => esc(PERK[id].name) + (n(id) > 1 ? ' x' + n(id) : '')).join(', ')}</p>` : ''}${rewardHtml(r.pay, r.feats)}${r.shadow ? `<p class="up">Shadow skin unlocked for ${nm(r.p1.base || r.p1)}.</p>` : nextSkinHint(r.p1)}
-      <div class="btns"><button class="big" data-a="again" data-first>Run it back</button><button class="row" data-a="change"><span>Change fighter</span></button><button class="row" data-a="menu"><span>Menu</span></button></div></div>${this.info.result === 'quit' ? '' : `<blockquote>${esc(choice(this.info.p2.wins))}</blockquote>`}`);
+    UI.mount(this, 'result over', `<div class="card"><header><h1>Fight ${r.wave}</h1>${r.record ? '<div class="grade gS">New best</div>' : ''}</header>${near && this.info.result !== 'quit' ? `<p class="hint">${near}</p>` : ''}
+      <table><tr><td>Score</td><td>${num(r.score)}</td></tr><tr><td>Best combo</td><td>${r.best} ${r.best === 1 ? 'hit' : 'hits'}</td></tr><tr><td>Fight time</td><td>${clock(r.frames)}</td></tr></table>
+      ${r.perks.length ? `<p class="have">${[...new Set(r.perks)].map(id => esc(PERK[id].name) + (n(id) > 1 ? ' x' + n(id) : '')).join(', ')}</p>` : ''}${rewardHtml(r.pay, r.feats)}${r.shadow ? `<p class="won">Shadow skin unlocked for ${nm(r.p1.base || r.p1)}</p>` : r.feats.length ? '' : nextSkinHint(r.p1)}
+      <div class="btns"><button class="big" data-a="again" data-first>Run it back</button><button class="row" data-a="change"><span>Change fighter</span></button><button class="row" data-a="menu"><span>Menu</span></button></div></div>${this.info.result === 'quit' ? '' : winnerLine(this.info.p2, choice(this.info.p2.wins))}`);
   }
-  update() { super.update(); if (this.t === 60) Sound.play('coin'); }
-  act(a) { if (this.t < 20) return; Sound.play('confirm'); if (a === 'again') new GauntletRun(myDef(this.run.p1.base || this.run.p1), !!this.run.day).next(); else Game.go(a === 'change' ? new SelectScene(this.run.day ? 'daily' : 'gauntlet') : new MenuScene()); }
+  act(a, el) { if (this.early(el) || this.t < 20) return; Sound.play('confirm'); if (a === 'again') new GauntletRun(myDef(this.run.p1.base || this.run.p1), !!this.run.day).next(); else Game.go(a === 'change' ? new SelectScene(this.run.day ? 'daily' : 'gauntlet') : new MenuScene()); }
   back() { Game.go(new MenuScene()); }
-  draw(ctx) { super.draw(ctx); const d = this.info.p2, P = Render.portrait; menuActor(ctx, 'ro', d, this.t, { face: P ? 1 : -1, at: P ? { x: W * .72, y: H * .35, s: H * .27 / 225 } : { x: W * .77, y: H * .98, s: 1.75 }, pose: lerpPose(idlePose(this.t, d), [].concat(poseOf(d, 'win'))[0], .9), expr: 'happy' }); }
+  draw(ctx) { posterBg(ctx, { stage: this.info.stage || this.info.p2.stage }); this.hero(ctx, this.info.p2, '', { expr: 'happy' }); }
 }
 
 // ============ FEATS ============

@@ -18,7 +18,7 @@ const cutout = im => im.width > 300;
 const UI = (() => {
   const root = typeof document !== 'undefined' && document.getElementById ? document.getElementById('ui') : null;
   if (!root) return { mount() {}, clear() {}, update() {}, toast() {}, heads() {}, live: false, $: () => null, $$: () => [] };
-  let scene = null, sel = null;
+  let scene = null, sel = null, last = null, streak = null;
   const CROP = { claude: .74, gpt: .54, gemini: .7, grok: .63, deepseek: .72, muse: .78 };
   const headTop = im => { if (im._top == null) { const N = im.width, d = im.getContext('2d').getImageData(0, 0, N, N >> 1).data; let y = 0; for (; y < N >> 1; y++) { let n = 0; for (let i = 0; i < N; i += 2) n += d[(y * N + i) * 4 + 3] > 128; if (n > 2) break; } im._top = y; } return im._top; };
   const toasts = document.getElementById('toasts');
@@ -68,6 +68,7 @@ const UI = (() => {
     // keep: re-select the same action after a re-render, so navigation doesn't jump
     mount(s, cls, html, keep) {
       const was = keep && sel ? sel.dataset.a : null, top = keep ? root.scrollTop : 0;
+      if (last && last !== s && Settings.flashes && !/^(vs|fight|pause)/.test(cls)) { if (!streak) { streak = document.createElement('div'); streak.id = 'wipe'; root.after(streak); } streak.className = ''; void streak.offsetWidth; streak.className = 'on'; } last = s;
       scene = s; sel = null;
       root.className = 'screen ' + cls + (keep ? ' still' : '');
       root.innerHTML = html;
@@ -102,7 +103,7 @@ const UI = (() => {
       if (!im) continue;
       if (!cutout(im)) { const q = Math.max(c.width, c.height); x.drawImage(im, (c.width - q) / 2, (c.height - q) * .45, q, q); continue; }
       // small square tiles: crop close to the face, starting just over the head, so all six heads are about the same size
-      const N = im.width, a = c.width / c.height, tall = a < 1.25, sw = Math.min(N, N * (tall ? (CROP[c.dataset.head] || .7) * Math.min(1.1, a) : Math.max(.72, .64 * a))), sh = sw * c.height / c.width, sy = tall ? clamp(headTop(im) - sh * .05, 0, N - sh) : 0;
+      const N = im.width, a = c.width / c.height, tall = a < 1.25, sw = Math.min(N, N * (tall ? (CROP[c.dataset.head] || .7) * Math.min(1.1, a) : Math.max(.72, .64 * a))), sh = sw * c.height / c.width, sy = tall ? clamp(headTop(im) + sh * (c.dataset.head === 'gemini' ? .16 : -.05), 0, N - sh) : 0;
       x.imageSmoothingQuality = 'high'; x.drawImage(im, (N - sw) * .52, sy, sw, sh, 0, 0, c.width, c.height);
     }
   }
@@ -290,6 +291,18 @@ function drawTimer(ctx, s, hot, t) {
   else for (let i = 0, q = 24, x0 = -(s.length - 1) * q / 2; i < s.length; i++) put(ctx, hudDigit(s[i], hot), x0 + i * q - 20, -31);
   ctx.restore();
 }
+// the blow goes through the letters: one jagged split from edge to edge, dark with a lit lower lip
+function bigCrack(x, w, size) {
+  const r = seededRng(19), P = [], n = 11; for (let i = 0; i <= n; i++) P.push([(i / n - .5) * w * 1.04, -size * (.25 + .34 * i / n) + (r() - .5) * size * .17 * (i % 2 ? 1 : -1)]);
+  const line = (dy, half) => { x.beginPath(); P.forEach(([px, py], i) => x[i ? 'lineTo' : 'moveTo'](px, py + dy - half * (i % n ? 1 : .2))); for (let i = n; i >= 0; i--) x.lineTo(P[i][0] + size * .012, P[i][1] + dy + half * (i % n ? 1 : .2)); x.closePath(); x.fill(); };
+  x.save(); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(255,244,214,.9)'; line(size * .014, size * .02); x.fillStyle = '#12090a'; line(0, size * .017);
+  x.strokeStyle = '#12090a'; x.lineWidth = size * .012; for (const i of [2, 4, 7, 9]) { const [px, py] = P[i], s = i % 4 ? 1 : -1; x.beginPath(); x.moveTo(px, py); x.lineTo(px + size * (.05 + r() * .06), py + s * size * (.1 + r() * .08)); x.lineTo(px + size * .04, py + s * size * (.2 + r() * .1)); x.stroke(); } x.restore();
+}
+// twelve sparks thrown out from behind the letters, gone in a third of a second
+function bigSparks(ctx, k, w, size, A) {
+  const u = clamp((k - .06) / .62, 0, 1); if (u <= 0 || u >= 1) return; const r = seededRng(5), e = 1 - (1 - u) ** 3; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (let i = 0; i < 12; i++) { const a = (i + r()) / 12 * Math.PI * 2, d = .75 + r() * .8, c = Math.cos(a), q = Math.sin(a), x0 = c * w * .8, y0 = q * size * .3, L = (1 - u) * size * .3, x = x0 + c * d * size * 1.25 * e, y = y0 + q * d * size * .75 * e + u * u * size * .22; ctx.globalAlpha = A * (1 - u); ctx.strokeStyle = i % 3 ? '#FFB347' : '#FFF0C4'; ctx.lineWidth = 3.2 * (1 - u) + .6; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - c * L, y - q * L * .6); ctx.stroke(); } ctx.restore();
+}
 // a round call or a result slammed onto the glass: brushed steel or hot metal, its light behind it, no box
 function bigText(ctx, s, k, o = {}) {
   const inn = clamp(k / .12, 0, 1), e = Ease.outCubic(inn), out = k > .86 ? clamp((1 - k) / .14, 0, 1) : 1, hold = clamp((k - .12) / .74, 0, 1), size = Math.min(o.size || 120, W * (o.fit || .8) / (s.length * .46)), y = o.y || H * .46, hot = o.text === '#FFD02E' || o.hot, dim = o.text && o.text !== '#fff' && !hot, key = ['big', s, size, o.col, o.text].join();
@@ -299,10 +312,12 @@ function bigText(ctx, s, k, o = {}) {
     x.save(); x.globalAlpha = .45; x.shadowColor = o.col || '#FFC247'; x.shadowBlur = size * .17 * Render.px; x.fillStyle = o.col || '#FFC247'; x.fillText(s, 0, 0); x.fillText(s, 0, 0); x.restore();
     x.save(); x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = size * .1 * Render.px; x.shadowOffsetY = size * .03 * Render.px; x.strokeStyle = '#0d0b11'; x.lineWidth = size * .06; x.strokeText(s, 0, 0); x.restore();
     const top = -size * .86; x.fillStyle = '#fff'; x.fillText(s, 0, -Math.max(1, size * .014)); x.fillStyle = hot ? vramp(x, top, 0, 0, '#FFF0C4', .3, '#FFC247', .62, '#F47A1C', 1, '#C2200E') : dim ? vramp(x, top, 0, 0, '#a9a4b2', .5, '#6f6a78', 1, '#8d8894') : vramp(x, top, 0, 0, '#ffffff', .4, '#d6d2dc', .54, '#8d8894', .6, '#a5a0ac', 1, '#eeebf0'); x.fillText(s, 0, 0);
+    if (/K\.O\.$/.test(s)) bigCrack(x, x.measureText(s).width, size);
     x.transform(1, 0, .14, 1, 0, 0); grain(x, -w / 2, -size, w, size * 1.1, 'source-atop');
   });
   const A = ctx.globalAlpha; ctx.save(); ctx.translate(W / 2, y);
   if (o.band !== false) { ctx.globalAlpha = A * Math.min(inn, out) * .8; const g = hudSprite('bigell', 200, 100, (x, w, h) => { x.translate(w / 2, h / 2); x.scale(1, h / w); const q = x.createRadialGradient(0, 0, 0, 0, 0, w / 2); q.addColorStop(0, 'rgba(8,7,11,.75)'); q.addColorStop(.5, 'rgba(8,7,11,.45)'); q.addColorStop(1, 'rgba(8,7,11,0)'); x.fillStyle = q; x.fillRect(-w / 2, -w / 2, w, w); }), bw = Math.min(W * 1.1, sp.w * 1.35); ctx.drawImage(g.c, -bw / 2, -size * .95, bw, size * 1.9); }
+  if (s === 'FIGHT!' && !REDUCED_MOTION && Settings.flashes) bigSparks(ctx, k, sp.w * .36, size, A);
   const sc = lerp(1.7, 1, e) * (1 + hold * .04), sx = 1 + (1 - out) * .35; ctx.scale(sc * sx, sc);
   if (inn < 1 && !REDUCED_MOTION) for (let i = 1; i < 4; i++) { ctx.globalAlpha = A * inn * .18; put(ctx, sp, -sp.w / 2 - i * 16 * (1 - e), -sp.h / 2); put(ctx, sp, -sp.w / 2 + i * 16 * (1 - e), -sp.h / 2); }
   ctx.globalAlpha = A * clamp(Math.min(inn * 2, out * 1.5), 0, 1); put(ctx, sp, -sp.w / 2, -sp.h / 2); ctx.restore();

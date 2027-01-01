@@ -133,61 +133,156 @@ def scarf(M, tl):
             q = -.97 + 1.94 * j / 17; l = .026 + .010 * rn.rand(); e, _ = cloth(np.array([q + rn.normal() * .02 * t for t in (0, .5, 1)]), np.array([.994, 1 + l * .5 / L, 1 + l / L])); fs.append(tube('fringe', [V(p) for p in e], [.0030, .0026, .0012], 3, False))
         o = join('fringe', fs); o.data.flip_normals(); rigid(o, bn[-1]); paint(o, M['knit'], color=(.86,) * 3); o['nocull'] = 1; parts.append(o)
     return parts
+
+# ---------------------------------------------------------------- jacket, trousers, webbing, cord
+KNOT = V((-.072, -.176, .948))                                              # where the cord is tied: on the side the camera sees
+def cord_path(x): return [KNOT + V((x * a, b, c)) for a, b, c in ((.010, -.006, -.012), (.026 - .004 * x, -.034, -.140), (.036 - .006 * x, -.040, -.285 - .010 * x), (.040 - .006 * x, -.034, -.425 - .020 * x))]
+def links(o):
+    """Averaging matrix: each vertex to the mean of its neighbours, along the edge only where the cloth ends, so smoothing never shortens it."""
+    import scipy.sparse as sp
+    e = np.empty(len(o.data.edges) * 2, dtype=int); o.data.edges.foreach_get('vertices', e); e = e.reshape(-1, 2); n = len(o.data.vertices); le = np.empty(len(o.data.loops), dtype=int); o.data.loops.foreach_get('edge_index', le); rim = np.bincount(le, minlength=len(e)) == 1; on = np.zeros(n, bool); on[e[rim].ravel()] = True; i, j = np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]]; ok = np.r_[rim, rim] | ~on[i]; A = sp.coo_matrix((np.ones(ok.sum()), (i[ok], j[ok])), (n, n)).tocsr(); return sp.diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A
+def stretch(o, body, gap, rounds=14, hold=None):
+    """Pulls cloth taut over the body: it bridges hollows (between the chest muscles, under the ribs) as woven cloth does. gap(P) = least distance to the skin."""
+    A = links(o); k = skin_of(body); P = co(o); P0 = P.copy(); H = np.zeros(len(P)) if hold is None else hold(P); g = gap(P)
+    for _ in range(rounds):
+        for _ in range(4): P = P + (A @ P - P) * .6 * (1 - H)[:, None]
+        q, n = k.near(P); d = ((P - q) * n).sum(1); P += n * np.maximum(g - d, 0)[:, None]
+    set_co(o, P); return o
+def calm(o, pts, r, rounds=40):
+    """Cloth stiffened by what is sewn on it: folds die out within r of the points."""
+    import scipy.spatial as sl
+    P = co(o); d = sl.cKDTree(core._arr(pts)).query(P)[0]; k = smoothstep(r * 1.9, r, d)[:, None]; A = links(o)
+    for _ in range(rounds): P = P + (A @ P - P) * .6 * k
+    set_co(o, P); return o
+def lip(o, loop, c, k=.74, up=.03):
+    """Turns an open end inwards so nobody looks into an empty sleeve or leg: a ring of faces from the edge towards the axis point c, `up` metres inside. up is a vector."""
+    import scipy.spatial as sl
+    bm = bmesh.new(); bm.from_mesh(o.data); bm.verts.ensure_lookup_table(); T = sl.cKDTree(core._arr(loop)); E = [e for e in bm.edges if e.is_boundary and T.query(tuple(e.verts[0].co))[0] < .004 and T.query(tuple(e.verts[1].co))[0] < .004]
+    for q in (k ** .5, k): r = bmesh.ops.extrude_edge_only(bm, edges=E); F = [f for f in r['geom'] if isinstance(f, bmesh.types.BMFace)]; E = [e for e in r['geom'] if isinstance(e, bmesh.types.BMEdge) and e.is_boundary]; [setattr(v, 'co', V(c) + (v.co - V(c)) * k ** .5 + V(up) * .5) for v in {v for e in E for v in e.verts}]; [f.normal_update() for f in F]; [f.normal_flip() for f in F if f.normal.dot(V(up)) > 0]
+    bm.to_mesh(o.data); bm.free(); o.data.update(); o.data.shade_smooth(); return o
+def spread(o, pts, r, rounds=60):
+    """Blends bone weights widely near points, so an armpit opens like a gusset and not like a tear."""
+    import scipy.spatial as sl
+    nm, W = weights_of(o); d = sl.cKDTree(core._arr(pts)).query(co(o))[0]; k = smoothstep(r * 1.9, r, d)[:, None]; A = links(o)
+    for _ in range(rounds): W = W + (A @ W - W) * .6 * k
+    return set_weights(o, nm, W)
+def zone(o, mat, pick):
+    """Another material on the faces of the full-detail twin where pick(centres, normals) is true."""
+    def run(q):
+        me = q.data; n = len(me.polygons); c = np.empty(n * 3); m = np.empty(n * 3); me.polygons.foreach_get('center', c); me.polygons.foreach_get('normal', m); ix = np.empty(n, dtype=np.int32); me.polygons.foreach_get('material_index', ix); me.materials.append(mat); ix[pick(c.reshape(-1, 3), m.reshape(-1, 3))] = len(me.materials) - 1; me.polygons.foreach_set('material_index', ix)
+    return later(o, run)
+def clip(l, lo, hi): return [p for p in l if lo < p[2] < hi]
+def panel(o, pts, w, mat, th):
+    """An inset strip of another cloth with a row of thread along both edges."""
+    l = line(o, pts); tape(o, l, mat, w, .0009, dark=.6); [stitch(o, shift(o, l, s * (w / 2 - .005)), th, lift=.0009) for s in (1, -1)]; [contact(o, shift(o, l, s * (w / 2 + .0005)), .001, .35, .002) for s in (1, -1)]
+LIME, BONE = np.array(hexc('#9ED42B')[:3]), np.array(hexc('#CFCBBF')[:3])
+def rope(pts, r, mat, pitch=.075, step=.0105):
+    """Three-strand cord, two lime and one white. The low part has the lobes too, and its columns follow the strands, so the twist shows in the outline."""
+    def make(st, k):                                                        # k columns per strand
+        P = core._even(core._arr(pts), .002, False); T = core._unit(np.gradient(P, axis=0)); u = np.cross(T[0], (1., 0, 0) if abs(T[0][2]) > .9 else (0, 0, 1.)); U = []
+        for t in T: u = core._unit(u - t * (u @ t)); U.append(u)
+        U = np.array(U); W = np.cross(T, U); L = (len(P) - 1) * .002; n = int(L / st) + 1; x = np.linspace(0, len(P) - 1, n); at = lambda A: np.stack([np.interp(x, np.arange(len(P)), A[:, i]) for i in range(3)], 1); P, U, W = at(P), core._unit(at(U)), core._unit(at(W)); s = np.linspace(0, L, n)
+        j = np.arange(3 * k); al = ((j % k) / k - .5) * 2 * math.pi / 3; sr = .464 * r; d = r - sr; q = np.maximum(sr * sr - (d * np.sin(al)) ** 2, 0); R = np.maximum(d * np.cos(al) + np.sqrt(q), .66 * r); th = j / k * 2 * math.pi / 3 + 2 * math.pi * s[:, None] / pitch; yarn = np.zeros((n, 3 * k))
+        if k > 8: yarn = np.sin(9 * al[None] - 2 * math.pi * s[:, None] / .0075); R = R[None] + .0005 * yarn
+        else: R = np.broadcast_to(R, (n, 3 * k))
+        Q = P[:, None] + (U[:, None] * np.cos(th)[..., None] + W[:, None] * np.sin(th)[..., None]) * R[..., None]; v = [tuple(p) for p in Q.reshape(-1, 3)]; m = 3 * k; f = [(i * m + a, i * m + (a + 1) % m, (i + 1) * m + (a + 1) % m, (i + 1) * m + a) for i in range(n - 1) for a in range(m)] + [tuple(range(m))[::-1], tuple((n - 1) * m + a for a in range(m))]
+        o = from_data('cord', v, f); ((co(o) - np.repeat(P, m, 0)) * normals(o)).sum() < 0 and o.data.flip_normals(); c = np.where((j // k)[:, None] < 2, LIME, BONE); edge = np.interp(abs(al) / (math.pi / 3), [0, .55, .85, 1], [1.05, .95, .55, .30]); return o, (np.broadcast_to(c, (n, m, 3)) * (edge[None] * (1 + .16 * yarn))[..., None]).reshape(-1, 3)
+    o, c = make(step, 4); paint(o, mat); tint(o, c); o['tris'] = len(o.data.polygons) * 2 + 40; h, c = make(.0016, 26); paint(h, mat); tint(h, c); h.hide_render = True; h.hide_set(True); o['hi'] = h.name; return o
+def clothes(M, J, body, fl):
+    pit = [(s * x, y, z) for s in (1, -1) for x, z in ((.178, 1.235), (.195, 1.20), (.172, 1.20)) for y in np.linspace(-.05, .07, 7)]
+    def lg0(o, k='leg'): a = np.empty(len(o.data.vertices)); o.data.attributes[k].data.foreach_get('value', a); return a
+    parts = []; nm, Wb = weights_of(body); arm = np.array([n.startswith(('uarm', 'farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4')) for n in nm]); kb = KDTree(len(body.data.vertices)); [kb.insert(V(c), i) for i, c in enumerate(co(body))]; kb.balance(); armw = Wb[:, arm].sum(1)
+    def on_arm(P): return np.array([armw[kb.find(p)[1]] for p in P.tolist()])
+    # ---- trousers: wide ripstop, gathered at the ankle
+    pants = shell(body, lambda c, n, f: .125 < c.z < 1.03 and abs(c.x) < .26, lambda c: .010 + .032 * float(smoothstep(.95, .6, c.z)) * float(smoothstep(.13, .3, c.z)), 'pants', 2)
+    flat = shell(body, lambda c, n, f: .125 < c.z < 1.03 and abs(c.x) < .26, lambda c: 0., 'flat', 2); leg = co(flat)[:, 0]; leg = pants.data.attributes.new('leg', 'FLOAT', 'POINT').data.foreach_set('value', leg); bpy.data.objects.remove(flat)        # which leg a thread belongs to, before loose cloth crosses the middle
+    simulate(pants, body, frames=36, pin=lambda c: 1. if c.z > .97 or c.z < .165 else 0, grow=.13, gravity=.8, bend=.25, stiff=16); push_out(pants, body, .004); trim(pants, (0, 0, .138), (0, 0, 1)); trim(pants, (0, 0, 1.012), (0, 0, -1)); P = co(pants)
+    for x in (1, -1): calm(pants, [(x * (.163 + .06 * math.cos(a)), .040 + .06 * math.sin(a), z) for a in np.linspace(0, 6.28, 24) for z in (.14, .165, .19)], .030, 40)
+    P = co(pants); q = np.clip((P[:, 2] - .085) / .385, 0, 1); c = np.c_[np.sign(lg0(pants)) * (.170 - .032 * q), .052 - .054 * q]; d = P[:, :2] - c; r = np.linalg.norm(d, axis=1); k = smoothstep(.225, .168, P[:, 2]); P[:, :2] = c + d * (1 + k * (.0635 / np.maximum(r, .01) - 1))[:, None]      # elastic ankle, snug on the shoe
+    q, n = skin_of(body).near(P); k = np.exp(-(P[:, 0] / .050) ** 4) * smoothstep(.66, .74, P[:, 2]) * smoothstep(.90, .86, P[:, 2]); P += (q + n * .008 - P) * (k * .9)[:, None]; set_co(pants, P); calm(pants, [(x, y, z) for x in (-.02, 0, .02) for y in np.linspace(-.05, .07, 7) for z in (.78, .81, .84)], .04, 12); copy_weights(body, pants); split_legs(pants, side=lg0(pants))
+    nw, W = weights_of(pants); k = smoothstep(.90, .955, co(pants)[:, 2]); W *= (1 - k)[:, None]; W[:, nw.index('hips')] += k; set_weights(pants, nw, W)          # everything the belt holds stays with the hips
+    folds(pants, J, 'crotch knee ankle thigh', 'ripstop', body=body)
+    for s in (1, -1): calm(pants, clip(seamline(pants, J, 'outseam', s), .17, .96), .030); calm(pants, [(s * .135 + x, -.10, z) for x in np.linspace(-.05, .05, 9) for z in np.linspace(.425, .56, 9)], .03, 30); calm(pants, clip(seamline(pants, J, 'inseam', s), .24, .84), .025, 25)
+    push_out(pants, body, .003); E = [e for e in edges(pants) if e[0][2] < .25]; paint(pants, M['main']); pants['tris'] = 6000; pants['texel'] = .9; parts.append(pants)
+    for s in (1, -1):
+        panel(pants, clip(seamline(pants, J, 'inseam', s), .24, .86), .050, M['flex'], M['th'])
+        l = line(pants, clip(seamline(pants, J, 'outseam', s), .185, .93)); tape(pants, l, M['white'], .044, .0011, dark=.5); [pipe(pants, shift(pants, l, x * .0245), M['seal'], .0021) for x in (1, -1)]; [stitch(pants, shift(pants, l, x * .0165), M['th'], lift=.0011, dark=.85) for x in (1, -1)]
+        for e in E:
+            if e[0][0] * s > 0: cuff(pants, e, .042, 'elastic', h=.0035)
+        for i, (z, h) in enumerate(((.548, .048), (.494, .052), (.438, .048))):   # knee: three padded slats, so it can bend
+            p = lay(pants, [(s * .135, z), (s * .1351, z)])[0]; w = .148 - .012 * abs(i - 1); ol = rounded(.34, True); contact(pants, rim_of(pants, p, w, h, ol), .003, .35, .004); q = patch(pants, p, w, h, ol, M['seal'], .0025, puff=.0035, nu=41); stitch(q, rim_of(q, p, w, h, ol, .005, sides='LBRT'), M['th'], dark=.8); core._adopt(pants, q)
+        zip_line(pants, lay(pants, [(s * .150, .795), (s * .112, .905)]), M['strap'], M['rim'], w=.018, teeth=.006)
+    seam(pants, lay(pants, [(0, .865), (0, .95)])); topstitch(pants, clip(seamline(pants, J, 'back'), .86, 1.0), M['th'])
+    wrinkle(pants, .0006, .016, stretch=(1, 1, .7))
+    p = core.cut(pants, (0, .004, .655), (0, 0, 1), lambda p: p.x < -.1 and abs(p.y) < .03)[0]; p = V(min(p, key=lambda q: q[0])); w, h = .135, .165      # cargo pocket on the outer thigh the camera sees: real geometry
+    pk = patch(pants, p, w, h, rounded(.22), M['main'], .004, puff=.013, nu=9, nv=8, low=True); parts.append(pk); pk['texel'] = 1.2; pk['nocull'] = 1; ol = rounded(.22); contact(pants, rim_of(pants, p, w, h, ol), .004, .3, .008); top = p + V((0, 0, h / 2 - .032))
+    stitch(pk, rim_of(pk, p, w, h, ol, .007), M['th'], 0, 2); contact(pk, [top + V((0, y, -.030)) for y in np.linspace(-.062, .062, 9)], .004, .3, .007); fo = rounded(.4); q = patch(pk, top, w * .99, .058, fo, M['seal'], .0026, puff=.001); stitch(q, rim_of(q, top, w * .99, .058, fo, .005), M['lime']); core._adopt(pk, q); snap(pk, [top + V((0, y, -.012)) for y in (-.046, .046)], M['rim'], .0062)
+    strap(pk, lay(pk, [(0, .742), (0, .578)], 'right'), M['white'], .026, .0022, thread=M['th']); buckle(pk, lay(pk, [(0, .655), (0, .654)], 'right')[0], M['rim'], (.032, .030), 'slide', up=(0, 1, 0), lift=.0035)
+    # ---- jacket: cropped blouson, taut over the chest, slack above its ribbed hem
+    keep = lambda c, n, f: .975 < c.z < 1.44 and (abs(c.x) < .2 or c.z > 1.0) and not (abs(c.x) > .22 and c.z < 1.08); jk, flat = shell(body, keep, lambda c: .012, 'jacket', 1), shell(body, keep, lambda c: 0., 'flat', 1); subsurf(flat, 1); a0, el, wr = V(J['shoulder']), V(J['elbow']), V(J['wrist']); ax = np.array(tuple((el - a0).normalized()))
+    subsurf(jk, 1); P = co(jk); sl = np.array([(V((abs(p[0]), p[1], p[2])) - el) @ V(ax) for p in P]); ar = on_arm(co(flat)); copy_weights(body, flat, 6); set_weights(jk, *weights_of(flat)); bpy.data.objects.remove(flat); jk.data.attributes.new('arm', 'FLOAT', 'POINT').data.foreach_set('value', ar); fix = lambda P: np.maximum.reduce([smoothstep(1.395, 1.42, P[:, 2]), smoothstep(1.0, .99, P[:, 2]) * (1 - ar), smoothstep(-.012, -.002, sl) * (ar > .5)])
+    stretch(jk, body, lambda P: .010 + .006 * ar, 40, fix); P = co(jk); z = P[:, 2]; r = np.c_[P[:, 0], P[:, 1] + .01, z * 0]; r /= np.maximum(np.linalg.norm(r, axis=1, keepdims=True), 1e-6); slack = smoothstep(1.022, 1.065, z) * smoothstep(1.24, 1.10, z) * (1 - smoothstep(.1, .5, ar)); P = P + r * (.020 * slack)[:, None]; P[:, 2] -= .005 * slack
+    set_co(jk, P + normals(jk) * (.007 * smoothstep(.3, .8, ar) * smoothstep(-.20, -.05, sl))[:, None]); calm(jk, pit, .040, 60); push_out(jk, body, .003); simulate(jk, body, frames=26, pin=lambda c: 1. if c.z > 1.395 or (c.z < 1.012 and abs(c.x) < .2) or ((V((abs(c.x), c.y, c.z)) - el) @ V(ax) > -.02 and abs(c.x) > .24) else 0, grow=.06, gravity=.6, bend=.25, stiff=16, colliders=[pants])
+    [q.modifiers.remove(q.modifiers['col']) for q in (body, pants) if 'col' in q.modifiers]; push_out(jk, body, .007); calm(jk, pit, .040, 60); push_out(jk, body, .003); trim(jk, (0, 0, .999), (0, 0, 1))
+    me = jk.data; bm = bmesh.new(); bm.from_mesh(me); al = bm.verts.layers.float['arm']; q = el - V(ax) * .022
+    for s in (1, -1): g = [f for f in bm.faces if all(v[al] > .35 and v.co.x * s > 0 for v in f.verts) and (V((f.calc_center_median().x * s, *f.calc_center_median()[1:])) - el) @ V(ax) > -.09]; g += list({e for f in g for e in f.edges}) + list({v for f in g for v in f.verts}); bmesh.ops.bisect_plane(bm, geom=g, plane_co=V((q.x * s, q.y, q.z)), plane_no=V((ax[0] * s, ax[1], ax[2])), clear_outer=True, dist=.0004)      # the sleeve only: the trunk hangs a hand's breadth away
+    bm.to_mesh(me); bm.free(); me.update()
+    n2, W = weights_of(jk); P = co(jk); k = smoothstep(1.06, 1.015, P[:, 2]) * (abs(P[:, 0]) < .215); W *= (1 - k)[:, None]; W[:, n2.index('hips')] += k; set_weights(jk, n2, W); spread(jk, pit, .055)                 # the hem sits on the hips with the belt
+    yf = lambda x: 1.292 - .30 * abs(x); yb = lambda x: 1.275 - .18 * abs(x); xs = np.linspace(-.19, .19, 30)
+    folds(jk, J, 'elbow blade', 'ripstop', body=body); folds(jk, J, 'armpit', 'ripstop', k=.55, body=body); calm(jk, pit, .022, 25); calm(jk, lay(jk, [(x, yf(x)) for x in xs]) + lay(jk, [(x, yb(x)) for x in xs], 'back'), .010, 20); [calm(jk, e, .026, 60) for e in edges(jk) if sum((a - b).length for a, b in zip(e, e[1:])) > .15 and e[0][2] < 1.3]; calm(jk, lay(jk, [(.012, 1.0), (.012, 1.40)]), .035, 30); calm(jk, lay(jk, [(-.16, 1.166), (-.03, 1.218)]), .014, 20); push_out(jk, body, .006); cu = [e for e in edges(jk) if abs(e[0][0]) > .25 and sum((a - b).length for a, b in zip(e, e[1:])) > .15]; he = min(edges(jk), key=lambda e: sum(p[2] for p in e) / len(e)); paint(jk, M['main']); jk['tris'] = 6500; jk['texel'] = 1.3; parts.append(jk)
+    zone(jk, M['seal'], lambda c, n: (c[:, 2] > np.where(c[:, 1] < .01, yf(c[:, 0]), yb(c[:, 0]))) & (abs(c[:, 0]) - .165 < .18 * (c[:, 2] - 1.335)))
+    def flex(c, n):
+        x = abs(c[:, 0]); a = (np.c_[x, c[:, 1:]] - np.array(tuple(el))); t = a @ ax; d = np.linalg.norm(a - t[:, None] * ax, axis=1); slv = (d < .085) & (c[:, 2] > 1.07) & (x > .165); return (~slv & (x > .11) & (abs(c[:, 1] - .01) < .036 + .25 * np.maximum(1.15 - c[:, 2], 0)) & (c[:, 2] < 1.27)) | (slv & (n[:, 0] * np.sign(c[:, 0]) < -.62))
+    zone(jk, M['flex'], flex)
+    for v, f in (('front', yf), ('back', yb)): l = lay(jk, [(x, f(x)) for x in np.linspace(-.195, .195, 15)], v); pipe(jk, l, M['white'], .0021); stitch(jk, l, M['th'], .007, toward=(0, 0, -1))
+    for s in (1, -1):
+        topstitch(jk, seamline(jk, J, 'armhole', s), M['th'], rows=1)
+    zl = lay(jk, [(0, 1.0), (0, 1.40)]); zip_line(jk, zl, M['strap'], M['rim'], w=.026, teeth=.0085)
+    sf = lay(jk, [(.034, 1.035), (.034, 1.40)]); tape(jk, sf, M['main'], .036, .0026, color=(1.35,) * 3); [stitch(jk, shift(jk, sf, x * .0145), M['th'], lift=.0026) for x in (1, -1)]; snap(jk, [lay(jk, [(.034, z), (.0341, z)])[0] + V((0, -.0024, 0)) for z in (1.075, 1.165, 1.255)], M['rim'], .0065)
+    for e in cu: hem(jk, e, .030, .0022, thread=M['th'], mat=M['seal'])
+    cuff(jk, he, .038, 'rib', M['flex'], .0065, .0032); zip_line(jk, lay(jk, [(-.150, 1.170), (-.040, 1.214)]), M['strap'], M['rim'], w=.020, teeth=.0065); pocket(jk, lay(jk, [(.105, 1.125), (.1051, 1.125)])[0], .088, .052, 'jet', thread=M['th'], close=M['rim'])
+    l = lay(jk, [(-.13, 1.205), (.13, 1.205)], 'back'); welt(jk, l, .012, .002, (0, 0, -1), M['th']); wrinkle(jk, .0006, .016)
+    # ---- webbing sling: one closed loop from the left shoulder to the right side, pulled tight
+    n = V((.761, 0, -.649)); sp = taut([jk], (.125, 0, 1.37), n, .0025, .44); st = strap(jk, sp, M['white'], .038, .003, thread=M['th'], low=True, tracer=M['lime']); no_arms(st[0]); st[0]['texel'] = 1.5; st[0]['tris'] = 900; parts += st; at = lambda z, back: V(min(sp.P.tolist(), key=lambda q: abs(q[2] - z) + 9 * ((q[1] > 0) != back)))
+    parts += buckle(st[0], at(1.205, False), M['rim'], (.056, .050), 'cam', up=n, lift=.004, low=True); planet_on(M, parts[-1], st[0], at(1.205, False), n); buckle(st[0], at(1.20, True), M['rim'], (.044, .046), 'slide', up=n); box_stitch(st[0], at(1.10, False), .030, .030, n, M['th']); box_stitch(st[0], at(1.30, False), .030, .030, n, M['th'])
+    # ---- belt: webbing, frame buckle, loops, spare end
+    bl = taut([pants], (0, 0, .982), (0, 0, 1), .002, .3); be = strap(pants, bl, M['strap'], .036, .003, thread=M['th'], low=True)[0]; rigid(be, 'hips'); be['tris'] = 700; parts.append(be); B = V(min(bl.P.tolist(), key=lambda q: abs(q[0] - .028) + 9 * (q[1] > 0))); bu = buckle(be, B, M['rim'], (.050, .046), 'frame', low=True)[0]; rigid(bu, 'hips'); parts.append(bu)
+    fr = [V(q) for q in sorted((q for q in bl.P.tolist() if q[1] < 0 and .055 < q[0] < .135))]; tape(be, fr, M['strap'], .032, .003, rib=.004, color=(1.25,) * 3); eyelet(be, fr[3:-3:4], M['rim'], .004, .0019)
+    for x, y in ((-.02, -1), (-.125, -1), (.145, -1), (-.10, 1), (.0, 1), (.10, 1)): q = V(min(bl.P.tolist(), key=lambda q: abs(q[0] - x) + 9 * (q[1] * y < 0))); tape(be, [q + V((0, 0, z)) for z in (-.021, 0, .021)], M['main'], .013, .0028)
+    # ---- cord: round the hips below the belt, a real overhand knot, two swinging ends
+    k = skin_of(pants); cs = core.cut(pants, (0, 0, KNOT.z), (0, 0, 1), None, .3)[0]; hu = taut([pants], (0, 0, KNOT.z), (0, 0, 1), .0105, .3).P; an = np.arctan2(hu[:, 1], hu[:, 0]); a0_ = math.atan2(KNOT.y, KNOT.x); i = int(np.argmin(abs(np.angle(np.exp(1j * (an - a0_)))))); hu = np.roll(hu, -i, 0); print('cord front', hu[0].round(4), 'knot', KNOT[:]); hu[:, 2] += .010 * np.sin(np.linspace(0, 2 * math.pi, len(hu)) + .6) * np.sin(np.linspace(0, math.pi, len(hu)))
+    o = rope(hu, .0120, M['cord']); rigid(o, 'hips'); parts.append(o); t = np.linspace(0, 2 * math.pi, 120); Kn = np.stack([(np.sin(t) + 2 * np.sin(2 * t)) * .0098, -np.sin(3 * t) * .0095, (np.cos(t) - 2 * np.cos(2 * t)) * .0082], 1) + np.array(tuple(KNOT)) + np.array([0, -.008, .002]); o = rope(Kn, .0108, M['cord'], .06, .008); rigid(o, 'hips'); parts.append(o)
+    for ch in fl:
+        Q = [V(p) for p in ch['pts']]; bn = [f"{ch['name']}{i}" for i in range(3)]; o = rope(spline(Q, 60), .0115, M['cord']); chain_weights(o, bn, Q, 'hips'); parts.append(o); e, d = Q[-1], (Q[-1] - Q[-2]).normalized(); m = Matrix.Translation(e) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4()
+        b = turned('whip', [(.009, -.008), (.0132, -.0065), (.0138, 0), (.0132, .0075), (.008, .009)], 12, m); rigid(b, bn[-1]); paint(b, M['cord'], color=tuple(BONE * .9)); h = turned('whip_hi', [(.0128 + .0009 * abs(math.sin(q * 6 * math.pi)), -.0075 + .016 * q) for q in np.linspace(0, 1, 60)], 48, m); paint(h, M['cord']); tint(h, np.repeat(.45 + .6 * abs(np.sin(np.linspace(0, 1, 60) * 6 * math.pi)) ** .6, 48)[:, None] * BONE); h.hide_render = True; h.hide_set(True); b['hi'] = h.name; parts.append(b); rn = np.random.RandomState(len(parts)); fs = []
+        for i in range(13):                                                 # the unlaid end: a brush of yarns
+            a = i * 2.4; q = .0095 * math.sqrt(i / 13); L = .050 + .012 * rn.rand(); c = lambda g, x: m @ V((math.cos(a) * q * g, math.sin(a) * q * g, x)); f = tube('brush', [c(1, .004), c(1.25, L * .5), c(1.7 + .5 * rn.rand(), L)], [.0042, .0044, .0016], 4, False); paint(f, M['cord']); tint(f, np.tile((LIME if i % 3 else BONE) * (.8 + .3 * rn.rand()), (len(f.data.vertices), 1))); fs.append(f)
+        o = join('brush', fs); rigid(o, bn[-1]); o['nocull'] = 1; parts.append(o)
+    q = el - V(ax) * .022; [lip(pants, e, (math.copysign(.167, e[0][0]), .046, .138), up=(0, 0, .022)) for e in E]; lip(jk, he, (0, -.01, 1.0), .86, (0, 0, .024)); [lip(jk, e, (math.copysign(q.x, e[0][0]), q.y, q.z), .78, (-ax[0] * .03 * (1 if e[0][0] > 0 else -1), -ax[1] * .03, -ax[2] * .03)) for e in cu]      # last, so the trims above found plain cloth edges
+    return parts
+def planet_on(M, plate, host, p, up):
+    """The planet mark struck into a metal plate."""
+    c, R, U, N = core._frame(host, p, up, .0085); g = np.linspace(-.010, .010, 60); x, y = np.meshgrid(g, g); ink, dot = planet(x, y, .019); o = grid('mark', (c + R * x[..., None] + U * y[..., None] + N * (.0004 * np.maximum(ink, dot))[..., None])); ((normals(o) @ N).mean() < 0) and o.data.flip_normals(); paint(o, M['rim']); tint(o, 1 - .82 * np.maximum(ink, dot).ravel()); extra(plate, o)
 def build(out, prev=None):
     reset(); J = dict(J_MALE); body = load_body('male'); brawn(body, .024, .015, .010, .012, .014); F = finger_joints(body, J); C = V((0, -.012, 1.63)); R = .178
-    M = {'cordA': material('accent_rope', hexc('#A8E02E'), .8), 'cordB': material('cord_rope', hexc('#F2F1F5'), .85), 'main': material('main_canvas', hexc('#17161B'), .74), 'white': material('white_canvas', hexc('#ECEBEF'), .7), 'hide': material('white_leather', hexc('#F2F0F4'), .45), 'head': material('head_glass', hexc('#050507'), .045), 'rim': material('rim_metal', hexc('#A6A9B2'), .30, 1), 'seal': material('coat_rubber', hexc('#15161A'), .34), 'cap': material('cap_rubber', hexc('#B8B4AA'), .44), 'ring': material('ring_glow', hexc('#CDBBFF'), 1, 0, hexc('#CDBBFF')),
-         'knit': material('scarf_linen', hexc('#BBB6AA'), .88), 'rub': material('white_rubber', hexc('#F4F3F6'), .55), 'suit': material('dark_leather', hexc('#211F27'), .5), 'strap': material('strap_canvas', hexc('#3A3842'), .7)}
+    M = {'main': material('main_ripstop', hexc('#24252B'), .60), 'flex': material('flex_jersey', hexc('#2E2F38'), .84), 'cord': material('cord_rope', (1, 1, 1), .85), 'white': material('white_canvas', hexc('#BEBAB0'), .7), 'hide': material('white_leather', hexc('#F2F0F4'), .45), 'head': material('head_glass', hexc('#050507'), .045), 'rim': material('rim_metal', hexc('#A6A9B2'), .30, 1), 'seal': material('coat_rubber', hexc('#15161A'), .30), 'cap': material('cap_rubber', hexc('#B8B4AA'), .44), 'ring': material('ring_glow', hexc('#CDBBFF'), 1, 0, hexc('#CDBBFF')),
+         'knit': material('scarf_linen', hexc('#BBB6AA'), .88), 'rub': material('white_rubber', hexc('#F4F3F6'), .55), 'suit': material('dark_leather', hexc('#211F27'), .5), 'strap': material('strap_canvas', hexc('#3A3B45'), .78), 'th': material('thread_satin', hexc('#70737F'), .5), 'lime': material('lime_satin', hexc('#A8E02E'), .5)}
     tl = [dict(name=f'scarf{s}', parent='chest', pts=[(x * .07, .09, 1.44), (x * .10, .22, 1.41), (x * .13, .33, 1.29), (x * .15, .41, 1.12), (x * .16, .46, .94)]) for s, x in (('L', 1), ('R', -1))]
-    fl = [dict(name=f'flap{s}', parent='hips', pts=[(.075 + x * .015, -.165, .955), (.085 + x * .05, -.19, .82), (.09 + x * .065, -.195, .67), (.09 + x * .07, -.19, .52)]) for s, x in (('L', 1), ('R', -1))]
+    fl = [dict(name=f'flap{s}', parent='hips', pts=cord_path(x)) for s, x in (('L', 1), ('R', -1))]
     rig = build_rig(J, fingers=F, chains=tl + fl + [dict(name='ring', parent='head', pts=[C, C + RT @ V((0, 0, .05))])]); auto_weights(body, rig, lambda b: not b.startswith(('scarf', 'flap', 'ring'))); parts = []
-    pants = shell(body, lambda c, n, f: .13 < c.z < 1.0 and abs(c.x) < .26, lambda c: .010 + .03 * float(smoothstep(.95, .6, c.z)) * float(smoothstep(.13, .3, c.z)), 'pants', 2); simulate(pants, body, frames=36, pin=lambda c: 1. if c.z > .96 or c.z < .165 else 0, grow=.11, gravity=.8); push_out(pants, body, .004); copy_weights(body, pants); split_legs(pants)
-    pc = lambda p, n: (22, 22, 20.) if False else (1, 1, 1); paint(pants, M['main']); pants['tris'] = 5500; parts.append(pants); bp = bvh_of(pants)
-    for s in (1, -1):                                                   # side stripes laid on the cloth
-        vs = []
-        for i in range(60):
-            z = .93 - .665 * i / 59
-            for w in (-.021, -.018, .018, .021): h = bp.ray_cast(V((s * .6, .012 + w - .02 * i / 59, z)), V((-s, 0, 0)), 1); vs.append((h[0] + V((s * (.0085 if abs(w) < .02 else .001), 0, 0))) if h[0] else V((s * .16, w, z)))
-        o = from_data('st', vs, [(i * 4 + j, i * 4 + j + 1, i * 4 + 5 + j, i * 4 + 4 + j) for i in range(59) for j in range(3)]); face_out(o); 
-        if normals(o)[:, 0].mean() * s < 0: o.data.flip_normals()
-        weights_like(pants, o); paint(o, M['white']); parts.append(o)
-    # cropped jacket with armoured yoke and a high collar
-    jk = shell(body, lambda c, n, f: .965 < c.z < 1.43 and (abs(c.x) < .2 or c.z > 1.0) and not (abs(c.x) > .22 and c.z < 1.1), lambda c: .014 + .012 * float(smoothstep(1.1, .98, c.z)), 'jacket', 2); simulate(jk, body, frames=30, pin=lambda c: 1. if c.z > 1.38 or c.z < .985 else 0, grow=.07, gravity=.6, colliders=[pants]); push_out(jk, body, .007); copy_weights(body, jk)
-    cinch(jk, body, .985, .05, .010); subsurf(jk, 1); solidify(jk, .006, 1)
-    def jcol(p, n):
-        x, yk = abs(p.x), 1.285 - .05 * abs(p.x) / .2 + (.0 if p.y < 0 else -.02)
-        if p.y < 0 and abs(p.x - .0) < .0035 and p.z < yk: return (.3, .3, .3)
-        return (1, 1, 1)
-    paint(jk, M['main'], jcol); jk['tris'] = 6000; parts.append(jk); bj = bvh_of(jk)
-    ln = [(.125 - .245 * t, 1.37 - .37 * t) for t in np.linspace(0, 1, 30)]; vs = []     # cross-body harness with a steel slider
-    for x, z in ln:
-        for w, l in ((-.020, 0), (-.018, .007), (.018, .007), (.020, 0)): vs.append(front(bj, x + w * .83, z + w * .55, l)[0])
-    o = face_out(from_data('strap', vs, [(i * 4 + j, i * 4 + j + 1, i * 4 + 5 + j, i * 4 + 4 + j) for i in range(29) for j in range(3)]))
-    if normals(o)[:, 1].mean() > 0: o.data.flip_normals()
-    weights_like(jk, o); paint(o, M['white']); parts.append(o); q, nn = front(bj, .0, 1.18, .010); o = box('sl', (.056, .012, .034), (0, 0, 0), bev=.004); o.data.transform(Matrix.Translation(q) @ Matrix.Rotation(-.98, 4, 'Y')); weights_like(jk, o); paint(o, M['rim']); parts.append(o)
+    parts += clothes(M, J, body, fl)
     for s in (1, -1): parts += shoulder(M, J, s)
     fore = dup(body, 'fore'); delete_faces(fore, lambda c, n, f: abs(c.x) > .22 and .872 < c.z < 1.14); displace(fore, lambda p, n: .004); paint(fore, M['suit']); parts.append(fore)
-    gl = hand_mesh(body, J, wrist=.035, off=.0055); paint(gl, M['hide']); parts.append(gl)
+    gl = hand_mesh(body, J, wrist=.035, off=.0055); paint(gl, M['hide']); gl['tris'] = 4200; parts.append(gl)
     for s in (1, -1):
         a, b = V(J['elbow']), V(J['wrist']); d = (b - a).normalized(); d.x *= s
         for k, r, h in ((.16, .050, .030), (.42, .050, .024), (.66, .044, .024), (.9, .039, .03)):
-            c = a.lerp(b, k); c.x *= s; o = ring_sheet('strap', 36, 6, lambda q, v: V((math.cos(q) * (r + .003 * math.sin(v * math.pi)), math.sin(q) * (r + .003 * math.sin(v * math.pi)) * 1.05, (v - .5) * h))); solidify(o, .005, 1); o.data.transform(Matrix.Translation(c) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4()); rigid(o, 'farm.' + 'LR'[s < 0]); paint(o, M['white'] if k in (.42, .9) else M['strap']); parts.append(o)
-    sa = sash('belt', body, .985, .05, .020, t=.005, folds=1); copy_weights(body, sa); paint(sa, M['suit']); parts.append(sa); kp = front(bvh_of(sa), 0, .985, .006)[0]; o = box('buckle', (.055, .014, .042), kp, bev=.005); rigid(o, 'hips'); paint(o, M['rim']); parts.append(o)
-    def cord(pts, r, bones=None, P=None):                               # two strands, lime and white, twisted round each other
-        sp = spline(pts, 90 if bones else 200); n = len(sp); acc = 0
-        for k, m in enumerate(('cordA', 'cordB')):
-            q = []
-            for i, c in enumerate(sp): t = (sp[min(i + 1, n - 1)] - sp[max(i - 1, 0)]).normalized(); a0 = t.cross(V((0, 0, 1)) if abs(t.z) < .9 else V((1, 0, 0))).normalized(); b0 = t.cross(a0); an = i / n * 2 * math.pi * (11 if bones else 30) + k * math.pi; q.append(c + (a0 * math.cos(an) + b0 * math.sin(an)) * r * .6)
-            o = tube('cord', q, r, 8); chain_weights(o, bones, P, 'hips') if bones else copy_weights(body, o); paint(o, M[m]); parts.append(o)
-    bb = bvh_of(sa); wr = [(lambda h, d: (h[0] if h[0] else d * .16) + d * .012)(bb.ray_cast(V((0, -.02, .972)) + d * .5, -d, .5), d) for d in (V((math.cos(a), math.sin(a), 0)) for a in np.linspace(-1.2, -1.2 + 2 * math.pi, 40))]; cord(wr, .0125)
-    for ch in fl:
-        P = [V(p) for p in ch['pts']]; of = wr[0] - P[0] + V((0, -.012, 0)); P = [p + V((0, of.y, 0)) for p in P]; bn = [f"{ch['name']}{i}" for i in range(3)]; cord(P, .0115, bn, P)
-        o = tube('tassel', [P[-1] + V((0, 0, .012)), P[-1] - V((0, 0, .02)), P[-1] - V((0, 0, .055))], [.014, .019, .012], 12); rigid(o, bn[-1]); paint(o, M['cordA']); parts.append(o)
-    o = sphere('kn', .027, wr[0] + V((0, -.012, 0)), 18, 12, (1.25, .8, 1)); rigid(o, 'hips'); paint(o, M['cordA']); parts.append(o)
+            c = a.lerp(b, k); c.x *= s; o = ring_sheet('strap', 36, 6, lambda q, v: V((math.cos(q) * (r + .003 * math.sin(v * math.pi)), math.sin(q) * (r + .003 * math.sin(v * math.pi)) * 1.05, (v - .5) * h))); solidify(o, .005, 1); o.data.transform(Matrix.Translation(c) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4()); rigid(o, 'farm.' + 'LR'[s < 0]); paint(o, M['white'] if k in (.42, .9) else M['strap']); o['tris'] = 230; parts.append(o)
     parts += both(lambda j, s: sneaker(j, dict(upper=M['main'], sole=M['rub'], trim=M['rub'], lace=M['rub'], n=0), hi=.13, big=1.02), J); bs = None
     for s in (1, -1):                                                   # the planet mark on the ankle
         m = Matrix.Translation(V((s * (J['ankle'][0] + .047), .052, .105))) @ Matrix.Rotation(s * math.pi / 2, 4, 'Y') @ Matrix.Rotation(s * math.pi / 2, 4, 'Z'); a = np.linspace(0, 2 * math.pi, 25)[:-1]
         for q in (sphere('em', .0105, seg=14, rings=8, scale=(1, 1, .45)), tube('em', [V((.021 * math.cos(x) * .91 - .006 * math.sin(x) * .41, .021 * math.cos(x) * .41 + .006 * math.sin(x) * .91, -.0045 * math.sin(x))) for x in np.r_[a, a[:1]]], .0016, 5, False), sphere('em', .003, (-.011, .0155, 0), 8, 6)): q.data.transform(m); rigid(q, 'foot.' + 'LR'[s < 0]); paint(q, M['rub']); parts.append(q)
     parts += scarf(M, tl) + helmet(M, C, R)
     budget(parts, 42000); bake_ao(parts, 40, .3, skip=('glow', 'glass'))
-    if prev: eyes_for_studio(C, R); preview(prev, ((28, 1.0, 4.2, None), (-35, 1.3, 2.4, None), (165, 1.0, 4.2, None)), res=(620, 900), samples=8)
+    if prev: eyes_for_studio(C, R); preview(prev, ((-35, 1.0, 4.2, None), (-35, 1.15, 2.0, None), (-60, .55, 2.4, None), (165, 1.0, 4.2, None)), res=(620, 900), samples=8)
     return finish(parts, rig, out)

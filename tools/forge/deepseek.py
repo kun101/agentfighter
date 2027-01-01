@@ -57,8 +57,8 @@ def reframe(P, arm=None):
     sh = np.interp(z, [0, .085, .47, .885, 1.0, 1.15], [.075, .075, .062, .030, .020, 0]) * ss(.0, .07, x) * (1 - m); A[:, 0] += sh; ft = ss(.15, .07, z) * (1 - m); A[:, 0] += (x - .17) * .30 * ft; A[:, 1] += (q[:, 1] - .052) * .16 * ft
     A[:, 0] *= s; return A
 TZ = [.70, .76, .84, .90, .97, 1.05, 1.13, 1.21, 1.29, 1.36, 1.42, 1.48, 1.56, 1.66]
-TX = [.02, .12, .215, .262, .298, .318, .312, .298, .286, .272, .258, .246, .22, .12]
-TF = [.02, .08, .165, .225, .318, .374, .364, .336, .318, .312, .312, .315, .28, .12]
+TX = [.02, .12, .218, .270, .314, .340, .334, .314, .296, .272, .258, .246, .22, .12]
+TF = [.02, .08, .168, .235, .342, .412, .408, .372, .334, .312, .312, .315, .28, .12]
 TB = [.02, .10, .178, .200, .205, .206, .206, .210, .220, .232, .245, .250, .22, .12]
 MOUTH = ([0, .08, .16, .24, .31, .45], [1.604, 1.613, 1.630, 1.612, 1.574, 1.52])            # height of the bite along the jaw
 GAPE = ([0, .10, .19, .25, .30, .315, .34], [.017, .019, .015, .009, .003, -.004, -.03])     # half the gap between the lips
@@ -84,7 +84,7 @@ class Whale:
     def skull(s, P):
         """The head without mouth and eye holes, and its two halves."""
         Q = np.stack([np.abs(P[:, 0]), P[:, 1], P[:, 2]], 1); up = smin(ell(Q, (0, .020, 1.695), (.246, .290, .195), 2.3), ell(Q, (0, -.195, 1.662), (.206, .248, .098), 2.3), .15)
-        b0, b1, b2 = (.080, -.376, 1.712), (.172, -.318, 1.741), (.236, -.175, 1.772); br = smin(cap(Q, b0, b1, .020, .036), cap(Q, b1, b2, .036, .010), .02); up = smin(up, br, .038)                       # the scowling ridge over the eyes
+        b0, b1, b2 = (.088, -.386, 1.700), (.178, -.330, 1.737), (.214, -.165, 1.768); br = smin(cap(Q, b0, b1, .020, .037), cap(Q, b1, b2, .037, .020), .02); up = smin(up, br, .038)                       # the scowling ridge over the eyes
         up = smin(up, ell(Q, (.160, -.225, 1.640), (.066, .085, .026), 2), .05)                                                                                                       # cheek
         lo = smin(ell(Q, (0, -.145, 1.550), (.262, .300, .100), 2.45), ell(Q, (0, -.060, 1.470), (.246, .290, .120), 2.2), .09); return smin(up, lo, .028), up, lo                       # jaw and the fat of the throat
     @staticmethod
@@ -95,7 +95,7 @@ class Whale:
         for i in range(50): e = cap(Q, C[i], C[i + 1], R[i], R[i + 1]); d = e if d is None else np.minimum(d, e)
         # flukes: a broad swept T across the end of the tail
         f = C[-1] - C[-5]; f /= np.linalg.norm(f); up = np.array((0, f[2], -f[1])); q = P[m] - C[-1]; x = np.abs(q[:, 0]); t = np.clip(x / .315, 0, 1); w = q @ f; h = q @ up + .05 * t ** 2 - .012 * np.sin(t * 5)
-        L = -.075 + .205 * t ** 1.45; T = .050 + .050 * ss(0, .22, t) + .045 * t ** 2.2 - .018 * np.sin(np.clip(t * 1.1, 0, 1) * math.pi) + .006 * np.sin(x * 95) * ss(.05, .2, t) + .004 * np.sin(x * 210 + 1); mid, hf = (L + T) / 2, np.maximum((T - L) / 2, .004)
+        L = -.075 + .205 * t ** 1.45; T = .050 + .050 * ss(0, .22, t) + .045 * t ** 2.2 - .018 * np.sin(np.clip(t * 1.1, 0, 1) * math.pi) + .006 * np.sin(x * 62) * ss(.05, .2, t); mid, hf = (L + T) / 2, np.maximum((T - L) / 2, .004)
         c = (w - mid) / hf; th = np.maximum((.017 - .010 * t) * np.sqrt(np.clip(1 - np.abs(c) ** 2.4, 0, 1)), .0045); o = np.maximum(np.maximum(np.abs(w - mid) - hf, 0), np.maximum(x - .315, 0)); fl = np.where(o > 0, np.hypot(o, np.maximum(np.abs(h) - .0045, 0)) - .001, np.abs(h) - th) * .9
         out[m] = smin(d / 1.12, fl, .035); return out
     @staticmethod
@@ -110,7 +110,7 @@ class Whale:
         zm, g, a = s.bite(P); dz = P[:, 2] - zm; dep = -hd; near = np.exp(-(np.maximum(0, dep) / .03) ** 2) * ss(.34, .28, a) * (P[:, 1] < -.03)
         b = b - .0065 * bell(np.abs(dz) - np.maximum(g, 0) - .013, .011) * near * np.where(dz > 0, 1.15, 1.)                                                              # rolled lips, the upper one heavier
         G = np.where(g > 0, g + np.where(dz > 0, .010, .016) * ss(.030, .055, dep) * ss(.30, .22, a), g); cav = np.maximum(np.abs(dz) - G, dep - .135); cav = np.where(P[:, 1] > -.02, .1, cav); b = smax(b, -cav, .010)
-        Q = np.stack([np.abs(P[:, 0]), P[:, 1], P[:, 2]], 1) - np.array(EYE); f = np.array((math.sin(EYAW), -math.cos(EYAW), 0)); r = np.array((math.cos(EYAW), math.sin(EYAW), 0)); u = Q[:, 2] + .22 * (Q @ r); sk = (np.sqrt(((Q @ r) / .036) ** 2 + (u / .0265) ** 2 + ((Q @ f) / .060) ** 2) - 1) * .025; sk = np.minimum(sk, np.linalg.norm(Q, axis=1) - ER - .0055); return smax(b, -sk, .007)   # eye holes
+        Q = np.stack([np.abs(P[:, 0]), P[:, 1], P[:, 2]], 1) - np.array(EYE); f = np.array((math.sin(EYAW), -math.cos(EYAW), 0)); r = np.array((math.cos(EYAW), math.sin(EYAW), 0)); u = Q[:, 2] - .34 * (Q @ r); sk = (np.sqrt(((Q @ r) / .037) ** 2 + (u / .0225) ** 2 + ((Q @ f) / .060) ** 2) - 1) * .025; sk = np.minimum(sk, np.linalg.norm(Q, axis=1) - ER - .0055); return smax(b, -sk, .007)   # eye holes
     def mesh(s, h=.0045):
         """The fused skin: fine blocks only where a coarse look says the surface runs."""
         lo, hi = np.array((0, -.47, -.03)), np.array((.78, .76, 2.08)); k = 5; H = h * k; nc = np.ceil((hi - lo) / H).astype(int); g = np.stack(np.meshgrid(*[np.arange(n + 1) for n in nc], indexing='ij'), -1).reshape(-1, 3); Dc = s.field(lo + g * H).reshape(nc + 1)
@@ -141,7 +141,7 @@ def sculpt(o, W):
     fold = ss(.055, .0, np.abs(F['hu'] - F['tr'])) * ss(1.38, 1.28, z) * ss(.18, .24, x) + ss(.05, .0, np.abs(x)) * ss(.90, .84, z) * ss(.60, .68, z) * 1.; relax(o, np.clip(fold, 0, 1), 30); relax(o, .35, 2); P, N = co(o), normals(o); a = swing(P); A = np.abs(a)
     tail = ss(.02, -.01, F['tl']) * ss(.24, .30, y); d = np.zeros(len(P)); wob = .012 * vnoise(P, 7, 9)
     # chest and belly: hanging breast pads with a crease under them, a roll of fat round the flanks, folds, navel
-    zc = 1.218 - .020 * np.cos(np.clip((x - .13) / .13, -1.3, 1.3) * 1.5) + wob; pc = ss(.20, .08, np.abs(x - .125)) * front * body; d += pc * (.012 * bell(z - zc - .045, .045) - .013 * bell(z - zc, .009)); d -= .010 * bell(x, .016) * bell(z - 1.28, .07) * front * body
+    zc = 1.250 - .050 * np.cos(np.clip((x - .135) / .135, -1.2, 1.2) * 1.5) + wob; pc = ss(.20, .08, np.abs(x - .125)) * front * body; d += pc * (.014 * bell(z - zc - .045, .040) - .010 * bell(z - zc, .009)); d -= .010 * bell(x, .016) * bell(z - 1.28, .07) * front * body
     side = ss(.95, 1.3, A) * ss(2.9, 2.0, A) * body * (1 - tail)
     for z0, h, s0, c, amp in ((1.140, .016, .030, 1.188, .011), (1.058, .012, .030, 1.100, .010)): d += side * (h * bell(z - z0 - wob, s0) - amp * bell(z - c - wob - .02 * np.cos(A * 2), .0075))
     d -= .018 * bell(np.hypot(x / .55, (z - 1.022)), .020) * front; d -= .004 * bell(np.hypot(x, (z - 1.022) * 1.6), .05) * front
@@ -161,7 +161,7 @@ def sculpt(o, W):
     top = ss(.1, .5, N[:, 2]) * ss(1.66, 1.70, z); d += top * (.010 * bell(x, .016) * ss(-.42, -.34, y) * ss(-.06, -.12, y) + .016 * bell(np.hypot(y + .075 - .7 * x, 0), .016) * ss(.085, .04, x)); u = x - .020 - .28 * (y + .02); d += top * (.009 * bell(np.hypot(u / .016, (y + .020) / .034), 1) - .016 * ss(.030, .020, np.abs(y + .020)) * bell(u, .0055))
     zm, g, al = W.bite(P); dz = z - zm; face = (F['hd'] < .03) & (y < .05); rnd = np.random.default_rng(3)
     for k in range(15): q = .012 + .0205 * k + rnd.uniform(-.004, .004); s = rnd.choice((1, -1)); d += face * (.0065 * bell(np.hypot(al - q, dz - g - .040 - .012 * (k % 2)), .0085) * ss(.33, .29, al) * (z < 1.70) + .0055 * bell(np.hypot(al - q - .01, dz + g + .036 + .008 * (k % 2)), .0075) * ss(.30, .26, al))
-    Q = np.stack([x, y, z], 1) - np.array(EYE); f = np.array((math.sin(EYAW), -math.cos(EYAW), 0)); r = np.array((math.cos(EYAW), math.sin(EYAW), 0)); q0, q1, q2 = Q @ r, Q[:, 2] + .22 * (Q @ r), Q @ f; ey = face * ss(-.05, -.01, q2)
+    Q = np.stack([x, y, z], 1) - np.array(EYE); f = np.array((math.sin(EYAW), -math.cos(EYAW), 0)); r = np.array((math.cos(EYAW), math.sin(EYAW), 0)); q0, q1, q2 = Q @ r, Q[:, 2] - .34 * (Q @ r), Q @ f; ey = face * ss(-.05, -.01, q2)
     for R, h, s0 in ((.043, .006, .007), (.050, -.0065, .0045), (.060, .006, .008), (.069, -.0055, .0045)): d += .62 * ss(.018, .034, dz - g) * ey * h * bell(np.hypot(q0 / 1.15, q1 / (.80 + .1 * (R > .05))) - R, s0) * ss(.012, -.006, q1)                     # bags
     for k, t0 in enumerate((.045, .066, .086)): d -= face * .0065 * bell(z - 1.742 - t0 * .62 - .30 * (x - .12) + .35 * np.maximum(0, .10 - x), .0055) * ss(.235, .17, x) * ss(.02 + .02 * k, .08, x) * (y < -.05) * (z > 1.72)
     for s0, t0 in ((.0, 1.), (.020, .7)): d -= face * .010 * t0 * bell(al - .325 - s0 - .35 * np.maximum(0, zm - z), .0065) * ss(.02, -.01, dz) * ss(-.10, -.04, dz)                                                     # folds at the corners of the mouth
@@ -214,16 +214,16 @@ def hide_paint(W, low, eyes):
     BACK, FLANK, LIMB, HAZE, DEEP, FLECK, PALE, CREAM, VAL, SCAR = [H3(h) for h in ('#1E3468', '#2A4F98', '#2E5299', '#6F90BF', '#101E44', '#9DB4D2', '#DADDDF', '#D6C9AE', '#9A6E74', '#B9C6D8')]; mix = lambda a, b, k: a + (b - a) * np.asarray(k)[:, None]
     def post(C, N, O, pos, part, px, names):
         H = np.zeros(part.shape); C, O = C.copy(), O.copy(); m = part == names.index('hide'); P = pos[m].astype(float); n = len(P); px_ = px[m]; x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]; h = np.zeros(n); base = C[m]
-        hd = W.skull(P)[0]; tr = W.trunk(P); tl = W.tail(P); d, i = W.tree.query(P, 1, workers=2); arm = W.arm[i] * ss(.0, .05, tr); leg = W.leg[i] * ss(.98, .86, z); zm, g, al = W.bite(P); dz = z - zm; a = swing(P); A = np.abs(a); head = ss(.03, .0, hd); tail = ss(.25, .32, y) * ss(1.9, 1.6, hd * 0)
+        hd = W.skull(P)[0]; tr = W.trunk(P); tl = W.tail(P); d, i = W.tree.query(P, 1, workers=2); arm = W.arm[i] * ss(.0, .05, tr) * ss(.03, .09, hd); leg = W.leg[i] * ss(.98, .86, z); zm, g, al = W.bite(P); dz = z - zm; a = swing(P); A = np.abs(a); head = ss(.03, .0, hd); tail = ss(.25, .32, y) * ss(1.9, 1.6, hd * 0)
         big, mid, fine = fog(P, 9, 1), fog(P, 30, 2), fog(P, 95, 3, 2); cr = lambda sc, s, st=(1, 1, 1): np.abs(vnoise(P * np.array(st) + .02 * mid[:, None], sc, s))                                            # cr: thin lines where noise crosses zero
         # --- blue: dark back, lighter flanks, limbs; haze and deep blotches
         up = ss(1.2, 2.4, A) * .8 + head * ss(1.66, 1.86, z); col = mix(np.tile(FLANK, (n, 1)), BACK, np.clip(up, 0, 1)); col = mix(col, LIMB, np.clip(arm + leg, 0, 1) * .8); dark = np.clip(ss(.13, .0, z) * .6 + ss(.34, .50, x) * .45 * arm, 0, 1); col = mix(col, DEEP, dark * .5)
-        patch = ss(.12, .62, big + .45 * mid); col = mix(col, HAZE, patch * .42); col = mix(col, DEEP, ss(.15, .6, -big + .4 * fine + .2 * head * ss(1.72, 1.85, z)) * .50); fl = ss(.52, .66, vnoise(P, 210, 7)) * ss(-.15, .35, mid); col = mix(col, FLECK, fl * .45)
+        patch = ss(.05, .85, big + .45 * mid); col = mix(col, HAZE, patch * .36); col = mix(col, DEEP, ss(.15, .6, -big + .4 * fine + .2 * head * ss(1.72, 1.85, z)) * .50); fl = ss(.52, .66, vnoise(P, 210, 7)) * ss(-.15, .35, mid); col = mix(col, FLECK, fl * .34)
         rough = .46 + .09 * patch + .05 * fine - .08 * np.clip(head * ss(1.7, 1.86, z) + ss(1.30, 1.42, z) * (1 - head), 0, 1)
         # --- pale throat and belly with a torn edge
         q = (1.20 - A) * .30; q = np.where(z > 1.40, np.minimum(q, zm - z + .25 * np.maximum(0, A - 1.25) * 0 + .004), q); q = q - .35 * arm - .30 * ss(.02, .10, x) * ss(.84, .78, z) - .5 * ss(.80, .74, z); q = np.where(y > .22, -1, q)
         CT, RT = W.tailc(); dt, it = cKDTree(CT).query(P, workers=2); T = np.gradient(CT, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); under = np.stack([0 * T[:, 0], T[:, 2], -T[:, 1]], 1); e = ((P - CT[it]) * under[it]).sum(1); tw = ss(.24, .34, y); q = np.where(tw > 0, np.maximum(q, (e - .35 * RT[it] - .2 * (1 - tw)) * np.where(x > .05, 1.6, 1) - .012 * (x > .05)), q)
-        edge = q + .024 * fog(P, 13, 11) + .010 * fog(P, 48, 12, 2); isl = ss(.60, .72, vnoise(P, 42, 13) + .25 * mid) * ss(.075, .0, q); pale = ss(-.004, .004, edge) * (1 - isl); pc = mix(np.tile(PALE, (n, 1)), CREAM, ss(-.2, .7, fog(P, 8, 14)) * .55) * (1 + .07 * fine + .06 * mid)[:, None]; pc = mix(pc, H3('#8FA0B8'), ss(.25, .75, mid - .2 * q * 8) * .30)
+        edge = q + .024 * fog(P, 13, 11) + .010 * fog(P, 48, 12, 2); isl = ss(.62, .72, vnoise(P, 38, 13) + .25 * mid) * ss(.055, .03, q); pale = ss(-.004, .004, edge) * (1 - isl); pc = mix(np.tile(PALE, (n, 1)), CREAM, ss(-.2, .7, fog(P, 8, 14)) * .55) * (1 + .07 * fine + .06 * mid)[:, None]; pc = mix(pc, H3('#8FA0B8'), ss(.25, .75, mid - .2 * q * 8) * .30)
         col = mix(col, pc, pale); rough = rough + (.50 - rough) * pale; wd, nr, k = pleats(P); k = k * (1 - ss(.2, .6, arm)); col = mix(col, VAL, np.clip(wd * .35 + nr * .55, 0, 1) * k * np.where(pale > .5, .85, .25)); col = mix(col, VAL * .42, nr * k * .65); rough -= .15 * nr * k; h -= .0016 * nr * k
         # --- skin relief: fine creases, throat wrinkles, pits; nothing under 3 mm
         w1, w2 = ss(.10, .0, cr(38, 21, (1, 1, 2.2))), ss(.12, .0, cr(85, 22, (1.5, 1.5, 1))); h += .00035 * (mid * .8 + fine) - .00055 * w1 * (1 - .5 * pale) - .00030 * w2; col *= (1 - .16 * w1 - .09 * w2)[:, None]; rough += .05 * w1
@@ -241,7 +241,7 @@ def hide_paint(W, low, eyes):
         C[m] = np.clip(col, .004, .62); O[:, :, 1][m] = np.clip(rough, .2, .8); O[:, :, 2][m] = 0; H[m] = h
         # --- eyeballs: iris with fibres, dark rim, oval pupil, bloodshot corners
         m = np.isin(part, [i for i, q in enumerate(names) if q == 'eye']); P = pos[m].astype(float); sg = np.sign(P[:, 0]); d = np.stack([np.abs(P[:, 0]), P[:, 1], P[:, 2]], 1) - np.array(EYE); d /= np.linalg.norm(d, axis=1, keepdims=True); lk = EYAW - 8 * D2R; f, r = np.array((math.sin(lk), -math.cos(lk), -.06)), np.array((math.cos(lk), math.sin(lk), 0)); u, v, w = d @ r, d[:, 2] + .06, d @ f; an = np.arctan2(v, u); R = np.hypot(u, v); R = np.where(w < 0, 2, R)
-        fib = .5 + .5 * np.sin(an * 31 + 3 * np.sin(an * 7)) * np.sin(an * 13 + R * 9); iris = mix(np.tile(H3('#8FE4FF'), (len(P), 1)), H3('#1F7FA8'), ss(.20, .52, R)) * (.65 + .6 * fib)[:, None]; c = mix(np.tile(H3('#C9C4B8'), (len(P), 1)), H3('#8E4A48'), ss(.55, .95, np.abs(u) + .25 * fog(P, 300, 41, 2))); c = mix(c, iris, ss(.58, .54, R)); c = mix(c, H3('#06121C'), np.exp(-((R - .55) / .055) ** 2) * .95); c = mix(c, np.array((.003, .003, .005)), ss(.235, .205, np.hypot(u * .78, v * 1.18)))
+        fib = .5 + .5 * np.sin(an * 31 + 3 * np.sin(an * 7)) * np.sin(an * 13 + R * 9); iris = mix(np.tile(H3('#8FE4FF'), (len(P), 1)), H3('#1F7FA8'), ss(.16, .44, R)) * (.65 + .6 * fib)[:, None]; c = mix(np.tile(H3('#C9C4B8'), (len(P), 1)), H3('#8E4A48'), ss(.55, .95, np.abs(u) + .25 * fog(P, 300, 41, 2))); c = mix(c, iris, ss(.49, .46, R)); c = mix(c, H3('#06121C'), np.exp(-((R - .465) / .05) ** 2) * .95); c = mix(c, np.array((.003, .003, .005)), ss(.185, .160, np.hypot(u * .78, v * 1.18)))
         c *= (1 - .55 * ss(.25, .75, v))[:, None]; C[m] = c; O[:, :, 1][m] = .08; O[:, :, 2][m] = 0
         # --- teeth: brown at the root, chalky tip, hairline cracks
         m = np.isin(part, [i for i, q in enumerate(names) if q == 'tooth']); P = pos[m].astype(float); zm, g, al = W.bite(P); upper = C[m][:, 2] > .5 if 0 else None; t = np.clip(np.abs(P[:, 2] - zm) / (np.maximum(g, .006) + .012), 0, 1); k = fog(P, 60, 51); c = C[m] * (1 - .16 * ss(.15, .75, np.abs(vnoise(P * (6, 6, 1), 45, 52)) < .06))[:, None]; C[m] = c * (1 + .14 * k)[:, None]; O[:, :, 1][m] = .26 + .10 * np.clip(k, 0, 1); O[:, :, 2][m] = 0
@@ -263,8 +263,8 @@ def clean(o):
     if bad: bm = bmesh.new(); bm.from_mesh(o.data); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.faces[i] for i in bad], context='FACES'); bm.to_mesh(o.data); bm.free(); o.data.update(); print('back to back', o.name, len(bad))
 def build(out, prev=None):
     reset(); J = dict(JOINTS); body = load_body('male'); W = Whale(load_body('male', 2)); [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o is not body]; bpy.context.view_layer.update(); set_co(body, reframe(co(body))); F = finger_joints(body, J); BLUE = hexc('#2A4F98')
-    M = {'hide': material('main_skin', BLUE, .46), 'mouth': material('mouth_flesh', hexc('#8C4A55'), .24), 'gi': material('gi_rope', hexc('#E4DAC4'), .88), 'paper': material('shide_paper', hexc('#F1EDE2'), .75), 'belt': material('belt_satin', hexc('#47248C'), .46), 'glove': material('glove_leather', hexc('#A3191C'), .36), 'tooth': material('tooth_enamel', hexc('#E6DCC0'), .26), 'eye': material('eye_glass', (1, 1, 1), .08), 'band': material('wrist_canvas', hexc('#4E2A98'), .7)}
-    bake.SURFACES['main_skin'] = dict(noise=[(40, 0, .03, .04)], dip=.30, wear=0); bake.SURFACES['tooth_enamel'] = dict(noise=[(60, .05, .05, .10)], dip=.4)
+    M = {'hide': material('main_hide', BLUE, .46), 'mouth': material('mouth_flesh', hexc('#8C4A55'), .24), 'gi': material('gi_rope', hexc('#E4DAC4'), .88), 'paper': material('shide_paper', hexc('#F1EDE2'), .75), 'belt': material('belt_satin', hexc('#47248C'), .46), 'glove': material('glove_leather', hexc('#A3191C'), .36), 'tooth': material('tooth_enamel', hexc('#E6DCC0'), .26), 'eye': material('eye_glass', (1, 1, 1), .08), 'band': material('wrist_canvas', hexc('#4E2A98'), .7)}
+    bake.SURFACES['main_hide'] = dict(noise=[(40, 0, .03, .04)], dip=.30, wear=0); bake.SURFACES['tooth_enamel'] = dict(noise=[(60, .05, .05, .10)], dip=.4)
     belt_x = (('L', .09), ('C', 0.), ('R', -.09)); rope0 = waist_ring(W, .955, tilt=.085); ry = lambda x: min((p for p, d in rope0 if d.y < 0), key=lambda p: abs(p.x - x)).y - .052
     bl = [dict(name=f'belt{s}', parent='hips', pts=[(x, ry(x), .935), (x * 1.1, ry(x) - .004, .80), (x * 1.15, ry(x) + .002, .67)]) for s, x in belt_x]; e = EYE
     rig = build_rig(J, fingers=F, chains=[dict(name='tail', parent='hips', pts=TAIL), dict(name=JAW, parent='head', pts=[(0, -.03, 1.560), (0, -.03, 1.590)]), dict(name=BELLY, parent='spine', pts=[(0, -.02, 1.03), (0, -.20, 1.02)])] + bl + eye_bones({'eyeL': (e.x, e.y, e.z), 'eyeR': (-e.x, e.y, e.z), 'lidL': (e.x, e.y, e.z), 'lidR': (-e.x, e.y, e.z), 'browL': (.170, -.325, 1.745), 'browR': (-.170, -.325, 1.745)}))
@@ -273,7 +273,7 @@ def build(out, prev=None):
     # ---- the skin: one closed mesh from crown to sole. The fine one goes into the maps, the light one into the game
     P, Q = W.mesh(.0045); hi = sculpt(quick('hide_hi', P, Q), W); wr, ha = V(J['wrist']), V(J['hand']); ax = (ha - wr).normalized()
     wrist = lambda c: (V((abs(c.x), c.y, c.z)) - wr).dot(ax) > .012 and abs(c.x) > .42 and c.z > .6; delete_faces(hi, lambda c, n, f: not wrist(c))                                                                      # the hands are in the gloves
-    low = dup(hi, 'hide'); mod(low, 'TRIANGULATE'); p = co(low); hd = W.skull(p)[0]; imp = np.clip(ss(.06, .0, hd) * (p[:, 1] < .0) * .75 + ss(.10, .03, np.linalg.norm(np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1) - np.array(EYE), axis=1)) * .25, 0, 1); g = low.vertex_groups.new(name='w'); [g.add([int(i)], float(1 - .9 * v), 'REPLACE') for i, v in enumerate(imp)]
+    low = dup(hi, 'hide'); mod(low, 'TRIANGULATE'); p = co(low); hd = W.skull(p)[0]; imp = np.clip(ss(.06, .0, hd) * (p[:, 1] < .0) * .75 + ss(.10, .03, np.linalg.norm(np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1) - np.array(EYE), axis=1)) * .25 + .45 * (p[:, 1] > .48) * (p[:, 2] > 1.38) + .4 * ss(.07, .03, W.fin(p)) * (p[:, 2] > 1.93), 0, 1); g = low.vertex_groups.new(name='w'); [g.add([int(i)], float(1 - .9 * v), 'REPLACE') for i, v in enumerate(imp)]
     mod(low, 'DECIMATE', ratio=HIDE_TRIS / len(low.data.polygons), vertex_group='w', vertex_group_factor=1.); low['tris'] = HIDE_TRIS + 500; tint(hi, M['hide'], (1, 1, 1)); tint(low, M['hide'], (1, 1, 1)); mod(hi, 'TRIANGULATE'); hi.hide_render = True; low['hi'] = hi.name; skin_weights(low, W, J, rig); print('hide', len(hi.data.polygons), '->', len(low.data.polygons), 'of them on the face', int((W.skull(co(low))[0] < .01).sum()))
     fc = np.empty(len(low.data.polygons) * 3); low.data.polygons.foreach_get('center', fc); fc = fc.reshape(-1, 3); h = W.skull(fc)[0]; tx = np.select([(h < .02) & (fc[:, 1] < .02) & (h > -.03), h < -.03, h < .02, (W.trunk(fc) < .03) & (fc[:, 1] < .05), fc[:, 2] < .30, fc[:, 1] > .3], [2.6, .6, 1.5, 1.25, .7, .8], .9); low.data.attributes.new('texel', 'FLOAT', 'FACE').data.foreach_set('value', tx); parts.append(low)
     # ---- teeth, set into the gums behind the lips, upper and lower interlocking; tongue
@@ -293,7 +293,7 @@ def build(out, prev=None):
     f0, r0 = V((math.sin(EYAW), -math.cos(EYAW), 0)), V((math.cos(EYAW), math.sin(EYAW), 0))
     for s in (1, -1):
         m = lambda v: V((v.x * s, v.y, v.z)); c = m(EYE); f, r = m(f0), m(r0); u = V((0, 0, 1)); o = sphere('eye', ER, c, 28, 20); rigid(o, 'eyeL0' if s > 0 else 'eyeR0'); paint(o, M['eye']); o['texel'] = 3.; o['tight'] = 1; parts.append(o)
-        tl = 20 * D2R; pole = (u * math.cos(tl) - f * math.sin(tl) + r * -.10).normalized(); a1 = pole.cross(f).normalized(); a2 = pole.cross(a1)
+        tl = 9 * D2R; pole = (u * math.cos(tl) - f * math.sin(tl) + r * -.36).normalized(); a1 = pole.cross(f).normalized(); a2 = pole.cross(a1)
         def lid(a, v): ph = (1 - v) * math.pi * .5; R = ER + .0042 + .0012 * math.exp(-((v - .03) / .05) ** 2); d = a1 * math.cos(a) * math.sin(ph) + a2 * math.sin(a) * math.sin(ph) + pole * math.cos(ph); return c + d * R
         o = face_out(weld(ring_sheet('lid', 28, 9, lid), .0002)); solidify(o, .0030, -1); rigid(o, 'lidL0' if s > 0 else 'lidR0'); tint(o, M['hide'], tuple(np.array(hexc('#1C2F60')) / np.array(BLUE))); o['texel'] = 1.5; parts.append(o)
     # ---- the mawashi: a broad violet band in three wraps, drawn up between the legs
@@ -314,7 +314,7 @@ def build(out, prev=None):
         for k in range(4):                                              # zig-zag: each fold hangs from the corner of the last
             c = Pz[0] + V(((.016 if k % 2 else -.016), -.004 - .003 * k, .012 - .062 * k)); w, hh = .024 + .004 * k, .074; o = from_data('shide', [c + V((-w, 0, 0)), c + V((w, 0, .010)), c + V((w, -.003, .010 - hh)), c + V((-w, -.003, -hh))], [(0, 1, 2, 3)], False); solidify(o, .0025, 0); chain_weights(o, [f"{ch['name']}{i}" for i in range(2)], Pz, 'hips'); paint(o, M['paper']); parts.append(o)
     # gloves: big padded red mitts with violet cuffs
-    g, _ = hands_to(body, J, dict(J), 1.28, .008, .0075); paint(g, M['glove'], lambda p, n: [.95 + .12 * fbm(p, 20)] * 3); copy_weights(body, g, 2); g['tris'] = 3000; parts.append(g)
+    g, _ = hands_to(body, J, dict(J), 1.24, .016, .0075); delete_faces(g, lambda c, n, f: c.z > .6); paint(g, M['glove'], lambda p, n: [.95 + .12 * fbm(p, 20)] * 3); copy_weights(body, g, 2); g['tris'] = 3000; parts.append(g)
     for s in (1, -1):
         a, b = V(J['elbow']), V(J['wrist']); a.x *= s; b.x *= s
         for k0, k1, r0, r1, m in ((.72, 1.0, .068, .070, 'glove'), (.56, .74, .070, .068, 'band')): c0, c1 = a.lerp(b, k0), a.lerp(b, k1); o = tube('cuff', [c0.lerp(c1, t) for t in np.linspace(0, 1, 9)], [r0 * .9] + list(np.linspace(r0, r1, 7)) + [r1 * .92], 24); displace(o, lambda p, n: .002 * fbm(p, 40)); rigid(o, 'farm.' + 'LR'[s < 0]); paint(o, M[m]); parts.append(o)

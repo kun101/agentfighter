@@ -511,7 +511,7 @@ class Fighter {
     const fin = Math.round(dmg * damageMul(g, this, o, { special: 1 }).mul);
     o.hp = Math.max(0, o.hp - fin); this.stats.throws++; if (this.id === 'deepseek') o.depthT = 300;
     g.number(o, fin, 'big'); afterDamage(g, this, o, fin); this.lastSuper = false; this.stats.dmg += fin; this.stats.hits++; o.grabbedBy = null; o.wild = 0;
-    gainMeter(this, 8); gainMeter(o, 5); g.impactFx(o.x, o.y - 90, this.facing, 2, '#FFD02E'); g.hitstop(12); Sound.pain(o.id, 2);
+    gainMeter(this, 8); gainMeter(o, 5); { const n = g.parts.length; g.impactFx(o.x, o.y - 90, this.facing, 2, '#FFD02E'); tagFx(g, n, { k: 'hit', dir: this.facing, pw: 2, who: o.id, col: '' }); } g.hitstop(12); Sound.pain(o.id, 2);
     o.jug = 99; o.bounced = false; o.wallable = false; o.t = 0; o.move = null;
     if (o.hp <= 0) { o.state = 'juggle'; o.vy = -8; o.vx = opt.launch ? opt.launch[0] : this.facing * 3; o.koed = true; g.onKO(this, o); }
     else if (opt.down) { o.state = 'down'; o.vx = 0; o.vy = 0; o.y = GROUND; }
@@ -547,7 +547,7 @@ class Fighter {
     g.comboShow(this, o.combo);
     o.flash = 3; o.hitPose = final ? 'hitHigh' : (o.combo % 2 ? 'hitHigh' : 'hitLow');
     const hx = o.x - this.facing * 10, hy = o.y - rand(90, 150) * o.s;
-    g.impactFx(hx, hy, this.facing, final ? 3 : 1, final ? '#FFD02E' : (this.def.specials.super.fx || '#fff'));
+    const n = g.parts.length; g.impactFx(hx, hy, this.facing, final ? 3 : 1, final ? '#FFD02E' : (this.def.specials.super.fx || '#fff')); tagFx(g, n, { k: final ? 'final' : 'rapid', dir: this.facing, pw: final ? 3 : 1, att: this, who: o.id, col: final ? this.def.color : this.def.specials.super.fx || this.def.color });
     if (final) g.impactFrame(hx, hy, this.def.color);
     Sound.hit(this, o, this.move || this.def.specials.super, final ? 3 : 2, hx, hy);
     g.shake = final ? 18 : 6;
@@ -791,7 +791,7 @@ function resolveCombat(g) {
     if (!p.beam && !p.isSuper) { // projectiles trade hit for hit
       for (const q of g.projs) {
         if (q === p || q.owner === p.owner || !q.active || q.beam) continue;
-        if (rectsHit(box, q.box())) { p.hits--; q.hits -= q.isSuper ? 0 : 1; g.addPart({ type: 'burst', x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, life: 14, col: '#fff', size: 50, rot: rand(0, 3) }); Sound.play('block'); if (p.hits <= 0) p.dead = true; if (q.hits <= 0) q.dead = true; }
+        if (rectsHit(box, q.box())) { p.hits--; q.hits -= q.isSuper ? 0 : 1; g.addPart({ type: 'burst', x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, life: 14, col: '#fff', size: 50, rot: 0, k: 'hit', dir: 1, pw: 1, proj: 1 }); Sound.play('block'); if (p.hits <= 0) p.dead = true; if (q.hits <= 0) q.dead = true; }
       }
       if (p.dead) continue;
     }
@@ -817,7 +817,7 @@ function applyHit(g, att, def, mv, hb, proj) {
   const dh = def.dirHist[def.dirHist.length - 1];
   if (strike && mv.lv === 'low' && (def.state === 'stand' || def.state === 'crouch') && (dh.d === 3 && g.frame - dh.f <= 8 && !def.inp.guard || def.inp.req === 'parry')) {
     def.inp.req = null; def.setState('stand'); def.stats.pguards++; gainMeter(def, 8); att.move = null; att.state = 'juggle'; att.t = 0; att.vx = awayDir * -1.6; att.vy = -9.5; att.jug = 3; att.combo = 1; att.bounced = false; att.airMove = false; att.y = GROUND - 1;
-    g.hitstop(14, att, def); g.parry(def, hx, hy, 'LOW PARRY'); return;
+    g.hitstop(14, att, def); { const n = g.parts.length; g.parry(def, hx, hy, 'LOW PARRY'); tagFx(g, n, { k: 'parry', dir: awayDir, att }); } return;
   }
   // armour: take the hit, keep coming. Lows and throws go straight through
   const squish = def.state === 'attack' && D && D.squish && !def.stored && def.mt >= D.squish[0] && def.mt <= D.squish[1];
@@ -834,13 +834,12 @@ function applyHit(g, att, def, mv, hb, proj) {
     if (perfect) { // no damage, and the defender moves first by enough for a jab
       def.stun = 2; def.pushV = 0; def.stats.pguards++; gainMeter(def, 14); if (def.mods.pgWin) def.hp = Math.min(def.maxHp, def.hp + def.maxHp * .04);
       if (!proj) { if (!att.isAir) mv.rc = Math.max(mv.rc, att.mt + 13 - mv.su - mv.ac); else mv.landRec = 14; att.contact = false; att.pushV = -awayDir * 3; }
-      g.hitstop(13, att, def); g.parry(def, hx, hy, 'PERFECT GUARD'); g.frameData(att, mv, -11, 'blocked'); return;
+      g.hitstop(13, att, def); { const n = g.parts.length; g.parry(def, hx, hy, 'PERFECT GUARD'); tagFx(g, n, { k: 'parry', dir: awayDir, att, proj }); } g.frameData(att, mv, -11, 'blocked'); return;
     }
     const ob = exact ? mv.ob : 0; def.stun = exact ? Math.max(1, left + ob) : mv.bs || 14; def.pushV = awayDir * (mv.push || 6) * 1.1;
     let chip = special ? Math.round(mv.dmg * (mv.chip || 0.25)) : att.oc ? Math.round(mv.dmg * .15) : 0; if (bl === 2) chip += Math.round(mv.dmg * .3);
     if (chip) { const d = mv.super ? Math.min(def.hp, chip) : Math.min(def.hp - 1, chip); if (d > 0) { def.hp -= d; if (!mv.super) addGrey(def, d); } }
-    g.hitstop(Math.round((mv.hit || 8) * 0.7), att, def); g.addPart({ type: 'ring', x: hx, y: hy, life: 12, col: bl === 2 ? '#FFB060' : '#7FD0FF', size: 26 });
-    for (let i = 0; i < 6; i++) g.addPart({ type: 'spark', x: hx, y: hy, vx: awayDir * rand(-1, 5), vy: rand(-5, 5), life: 10, col: '#BFE6FF', size: 2.5 });
+    g.hitstop(Math.round((mv.hit || 8) * 0.7), att, def); g.addPart({ type: 'ring', x: hx, y: hy, life: 12, col: bl === 2 || chip ? '#FFB060' : '#8FC8FF', size: 26, k: 'block', dir: awayDir, pw: (mv.hit || 8) >= 12 ? 2 : 1, att, proj });
     Sound.block(att, def, mv, hx, bl === 2); gainMeter(att, 3); gainMeter(def, 2); wall(); g.frameData(att, mv, def.stun - left, 'blocked');
     if (def.hp <= 0) { def.koed = true; def.state = 'juggle'; def.vx = awayDir * 4; def.vy = -8; att.lastSuper = !!mv.super; g.onKO(att, def); }
     return;
@@ -860,7 +859,7 @@ function applyHit(g, att, def, mv, hb, proj) {
   const heavy = (mv.hit || 8) >= 12 || special, big = (mv.hit || 8) >= 15 || mv.super, hit = (mv.hit || 8) + (counter && heavy ? 5 : 0);
   g.hitstop(hit, att, def); def.shakeT = hit;
   const col = special ? (att.def.specials.super.fx || att.def.color) : heavy ? '#FFD34D' : '#FFFFFF';
-  g.impactFx(hx, hy, awayDir, big ? 3 : heavy ? 2 : 1, col); Sound.hit(att, def, mv, big ? 3 : heavy ? 2 : 1, hx, hy, counter, punish); if (heavy || def.combo === 1) Sound.pain(def.id, big ? 2 : 1);
+  { const n = g.parts.length, pw = big ? 3 : heavy ? 2 : 1; g.impactFx(hx, hy, awayDir, pw, col); tagFx(g, n, { k: counter ? 'counter' : punish ? 'punish' : special ? 'special' : 'hit', dir: awayDir, pw, att, who: def.id, proj, col: special ? col : '' }); } Sound.hit(att, def, mv, big ? 3 : heavy ? 2 : 1, hx, hy, counter, punish); if (heavy || def.combo === 1) Sound.pain(def.id, big ? 2 : 1);
   if (counter) { g.addPart({ type: 'text', x: def.x, y: def.y - 225, text: 'COUNTER', col: '#FF5A3C', life: 45, size: 30 }); if (heavy) g.impactFrame(hx, hy, att.def.color); }
   else if (punish) { att.stats.punishes++; g.addPart({ type: 'text', x: def.x, y: def.y - 225, text: 'PUNISH', col: '#FFD02E', life: 45, size: 28 }); }
   g.shake = Math.max(g.shake, big ? 13 : heavy ? 8 : 2.5); g.comboShow(att, def.combo);

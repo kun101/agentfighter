@@ -345,4 +345,6 @@ def core():
 
 
 if __name__ == '__main__':
-    key, out = sys.argv[1], sys.argv[2]; spp = int(sys.argv[3]) if len(sys.argv) > 3 else 40; w = int(sys.argv[4]) if len(sys.argv) > 4 else 2400; t = time.time(); start(); order = globals()[key](); print('built', round(time.time() - t), 's'); sys.stdout.flush(); render_layers(key, out, order, spp, width=w); print('done', key, round(time.time() - t), 's')
+    # a set may live in its own file tools/forge/st_<key>.py with a function of that name; it wins over the one above. only=near,crowd redoes those parts of the last run
+    a = [x for x in sys.argv[1:] if '=' not in x]; kw = dict(x.split('=') for x in sys.argv[1:] if '=' in x); key, out = a[0], a[1]; spp = int(a[2]) if len(a) > 2 else 40; w = int(a[3]) if len(a) > 3 else 2400; t = time.time(); start(); f = os.path.join(os.path.dirname(os.path.abspath(__file__)), f'st_{key}.py'); os.makedirs(out, exist_ok=True)
+    build = getattr(__import__('st_' + key), key) if os.path.exists(f) else globals()[key]; order = build(); print('built', round(time.time() - t), 's'); sys.stdout.flush(); render_layers(key, out, order, spp, width=w, only=kw['only'].split(',') if 'only' in kw else None); print('done', key, round(time.time() - t), 's')
