@@ -178,7 +178,7 @@ G3.fight = function (g, view) { // view: { W, H, GROUND, zoom, fx, sx, sy }
     a.wx = Xw(x); a.wy = Math.max(0, Yw(y)); let glow = f.oc && f.hp > 0 ? .9 : 0, gc = '#FF5A2E'; if (strike && m.super || (g.freeze > 0 && g.freezeBy === f)) { glow = 2.2; gc = f.def.specials.super.fx || f.def.color; } else if (strike && m.special) { glow = 1; gc = f.def.color; }
     const lim = S === 'win' || S === 'intro', side = S === 'slip' ? f.slipDir * .62 * Math.sin(Math.PI * clamp(f.t / 24, 0, 1)) : 0; // a slip really steps out of the line
     const spin = pose.twist || 0;
-    a.update(pose, { dt, face: f.drawFacing, x: a.wx, y: Yw(y), z: side, spin, scale: f.def.scale * 1.08 * (f.scaleMul || 1), grounded: !air && !['juggle', 'thrown', 'air', 'splat'].includes(S), strike: !!strike, expr: f.exprNow(), blink: (g.frame + i * 77) % 210 < 7, t: now, alpha: f.alpha, flash: [0, .1, .26][Math.min(2, Math.ceil(f.flashNow))], glow, glowC: gc, reset, yaw: lim ? 18 : null, yawK: S === 'win' ? .8 : .55, look: lim ? 40 : null });
+    a.update(pose, { dt, face: f.drawFacing, x: a.wx, y: Yw(y), z: side, spin, scale: f.def.scale * 1.08 * (f.scaleMul || 1), grounded: !air && !['juggle', 'thrown', 'air', 'splat'].includes(S), strike: !!strike, expr: f.exprNow(), blink: (g.frame + i * 77) % 210 < 7, t: now, alpha: f.alpha, flash: [0, .05, .13][Math.min(2, Math.ceil(f.flashNow))], glow, glowC: gc, reset, yaw: lim ? 18 : null, yawK: S === 'win' ? .8 : .55, look: lim ? 40 : null });
   });
   const sh = (dir.dr = dr, pick(g)); hid = sh && sh.hide || null; if (hid && fightActors[hid.side]) fightActors[hid.side].root.visible = false; // whoever a shot is not about stands out of the picture, so nobody is cropped in front of the lens
   for (const a of fightActors) if (a) embers(a, nf ? 1 : 0);
@@ -207,13 +207,13 @@ const SHOT = {
 };
 // head bone to head centre in model metres; the entrance's last big movement (frame), which the face waits for; frames back to the fight view
 const HC = { claude: .12, gpt: .12, gemini: .165, grok: .12, deepseek: .17, muse: .18 }, BEAT = { deepseek: 58, grok: 50, gemini: 60, muse: 50 }, BACK = { I: 20, C: 14, S: 8, T: 12, R: 12, K: 12, W: 0 };
-// a big head needs a wider picture: [whole body, face]
-const WIDE = { muse: [1.16, 1.5], deepseek: [1, 1.1] }, wide = (f, i) => (WIDE[who(f)] || [1, 1])[i];
+// a big head needs a wider picture, and so does a flurry kicked from the floor: [whole body, face, flurry]
+const WIDE = { muse: [1.16, 1.5, 1], deepseek: [1, 1.1, 1], grok: [1, 1, 1.4] }, wide = (f, i) => (WIDE[who(f)] || [1, 1, 1])[i];
 const who = f => (f.def.base || f.def).id, calmCam = () => typeof REDUCED_MOTION !== 'undefined' && REDUCED_MOTION, V3 = () => new THREE.Vector3(), view3 = () => ({ p: V3(), q: new THREE.Quaternion(), P: new THREE.Matrix4() });
 const headH = f => { const a = fightActors[f.side]; return (a.R.head.p.y + HC[who(f)]) * a.b.k * f.def.scale * 1.08 * (f.scaleMul || 1); }; // standing, constant: no bobbing
 const shot = { p: V3(), t: V3() }, dir = { id: null, n: 0, bl: 0, c0: 0, t0: 0, side: 1, H: V3(), last: view3(), from: view3() }, hv = V3(); let hid = null;
-function frameShot(H, hh, side, o, up = 0) { // H head centre in the world; side +1 when the subject faces right
-  const asp = G3.w / G3.h, port = asp < 1.3, T = Math.tan(o[3] * Math.PI / 360), d = o[2] * hh * (port ? 1.12 : 1) / (2 * T), az = o[0] * Math.PI / 180 * side;
+function frameShot(H, hh, side, o, up = 0, pw = 1.12) { // H head centre in the world; side +1 when the subject faces right
+  const asp = G3.w / G3.h, port = asp < 1.3, T = Math.tan(o[3] * Math.PI / 360), d = o[2] * hh * (port ? pw : 1) / (2 * T), az = o[0] * Math.PI / 180 * side;
   shot.p.set(H.x + Math.sin(az) * d, Math.max(.22, o[1] * hh + up), H.z + Math.cos(az) * d); const v = hv.copy(H).sub(shot.p);
   const th = Math.atan2(v.x, -v.z) - Math.atan(o[4] * side * (port ? .3 : 1) * T * asp), ph = Math.atan2(v.y, Math.hypot(v.x, v.z)) - Math.atan(o[5] * T);
   shot.t.set(Math.sin(th) * Math.cos(ph), Math.sin(ph), -Math.cos(th) * Math.cos(ph)).add(shot.p); shot.f = o[3]; shot.r = o[6] * Math.PI / 180 * side;
@@ -227,14 +227,14 @@ function pick(g) {
   const bone = (id, att, f, k, o) => { const p = A(f).bones[k].getWorldPosition(V3()); return Object.assign(mid(id, att, { fire: 0 }), { hh: headH(f), x: p.x, y: p.y + (k === 'head' ? HC[who(f)] : 0), soft: 1 }, o); };
   if (K && !K.double && (ph === 'ko' || ph === 'roundEnd' && K.att.state !== 'win')) {
     const d = K.def, at = K.att, way = { side: Math.sign(A(d).wx - A(at).wx) || at.facing }, hit = d.hitstop > 0, t = g.rt - (g.koRt || 0);
-    if (ph === 'ko') { if (D.id === 'R4' && hit) return mid('R4', at, { len: 40 }); if (D.id !== 'R4' && D.id !== 'K2' && (hit || t < 18) && D.id !== 'K3') return mid('K1', at, Object.assign(way, { len: 18 })); if (g.slow > 0) return bone('K2', at, d, 'hips', Object.assign(way, { hh: 2.05, len: 64, k: clamp((headH(at) + (A(at).fire ? .4 : 0)) / 1.75, 1, 1.35), hy: A(at).fire ? .14 : null, y: Math.max(.5, A(d).bones.hips.getWorldPosition(hv).y) })); }
+    if (ph === 'ko') { if (D.id === 'R4' && hit) return mid('R4', at, { len: 40 }); if (D.id !== 'R4' && D.id !== 'K2' && (hit || t < 18) && D.id !== 'K3') return mid('K1', at, Object.assign(way, { len: 18 })); if (g.slow > 0) return bone('K2', at, d, 'hips', Object.assign(way, { hh: 2.05, len: 64, k: clamp((headH(at) + (A(at).fire ? .4 : 0)) / 1.75, 1, 1.35) * wide(at, 0), hy: A(at).fire ? .14 : null, y: Math.max(.5, A(d).bones.hips.getWorldPosition(hv).y) })); }
     return mid('K3', at, Object.assign(way, { y: headH(at), hh: headH(at), k: Math.max(1, Math.abs(A(a).wx - A(b).wx) / 2.6), fire: A(at).fire ? 1 : 0, len: 60 }));
   }
   if (g.freeze > 0 && g.freezeBy) { const z = g.freeze; return z > 28 ? face('S1', g.freezeBy, { u: (46 - z) / 18 }) : z > 8 ? face('S2', g.freezeBy, { u: (28 - z) / 20 }) : null; }
-  const L = a.lock ? a : b.lock ? b : null; if (L && L.state === 'superlock') { const { n, t } = L.lock; D.rush = L; D.hold = 8; return n < 2 ? mid('R1', L, { u: t / 12 }) : n < 4 ? bone('R2', L, other(L), 'head', { u: (t - 12) / 12 }) : t < 46 ? mid('R3', L, { u: (t - 24) / 22 }) : mid('R4', L, { len: 40 }); }
+  const L = a.lock ? a : b.lock ? b : null; if (L && L.state === 'superlock') { const { n, t } = L.lock; D.rush = L; D.hold = 8; const k = wide(L, 2); return n < 2 ? mid('R1', L, { u: t / 12, k }) : n < 4 ? bone('R2', L, other(L), 'head', { u: (t - 12) / 12, k }) : t < 46 ? mid('R3', L, { u: (t - 24) / 22, k }) : mid('R4', L, { len: 40 }); }
   if (D.id === 'R4' && D.rush && ph === 'fight') { if (a.hitstop > 0 || b.hitstop > 0) D.hold = 8; else D.hold -= D.dr; if (D.hold > 0) return mid('R4', D.rush, { len: 40, k: .92 }); }
   for (const f of g.fighters) { const q = f.grab, t = q && q.t; if (q && f.state === 'throwing' && t >= (q.cmd ? 3 : 15) && (t < (q.cmd ? 34 : q.dur) || f.hitstop > 0)) return mid('T', f, { u: q.cmd ? (t - 3) / 29 : (t - 15) / 21, bl: q.cmd ? 4 : 5, k: q.back ? 1.2 : 1, hy: q.back ? .15 : null }); }
-  if ((ph === 'roundEnd' || ph === 'end') && e && e.winner && e.winner.state === 'win') { const w = e.winner, t = w.t, done = w.wins >= g.roundsToWin; if (e.time && t < 24) return null; return done && t >= 70 ? face('W2', w, { u: (t - 70) / 60 }) : self('W1', w, { u: t / (done ? 69 : 130) }); }
+  if ((ph === 'roundEnd' || ph === 'end') && e && e.winner && e.winner.state === 'win') { const w = e.winner, t = w.t, done = w.wins >= g.roundsToWin && who(w) !== 'grok'; /* he ends on his hands */ if (e.time && t < 24) return null; return done && t >= 70 ? face('W2', w, { u: (t - 70) / 60 }) : self('W1', w, { u: t / (done ? 69 : 130) }); }
   if (ph === 'intro') { const f = g.pt < 78 ? a : b, t = g.pt - (f === b ? 78 : 0), bt = BEAT[who(f)] || 34; return t < bt ? self('I1', f, { u: t / bt }) : face('I2', f, { u: (t - bt) / 44 }); }
   if (ph === 'call' && g.round === 1 && !g.opts.quick && g.pt <= 34 && (g.roundsToWin > 1 || g.opts.boss)) return mid('C', a, { side: 1, u: g.pt / 34 });
   return null;
@@ -251,7 +251,7 @@ function direct(g, s, dr) {
     const q = 1 - Math.pow(.75, dr), v = calm ? 1 : clamp(s.len ? (g.rt - D.t0) / s.len : s.u, 0, 1), m = 1 - (1 - v) * (1 - v), [A, B] = SHOT[id], o = A.map((x, i) => lerp(x, B[i], m)); if (s.hy != null) o[5] = s.hy;
     D.H.x += (s.x - D.H.x) * q; D.H.y += (s.y - D.H.y) * (s.soft ? q : 1); D.kk += ((s.k || 1) - D.kk) * (1 - Math.pow(.4, dr)); o[2] *= D.kk; if (s.fire) { o[2] *= 1 + .16 * s.fire; o[5] -= .14 * s.fire; } // flames need room above the head
     const ln = s.f.lock ? s.f.lock.n : 0; if (id[0] === 'R' && ln > D.ln) { D.ln = ln; D.jerk = ln % 2 ? .8 : -.8; } o[6] += D.jerk; D.jerk *= Math.pow(.8, dr); if (calm) o[6] = 0; // every blow of the flurry tips the horizon
-    frameShot(D.H, s.hh, D.side, o, s.face ? D.H.y - s.hh : 0); if (!calm) { shot.p.x += .02 * Math.sin(g.rt * .02); shot.p.y += .02 * Math.sin(g.rt * .017 + 1); } lookCam(shot.p, shot.t, shot.f, shot.r);
+    frameShot(D.H, s.hh, D.side, o, s.face ? D.H.y - s.hh : 0, id === 'C' ? 1.45 : s.hide ? 1.12 : 1.25); if (!calm) { shot.p.x += .02 * Math.sin(g.rt * .02); shot.p.y += .02 * Math.sin(g.rt * .017 + 1); } lookCam(shot.p, shot.t, shot.f, shot.r);
   }
   const e = D.bl ? ease(Math.min(1, D.n / D.bl)) : 1;
   if (e < 1) { cam.position.lerpVectors(D.from.p, cam.position, e); cam.quaternion.slerpQuaternions(D.from.q, cam.quaternion.clone(), e); cam.updateMatrixWorld(); const M = cam.projectionMatrix.elements; for (let i = 0; i < 16; i++) M[i] = lerp(D.from.P.elements[i], M[i], e); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
@@ -281,13 +281,14 @@ function tips(i, df) {
 // the blow lands where the picture shows it: on the fist or foot that did the work, when it is near the spot the rules name
 function contact3(g, p, x, y) {
   OFF.x = x; OFF.y = y; OFF.z = .12; const i = p.proj || !p.att ? -1 : g.fighters.indexOf(p.att), T = i < 0 ? null : TIP[i]; if (!T || !T.on) return OFF; let b = null, m = 1e9;
-  for (const t of T.t) { const d = Math.hypot(t[0] - x, t[1] - y), s = d - t[3] * .6; if (d < .45 && s < m) { m = s; b = t; } } if (b) { OFF.x = b[0]; OFF.y = b[1]; OFF.z = b[2]; } return OFF;
+  for (const t of T.t) { const d = Math.hypot(t[0] - x, t[1] - y), s = d - t[3] * .6; if (d < .9 && s < m) { m = s; b = t; } }
+  if (b) { const d = Math.hypot(b[0] - x, b[1] - y), k = d > .45 ? .5 : 0; OFF.x = b[0] + (x - b[0]) * k; OFF.y = b[1] + (y - b[1]) * k; OFF.z = b[2]; } return OFF; // a limb further off than 45 cm meets the rules half way
 }
 function effects(g, Xw, Yw, df, view, sub = 1) { // df is 1 when the rules have just moved, else 0: everything that is thrown out comes once per step
   const lite = G3.tier < 2; for (const i of [0, 1]) tips(i, df); for (const p of g.parts) { if (p._3) continue; p._3 = 1; const x = Xw(p.x || 0), y = Yw(p.y || 0);
     if (p.type === 'burst') { // tagged by js/fighter.js: dir away from the attacker, pw 1-3, k kind, att who struck, who was struck. Untagged: a body against the wall
       const q = contact3(g, p, x, y), near = g.fighters.reduce((a, b) => Math.abs(a.x - p.x) < Math.abs(b.x - p.x) ? a : b), pw = p.pw || clamp(Math.round((p.size - 24) / 19), 1, 3), many = tFrame - lastHit < 9 && p.k !== 'final' && (p.proj || pw < 3); lastHit = tFrame;
-      if (p.k) vfx.hit(q.x, q.y, q.z, p.dir, many ? 1 : pw, many ? 'rapid' : p.k, p.who, p.col); else vfx.hit(x, y, .1, Math.sign(near.x - p.x) || 1, 3, 'wall', near.id); }
+      if (p.k) vfx.hit(q.x, q.y, q.z, p.dir, many ? 1 : pw, many ? 'rapid' : p.k, p.who, p.col, p.att && p.att.def.base ? p.att.def.base.id : p.att && p.att.id); else vfx.hit(x, y, .1, Math.sign(near.x - p.x) || 1, 3, 'wall', near.id); }
     else if (p.k === 'block') { const q = contact3(g, p, x, y); vfx.block(q.x, q.y, q.z, p.dir, p.pw, p.col); } else if (p.k === 'parry') { const q = contact3(g, p, x, y); vfx.parry(q.x, q.y, q.z, p.dir); }
     else if (p.type === 'dust') vfx.dust(x, lite ? 1 : 2, .9); else if (p.type === 'flash') { const k = clamp((p.size || 60) / 160, .3, 1); vfx.burst(x, y, p.col, (lite ? 20 : 60) * k, .13 * (.45 + .55 * k), k); } else if (p.type === 'shock') { vfx.dust(x, 8, 1.5); vfx.burst(x, .2, p.col, 24, .1); }
     else if (p.type === 'ring' && p.size > 50) vfx.pulse(x, y, p.col, p.size / 100);

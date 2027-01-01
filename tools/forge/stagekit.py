@@ -206,20 +206,21 @@ def tile_of(name, size, tint, px, q, cap, relief, sat=1.):
         b = webp(enc, q)
         if len(b) <= cap * 1024 or px < 400: break
         q -= 6
-        if q < 52: q = 66; px = int(px * .84); enc = np.asarray(Image.fromarray(np.clip(enc, 0, 255).astype('uint8')).resize((px, px), Image.LANCZOS)).astype(float)
-    f = f'{PH}/{name}/h.jpg'; f = f if os.path.exists(f) else f'{PH}/{name}/d.jpg'; h = np.asarray(Image.open(f).convert('L').resize((512, 512), Image.LANCZOS)).astype(float); lo, hi = np.percentile(h, (1, 99)); qh = 72
+        if q < 34: q = 50; px = int(px * .84); enc = np.asarray(Image.fromarray(np.clip(enc, 0, 255).astype('uint8')).resize((px, px), Image.LANCZOS)).astype(float)
+    f = f'{PH}/{name}/h.jpg'; f = f if os.path.exists(f) else f'{PH}/{name}/d.jpg'; h = np.asarray(Image.open(f).convert('L').resize((512, 512), Image.LANCZOS)).astype(float); lo, hi = np.percentile(h, (1, 99)); qh = 72; hp = 512
     while True:
         bh = webp(np.repeat(np.clip((h - lo) / max(1, hi - lo) * 255, 0, 255)[..., None], 3, 2), qh)
-        if len(bh) <= cap * .6 * 1024 or qh < 30: break
-        qh -= 6
+        if len(bh) <= cap * .5 * 1024 or hp < 260: break
+        qh -= 8
+        if qh < 30: qh = 46; hp = int(hp * .84); h = np.asarray(Image.open(f).convert('L').resize((hp, hp), Image.LANCZOS)).astype(float)
     m = LIN(np.clip(enc, 0, 255) / 255).reshape(-1, 3).mean(0); print('tile', name, px, 'px', len(b) // 1024, '+', len(bh) // 1024, 'KB'); return dict(img=B64(b), h=B64(bh), size=size, mean=[round(float(x), 5) for x in m], relief=relief), mean
-def floor(name, size=3., tint='#ffffff', gloss=.3, puddles=(), cover=0., b=None, where=None, relief=None, soak=.5, rain=0., caustic=0., mark='crack', far=None, stain=.2, px=768, cap=62, seed=3, sat=1., z=0):
+def floor(name, size=3., tint='#ffffff', gloss=.3, puddles=(), cover=0., b=None, where=None, relief=None, soak=.5, rain=0., caustic=0., mark='crack', far=None, stain=.2, px=768, cap=46, seed=3, sat=1., z=0):
     """The split floor. name: a scan in ph/ that repeats every `size` metres in the game, sharp at any zoom.
     gloss: 0 bone dry .. 1 mirror; a number or f(X, Y) in metres. puddles: [(x, y, radius, depth 0..1)]; cover: part of the floor that is wet by chance.
     b: dict(name, size, tint, gloss, where=f(X, Y) -> 0..1): a second surface (carpet, pavement). where: f(X, Y) -> 0..1, 0 where neither scan applies and the baked 'ground' objects show.
     soak: how dark wet stone gets (1 for varnish and carpet). rain: rings in the puddles. caustic: light ripples under water (.25). mark: what a hard landing leaves: crack, scuff, ring, none."""
     X, Y = plan_xy(); val = lambda g: np.broadcast_to(np.asarray(g(X, Y) if callable(g) else g, dtype=float), X.shape).copy(); film = val(gloss); ta, ma = tile_of(name, size, tint, px, 74, cap, relief or .005 * size, sat); K = dict(tile=ta); kb = np.zeros_like(X); mb = ma
-    if b: K['tileB'], mb = tile_of(b['name'], b.get('size', 2.), b.get('tint', '#ffffff'), b.get('px', 640), 70, b.get('cap', 40), b.get('relief') or .004 * b.get('size', 2.), b.get('sat', 1.)); kb = np.clip(val(b['where']), 0, 1); film = film * (1 - kb) + val(b.get('gloss', .1)) * kb
+    if b: K['tileB'], mb = tile_of(b['name'], b.get('size', 2.), b.get('tint', '#ffffff'), b.get('px', 640), 70, b.get('cap', 26), b.get('relief') or .004 * b.get('size', 2.), b.get('sat', 1.)); kb = np.clip(val(b['where']), 0, 1); film = film * (1 - kb) + val(b.get('gloss', .1)) * kb
     lev = np.zeros_like(X); wx, wy = X + (vnoise(X, Y, 1.1, seed) - .5) * 1.1, Y + (vnoise(X, Y, .8, seed + 1) - .5) * .8
     for x, y, r, d in puddles: q = ((wx - x) / r) ** 2 + ((wy - y) / (r * .62)) ** 2; lev = np.maximum(lev, d * np.clip(1.25 * (1 - q), 0, 1))
     if cover: n = vnoise(X, Y, 2.2, seed + 5, 4); sel = (abs(X) < 10) & (Y > -2.5) & (Y < 8); th = np.quantile(n[sel], 1 - cover); lev = np.maximum(lev, np.clip((n - th) / .10, 0, 1)) 
@@ -453,7 +454,7 @@ def _fish(c, f):
     t = f / 12 * 2 * math.pi; L = .34
     def g(u, v): x = (u - .5) * 2 * L; b = math.sin(math.pi * min(1, (u * .96 + .04)) ** .7) ** .8 * .105 if u < .86 else .02 + (u - .86) * .62; bend = math.sin(t - u * 3.4) * .055 * u; a = v * 2 * math.pi; return (x, math.cos(a) * b * .38 + bend, .5 + math.sin(a) * b)
     o = sheet('fi', 24, 12, g); fin = setm(from_data('fn', [(-.06, .0, .59), (.12, 0, .58), (.10, .01, .68)], [(0, 1, 2)], False), _wm('fi', c['col'], .4)); e = setm(sphere('e', .014, (-L * .78, -.03, .52), 8, 6), _wm('dk', '#101014', .2)); return [setm(o, _wm('fi', c['col'], .4)), fin, e]
-def crowd(key, cast, bands, lite=None, lum=.05, px=88.5, q=64, rest=.06, seed=5, idle=6, cheer=6, rim=1., hop=True, mid=.5, gap=.62, cap=85):
+def crowd(key, cast, bands, lite=None, lum=.05, px=88.5, q=64, rest=.06, seed=5, idle=6, cheer=6, rim=1., hop=True, mid=.5, gap=.62, cap=66):
     """People of the stage. cast: Cast('street', 8) and your changes. bands: [(x0, x1, y, z of their feet, how many, optional dict(rows=[...], scale=, roam=(m/s, half range), act=...))].
     The first `lite` people of the finished list stand on phones too. The middle 5 m get `mid` times the density. Needs no light: the sheet is lit here with the stage's key and sky hue, then scaled to mean luminance lum."""
     KIT['crowd'] = dict(key=key, cast=cast, bands=bands, lite=lite, lum=lum, px=px, q=q, rest=rest, seed=seed, idle=idle, cheer=cheer, rim=rim, hop=hop, mid=mid, gap=gap, cap=cap); r = random.Random(seed); pl = []

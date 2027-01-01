@@ -92,6 +92,13 @@ def lip(o, loop, c, k=.72, up=(0, 0, .02)):
         r = bmesh.ops.extrude_edge_only(bm, edges=E); E = [e for e in r['geom'] if isinstance(e, bmesh.types.BMEdge) and e.is_boundary]
         for v in {v for e in E for v in e.verts}: v.co = V(c) + (v.co - V(c)) * k ** .5 + V(up) * .5
     bm.to_mesh(o.data); bm.free(); o.data.update(); o.data.shade_smooth(); return o
+def untangle(o, body, rounds=14):
+    """Cloth folded back on itself shows its inside as a hole in the game: such spots are smoothed until they face outwards again."""
+    for _ in range(3):
+        b, n = skin_of(body).near(co(o)); bad = (normals(o) * n).sum(1) < .12
+        if not bad.any(): break
+        k = np.clip(1.6 - cKDTree(co(o)[bad]).query(co(o))[0] / .012, 0, 1); soothe(o, k, rounds)
+    return o
 def span(l, lo, hi): return [p for p in l if lo < p[2] < hi]
 
 def pants(K):
@@ -111,16 +118,16 @@ def pants(K):
             a = (-84 + 21 * i + rn.uniform(-5, 5)) * D2R; x0, y0 = .012 + .30 * math.cos(a), -.01 + .30 * math.sin(a); h = skin_of(o).cast(np.array([(s * x0, y0, z) for z in np.linspace(.955, .955 - rn.uniform(.09, .17), 7)]), np.array([(-s * math.cos(a), -math.sin(a), 0)] * 7)); H = h[0][h[2]]
             if len(H) > 3: L.append(([V(p) for p in H], rn.uniform(.008, .012), rn.uniform(.006, .009)))
     creases(o, L, .010, .008, seed=3); folds(o, J, 'crotch knee ankle thigh', 'gi', body=body, k=1.1, at=.50)
-    P = co(o); k = smoothstep(.268, .242, P[:, 2]); ax = np.c_[np.sign(P[:, 0]) * np.interp(P[:, 2], [.085, .47], [.17, .138]), np.interp(P[:, 2], [.085, .47], [.052, -.002])]; d = P[:, :2] - ax; a = np.arctan2(d[:, 1], d[:, 0]); r = np.linalg.norm(d, axis=1); q, n = skin_of(body).near(np.c_[ax + d * .6, P[:, 2]]); tr = np.linalg.norm(q[:, :2] - ax, axis=1) + .0235; P[:, :2] = ax + d * (1 + k * (tr / np.maximum(r, .01) - 1))[:, None]; set_co(o, P); soothe(o, k * .6, 6)   # gathered band, clear of the wrap
+    soothe(o, smoothstep(.300, .262, co(o)[:, 2]), 50); untangle(o, body); P = co(o); k = smoothstep(.276, .246, P[:, 2]); ax = np.c_[np.sign(P[:, 0]) * np.interp(P[:, 2], [.085, .47], [.17, .138]), np.interp(P[:, 2], [.085, .47], [.052, -.002])]; d = P[:, :2] - ax; a = np.arctan2(d[:, 1], d[:, 0]); r = np.linalg.norm(d, axis=1); q, n = skin_of(body).near(np.c_[ax + d * .6, P[:, 2]]); tr = np.linalg.norm(q[:, :2] - ax, axis=1) + .0235; tr = tr + .0022 * abs(np.sin(a * 11 + 1.5 * np.sin(a * 3))) ** .8 * smoothstep(.228, .250, P[:, 2]); P[:, :2] = ax + d * (1 + k * (tr / np.maximum(r, .01) - 1))[:, None]; set_co(o, P); soothe(o, k * .5, 3)   # gathered band, clear of the wrap
     push_out(o, body, .004); E = [e for e in edges(o) if e[0][2] < .24]
     for e in E: c = sum((V(p) for p in e), V()) / len(e); lip(o, e, c, .74, (0, 0, .022))
     hl = hollow(o); P = co(o); knee = np.exp(-((P[:, 2] - .485) / .075) ** 2) * smoothstep(-.02, -.07, P[:, 1]) ; seat = np.exp(-((P[:, 2] - .82) / .07) ** 2) * smoothstep(.05, .10, P[:, 1]); worn = np.clip(.75 * knee + .5 * seat + .35 * np.maximum(hl, 0), 0, 1)[:, None]
     C = (.97 + .10 * hum(P, 7) + .05 * hum(P, 40, 2))[:, None] * (1 + .42 * np.minimum(hl, 0))[:, None]; C = C * (1 - worn) + C * worn * ratio(hexc('#45405A'), hexc('#2B2838')); dust = (smoothstep(.40, .24, P[:, 2]) * np.clip(.35 + .9 * hum(P, 16), 0, 1) * .30)[:, None]; C = C * (1 - dust) + dust * ratio(hexc('#6E6250'), hexc('#2B2838')); tint(o, M['dark'], C)
     for s in (1, -1):
-        topstitch(o, span(seamline(o, J, 'outseam', s), .27, .95), M['seamth'], .0055, 2, (0, -1, 0)); seam(o, span(seamline(o, J, 'inseam', s), .27, .82))
+        topstitch(o, span(seamline(o, J, 'outseam', s), .295, .95), M['seamth'], .0055, 2, (0, -1, 0)); seam(o, span(seamline(o, J, 'inseam', s), .27, .82))
         kn = [p for p in ring(o, (s * J['hip'][0], J['hip'][1], J['hip'][2]), (s * J['knee'][0], J['knee'][1], J['knee'][2]), .80) if p[1] < .03]; topstitch(o, kn, M['seamth'], .005, 1, (0, 0, 1)); kn = [p for p in ring(o, (s * J['knee'][0], J['knee'][1], J['knee'][2]), (s * J['ankle'][0], J['ankle'][1], J['ankle'][2]), .22) if p[1] < .03]; topstitch(o, kn, M['seamth'], .005, 1, (0, 0, -1))   # double knee
         for e in E:
-            if e[0][0] * s > 0: cuff(o, e, .022, 'elastic', h=.003); stitch(o, shift(o, e, .012, (0, 0, 1)), M['seamth'], dark=.8)
+            if e[0][0] * s > 0: hem(o, e, .020, .0016, 2, M['seamth'])
     seam(o, lay(o, [(0, .80), (0, .945)])); topstitch(o, lay(o, [(0, .80), (0, .945)], 'back'), M['seamth']); wrinkle(o, .0008, .020)
     o['tris'] = 5600; o['texel'] = 1.; return [o]
 
@@ -128,19 +135,20 @@ def jacket(K):
     """Fitted kung fu jacket under the mantle: wrapped left over right, piped edge, knotted cloth buttons, sleeves tucked into the forearm wraps."""
     M, body, J = K.M, K.body, K.J; el, wr = V(J['elbow']), V(J['wrist']); end = el.lerp(wr, .37); ax = (wr - el).normalized()
     def along(c): q = V((abs(c[0]), c[1], c[2])); return (q - el).dot(ax) / (wr - el).length
-    def off(c): arm = float(smoothstep(.19, .25, abs(c.x))); return .008 + arm * .011 * float(smoothstep(.34, .20, along(c))) - arm * .004 * float(smoothstep(.28, .36, along(c)))
+    def off(c): arm = float(smoothstep(.19, .25, abs(c.x))); return .009 + arm * .017 * float(smoothstep(.34, .22, along(c))) - arm * .005 * float(smoothstep(.28, .36, along(c)))
     o, (nm, W), F = grown(body, lambda c, n, f: .92 < c.z < 1.47 and (abs(c.x) < .2 or c.z > .97) and not (abs(c.x) > .22 and along(c) > .46), off, 'jacket', 1); nm, W = merge(nm, W, ('thigh', 'shin'), 'hips', 1.); nm, W = merge(nm, W, ('spine', 'chest'), 'hips', smoothstep(1.065, 1.0, F[:, 2]))
-    simulate(o, body, frames=34, pin=lambda c: 1. if c.z > 1.41 or c.z < 1.0 and abs(c.x) < .2 or (abs(c.x) > .22 and along(c) > .33) else 0, grow=.075, gravity=.7, bend=.4, stiff=15); push_out(o, body, .005); set_weights(o, nm, W, smooth=2)
+    simulate(o, body, frames=34, pin=lambda c: 1. if c.z > 1.41 or c.z < 1.0 and abs(c.x) < .2 or (abs(c.x) > .22 and along(c) > .33) else 0, grow=.11, gravity=.8, bend=.35, stiff=15); push_out(o, body, .005); set_weights(o, nm, W, smooth=2)
     for s in (1, -1): trim(o, (s * end.x, end.y, end.z), (-s * ax.x, -ax.y, -ax.z), .11)
-    subsurf(o, 1); folds(o, J, 'elbow armpit', 'gi', body=body, k=1.05); knots = [(-.088, 1.108), (-.105, 1.058)]
+    subsurf(o, 1); folds(o, J, 'elbow armpit', 'gi', body=body, k=1.3); untangle(o, body); knots = [(-.088, 1.108), (-.105, 1.058)]
     edge = lay(o, [(p.x, p.z) for p in spline([V((x, 0, z)) for x, z in ((.030, 1.42), (-.020, 1.30), (-.062, 1.18), (-.092, 1.09), (-.112, .985))], 40)])
     for x, z in knots: p = lay(o, [(x, z), (x + .001, z)])[0]; tension(o, p, p + V((.05, 0, .012)), n=3, L=.08, w=.007, d=.0045, seed=int(z * 1000))
     creases(o, [(lay(o, [(x0, 1.02 + .02 * i), (x0 + .05, 1.035 + .022 * i), (x0 + .10, 1.028 + .022 * i)], v), .008, .005) for i, (x0, v) in enumerate(((-.06, 'front'), (.0, 'front'), (-.10, 'back'), (.0, 'back'), (-.05, 'back')))], .008, .005); push_out(o, body, .004)
     hl = hollow(o); P = co(o); tint(o, M['suit'], ((.97 + .10 * hum(P, 9)) * (1 + .40 * np.minimum(hl, 0)) * (1 + .45 * np.maximum(hl, 0)))[:, None] * np.ones(3))
     l = line(o, edge); welt(o, l, .020, .0026, (1, 0, 0), M['seamth']); g = shift(o, l, .0045, (1, 0, 0)); tape(o, g, M['sash'], .011, .0030, dark=.6); pipe(o, shift(o, l, -.0005, (1, 0, 0)), M['satin'], .0019, .006)
     for x, z in knots:                                                         # frog fastening: a looped cord each side and a knotted ball in the middle
-        for sg in (1, -1): q = [(x + sg * (.004 + .034 * t), z + .0042 * math.sin(t * math.pi) * w) for w, T in ((1, np.linspace(0, 1, 9)), (-1, np.linspace(1, 0, 9))) for t in T]; pipe(o, lay(o, q, step=.0015), M['thread'], .0019, .005)
-        lathe(o, [lay(o, [(x, z), (x + .001, z)])[0]], [(.0072, 0), (.0076, .0022), (.0068, .0048), (.0042, .0068), (.0, .0074)], M['thread'], 20, [.5, .8, 1, .85, 1.1])
+        for sg in (1, -1):
+            q = _arr(lay(o, [(x + sg * (.003 + .036 * t), z + .0046 * math.sin(t * math.pi) ** .7 * w) for w, T in ((1, np.linspace(0, 1, 9)), (-1, np.linspace(1, 0, 9))) for t in T], step=.0015)); q[:, 1] = np.minimum(q[:, 1], uniform_filter(q[:, 1], 9)) - .0036; c, t = loft('frog', q, [(0, -1, 0)] * len(q), .0019, .0021, 10, False, lambda s, f, u: (.0003 * np.cos(2 * f + s * 1250), .74 + .26 * np.cos(2 * f + s * 1250))); tint(c, M['thread'], np.r_[grey(t), np.ones((len(c.data.vertices) - len(t), 3))]); extra(o, c)
+        p = lay(o, [(x, z), (x + .001, z)])[0]; b = sphere('ball', 1, seg=20, rings=14); xform(b, lambda c: p + V((c.x * .0070, c.y * .0052 - .0038, c.z * .0070))); paint(b, M['thread'], lambda p, n: [.72 + .34 * abs(math.sin(p.x * 620 + p.z * 380))] * 3); extra(o, b)
     for s in (1, -1): seam(o, span(seamline(o, J, 'side', s), 1.0, 1.24)); seam(o, seamline(o, J, 'sleeve', s)); topstitch(o, seamline(o, J, 'armhole', s), M['seamth'], .005, 1, (s, 0, 0))
     topstitch(o, span(seamline(o, J, 'back'), 1.0, 1.4), M['seamth']); wrinkle(o, .0008, .018); o['tris'] = 3600; o['texel'] = .9; return [o]
 
@@ -161,11 +169,11 @@ WC = np.array((0, -.012))                                                      #
 def sash_at(K, over):
     """The silk sash as a surface: three turns wound round the waist, each overlapping the one above, with gathers running into each other."""
     zs = np.linspace(.925, 1.045, 7); A = np.linspace(-math.pi, math.pi, 361); R = []
-    for z in zs: l = taut(over, (0, WC[1], z), (0, 0, 1), 0, .24); d = l.P[:, :2] - WC; a = np.arctan2(d[:, 1], d[:, 0]); i = np.argsort(a); R.append(np.interp(A, np.r_[a[i][-1:] - 2 * math.pi, a[i], a[i][:1] + 2 * math.pi], np.r_[np.hypot(*d.T)[i][-1:], np.hypot(*d.T)[i], np.hypot(*d.T)[i][:1]]))
+    for z in zs: l = taut(over, (0, WC[1], z), (0, 0, 1), 0, .195); d = l.P[:, :2] - WC; a = np.arctan2(d[:, 1], d[:, 0]); i = np.argsort(a); R.append(np.interp(A, np.r_[a[i][-1:] - 2 * math.pi, a[i], a[i][:1] + 2 * math.pi], np.r_[np.hypot(*d.T)[i][-1:], np.hypot(*d.T)[i], np.hypot(*d.T)[i][:1]]))
     R = np.array(R); R = (R + np.maximum(np.roll(R, 1, 0), R) + np.maximum(np.roll(R, -1, 0), R)) / 3
     def at(a, v, det=1., lift=0.):
         one = np.ndim(a) == 0; a = (np.atleast_1d(np.asarray(a, float)) + math.pi) % (2 * math.pi) - math.pi; z = .986 + (v - .5) * (.092 + .006 * np.sin(2 * a + .7)) + .010 * np.sin(a) - .004 * np.cos(a * 2); r = map_coordinates(R, [np.clip((z - zs[0]) / (zs[1] - zs[0]), 0, 6), (a + math.pi) / (2 * math.pi) * 360], order=1, mode='nearest')
-        q = v * 2.7 + .42 * np.sin(a + 2.2) + .20 * np.sin(2 * a + .5); f = q % 1; lay_ = .0052 * (1 - f) ** .8 * smoothstep(0, .05, f); g = abs(np.sin(math.pi * (q * 3.1 + .5 * np.sin(3 * a + 1) + .25 * np.sin(7 * a)))) ** .7; h = det * (lay_ + .0024 * g) + (1 - det) * .0045; e = np.minimum(v, 1 - v); r = r + .0035 + h - .009 * np.exp(-(e / .05) ** 1.5) + lift
+        q = v * 2.7 + .42 * np.sin(a + 2.2) + .20 * np.sin(2 * a + .5); f = q % 1; lay_ = .0052 * (1 - f) ** .8 * smoothstep(0, .05, f); g = (abs(np.sin(math.pi * (q * 3.1 + .5 * np.sin(3 * a + 1) + .25 * np.sin(7 * a)))) ** .7 * (.55 + .45 * np.sin(2 * a + q * 2.3)) + .6 * abs(np.sin(math.pi * (q * 5.3 + 1.1 * np.sin(2 * a + 2)))) * (.5 - .5 * np.sin(2 * a + q * 2.3))); h = det * (lay_ + .0024 * g) + (1 - det) * .0045; e = np.minimum(v, 1 - v); r = r + .0035 + h - .009 * np.exp(-(e / .05) ** 1.5) + lift
         tone = (.50 + .50 * smoothstep(0, .16, f)) * (.62 + .46 * g); return np.stack([WC[0] + np.cos(a) * r, WC[1] + np.sin(a) * r, z], -1)[0 if one else slice(None)], tone
     return at
 def belted(o): return rigid(o, 'hips')
@@ -206,7 +214,7 @@ def mantle(K):
         return (x, y, z + .03 * (1 - w))
     o = ring_sheet('mantle', co_, ro, mant); push_out(o, body, .012)
     simulate(o, body, frames=46, pin=lambda c: 1. if c.z > 1.445 else 0, grow=.012, gravity=1.1, bend=4., stiff=18, thick=.010); push_out(o, body, .011); smooth_mod(o, .5, 6)
-    copy_weights(body, o, 12, lambda nm, W, P: (nm, W * np.array([[.2 if n.startswith(('farm', 'hand', 'f')) else .35 if n.startswith('uarm') else 1. for n in nm]])))
+    copy_weights(body, o, 12, lambda nm, W, P: (nm, W * np.array([[.2 if n.startswith(('farm', 'hand', 'f')) else getattr(K, 'arm', .35) if n.startswith('uarm') else 1. for n in nm]])))
     nm, W = weights_of(o); P = regrid(co(o).reshape(ro, co_, 3), 120, 480, True); W = regrid(W.reshape(ro, co_, -1), 120, 480, True, 1); bpy.data.objects.remove(o)
     if (grid_normals(P, True) * (P - P.mean((0, 1)))).sum() < 0: P, W = P[:, ::-1], W[:, ::-1]
     # heavy falls: they fan out from the shoulder points and the collar, uneven, sharp on the ridge and round in the valley, only ever away from the body

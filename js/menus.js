@@ -29,7 +29,7 @@ function heroShot(s, d, pose, at, h, o = {}) {
   const A = (G3.ok ? G3.debug().actors : [])[0], F = framing(d), T = F[0], hd = s.hd || (s.hd = [0, T * .84]), fresh = s.t < 3 || !s.seen;
   if (A && A.id === (d.base || d).id && A.ready && s.t > 1) { const e = A.bones.head.matrixWorld.elements, k = s.seen ? .07 : 1; s.seen = 1; hd[0] += (e[12] - hd[0]) * k; hd[1] += (Math.max(.5, e[13]) - hd[1]) * k; }
   h *= F[3]; const f = o.face || -1, x = hd[0] + (.5 - at[0]) * h * W / H, y = hd[1] + (at[1] - .5) * h;
-  Menu3.custom = { id: s, stage: Menu3.stage, dim: o.dim || .5, actors: [{ def: d, pose, x: 0, z: 0, face: f, yaw: o.yaw || 54, look: o.look == null ? 58 : o.look, expr: o.expr, reset: fresh }], cam: { p: [x + (REDUCED_MOTION ? 0 : Math.sin(s.t * .005) * .13 * h) - f * .15, Math.max(.25, y - .06), h / 2 / Math.tan(13 * D2R)], t: [x, y, 0], fov: 26 } };
+  Menu3.custom = { id: s, stage: Menu3.stage, dim: o.dim || .5, actors: [{ def: d, pose, x: 0, z: 0, face: f, yaw: o.yaw || 60, look: o.look == null ? 74 : o.look, expr: o.expr, reset: fresh }], cam: { p: [x + (REDUCED_MOTION ? 0 : Math.sin(s.t * .005) * .13 * h) - f * .15, Math.max(.25, y - .06), h / 2 / Math.tan(13 * D2R)], t: [x, y, 0], fov: 26 } };
 }
 const short = () => typeof innerHeight !== 'undefined' && innerHeight <= 520 && !Render.portrait; // a phone held sideways
 // smoked steel under a column of text, clear again where the picture starts
@@ -288,9 +288,10 @@ class ReportScene extends MenuBase {
     if (!this.cnt) this.cnt = UI.$$('.card [data-n]'); if (u < 52) for (const e of this.cnt) e.textContent = Math.round(e.dataset.n * q).toLocaleString('en-US');
   }
   // who: the one in the picture; the card covers the left on a wide screen and the lower part on an upright one
-  hero(ctx, d, name, o = {}) {
+  hero(ctx, d, o = {}) {
     const t = this.t, P = Render.portrait, k = this.up == null ? 0 : REDUCED_MOTION ? 1 : Ease.outCubic(clamp((t - this.up) / 11, 0, 1)), S = (STYLES[d.style] || {}).seq, L = S && S.winLoop ? S.winLoop[0] : 0;
-    const pose = o.pose || (o.idle ? idlePose(t, d) : seqPose(d, 'win', t + L) || d.winPose || [].concat(poseOf(d, 'win'))[0]), u = Math.min(H, W * .57) / 100;
+    // the win ritual goes on from where the fight left it; one that ends upside down is no portrait, so that fighter beckons instead
+    let pose = idlePose(t, d); const w = o.idle ? null : seqPose(d, 'win', t + L) || d.winPose || [].concat(poseOf(d, 'win'))[0], u = Math.min(H, W * .57) / 100; if (w) pose = Math.abs(w.rot || 0) % 360 > 50 ? lerpPose(pose, taunt(d), .8) : w;
     if (P) { const c = Math.min(H * .56, this.edgeOf('.card', 'top', H * .42)), room = c - 46 - (Render.insT || 0); heroShot(this, d, pose, [.5, (46 + (Render.insT || 0) + room * .46) / H], 1.25 * H / room, { expr: o.expr, face: 1 }); if (k) { ctx.globalAlpha = k; glass(ctx, [[-20, c + 14], [W + 20, H + 20]]); ctx.globalAlpha = 1; } }
     else { heroShot(this, d, pose, [short() ? .79 : .71, .36], 1.42, { expr: o.expr }); if (k) smoke(ctx, (short() ? 150 : 110) * u * (.8 + .2 * k), k); }
   }
@@ -313,7 +314,7 @@ class ResultScene extends ReportScene {
     const two = i.opts.two;
     UI.mount(this, 'result', `<div class="card"><header><h1>${r === 'draw' ? 'Draw' : two ? `Player ${r === 'win' ? 1 : 2} wins` : r === 'win' ? 'You win' : 'You lose'}</h1>${two ? '' : `<div class="grade g${this.g.grade}" aria-label="Grade ${this.g.grade}">${this.g.grade}</div>`}</header>
       ${two ? '' : `<table>${this.g.parts.map(p => `<tr><td>${p[0]}</td><td>${says(p[1])}</td><td>${num(p[2])}</td></tr>`).join('')}</table>${rewardHtml(this.pay, this.feats)}${this.feats.length ? '' : nextSkinHint(i.p1)}`}
-      <div class="btns">${arc ? '<button class="big" data-a="next" data-first>Next fight</button>' : '<button class="big" data-a="again" data-first>Rematch</button><button class="row" data-a="change"><span>Change fighters</span></button>'}<button class="row" data-a="watch"><span>Watch replay</span></button><button class="row" data-a="menu"><span>${arc ? 'Leave Arcade' : 'Menu'}</span></button></div></div>${r === 'draw' ? '' : winnerLine(who, this.line)}`);
+      <div class="btns${arc ? '' : ' three'}">${arc ? '<button class="big" data-a="next" data-first>Next fight</button>' : '<button class="big" data-a="again" data-first>Rematch</button><button class="row" data-a="change"><span>Change fighters</span></button>'}<button class="row" data-a="watch"><span>Watch replay</span></button><button class="row" data-a="menu"><span>${arc ? 'Leave Arcade' : 'Menu'}</span></button></div></div>${r === 'draw' ? '' : winnerLine(who, this.line)}`);
   }
   act(a, el) {
     if (this.early(el) || this.t < 20) return; Sound.play('confirm'); const i = this.info;
@@ -321,7 +322,7 @@ class ResultScene extends ReportScene {
     if (a === 'next') i.opts.arcade.next(); else if (a === 'again') Game.go(new FightScene(i.p1, i.p2, i.stage, i.opts)); else if (a === 'change') Game.go(new SelectScene('versus')); else Game.go(new MenuScene());
   }
   back() { Game.go(new MenuScene()); }
-  draw(ctx) { posterBg(ctx, { stage: this.info.stage }); this.hero(ctx, this.who, '', { idle: this.info.result === 'draw', expr: this.info.result === 'draw' ? 'normal' : 'happy' }); }
+  draw(ctx) { posterBg(ctx, { stage: this.info.stage }); this.hero(ctx, this.who, { idle: this.info.result === 'draw', expr: this.info.result === 'draw' ? 'normal' : 'happy' }); }
 }
 const winnerLine = (d, line) => `<blockquote><b>${nm(d)} wins</b>${line ? `<span>${esc(line)}</span>` : ''}</blockquote>`;
 
@@ -368,7 +369,7 @@ class EndingScene extends ReportScene {
     UI.mount(this, 'result ending', `<div class="card"><header><h1>Arcade clear</h1></header><p class="story">${esc(d.ending)}</p><table><tr><td>Fight time</td><td>${clock(r.frames)}</td></tr><tr><td>Continues</td><td>${r.continues}</td></tr></table>${rewardHtml(r.pay, r.feats)}${r.firstClear ? `<p class="won">Solid Gold unlocked for ${nm(d.base || d)}.</p>` : ''}<div class="btns"><button class="big" data-a="credits" data-first>Continue</button></div></div>`);
   }
   act(a, el) { if (!this.early(el) && this.t > 40) { Sound.play('confirm'); Game.go(new CreditsScene()); } }
-  draw(ctx) { posterBg(ctx, { stage: 'core' }); const b = this.run.p1; this.hero(ctx, this.def || (this.def = this.run.firstClear ? skinDef(b.base || b, 'gold') : b), '', { expr: 'happy' }); }
+  draw(ctx) { posterBg(ctx, { stage: 'core' }); const b = this.run.p1; this.hero(ctx, this.def || (this.def = this.run.firstClear ? skinDef(b.base || b, 'gold') : b), { expr: 'happy' }); }
 }
 class CreditsScene extends MenuBase {
   enter() {
@@ -463,7 +464,7 @@ class RunOverScene extends ReportScene {
   }
   act(a, el) { if (this.early(el) || this.t < 20) return; Sound.play('confirm'); if (a === 'again') new GauntletRun(myDef(this.run.p1.base || this.run.p1), !!this.run.day).next(); else Game.go(a === 'change' ? new SelectScene(this.run.day ? 'daily' : 'gauntlet') : new MenuScene()); }
   back() { Game.go(new MenuScene()); }
-  draw(ctx) { posterBg(ctx, { stage: this.info.stage || this.info.p2.stage }); this.hero(ctx, this.info.p2, '', { expr: 'happy' }); }
+  draw(ctx) { posterBg(ctx, { stage: this.info.stage || this.info.p2.stage }); this.hero(ctx, this.info.p2, { expr: 'happy' }); }
 }
 
 // ============ FEATS ============

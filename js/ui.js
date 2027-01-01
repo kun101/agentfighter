@@ -300,8 +300,19 @@ function bigCrack(x, w, size) {
 }
 // twelve sparks thrown out from behind the letters, gone in a third of a second
 function bigSparks(ctx, k, w, size, A) {
-  const u = clamp((k - .06) / .62, 0, 1); if (u <= 0 || u >= 1) return; const r = seededRng(5), e = 1 - (1 - u) ** 3; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-  for (let i = 0; i < 12; i++) { const a = (i + r()) / 12 * Math.PI * 2, d = .75 + r() * .8, c = Math.cos(a), q = Math.sin(a), x0 = c * w * .8, y0 = q * size * .3, L = (1 - u) * size * .3, x = x0 + c * d * size * 1.25 * e, y = y0 + q * d * size * .75 * e + u * u * size * .22; ctx.globalAlpha = A * (1 - u); ctx.strokeStyle = i % 3 ? '#FFB347' : '#FFF0C4'; ctx.lineWidth = 3.2 * (1 - u) + .6; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - c * L, y - q * L * .6); ctx.stroke(); } ctx.restore();
+  const u = clamp((k - .05) / .7, 0, 1); if (u <= 0 || u >= 1) return; const r = seededRng(5), e = 1 - (1 - u) ** 3; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (let i = 0; i < 12; i++) { const a = (i + r()) / 12 * Math.PI * 2, d = .75 + r() * .8, c = Math.cos(a), q = Math.sin(a), x0 = c * w * .8, y0 = q * size * .3, L = (1 - u) * size * .42, x = x0 + c * d * size * 1.25 * e, y = y0 + q * d * size * .75 * e + u * u * size * .22; ctx.globalAlpha = A * (1 - u); ctx.strokeStyle = i % 3 ? '#FFB347' : '#FFF0C4'; ctx.lineWidth = 5.5 * (1 - u) + .8; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - c * L, y - q * L * .6); ctx.stroke(); } ctx.restore();
+}
+// combo counter on a strip of smoked steel that comes in from the edge: the number, HITS and the rank beside it, the damage so far under it
+// c: { n, t, dmg, pop } from the fight; on: how far the bars are in. On a phone held sideways it sits higher, clear of the buttons
+function hudCombo(ctx, c, side, on = 1) {
+  if (c.t <= 0 || c.n < 2 || on <= 0) return; const rank = COMBO_RANKS.find(q => c.n >= q[0]), x = 26 + ((side ? Render.insR : Render.insL) || 0), y = (Render.portrait ? 170 : typeof Touch !== 'undefined' && Touch.visible ? 151 : 172) + (Render.insT || 0) * .6, R = side === 1, u = clamp(c.t / 14, 0, 1), word = rank && rank[1], a = lab(20), b = lab(24), s = 58 + Math.min(14, c.n), dmg = c.t < 85 && c.dmg > 0, X = d => R ? W - x - d : x + d, al = { align: R ? 'right' : 'left' }, pop = REDUCED_MOTION ? 1 : 1 + c.pop / 8 * .22, h = s * 1.06 + 44;
+  ctx.save(); ctx.globalAlpha *= u * on; if (!REDUCED_MOTION) ctx.translate((R ? 1 : -1) * (1 - Ease.outCubic(u)) * 40, 0);
+  const p = hudSprite('combo' + R, 340, 128, (q, w, hh) => { if (R) { q.translate(w, 0); q.scale(-1, 1); } const g = q.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(13,11,17,.1)'); g.addColorStop(.08, 'rgba(13,11,17,.74)'); g.addColorStop(.5, 'rgba(13,11,17,.56)'); g.addColorStop(1, 'rgba(13,11,17,0)'); q.fillStyle = g; q.fillRect(0, 0, w, hh); q.globalCompositeOperation = 'source-atop'; grain(q, 0, 0, w, hh, 'source-atop'); const e = q.createLinearGradient(0, 0, w * .8, 0); e.addColorStop(0, 'rgba(255,232,200,.05)'); e.addColorStop(.1, 'rgba(255,232,200,.5)'); e.addColorStop(1, 'rgba(255,232,200,0)'); q.fillStyle = e; q.fillRect(0, 0, w, 1.2); q.globalCompositeOperation = 'destination-in'; q.fillStyle = vramp(q, 0, hh, 0, '#000', .6, '#000', 1, 'rgba(0,0,0,0)'); q.fillRect(0, 0, w, hh); });
+  ctx.drawImage(p.c, R ? W - x + 26 - 340 : x - 26, y - s * .98, 340, dmg ? h + 12 : h - 10);
+  ctx.save(); ctx.translate(X(0), y); ctx.scale(pop, pop); disp(ctx, String(c.n), 0, 0, s, c.pop > 5 ? '#fff0c4' : '#fff', al); ctx.restore();
+  ctx.font = `400 ${s}px ${FONT}`; const nw = ctx.measureText(String(c.n)).width + 15; disp(ctx, 'HITS', X(nw), y, a, '#f2efe9', al); if (word) disp(ctx, word, X(nw + a * .2), y - a * 1.3, b, rank[2], al);
+  if (dmg) disp(ctx, c.dmg + ' damage', X(0), y + a * 1.2, a, '#ffc247', { ...al, font: 'ui' }); ctx.restore();
 }
 // a round call or a result slammed onto the glass: brushed steel or hot metal, its light behind it, no box
 function bigText(ctx, s, k, o = {}) {
