@@ -1,8 +1,6 @@
 'use strict';
 // ---------- Skins ----------
-// A skin is a colour transform applied while a fighter's vector art is being painted: every fill, stroke and
-// gradient stop passes through it. That recolours all six fighters (and the final boss) without touching their
-// drawing code, costs nothing once a frame is cached, and works in every browser.
+// A skin is a colour transform applied to a fighter's 3D materials and to their colour in the menus.
 
 const HUE_SHIFT = { claude: 172, gpt: 118, gemini: 0, grok: 0, deepseek: 152, muse: 205 };
 const ramp = stops => l => {
@@ -50,24 +48,8 @@ function rgbToHslN(r, g, b) {
   const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return [h * 60, s, l];
 }
-let _skinOn = false;
-function withSkin(ctx, def, fn) {
-  if (!def.skin || def.skin === 'std' || _skinOn || typeof CanvasRenderingContext2D === 'undefined') return fn();
-  const P = CanvasRenderingContext2D.prototype, map = v => typeof v === 'string' ? skinColor(v, def) : v;
-  for (const p of ['fillStyle', 'strokeStyle', 'shadowColor']) {
-    const d = Object.getOwnPropertyDescriptor(P, p);
-    Object.defineProperty(ctx, p, { configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, map(v)); } });
-  }
-  const wrap = g => { const add = g.addColorStop; g.addColorStop = (o, c) => add.call(g, o, map(c)); return g; };
-  for (const m of ['createLinearGradient', 'createRadialGradient']) ctx[m] = (...a) => wrap(P[m].apply(ctx, a));
-  _skinOn = true;
-  try { return fn(); } finally {
-    _skinOn = false;
-    for (const p of ['fillStyle', 'strokeStyle', 'shadowColor', 'createLinearGradient', 'createRadialGradient']) delete ctx[p];
-  }
-}
 const _skinDefs = new Map();
-// a fighter definition wearing a skin (shares everything with the base fighter except colours and sprite cache)
+// a fighter definition wearing a skin (shares everything with the base fighter except colours)
 function skinDef(base, skin, extra) {
   base = base.base || base;
   if ((!skin || skin === 'std') && !extra) return base;
@@ -78,7 +60,7 @@ function skinDef(base, skin, extra) {
   Object.assign(d, { base, skin }, extra || {});
   const c = v => { const h = skinColor(v, d); const m = /hsla\((\d+),(\d+)%,([\d.]+)%/.exec(h); return m ? hslToHex(+m[1], +m[2] / 100, clamp(+m[3] / 100, .42, .8)) : v; };
   if (!extra || !extra.color) { d.color = c(base.color); d.color2 = c(base.color2 || base.color); }
-  if (skin === 'gold') d.rimSolid = '#FFF6C8'; if (skin === 'shadow') d.rimSolid = '#FF4D6D'; if (skin === 'ink') { d.color = '#D9D2C5'; d.rimSolid = '#FFFFFF'; }
+  if (skin === 'ink') d.color = '#D9D2C5';
   _skinDefs.set(k, d);
   return d;
 }

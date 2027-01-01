@@ -2,7 +2,7 @@
 // CPU-vs-CPU matches for every matchup, exercising update AND draw code.
 // Usage: node tests/sim.js [framesPerMatch] [repeats]
 'use strict';
-const { api, ctx } = require('./load');
+const { api, ctx, G3 } = require('./load');
 
 const FRAMES = +process.argv[2] || 60 * 60 * 6;
 const REPEATS = +process.argv[3] || 1;

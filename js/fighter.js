@@ -651,27 +651,6 @@ class Fighter {
     if (S === 'attack' || S === 'throwing' || S === 'superlock' || S === 'dash' || S === 'run') return 'angry';
     return 'normal';
   }
-  draw(ctx, g) {
-    let x = this.x;
-    const S = this.state, t = this.t, juice = this.hitstop > 0 && this.shakeT > 0;
-    if (juice) x += (g.frame % 2 ? 1 : -1) * Math.min(6, 2 + this.hitstop * .4);
-    const pose = this.currentPose(g.frame);
-    let glow = null;
-    if (S === 'attack' && this.move && this.move.super) glow = this.def.specials.super.fx;
-    const expr = this.exprNow();
-    // squash & stretch: applied to the finished bitmap, so it costs nothing and never needs extra frames
-    let sx = 1, sy = 1, lean = 0;
-    const pop = (n, a) => { const k = clamp(1 - t / n, 0, 1); sy = 1 + a * k * k; sx = 1 - a * .7 * k * k; };
-    if (S === 'land') pop(9, -.17);
-    else if (S === 'prejump') { sy = .9; sx = 1.07; }
-    else if (S === 'air' && t < 12) pop(12, .13);
-    else if (S === 'hit' || S === 'locked') { const k = juice ? 1 : clamp(1 - t / 12, 0, 1); lean = .13 * k; sy = 1 - .05 * k; sx = 1 + .05 * k; }
-    else if (S === 'dash') lean = (this.dashDir > 0 ? -.13 : .1) * clamp(1 - t / 18, 0, 1);
-    else if (S === 'attack' && this.move && !this.move.air && this.mt > this.move.su && this.mt <= this.move.su + this.move.ac + 2) { sx = 1.045; sy = .98; }
-    else if (S === 'stand' || S === 'crouch') { sy = 1 + Math.sin(g.frame * .075 + this.side * 2) * .009; }
-    this._holder = this._holder || {};
-    drawFighterRig(ctx, this.def, x, this.y, this.drawFacing, pose, { t: g.frame + this.side * 37, expr, flash: this.flashNow, alpha: this.alpha, glow, holder: this._holder, prev: this._holder.prev, sx, sy, lean });
-  }
 }
 
 // ---------- damage rules ----------
@@ -821,24 +800,5 @@ function applyHit(g, att, def, mv, hb, proj) {
   if (def.hp <= 0) { def.koed = true; g.onKO(att, def); }
 }
 
-// ---------- Sprite pre-baking ----------
-// Animation is made of discrete frames, so every frame a fighter can show can be enumerated and baked
-// in the background (VS screen / round intro) instead of during combat.
-// HD: bake the loops a fighter spends most of its time in (idle, walk, guard, hits) at the screen's resolution
-function enqueueWarm(def) {
-  if (typeof in3d === 'function' && in3d()) { G3.preload([(def.base || def).id]); G3.stage((def.base || def).stage); return; }
-  const hs = hdBucket(Render.px || 1);
-  if (own(def, '_warmedHD') === hs) return;
-  def._warmedHD = hs;
-  const Q = n => poseOf(def, n), jobs = [];
-  const add = (pose, expr, t) => jobs.push(() => { Render.bakeBudget = 1; hdSprite(def, pose, { t: t || 50, expr }, hs); });
-  jobs.push(() => hdCalibrate(def));
-  const idleN = idleCycle(def), walkN = walkCycle(def);
-  for (let t = 0; t < idleN; t += 4) add(idlePose(t, def), 'normal');
-  for (const dir of [1, -1]) for (let t = 0; t < walkN; t += 2) add(walkPose(t, dir, 1, def), 'normal');
-  add(Q('crouch'), 'normal'); add(Q('block'), 'strain'); add(Q('cblock'), 'strain'); add(Q('jump'), 'normal'); add(Q('jumpUp'), 'normal'); add(Q('land'), 'normal');
-  for (const h of ['hitHigh', 'hitLow', 'hitCrouch']) add(Q(h), 'hurt');
-  add(idlePose(0, def), 'normal', 3);
-  for (const m of ['jab', 'lkick', 'straight', 'hkick', 'cjab', 'cshort', 'sweep', 'upper', 'fireball', 'ahkick']) { const A = Q(m); if (Array.isArray(A)) { add(A[1], 'angry'); add(A[0], 'angry'); } }
-  Render.warmQ.push(...jobs);
-}
+// fetch a fighter's model and the arena they will be seen in ahead of time
+function preloadFighter(def, stage = def.stage) { G3.preload([(def.base || def).id]).catch(() => {}); G3.stage(stage); }

@@ -29,6 +29,12 @@ const sandbox = {
     addEventListener() {}, hidden: false,
   },
 };
+// --- stand-in for the 3D renderer: paints nothing, but checks that the fight hands it a camera and fighters that make sense
+const num = (o, ...k) => { for (const q of k) if (!Number.isFinite(o[q])) throw new Error(`the renderer was given ${q} = ${o[q]}`); };
+sandbox.G3 = {
+  ok: true, drawn: 0, portrait: () => null, preload: () => Promise.resolve(), stage: () => Promise.resolve(), loaded: () => true,
+  fight(g, v) { this.drawn++; num(v, 'W', 'H', 'GROUND'); num(g, 'camX', 'zoom', 'fx', 'frame'); for (const f of g.fighters) { num(f, 'x', 'y', 's'); const q = f.currentPose(g.frame); num(q, 'lean', 'head', 'rot', 'dx', 'dy'); for (const l of ['fa', 'ba', 'fl', 'bl']) num(q[l], 0, 1); } },
+};
 sandbox.window = { addEventListener(n, f) { (listeners[n] = listeners[n] || []).push(f); }, devicePixelRatio: 1 };
 vm.createContext(sandbox);
 const code = files.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n;\n') + `
@@ -38,4 +44,4 @@ const api = sandbox.__api;
 const ctx = makeCtx();
 
 api.Settings.announcer = false;
-module.exports = { api, ctx };
+module.exports = { api, ctx, G3: sandbox.G3 };

@@ -22,7 +22,7 @@ class FightScene {
     this.fightView = true;
     this.opts = opts; this.mode = opts.mode;
     this.p1def = p1def; this.p2def = p2def;
-    this.stage = STAGES[stage] || STAGES.library; this.stageId = stage;
+    this.stageId = STAGES[stage] ? stage : 'library';
     const rp = opts.replay; this.seed = rp ? rp.seed : opts.seed || 1 + Math.floor(Math.random() * 4e9); this.rng = new RuleRng(this.seed); this.mid = 0; this.tick = 0; this.words = rp ? rp.words : [[], []]; this.timerMax = rp ? rp.timer : opts.timer != null ? opts.timer : Settings.timer || 0;
     this.fighters = [new Fighter(p1def, 0, { mods: opts.mods1 }), new Fighter(p2def, 1, { mods: opts.mods2, hp: opts.hp2 })];
     const [a, b] = this.fighters;
@@ -46,7 +46,7 @@ class FightScene {
   enter() {
     if (this.opts.headless) return;
     Sound.playMusic(this.p2def.music);
-    enqueueWarm(this.p1def); enqueueWarm(this.p2def);
+    preloadFighter(this.p1def, this.stageId); preloadFighter(this.p2def, this.stageId);
     if (!this.opts.demo) this.hudButtons();
     if (this.two && !this.opts.replay) Input.split(true);
   }
@@ -87,7 +87,7 @@ class FightScene {
     const side = f.side ? 1 : -1, big = kind === 'crit' || kind === 'big';
     this.addPart({ type: 'num', x: f.x + side * rand(24, 54), y: f.y - rand(110, 165) * f.s, vx: side * rand(.5, 1.4), vy: -3.2, grav: .16, life: kind === 'burn' ? 26 : 40, text: String(Math.round(n)), size: kind === 'crit' ? 44 : big ? 31 : kind === 'burn' ? 16 : 22, col: kind === 'crit' ? '#FF4D9D' : kind === 'burn' ? '#FF8A1E' : big ? '#FFD02E' : '#fff' });
   }
-  // three frames of flat colour and speed lines on the biggest hits
+  // the biggest hits: the 3D camera smears towards them for a few frames
   impactFrame(x, y, col) { if (Settings.flashes) this.frameFx = { t: 0, x, y, col }; }
   parry(f, x, y, text) {
     Sound.play('parry'); if (text === 'PERFECT GUARD') Sound.voice('pguard');
@@ -200,7 +200,7 @@ class FightScene {
   back() { if (this.view) { this.view.back(); return; } if (this.paused) this.resume(); }
 
   update() {
-    if (!this.opts.headless && !this.loaded3 && typeof in3d === 'function' && in3d()) { const ids = this.fighters.map(f => (f.def.base || f.def).id); if (!this.wait3) G3.stage(this.stageId); if (!G3.loaded(ids, this.stageId) && (this.wait3 = (this.wait3 || 0) + 1) < 1500) return; this.loaded3 = true; }
+    if (!this.opts.headless && !this.loaded3) { const ids = this.fighters.map(f => (f.def.base || f.def).id); if (!this.wait3) G3.stage(this.stageId); if (!G3.loaded(ids, this.stageId)) { this.wait3 = (this.wait3 || 0) + 1; if (this.wait3 % 300 === 0) { G3.preload(ids).catch(() => {}); G3.stage(this.stageId); } if (Input.pressed('back')) { Sound.muffle(false); Game.go(new MenuScene()); } return; } this.loaded3 = true; }
     this.t++;
     if (Input.pressed('fullscreen')) toggleFullscreen();
     if (this.opts.demo && !this.opts.headless && (Input.any() || this.phase === 'end' || this.t > 60 * 40)) { Game.go(new TitleScene()); return; }
@@ -296,8 +296,8 @@ class FightScene {
   }
   // zoom: closer when the fighters are close, a punch-in on hits, dramatic on supers and the final blow
   camera() { // never read by the rules: on a narrow screen it pulls back until both fighters fit
-    const [a, b] = this.fighters, d = Math.abs(a.x - b.x), in3 = typeof in3d === 'function' && in3d(), fit = W / (d + (Render.portrait ? 130 : 170));
-    let z = Math.min(fit, in3 ? clamp((W * .86) / (d + 330), 1, Render.portrait ? 1.16 : 1.42) : clamp((W * .7) / (d + 330), 1, 1.2)), cx = (a.x + b.x) / 2, k = .08;
+    const [a, b] = this.fighters, d = Math.abs(a.x - b.x), fit = W / (d + (Render.portrait ? 130 : 170));
+    let z = Math.min(fit, clamp((W * .86) / (d + 330), 1, Render.portrait ? 1.16 : 1.42)), cx = (a.x + b.x) / 2, k = .08;
     const tall = Math.max(...this.fighters.map(f => GROUND - f.y + (f.state === 'juggle' ? 165 : 205) * f.s)), up = (GROUND + 34 - 92) / (tall + 34); z = Math.min(z, Math.max(up, .8)); // and up, when somebody is high in the air
     if (this.freeze > 0) { z = 1.45; cx = this.freezeBy.x; k = .22; }
     else if (this.phase === 'ko' && this.koInfo && this.koInfo.t < 60) { z = 1.38; cx = this.koInfo.def.x; k = .12; }
@@ -308,9 +308,7 @@ class FightScene {
     if (z < this.zoom && this.zoom > Math.min(fit, up)) k = Math.max(k, .2); // never lose a fighter off the edge
     this.zoom = clamp(lerp(this.zoom, z, k) + this.punch, .5, 1.6); this.punch *= .5; if (this.punch < .002) this.punch = 0;
     const hw = W / 2 / this.zoom, m = Math.min(hw, STAGE_W / 2), over = 70, c = this.cx = clamp(lerp(this.cx, cx, Math.max(.16, k)), m - over, STAGE_W - m + over);
-    if (in3) { this.camX = c - W / 2; this.fx = W / 2; return; }
-    // fx is the point that stays put, not the centre. Painted stages end at the walls: there the backdrop stops and only the fighters slide on, so a wide body still fits
-    this.camX = clamp(c - W / 2, -over, Math.max(0, STAGE_W - W) + over); const q = 1 - 1 / this.zoom; this.fx = Math.abs(q) < .004 ? W / 2 : clamp((c - this.camX - hw) / q, 0, W);
+    this.camX = c - W / 2; this.fx = W / 2;
   }
   updateParts() { let j = 0; for (const p of this.parts) if (updatePart(p)) this.parts[j++] = p; this.parts.length = j; }
   constrain() {
@@ -408,39 +406,12 @@ class FightScene {
 
   // --- render
   draw(ctx) {
-    const [a, b] = this.fighters, in3 = typeof in3d === 'function' && in3d(), fr = in3 ? null : this.frameFx, ay = GROUND + 34;
-    if (in3) this.draw3(ctx); else {
-    ctx.save();
-    if (this.shake > 0 && Settings.shake) ctx.translate(Math.sin(this.frame * 2.3) * this.shake, Math.cos(this.frame * 3.1) * this.shake * .55);
-    // zoom about the floor so feet stay planted
-    ctx.translate(this.fx, ay); ctx.scale(this.zoom, this.zoom); ctx.translate(-this.fx, -ay);
-    if (this.zoom === 1 || this.shake > 0) { const c = this.stage.floor.near; ctx.fillStyle = c; ctx.fillRect(-30, -30, W + 60, H + 60); }
-    if (fr && fr.t < 6) this.drawImpact(ctx, fr);
-    else drawStage(ctx, this.stage, clamp(this.camX, 0, Math.max(0, STAGE_W - W)), this.frame);
-    ctx.save(); ctx.translate(-this.camX, 0);
-    if (this.freeze > 0) { ctx.fillStyle = `rgba(16,10,30,${Math.min(.78, (46 - this.freeze) / 6 * .78)})`; ctx.fillRect(this.camX - 40, -40, W + 80, H + 80); }
-    if (!fr) for (const f of this.fighters) this.drawReflection(ctx, f);
-    for (const f of this.fighters) if (f.oc && f.hp > 0 && f.alpha > .5) drawAura(ctx, f, this.frame, '#D9281E', '#FFB02E'); else if (f.meter >= f.mods.superCost && f.hp > 0 && f.alpha > .5 && !this.training) drawReady(ctx, f, this.frame);
-    // draw order: attacker on top
-    const order = (a.state === 'attack' || a.state === 'throwing' || a.state === 'superlock') ? [b, a] : [a, b];
-    for (const p of this.parts) if (p.type === 'ghost' || p.type === 'pillar') drawPart(ctx, p);
-    for (const f of order) f.draw(ctx, this);
-    for (const p of this.projs) p.draw(ctx, this);
-    for (const p of this.parts) if (p.type !== 'ghost' && p.type !== 'pillar' && p.type !== 'num' && p.type !== 'text') drawPart(ctx, p);
-    this.words_(ctx);
-    if (this.tr.hitbox) this.drawBoxes(ctx);
-    ctx.restore();
-    if (!fr && !Render.lite) drawForeground(ctx, this.stage, clamp(this.camX, 0, Math.max(0, STAGE_W - W)), this.frame);
-    ctx.restore();
-    }
-    if (this.freeze > 0) { if (in3) this.superTitle(ctx); else this.drawCutIn(ctx); }
+    const [a, b] = this.fighters, pt = this.pt;
+    this.drawWorld(ctx);
+    if (!this.loaded3 && (this.wait3 || 0) > 20) this.drawLoading(ctx);
+    if (this.freeze > 0) this.superTitle(ctx);
     this.drawHUD(ctx);
-    const V3 = in3 && G3.cine > 0 ? this.view3() : null, sx = x => V3 ? G3.project(x, GROUND, V3)[0] : this.fx + (x - this.camX - this.fx) * this.zoom, sy = y => V3 ? clamp(G3.project(a.x, y, V3)[1], 110, H * .6) : ay + (y - ay) * this.zoom, pt = this.pt;
-    if (this.phase === 'intro') {
-      if (in3) { if (pt > 8 && pt < 74) this.subtitle(ctx, this.p1def, (pt - 8) / 66); if (pt > 82 && pt < 146) this.subtitle(ctx, this.p2def, (pt - 82) / 64); }
-      else if (pt > 8 && pt < 74) drawBubble(ctx, this.p1def.intro, sx(a.x), sy(a.y - 215 * a.s), clamp((pt - 8) / 8, 0, 1) * clamp((74 - pt) / 8, 0, 1));
-      else if (pt > 82 && pt < 146) drawBubble(ctx, this.p2def.intro, sx(b.x), sy(b.y - 215 * b.s), clamp((pt - 82) / 8, 0, 1) * clamp((146 - pt) / 8, 0, 1));
-    }
+    if (this.phase === 'intro') { if (pt > 8 && pt < 74) this.subtitle(ctx, this.p1def, (pt - 8) / 66); if (pt > 82 && pt < 146) this.subtitle(ctx, this.p2def, (pt - 82) / 64); }
     if (this.phase === 'call') {
       const go = this.roundsToWin > 1 || this.opts.boss ? 62 : 26;
       if (pt < go) {
@@ -449,17 +420,17 @@ class FightScene {
         bigText(ctx, s, pt / go, { size: 120, col: this.opts.boss ? '#FF3B5C' : this.p2def.color });
       } else bigText(ctx, 'FIGHT!', (pt - go) / 20 * .8, { size: 170, col: '#FF4A3D', text: '#FFD02E' });
     }
-    if (this.phase === 'ko' && this.koInfo && this.koInfo.t < 80 && this.koInfo.t > 5) bigText(ctx, this.koInfo.sup ? 'SUPER K.O.' : 'K.O.', Math.min(.85, (this.koInfo.t - 5) / 60), { size: in3 ? 150 : 200, y: H * (in3 ? .78 : .4), col: '#FF4A3D' });
+    if (this.phase === 'ko' && this.koInfo && this.koInfo.t < 80 && this.koInfo.t > 5) bigText(ctx, this.koInfo.sup ? 'SUPER K.O.' : 'K.O.', Math.min(.85, (this.koInfo.t - 5) / 60), { size: 150, y: H * .78, col: '#FF4A3D' });
     if (this.phase === 'roundEnd' && pt > 12) {
       const e = this.endInfo, w = e.winner;
       const s = e.double ? 'DOUBLE K.O.' : !w ? 'DRAW' : this.two && !e.perfect && !e.time ? `PLAYER ${w.side + 1} WINS` : w === a || this.opts.demo ? (e.perfect ? 'PERFECT' : e.time ? 'TIME UP' : 'YOU WIN') : 'YOU LOSE';
-      bigText(ctx, s, Math.min(.84, (pt - 12) / 60), { size: in3 ? 110 : 130, y: H * (in3 ? .8 : .42), col: w ? w.def.color : '#fff', text: w === b && !this.opts.demo && !this.two ? '#B9B2C9' : '#fff' });
+      bigText(ctx, s, Math.min(.84, (pt - 12) / 60), { size: 110, y: H * .8, col: w ? w.def.color : '#fff', text: w === b && !this.opts.demo && !this.two ? '#B9B2C9' : '#fff' });
     }
     if (this.overlay) this.overlay(ctx);
   }
   view3() { const sh = this.shake > 0 && Settings.shake; return { W, H, GROUND, zoom: this.zoom, fx: this.fx, sx: sh ? Math.sin(this.frame * 2.3) * this.shake : 0, sy: sh ? Math.cos(this.frame * 3.1) * this.shake * .55 : 0 }; }
   // the 3D world lives on its own canvas underneath; this layer only adds what belongs on the glass
-  draw3(ctx) {
+  drawWorld(ctx) {
     const v = this.view3(), ay = GROUND + 34;
     G3.fight(this, v);
     ctx.clearRect(0, 0, W, H);
@@ -472,20 +443,6 @@ class FightScene {
   }
   // numbers and callouts stay below the health bars however far the camera moves
   words_(ctx) { const ay = GROUND + 34, top = ay - (ay - 128) / this.zoom; for (const p of this.parts) if (p.type === 'num' || p.type === 'text') { const y = p.y; p.y = Math.max(y, top); drawPart(ctx, p); p.y = y; } }
-  drawReflection(ctx, f) {
-    const F = this.stage.floor, spr = f._holder && f._holder.prev;
-    if (Render.lite || !F.reflect || !spr || f.alpha < .5) return;
-    ctx.save(); ctx.globalAlpha = F.reflect; ctx.beginPath(); ctx.rect(this.camX - 40, GROUND, W + 80, H - GROUND + 20); ctx.clip();
-    ctx.translate(f.x, GROUND + (GROUND - f.y) * .5); ctx.scale(f.drawFacing, -.5); ctx.drawImage(spr.c, spr.x0, spr.y0, spr.w, spr.h); ctx.restore();
-  }
-  drawImpact(ctx, fr) {
-    const inv = fr.t > 2, x = fr.x - this.camX;
-    ctx.fillStyle = inv ? fr.col : '#fff'; ctx.fillRect(-60, -60, W + 120, H + 120);
-    ctx.fillStyle = OUT; const r = seededRng(9 + fr.t);
-    ctx.beginPath();
-    for (let i = 0; i < 46; i++) { const an = r() * Math.PI * 2, w = .008 + r() * .03, d0 = 120 + r() * 130, R = 1500; ctx.moveTo(x + Math.cos(an) * d0, fr.y + Math.sin(an) * d0); ctx.lineTo(x + Math.cos(an - w) * R, fr.y + Math.sin(an - w) * R); ctx.lineTo(x + Math.cos(an + w) * R, fr.y + Math.sin(an + w) * R); }
-    ctx.fill();
-  }
   drawBoxes(ctx) {
     for (const f of this.fighters) {
       ctx.lineWidth = 2;
@@ -511,19 +468,9 @@ class FightScene {
     const g = ctx.createLinearGradient(0, H * .62, 0, H); g.addColorStop(0, 'rgba(6,4,10,0)'); g.addColorStop(1, 'rgba(6,4,10,.85)'); ctx.fillStyle = g; ctx.fillRect(0, H * .62, W, H * .38);
     disp(ctx, name, x, y, size, '#fff', { align: left ? 'left' : 'right', sw: 8 }); ctx.fillStyle = c; const w = Math.min(W * .7, name.length * size * .43) * inn; ctx.fillRect(left ? x : x - w, y + 14, w, 5); ctx.restore();
   }
-  drawCutIn(ctx) {
-    const f = this.freezeBy, k = 46 - this.freeze, inn = Ease.outCubic(clamp(k / 9, 0, 1)), out = clamp((k - 37) / 9, 0, 1), left = f.side === 0, dir = left ? 1 : -1;
-    const y = H * .32, h = 170 * inn * (1 - out);
-    ctx.save(); ctx.translate(W / 2, y); ctx.transform(1, dir * -.09, 0, 1, 0, 0);
-    ctx.fillStyle = OUT; ctx.fillRect(-W, -h / 2 - 9, W * 2, h + 18);
-    ctx.beginPath(); ctx.rect(-W, -h / 2, W * 2, h); ctx.clip();
-    ctx.fillStyle = f.def.color; ctx.fillRect(-W, -h / 2, W * 2, h);
-    ctx.fillStyle = shade(f.def.color, _lum(f.def.color) > .5 ? -.22 : .3); const r = seededRng(5);
-    for (let i = 0; i < 26; i++) { const yy = (r() - .5) * 180, L = 100 + r() * 380, xx = ((r() * W * 2 + k * (30 + r() * 40) * dir) % (W * 2) + W * 2) % (W * 2) - W; ctx.fillRect(xx, yy, L, 2 + r() * 7); }
-    ctx.save(); ctx.translate(dir * (-W * .27 + (1 - inn) * -300 + k * 1.2), 22); drawHeadArt(ctx, f.def, 92, 'angry', 0, !left); ctx.restore();
-    const name = this.freezeMove ? this.freezeMove.name.toUpperCase() : '', size = Math.min(76, W * .5 / (name.length * .43));
-    disp(ctx, name, dir * (W * .46 + (1 - inn) * 300 - k * 1.2), size * .38, size, '#fff', { align: left ? 'right' : 'left', drop: 3 });
-    ctx.restore();
+  drawLoading(ctx) {
+    ctx.fillStyle = 'rgba(8,6,14,.82)'; ctx.fillRect(0, 0, W, H); disp(ctx, 'Loading', W / 2, H * .5, 54, '#fff', { align: 'center', sw: 7 });
+    if (this.wait3 > 900) { ctx.font = `600 22px ${FONT_UI}`; ctx.textAlign = 'center'; ctx.fillStyle = '#F2ECFF'; ctx.fillText('Still waiting for the arena. Check your connection.', W / 2, H * .5 + 44); }
   }
   drawHUD(ctx) {
     const [a, b] = this.fighters, t = this.t;

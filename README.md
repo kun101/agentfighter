@@ -2,7 +2,7 @@
 
 A fast fighting game starring six chatbot parodies: real-time 3D fighters and arenas, fought on a 2D plane. It runs in any modern browser on phones, tablets and computers, works offline, and fits in one file.
 
-The fighters are sculpted, skinned 3D models, and each arena is a path-traced set split into depth layers. Sound effects and music are synthesized while you play; the announcer and the fighters' shouts are recorded clips. Devices without WebGL 2 get the hand-drawn 2D version (also at `?3d=0`).
+The fighters are sculpted, skinned 3D models, and each arena is a path-traced set split into depth layers. Sound effects and music are synthesized while you play; the announcer and the fighters' shouts are recorded clips. The game is 3D only and needs WebGL 2, which current versions of Chrome, Edge, Firefox and Safari have; without it the page says what to do.
 
 ## Play
 
@@ -83,20 +83,20 @@ node tests/flow.js       # menus, modes, touch, tutorial and two players in a re
 npm run test:balance     # larger win-rate sample per fighter
 npm run test:difficulty  # win rate of a button masher against each CPU level
 npm run test:perf        # frame pacing on a phone-sized screen with a 4x slower CPU
-node tests/three.js      # loads the 3D renderer and checks intro, hit, super, K.O. and win shots
+node tests/three.js      # the 3D picture: intro, hit, super, K.O., win, every menu, losing the graphics chip, no WebGL
 npm run build:3d         # bundles src3d/ into js/three3d.js
 npm run build            # writes dist/TechFighter.html
 ```
 
 The browser tests need Playwright: `npm install`, then `npx playwright install chromium`. GitHub runs the tests on every push, with the determinism check in Chromium, Firefox and WebKit.
 
-`js/`: `util`, `sim` (rules clock, random numbers, save and restore), `skins` (palettes), `fonts`, `voice` (embedded fonts and announcer clips), `audio`, `input`, `progress` (saves, levels, feats, Gauntlet upgrades), `rig` (skeletal renderer and sprite cache), `styles` (move animation), `characters`, `effects`, `moves` (frame data, strings and launchers), `fighter` (state machine and hits), `ai`, `stages`, `ui` (menu layer and HUD), `touch`, `fight` (match and tutorial), `menus`, `main` (loop, layout, adaptive quality).
+`js/`: `util`, `sim` (rules clock, random numbers, save and restore), `skins` (palettes), `fonts`, `voice` (embedded fonts and announcer clips), `audio`, `input`, `progress` (saves, levels, feats, Gauntlet upgrades), `rig` (poses and joint positions), `styles` (move animation), `characters`, `effects`, `moves` (frame data, strings and launchers), `fighter` (state machine and hits), `ai`, `stages` (arena names), `ui` (menu layer and HUD), `touch`, `fight` (match and tutorial), `menus`, `main` (loop, layout, adaptive quality).
 
 `src3d/`: the 3D renderer. `index` (scene, lights, cameras), `actor` (retargets the 2D poses onto each skeleton, cloth and ears on springs), `materials` (fur, satin, rubber, skin), `stage`, `vfx`, `post`. It only draws; rules, hitboxes and timing stay in `js/`.
 
 `tools/forge/`: Blender (bpy) scripts that build the fighters (`make.py <name>`) and render the arenas (`stages.py <name>`). Their output is in `js/data/`.
 
-If a device can't hold 60 fps the game lowers its drawing resolution and background detail within a few seconds, and undoes that if it didn't help.
+If a device can't hold 60 fps the game lowers its drawing resolution and effects within a few seconds, and undoes that if it didn't help. Below about 20 fps it goes further: fewer pixels, then no shadows. Opening the page with `?draw=0` runs the rules and menus without painting, which the browser tests use.
 
 ## Credits
 

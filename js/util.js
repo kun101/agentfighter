@@ -4,7 +4,6 @@
 // game fills phones, tablets and monitors edge to edge instead of letterboxing. Menus may use a taller view.
 let W = 960, H = 540;
 const GROUND = 470;              // feet line
-const FLOOR_Y = 392;             // where the stage floor starts (horizon of floor)
 const STAGE_W = 1640;            // world width
 const GRAV = 0.8;
 const FONT = 'Anton,Impact,Haettenschweiler,"Arial Narrow Bold",sans-serif';
@@ -15,7 +14,6 @@ const OUT = '#14101c';           // outline color
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function lerp(a, b, t) { return a + (b - a) * t; }
 function rand(a, b) { return a + Math.random() * (b - a); }
-function randi(a, b) { return Math.floor(a + Math.random() * (b - a + 1)); }
 function choice(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 function chance(p) { return Math.random() < p; }
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
@@ -38,16 +36,6 @@ function hexToRgb(h) {
 }
 function rgbStr(r, g, b, a) { return a == null ? `rgb(${r | 0},${g | 0},${b | 0})` : `rgba(${r | 0},${g | 0},${b | 0},${a})`; }
 const _colCache = new Map();
-// amt in -1..1 : negative darkens, positive lightens
-function shade(hex, amt) {
-  const k = hex + '|' + amt;
-  let v = _colCache.get(k);
-  if (v) return v;
-  const [r, g, b] = hexToRgb(hex), t = amt < 0 ? 0 : 255, p = Math.abs(amt);
-  v = rgbStr(r + (t - r) * p, g + (t - g) * p, b + (t - b) * p);
-  _colCache.set(k, v);
-  return v;
-}
 function alpha(hex, a) {
   const k = hex + '@' + a;
   let v = _colCache.get(k);
@@ -59,31 +47,6 @@ function alpha(hex, a) {
 }
 
 // ---------- Drawing helpers ----------
-function txt(ctx, s, x, y, o = {}) {
-  const size = o.size || 20;
-  ctx.font = `${o.italic ? 'italic ' : ''}${o.weight || 900} ${size}px ${o.font || FONT}`;
-  ctx.textAlign = o.align || 'left';
-  ctx.textBaseline = o.base || 'alphabetic';
-  if (o.shadow) { ctx.fillStyle = o.shadow; ctx.fillText(s, x + (o.sx == null ? 3 : o.sx), y + (o.sy == null ? 4 : o.sy)); }
-  if (o.stroke) {
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = o.sw || Math.max(2, size / 6);
-    ctx.strokeStyle = o.stroke;
-    ctx.strokeText(s, x, y);
-  }
-  ctx.fillStyle = o.color || '#fff';
-  ctx.fillText(s, x, y);
-}
-function rrect(ctx, x, y, w, h, r) {
-  r = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
 function wrapLines(ctx, text, maxW) {
   const out = [];
   for (const para of String(text).split('\n')) {
@@ -98,11 +61,6 @@ function wrapLines(ctx, text, maxW) {
   return out;
 }
 function circle(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, Math.max(0.01, r), 0, Math.PI * 2); }
-function makeCanvas(w, h) {
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h));
-  return c;
-}
 function seededRng(seed) {
   let s = (seed >>> 0) || 1;
   return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
@@ -142,7 +100,7 @@ const Settings = Object.assign({
   haptics: true,
   padSize: 1,          // on-screen control size 0 small 1 medium 2 large
   padAlpha: 0.65,
-  gfx: 0, // 0 auto, 1 high, 2 light, 3 flat 2D
+  gfx: 0, // 0 auto, 1 high, 2 light
 }, Store.get('settings', {}));
-delete Settings.graphics; delete Settings.gfxV;
+delete Settings.graphics; delete Settings.gfxV; if (!(Settings.gfx >= 0 && Settings.gfx < 3)) Settings.gfx = 0;
 function saveSettings() { Store.set('settings', Settings); }

@@ -16,7 +16,7 @@ if (process.argv[2] === 'worker') {
   for (const name of names) {
     const br = await require('./browser')(name); let bad = 0; const t1 = Date.now();
     await Promise.all([[390, 844], [1280, 720], [2520, 1080]].map(async ([w, h], k) => {
-      const p = await (await br.newContext({ viewport: { width: w, height: h } })).newPage(); await p.goto('file://' + path.join(__dirname, '..', 'index.html') + '?3d=0'); await p.waitForFunction(() => document.body.classList.contains('ready')); await p.evaluate(core + ';window.detRun = detRun; window.detApi = { FightScene, ROSTER, RuleRng, packInput, saveSim, loadSim, hashSim, Game };');
+      const p = await (await br.newContext({ viewport: { width: w, height: h } })).newPage(); await p.goto('file://' + path.join(__dirname, '..', 'index.html') + '?draw=0'); await p.waitForFunction(() => document.body.classList.contains('ready')); await p.evaluate(core + ';window.detRun = detRun; window.detApi = { FightScene, ROSTER, RuleRng, packInput, saveSim, loadSim, hashSim, Game };');
       for (let a = k * 40; a < N; a += 120) { const b = Math.min(N, a + 40), hs = await p.evaluate(([a, b]) => { Game.scene = null; return detRun(detApi, a, b, {}).hashes; }, [a, b]); hs.forEach((h2, i) => { if (h2 !== all[a + i]) { if (bad++ < 5) errors.push(`${name} ${w}x${h}: match ${a + i} differs from node`); } }); }
     }));
     console.log(`${name}: ${N} matches at phone, desktop and ultrawide sizes, ${bad} differences, ${((Date.now() - t1) / 1000).toFixed(0)}s`); await br.close();

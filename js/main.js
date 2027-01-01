@@ -2,8 +2,10 @@
 // ---------- Boot, responsive layout & main loop ----------
 (function () {
   const canvas = document.getElementById('game'), deck = document.getElementById('deck'), probe = document.getElementById('safe');
-  const gl = document.getElementById('gl'), in3 = typeof G3 !== 'undefined' && G3.init(gl, TOUCH); if (!in3) gl.remove();
-  const ctx = canvas.getContext('2d', { alpha: in3 });
+  // ?draw=0 runs the rules and menus without painting a picture; the tests use it
+  const gl = document.getElementById('gl'), paint = !/[?&]draw=0/.test(location.search), ok3 = paint && G3.init(gl, TOUCH);
+  const ctx = canvas.getContext('2d');
+  const slow = { n: 0, ms: 0, step: 0, told: false }; // how far a device without much graphics power has been turned down
   let rs = 1, qualityCap = TOUCH ? 1.75 : 2;
   const css = (e, k, v) => { if (e.style[k] !== v) e.style[k] = v; };
 
@@ -31,8 +33,11 @@
     if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
     css(canvas, 'width', cw + 'px'); css(canvas, 'height', ch + 'px');
     css(canvas, 'transform', `translate(${x}px,${y}px)`);
-    if (in3) { const hi = Settings.gfx === 1, lo = Settings.gfx === 2 || (!hi && Render.lite); gl.hidden = !in3d(); G3.setTier(lo ? 0 : TOUCH && !hi ? 1 : 2); const q = Math.min(1, Math.sqrt((lo ? 5e5 : TOUCH && !hi ? 1.1e6 : 2.4e6) / (pw * ph))); css(gl, 'width', cw + 'px'); css(gl, 'height', ch + 'px'); css(gl, 'transform', `translate(${x}px,${y}px)`); G3.size(pw * q, ph * q); }
-    Render.px = rs; Render.rs = clamp(Math.ceil(rs * 2) / 2, 1, TOUCH ? 1.5 : 2);
+    if (ok3) {
+      const hi = Settings.gfx === 1, lo = Settings.gfx === 2 || (!hi && Render.lite), most = lo ? [5e5, 2.6e5, 1.4e5][slow.step] : TOUCH && !hi ? 1.1e6 : 2.4e6, q = Math.min(1, Math.sqrt(most / (pw * ph)));
+      G3.setTier(lo ? 0 : TOUCH && !hi ? 1 : 2, slow.step > 0); css(gl, 'width', cw + 'px'); css(gl, 'height', ch + 'px'); css(gl, 'transform', `translate(${x}px,${y}px)`); G3.size(pw * q, ph * q);
+    }
+    Render.px = rs;
     Render.insL = Math.max(0, v.sl - x) / scale; Render.insR = Math.max(0, v.sr - x) / scale; Render.insT = Math.max(0, v.st - y) / scale;
     Render.portrait = v.portrait; Render.scale = scale;
     document.body.classList.toggle('portrait', v.portrait);
@@ -64,15 +69,15 @@
     qualityCap = Math.max(.75, Math.min(qualityCap, rs) * (med > 30 ? .65 : .82)); layout();
   }
 
-  // No usable graphics chip: below about 15 fps for some seconds, even on the light setting, the hand-drawn version takes over.
-  const slow = { n: 0, ms: 0 };
+  // Little or no graphics power: below about 20 fps for some seconds, keep trading sharpness and shadows for speed.
   function tooSlow(dt) {
-    if (!in3 || !in3d() || Settings.gfx === 1 || dt > 8000) return;
-    slow.n++; slow.ms += dt; if (slow.ms < 3000) return;
+    if (!ok3 || Settings.gfx === 1 || dt > 8000) return;
+    slow.n++; slow.ms += dt; if (slow.ms < 1500 || slow.n < 2) return;
     const avg = slow.ms / slow.n; slow.n = slow.ms = 0;
-    if (avg < 66 || Game.scene.t < 30) return;
+    if (avg < 50 || Game.scene.t < 30) return;
     if (!Render.lite) { Render.lite = true; layout(); return; }
-    G3.off = true; layout(); UI.toast('Switched to 2D graphics', 'This device was too slow for 3D. You can change it in Options.', '#FFD02E');
+    if (slow.step < 2) { slow.step++; layout(); return; }
+    if (avg > 66 && !slow.told) { slow.told = true; UI.toast('This device is struggling', 'Close other tabs, or turn on hardware acceleration in the browser settings.', '#FFD02E'); }
   }
 
   const seen = new Set();
@@ -98,34 +103,32 @@
       acc = Math.max(0, acc - STEP); steps++;
     }
     if (steps === 4) acc = 0;
-    if (!steps) return; // 90-144 Hz screens: nothing changed, so skip the redraw and save battery
+    if (!steps || !paint || G3.lost) return; // 90-144 Hz screens: nothing changed, so skip the redraw and save battery
     try {
-      // on-demand sprite baking gets ~6ms per frame on average (2 bakes on fast machines, fewer on slow ones)
-      Render.frameNo = (Render.frameNo || 0) + 1;
-      Render.bakeBudget = Render.bakeAvg <= 3 ? 2 : (Render.frameNo % Math.ceil(Render.bakeAvg / 6) === 0 ? 1 : 0);
-      Render.warmMs = 6;
       ctx.setTransform(rs, 0, 0, rs, 0, 0);
       ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = true;
-      const shoot = in3 && in3d() && !Game.scene.fightView; window.POSE_SMOOTH = shoot;
+      const menu = !Game.scene.fightView; window.POSE_SMOOTH = menu;
       Game.scene.draw(ctx); window.POSE_SMOOTH = false;
-      if (shoot && Game.scene.t != null) menu3d(Game.scene);
-      // background sprite baking: each frame earns warmMs of credit and a bake spends its measured cost, so
-      // slow machines simply bake less often instead of dropping frames
-      if (Render.warmQ.length) {
-        Render.warmCredit = Math.min(Render.warmCredit + Render.warmMs, Math.max(Render.warmMs * 3, Render.bakeAvg));
-        while (Render.warmQ.length && Render.warmCredit >= Render.bakeAvg) {
-          const t0 = performance.now();
-          Render.warmQ.shift()();
-          const cost = performance.now() - t0;
-          Render.bakeAvg = Render.bakeAvg * 0.9 + cost * 0.1;
-          Render.warmCredit -= cost;
-        }
-      } else Render.warmCredit = 0;
+      if (menu && Game.scene.t != null) menu3d(Game.scene);
     } catch (e) { report(e); if (ctx.reset) ctx.reset(); }
   }
   window.TechFighter = { Game, Settings, Progress, Input, Sound };
-  if (in3) { G3.stage('core'); G3.preload(ROSTER.map(c => c.id)); }
-  FontsReady.then(() => { Game.go(new TitleScene()); document.body.classList.add('ready'); requestAnimationFrame(frame); });
+  // The game is 3D only. Without WebGL 2 there is nothing to show, so say what is wrong and what helps.
+  function notice(title, body, button) {
+    const d = document.createElement('div'); d.className = 'notice'; d.setAttribute('role', 'alert');
+    const h = document.createElement('h1'), q = document.createElement('p'), b = document.createElement('button'); h.textContent = title; q.textContent = body; b.textContent = button; b.onclick = () => location.reload();
+    d.append(h, q, b); document.body.append(d); b.focus(); return d;
+  }
+  // The system can take the graphics chip away (another app, a driver restart). The fight waits; if it does not come back, offer a reload.
+  let gone = null, wait = 0;
+  gl.addEventListener('webglcontextlost', () => { if (Game.scene instanceof FightScene) Game.scene.autoPause(); clearTimeout(wait); wait = setTimeout(() => { if (G3.lost && !gone) gone = notice('The picture was lost', 'Your device took the graphics away from this page. Reloading brings the game back. Your progress is saved.', 'Reload'); }, 4000); });
+  gl.addEventListener('webglcontextrestored', () => { clearTimeout(wait); if (gone) { gone.remove(); gone = null; } layout(); });
+  if (ok3) { G3.stage('core'); G3.preload(ROSTER.map(c => c.id)).catch(e => report(e)); }
+  FontsReady.then(() => {
+    document.body.classList.add('ready');
+    if (paint && !ok3) { notice('This game needs 3D graphics', 'Your browser has WebGL 2 turned off or does not support it. Update the browser, turn on hardware acceleration in its settings, or try another device.', 'Try again'); return; }
+    Game.go(new TitleScene()); requestAnimationFrame(frame);
+  });
 
   // installed as an app (Add to Home Screen) it works offline
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(() => {});

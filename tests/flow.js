@@ -2,7 +2,7 @@
 // Usage: node tests/flow.js [path to html]   (needs Playwright with Chromium)
 'use strict';
 const path = require('path');
-const URL_ = 'file://' + path.resolve(process.argv[2] || path.join(__dirname, '..', 'index.html')) + '?3d=0'; // rules and menus; tests/three.js covers the 3D renderer
+const URL_ = 'file://' + path.resolve(process.argv[2] || path.join(__dirname, '..', 'index.html')) + '?draw=0'; // rules and menus; tests/three.js covers the 3D renderer
 let fails = 0; const problems = [];
 const ok = (c, m) => { if (c) console.log('  ok   ' + m); else { fails++; console.log('  FAIL ' + m); } };
 

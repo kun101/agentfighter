@@ -32,5 +32,31 @@ const path = require('path'), fs = require('fs');
   await p.evaluate(() => { S.fighters[1].hp = 1; let n = 0; while (S.phase !== 'ko' && n++ < 400) { if (n > 90) S.humanIntent = () => { S.fighters[0].x = S.fighters[1].x - 100 * S.fighters[0].facing; return { dir: 5, press: {}, hold: {}, req: 'sHP' }; }; S.fighters[1].hp = Math.min(1, S.fighters[1].hp); S.update(); } });
   await step(24); ok(/ko|roundEnd/.test(await p.evaluate(() => S.phase)), 'knockout'); await snap('4-ko');
   await p.evaluate(() => { let n = 0; while (S.phase !== 'roundEnd' && n++ < 400) S.update(); }); await step(75); await snap('5-win');
+  // every menu is a lit 3D scene too
+  const bad = await p.evaluate(async () => {
+    const cv = document.getElementById('game'), ctx = cv.getContext('2d'), info = { mode: 'versus', result: 'win', p1: CHARS.gemini, p2: CHARS.muse, stage: 'city', stats: S.fighters[0].stats, frames: 900, hpLeft: .5, perfects: 0, roundsPlayed: 1 }, out = [], g = document.getElementById('gl'), c = document.createElement('canvas'); c.width = 32; c.height = 18; const x = c.getContext('2d', { willReadFrequently: true });
+    const run = { p1: CHARS.grok, firstClear: true, idx: 1, order: [CHARS.gpt, CHARS.muse] };
+    for (const [n, f] of Object.entries({ title: () => new TitleScene(), menu: () => new MenuScene(), select: () => new SelectScene('versus'), versus: () => new VsScene(CHARS.gpt, CHARS.deepseek, 'city', {}), replays: () => new ReplaysScene(), feats: () => new FeatsScene(), howto: () => new HowToScene(() => {}, CHARS.muse), options: () => new OptionsScene(() => {}), credits: () => new CreditsScene(), gauntlet: () => { new GauntletRun(CHARS.claude).next(); return null; } })) {
+      try {
+        const m = f(); if (m) Game.go(m); const M = Game.scene; TF_layout(); await new Promise(r => setTimeout(r, 30));
+        for (let i = 0; i < 2; i++) { ctx.setTransform(Render.px, 0, 0, Render.px, 0, 0); M.draw(ctx); menu3d(M); M.t += 40; } x.drawImage(g, 0, 0, 32, 18); const d = x.getImageData(0, 0, 32, 18).data; let v = 0; for (let i = 0; i < d.length; i += 4) v = Math.max(v, d[i] + d[i + 1] + d[i + 2]); if (v < 60) out.push(n + ' is black');
+      } catch (e) { out.push(n + ': ' + e.message); }
+    }
+    Game.go(S); TF_layout(); return out;
+  });
+  ok(!bad.length, 'every menu is drawn in 3D ' + bad.join(', '));
+  // the graphics chip is taken away and given back in the middle of a fight
+  const lost = await p.evaluate(async () => {
+    const R = G3.debug().R, gl = R.getContext(), x = gl.getExtension('WEBGL_lose_context'), wait = ms => new Promise(r => setTimeout(r, ms));
+    x.loseContext(); await wait(300); const was = G3.lost && S.paused !== undefined; x.restoreContext(); await wait(600); return [was, !G3.lost];
+  });
+  ok(lost[0] && lost[1], 'graphics lost and given back'); await step(6); await snap('6-restored');
+  ok(await p.evaluate(() => { const d = document.querySelector('.notice'); return !d; }), 'no warning stays on screen');
+  await p.context().close();
+  // no WebGL: the page says so instead of starting
+  const c2 = await br.newContext({ viewport: { width: 390, height: 844 } }), q = await c2.newPage(); q.on('pageerror', e => problems.push(e.message));
+  await q.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a); }; });
+  await q.goto('file://' + path.resolve(html)); await q.waitForSelector('.notice'); const n = await q.evaluate(() => [document.querySelector('.notice h1').textContent, document.querySelector('.notice button').getBoundingClientRect().height >= 44, document.documentElement.scrollWidth <= innerWidth]);
+  ok(n[0] === 'This game needs 3D graphics' && n[1] && n[2], 'without WebGL the page explains what is wrong'); if (dir) await q.screenshot({ path: path.join(dir, '7-no-webgl.png') });
   ok(!problems.length, 'no page errors ' + [...new Set(problems)].join(' | ')); console.log(fails ? `\n${fails} failed` : '\nall passed'); await br.close(); process.exit(fails ? 1 : 0);
 })();

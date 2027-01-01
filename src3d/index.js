@@ -14,11 +14,11 @@ const G3 = { ok: false, tier: 2, px: 1 }; window.G3 = G3;
 let R, canvas, post, scene, cam, key, rim, rim2, fill, vfx, thrown, stage, stageKey, envs = new Map(), pm, floor, shadow, refl, detail, fightActors = [], fightScene = null, tFrame = 0, menu = null;
 
 G3.init = function (cv, lite) {
-  canvas = cv; if (/[?&]3d=0/.test(location.search)) return false;
+  canvas = cv;
   try { R = new THREE.WebGLRenderer({ canvas, antialias: !!lite, alpha: false, powerPreference: 'high-performance', stencil: false }); } catch (e) { return false; }
   if (!R.capabilities.isWebGL2) return false;
   R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.setClearColor(0x07060c, 1); R.info.autoReset = true;
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); G3.lost = true; }); canvas.addEventListener('webglcontextrestored', () => { G3.lost = false; envs.clear(); });
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); G3.lost = true; }); canvas.addEventListener('webglcontextrestored', restored);
   pm = new THREE.PMREMGenerator(R); scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(30, 1, .1, 200); // never parented: three strips mirroring from a camera it updates itself
   key = new THREE.DirectionalLight(0xffffff, 3); key.castShadow = true; key.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048); Object.assign(key.shadow.camera, { left: -4.6, right: 4.6, top: 4.2, bottom: -2.2, near: 1, far: 22 }); key.shadow.bias = -.0004; key.shadow.normalBias = .02; key.shadow.radius = 4; scene.add(key, key.target);
   rim = new THREE.DirectionalLight(0xffffff, 4); rim2 = new THREE.DirectionalLight(0xffffff, 3); scene.add(rim, rim.target, rim2, rim2.target);
@@ -26,6 +26,9 @@ G3.init = function (cv, lite) {
   floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), floorMat()); floor.receiveShadow = true; floor.renderOrder = -5; scene.add(floor);
   detail = loadDetail().catch(e => console.error('[3D] detail', e)); G3.ok = true; return true;
 };
+// what was baked on the graphics chip (room light, mirrors, the portrait studio) is gone after a loss: bake it again on next use
+function restored() { G3.lost = false; envs.clear(); pm.dispose(); pm = new THREE.PMREMGenerator(R); refl = null; studio = null; if (stageKey) scene.environment = envOf(stageKey); }
+function envOf(k) { if (!envs.has(k)) envs.set(k, pm.fromScene(envScene(k), .03).texture); return envs.get(k); }
 function floorMat() {
   const u = { uRef: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uGloss: { value: 0 }, uFade: { value: new THREE.Color() }, uDim: { value: 1 }, uBaked: { value: 0 }, uGmap: { value: null }, uGproj: { value: new THREE.Matrix4() }, uGoff: { value: 0 }, uGgain: { value: 1 } }, m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .6, metalness: 0, envMapIntensity: .5 }); m.userData.u = u;
   m.onBeforeCompile = s => {
@@ -44,16 +47,22 @@ function floorMat() {
   return m;
 }
 G3.size = function (w, h) { G3.w = Math.max(2, w | 0); G3.h = Math.max(2, h | 0); R.setPixelRatio(1); R.setSize(G3.w, G3.h, false); if (G3.tier > 0) post.size(G3.w, G3.h, G3.tier > 1 ? 4 : 2); else post.free(); };
-G3.setTier = function (t) { if (!G3.ok || G3.tier === t) return; G3.tier = t; G3.size(G3.w || 2, G3.h || 2); };
-G3.preload = ids => detail.then(() => Promise.all(ids.map(i => model(i))));
-G3.stage = k => detail.then(() => data('stage_' + (k in LOOK ? k : 'library'))).catch(e => { console.warn('[3D]', e.message); });
-G3.loaded = (ids, k) => ids.every(i => modelReady(i)) && (!k || hasData('stage_' + (k in LOOK ? k : 'library')));
+// t: 0 light, 1 phone, 2 full. bare: no shadows either, for devices with almost no graphics power
+G3.setTier = function (t, bare) { if (!G3.ok) return; key.castShadow = !bare; if (G3.tier === t) return; G3.tier = t; G3.size(G3.w || 2, G3.h || 2); };
+// without a renderer (the rule tests) there is nothing to fetch or wait for
+G3.preload = ids => !G3.ok ? Promise.resolve() : detail.then(() => Promise.all(ids.map(i => model(i))));
+G3.stage = k => !G3.ok ? Promise.resolve() : detail.then(() => data('stage_' + (k in LOOK ? k : 'library'))).catch(e => { console.warn('[3D]', e.message); });
+// models and, when k is given, the arena: fetched, decoded and standing, so a fight never opens on an empty floor
+G3.loaded = function (ids, k) {
+  if (!G3.ok || G3.lost) return !G3.ok; if (!ids.every(i => modelReady(i))) return false; if (!k) return true;
+  k = k in LOOK ? k : 'library'; if (!hasData('stage_' + k)) return false; setStage(k); return stage.ready || !!stage.failed;
+};
 G3.ready = id => !!modelReady(id); G3.has = id => !G3.only || G3.only.includes(id);
 
 function setStage(k) {
   if (stageKey === k) return; if (stage) stage.dispose(); floor.material.userData.u.uGmap.value = null; floor.material.userData.u.uBaked.value = 0; // else the floor uploads the old picture again
   stageKey = k; stage = new Stage3D(k, G3.tier < 2 || (window.matchMedia && matchMedia('(pointer: coarse)').matches)); scene.add(stage.g); const L = stage.look;
-  if (!envs.has(k)) envs.set(k, pm.fromScene(envScene(k), .03).texture); scene.environment = envs.get(k); scene.environmentIntensity = L.env * 1.5;
+  scene.environment = envOf(k); scene.environmentIntensity = L.env * 1.5;
   for (const [l, q] of [[key, L.key], [rim, L.rim], [rim2, L.rim2]]) { l.color.set(q[0]); l.intensity = q[1] * (l === key ? 1.45 : 1.1); l.userData.o = new THREE.Vector3(q[2], q[3], q[4]); }
   const c = new THREE.Color(L.sky[1]).multiplyScalar(.25); scene.background = c; const fu = floor.material.userData.u; fu.uGloss.value = L.gloss; fu.uFade.value.copy(c); floor.material.map = null; floor.material.color.set(L.floor); floor.material.roughness = 1 - L.gloss * .6; floor.material.needsUpdate = true; fu.uBaked.value = 0; floor.scale.set(60, 1, 60); floor.position.set(8, 0, -24); stage.g.position.x = 0;
   post.fin.uniforms.grade.value.fromArray(L.grade); vfx.clear(); const s = stage;
@@ -114,7 +123,7 @@ G3.fight = function (g, view) { // view: { W, H, GROUND, zoom, fx, sx, sy }
   present();
 };
 const o3 = 0;
-// the 2D game stepped its animation like drawn sprites; in 3D the same curves run continuously
+// menus and fights sample the pose curves continuously; the rules step them
 function smoothPose(f, frame) { window.POSE_SMOOTH = true; try { return f.currentPose(frame); } finally { window.POSE_SMOOTH = false; } }
 // dramatic cameras: entrance, super activation, knockout and win pose. The HUD and fight logic never notice.
 let headY = 0, headOn = null;
@@ -156,6 +165,7 @@ G3.scene = function (o) {
 // ---------- portraits: each fighter photographed once per outfit, for tiles and the health-bar faces ----------
 const shots = new Map(), queue = []; let studio, busy = false;
 G3.portrait = function (def, expr = 'normal') {
+  if (!G3.ok) return null;
   const id = (def.base || def).id, k = (def.isAGI ? 'agi' : id) + '/' + (def.skin || 'std') + '/' + expr; let e = shots.get(k); if (e) return e.ok ? e.c : null;
   e = { c: document.createElement('canvas'), ok: false, def, expr, id }; shots.set(k, e); queue.push(e); pump(); return null;
 };

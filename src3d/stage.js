@@ -35,7 +35,7 @@ void main(){ vec2 uv = vP.xy / vP.w * .5 + .5; uv.x = 1. - abs(1. - abs(uv.x)); 
 // air between the camera and each card
 const mist = (h, y) => { const c = C(h ? h[0] : '#000'); return new THREE.Vector4(c.r, c.g, c.b, h ? 1 - Math.exp(-Math.max(0, y - 4) * h[1]) : 0); };
 export class Stage3D {
-  constructor(key, lite) { this.lite = lite; this.key = key; this.look = LOOK[key] || LOOK.library; this.g = new THREE.Group(); this.mats = []; this.dim = { value: 1 }; this.time = { value: 0 }; this.ready = false; this.p = this.load().catch(e => console.warn('[stage]', key, e.message)); }
+  constructor(key, lite) { this.lite = lite; this.key = key; this.look = LOOK[key] || LOOK.library; this.g = new THREE.Group(); this.mats = []; this.dim = { value: 1 }; this.time = { value: 0 }; this.ready = false; this.p = this.load().catch(e => { this.failed = true; console.warn('[stage]', key, e.message); }); }
   async load() {
     const lite = this.lite; // phones: a third of the texture memory, hard to tell apart on a small screen
    
