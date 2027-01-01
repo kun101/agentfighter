@@ -127,7 +127,12 @@ const Sound = (() => {
   }
   // short fighter voices. Recorded clips are used when there are any; otherwise nothing is said
   let lastGrunt = 0;
-  function grunt(id, kind, k) { if (!ac || ac.state !== 'running' || ac.currentTime - lastGrunt < .22) return; const key = id + '_' + kind + (k > 1 ? 2 : 1); if (typeof VOICE === 'undefined' || !VOICE[key]) return; lastGrunt = ac.currentTime; voice(key); }
+  function grunt(id, kind, k) {
+    if (!ac || ac.state !== 'running' || ac.currentTime - lastGrunt < .22 || typeof VOICE_DATA === 'undefined') return;
+    const key = id + '_' + kind + (k > 1 ? 2 : 1), at = ac.currentTime; if (!VOICE_DATA[key]) return; lastGrunt = at;
+    // plays beside the announcer, never over the top of it, and is dropped if it would come late
+    clip(key).then(buf => { if (!buf || ac.currentTime > at + .12) return; const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; src.playbackRate.value = .96 + Math.random() * .08; g.gain.value = speaking ? .3 : .6; src.connect(g); g.connect(sfxBus); src.start(); });
+  }
   function voice(key, delay) {
     if (!ac || !Settings.announcer || typeof VOICE_DATA === 'undefined' || !VOICE_DATA[key]) return;
     const at = ac.currentTime + (delay || 0);

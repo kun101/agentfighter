@@ -13,4 +13,10 @@ ROSTER.forEach((a, i) => [1, 3].forEach((k, j) => {
   const d = h.findIndex((x, t) => x !== h2[t]); ok(end2 && end2.result === end.result && d < 0 && h.length === h2.length, `${a.id} against ${b.id}: replay differs from frame ${d}`);
   ok(size < 120000, `${a.id} against ${b.id}: replay takes ${size} bytes`); if (i === 0) console.log(`  ${h.length} frames saved in ${(size / 1024).toFixed(1)} KB`);
 }));
-console.log(bad ? `${bad} failed` : `replays: ${n} checks passed`); process.exit(bad ? 1 : 0);
+console.log(bad ? `${bad} failed` : `replays: ${n} checks passed`);
+
+// the offline copy must hold every script the page loads
+{ const fs = require('fs'), path = require('path'), at = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const core = new Function(at('sw.js').match(/^const CORE = .*$/m)[0] + ' return CORE;')(), miss = [...at('index.html').matchAll(/src="(js\/[^"?]+)"/g)].map(m => m[1]).filter(f => !core.includes(f));
+  if (miss.length) { console.log('FAIL offline copy is missing ' + miss.join(', ')); bad++; } else console.log('offline copy: every script is included'); }
+process.exit(bad ? 1 : 0);

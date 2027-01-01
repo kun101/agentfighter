@@ -123,7 +123,7 @@ class SelectScene extends MenuBase {
   }
   render(keep) {
     const tiles = ROSTER.map(c => `<button class="tile${c === this.cur ? ' cur' : ''}" data-a="c:${c.id}" ${c === this.cur ? 'data-first' : ''} style="--c:${c.color}">${head(c.id, { skin: this.step === 'p1' ? myDef(c).skin || 'std' : 'std', k: .36 })}<span>${nm(c)}</span></button>`).join('');
-    const extra = this.step === 'p1' ? `<div class="skins">${this.skins()}</div>` : `<div class="rules">${adjRow('stage', 'Stage', this.stage ? STAGES[this.stage].name : 'Home stage')}${this.mode === 'versus' ? adjRow('diff', 'Opponent', this.two ? 'Player 2' : DIFF_NAMES[Settings.difficulty] + ' CPU') + (this.two ? adjRow('as2', 'Player 2 auto-combo', Settings.assist2 ? 'On' : 'Off', !Settings.assist2) : '') + adjRow('rounds', 'Rounds to win', Settings.rounds) : ''}${this.two ? `<p class="hint">${TOUCH ? 'Player 2 needs a gamepad or a keyboard.' : 'Player 1: WASD with U I J K. Player 2: arrows with the number pad, or a gamepad.'}</p>` : ''}</div>`;
+    const extra = this.step === 'p1' ? `<div class="skins">${this.skins()}</div>` : `<div class="rules">${adjRow('stage', 'Stage', this.stage ? STAGES[this.stage].name : 'Home stage')}${this.mode === 'versus' ? adjRow('diff', 'Opponent', this.two ? Settings.assist2 ? 'P2, auto-combo' : 'Player 2' : DIFF_NAMES[Settings.difficulty] + ' CPU') + adjRow('rounds', 'Rounds to win', Settings.rounds) : ''}</div>`;
     UI.mount(this, 'select ' + this.step, `<header>${BACK}<h1>${this.head()}</h1>${wallet()}</header><section class="detail">${this.detail()}</section><div class="tiles">${tiles}</div>${extra}<button class="big go" data-a="ok">${this.cta()}</button>`, keep);
   }
   setCur(c) {
@@ -154,8 +154,7 @@ class SelectScene extends MenuBase {
       else { Sound.play('back'); UI.toast('Not enough credits', `${s.name} costs ${s.cost}. You earn credits in every mode.`, '#FF5A3C'); return; }
       clearActors(); this.render(true);
     } else if (a === 'stage') { const k = [null, ...Object.keys(STAGES)], i = k.indexOf(this.stage); this.stage = k[(i + d + k.length) % k.length]; Sound.play('cursor'); this.render(true); }
-    else if (a === 'as2') { Settings.assist2 = !Settings.assist2; saveSettings(); Sound.play('cursor'); this.render(true); }
-    else if (a === 'diff') { const i = ((this.two ? 4 : Settings.difficulty) + d + 5) % 5; this.two = i === 4; if (i < 4) Settings.difficulty = i; saveSettings(); Sound.play('cursor'); this.render(true); }
+    else if (a === 'diff') { const was = this.two, i = ((this.two ? Settings.assist2 ? 5 : 4 : Settings.difficulty) + d + 6) % 6; this.two = i >= 4; if (this.two) Settings.assist2 = i === 5; else Settings.difficulty = i; if (this.two && !was) UI.toast('Two players', TOUCH ? 'Player 2 needs a gamepad or a keyboard.' : 'Player 1: WASD and U I J K. Player 2: arrows and the number pad, or a gamepad.', '#4DE3FF'); saveSettings(); Sound.play('cursor'); this.render(true); }
     else if (a === 'rounds') { Settings.rounds = (Settings.rounds - 1 + d + 3) % 3 + 1; saveSettings(); Sound.play('cursor'); this.render(true); }
   }
   back() { if (this.step === 'p2') { this.step = 'p1'; this.cur = this.p1.base || this.p1; clearActors(); this.render(); } else Game.go(new MenuScene()); }
@@ -314,7 +313,7 @@ class CreditsScene extends MenuBase {
   col() { return '#E8262B'; }
   enter() {
     Sound.playMusic('ending');
-    UI.mount(this, 'sheetpage', `<div class="sheet wide">${'<header>' + BACK + '<h1>Credits</h1></header>'}<p>Fighters and arenas were modelled in Blender and run live in 3D. Sound effects and music are synthesized while you play. The announcer was recorded with ElevenLabs. Built with Claude Code.</p><p>Human proportions start from Blender Studio's base meshes. Arena props, skies and surfaces come from Poly Haven and ambientCG. All are public domain (CC0). Rendered with three.js (MIT).</p><p>Typefaces: Anton by Vernon Adams and Barlow Condensed by Jeremy Tribby, both under the SIL Open Font License.</p><p>Tech Fighter is a parody. The fighters are original caricatures inspired by well-known AI assistants. It is not affiliated with, sponsored or endorsed by any company.</p><button class="big" data-a="back" data-first>Back to menu</button></div>`);
+    UI.mount(this, 'sheetpage', `<div class="sheet wide">${'<header>' + BACK + '<h1>Credits</h1></header>'}<p>Fighters and arenas were modelled in Blender and run live in 3D. Sound effects and music are synthesized while you play. The announcer and the fighters’ voices were made with ElevenLabs. Built with Claude Code.</p><p>Human proportions start from Blender Studio's base meshes. Arena props, skies and surfaces come from Poly Haven and ambientCG. All are public domain (CC0). Rendered with three.js (MIT).</p><p>Typefaces: Anton by Vernon Adams and Barlow Condensed by Jeremy Tribby, both under the SIL Open Font License.</p><p>Tech Fighter is a parody. The fighters are original caricatures inspired by well-known AI assistants. It is not affiliated with, sponsored or endorsed by any company.</p><button class="big" data-a="back" data-first>Back to menu</button></div>`);
   }
   act() { Sound.play('back'); this.back(); }
   back() { Game.go(new MenuScene()); }
@@ -463,7 +462,7 @@ const SIGS = {
 };
 // a fighter's strings, read from the same data the fight uses
 function stringsOf(id) {
-  const k = KITS[id], B = { lp: 'LP', hp: 'HP', lk: 'LK', hk: 'HK' }, first = { sLP: 'LP', sHP: 'HP', sLK: 'LK', fLK: '→ LK', cLP: '↓ LP' }, out = [];
+  const k = KITS[id], B = TOUCH ? { lp: 'Punch', hp: 'Heavy', lk: 'Kick', hk: 'Big kick' } : { lp: 'LP', hp: 'HP', lk: 'LK', hk: 'HK' }, first = { sLP: B.lp, sHP: B.hp, sLK: B.lk, fLK: '→ ' + B.lk, cLP: '↓ ' + B.lp }, out = [];
   const walk = (key, seq) => { const c = k.chain[key]; if (!c) return; for (const b in c) { const m = k.moves[c[b]], q = seq.concat(B[b]); if (!k.chain[c[b]]) out.push({ seq: q, m }); walk(c[b], q); } };
   for (const s in first) walk(s, [first[s]]); return out;
 }
@@ -495,7 +494,7 @@ class HowToScene extends MenuBase {
     else if (this.tab === 'controls') body = `<table class="ctl"><tr><th></th><th>Keyboard</th><th>Gamepad</th></tr>${[['Move, jump, crouch', 'WASD or arrows', 'Stick or D-pad'], ['Light punch', 'U or Z', 'X / Square'], ['Heavy punch', 'I or X', 'Y / Triangle'], ['Light kick', 'J or C', 'A / Cross'], ['Heavy kick', 'K or V', 'B / Circle'], ['Special', 'L, B or Shift', 'RB / R1'], ['Super', 'O', 'RT / R2'], ['Guard', 'G or N', 'LB or LT / L1 or L2'], ['Player 2 moves', 'Arrows', 'Second gamepad'], ['Player 2 attacks', 'Number pad 4 5 1 2', 'The same buttons'], ['Player 2 special, guard, super', 'Number pad 6, 3, 0', 'The same buttons'], ['Pause', 'Esc or Enter', 'Start'], ['Full screen', 'F', '']].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</table><p>On a phone or tablet, put your left thumb anywhere on the left half for the stick. The buttons are on the right. Upright works too.</p>`;
     else {
       const d = CHARS[this.tab], s = d.specials, m = (sp, dirs, btn, easy, cls) => `<div class="${cls || ''}"><b>${esc(sp.name)}</b>${motion(dirs, btn)}<span>${KINDS[sp.kind]}</span><small>Easy: ${easy}</small></div>`, S = b('Special', 'L', 'RB');
-      body = `<p>${esc(d.blurb)}</p><div class="moves mv">${m(s.qcf, '236', 'P', S)}${m(s.dp, '623', 'P', 'forward + ' + S)}${m(s.qcb, '214', 'K', 'back + ' + S)}${m(s.super, '236236', 'P', b('Super', 'O', 'RT'), 'sup')}</div><div class="sig"><b>${esc(KITS[d.id].moves.sig.name)}</b><span>${SIGS[d.id]}</span></div><h3>Strings</h3><div class="strs">${stringsOf(d.id).map(q => `<div><b>${q.seq.map(x => `<kbd>${x}</kbd>`).join(' ')}</b><span>${esc(q.m.name)}</span><small>${whatItDoes(q.m)}</small></div>`).join('')}</div><p class="hint">LP and HP are light and heavy punch, LK and HK the kicks. For specials P is either punch and K either kick; the easy version does 10% less damage.</p>`;
+      body = `<p>${esc(d.blurb)}</p><div class="moves mv">${m(s.qcf, '236', 'P', S)}${m(s.dp, '623', 'P', 'forward + ' + S)}${m(s.qcb, '214', 'K', 'back + ' + S)}${m(s.super, '236236', 'P', b('Super', 'O', 'RT'), 'sup')}</div><div class="sig"><b>${esc(KITS[d.id].moves.sig.name)}</b><span>${SIGS[d.id]}</span></div><h3>Strings</h3><div class="strs">${stringsOf(d.id).map(q => `<div><b>${q.seq.map(x => `<kbd>${x}</kbd>`).join(' ')}</b><span>${esc(q.m.name)}</span><small>${whatItDoes(q.m)}</small></div>`).join('')}</div><p class="hint">${TOUCH ? '' : 'LP and HP are light and heavy punch, LK and HK the kicks. '}For specials P is either punch and K either kick; the easy version does 10% less damage.</p>`;
     }
     const tabs = [['basics', 'Basics'], ['controls', 'Controls'], ...ROSTER.map(c => [c.id, nm(c)])];
     UI.mount(this, 'sheetpage how', `<div class="sheet wide"><header>${BACK}<h1>How to play</h1></header><div class="tabs">${tabs.map(([k, l]) => `<button data-a="t:${k}" class="${k === this.tab ? 'on' : ''}" ${k === this.tab ? 'data-first' : ''}>${l}</button>`).join('')}</div>${body}</div>`, keep);

@@ -307,10 +307,10 @@ class FightScene {
     if (REDUCED_MOTION) z = Math.min(1, fit);
     if (z < this.zoom && this.zoom > Math.min(fit, up)) k = Math.max(k, .2); // never lose a fighter off the edge
     this.zoom = clamp(lerp(this.zoom, z, k) + this.punch, .5, 1.6); this.punch *= .5; if (this.punch < .002) this.punch = 0;
-    const hw = W / 2 / this.zoom, m = Math.min(hw, STAGE_W / 2), over = in3 ? 70 : 20, c = this.cx = clamp(lerp(this.cx, cx, Math.max(.16, k)), m - over, STAGE_W - m + over);
+    const hw = W / 2 / this.zoom, m = Math.min(hw, STAGE_W / 2), over = 70, c = this.cx = clamp(lerp(this.cx, cx, Math.max(.16, k)), m - over, STAGE_W - m + over);
     if (in3) { this.camX = c - W / 2; this.fx = W / 2; return; }
-    // painted stages end at the walls, so there the zoom's fixed point slides instead; fx is the point that stays put, not the centre
-    this.camX = clamp(c - W / 2, 0, Math.max(0, STAGE_W - W)); const q = 1 - 1 / this.zoom; this.fx = Math.abs(q) < .004 ? W / 2 : clamp((c - this.camX - hw) / q, 0, W);
+    // fx is the point that stays put, not the centre. Painted stages end at the walls: there the backdrop stops and only the fighters slide on, so a wide body still fits
+    this.camX = clamp(c - W / 2, -over, Math.max(0, STAGE_W - W) + over); const q = 1 - 1 / this.zoom; this.fx = Math.abs(q) < .004 ? W / 2 : clamp((c - this.camX - hw) / q, 0, W);
   }
   updateParts() { let j = 0; for (const p of this.parts) if (updatePart(p)) this.parts[j++] = p; this.parts.length = j; }
   constrain() {
@@ -416,7 +416,7 @@ class FightScene {
     ctx.translate(this.fx, ay); ctx.scale(this.zoom, this.zoom); ctx.translate(-this.fx, -ay);
     if (this.zoom === 1 || this.shake > 0) { const c = this.stage.floor.near; ctx.fillStyle = c; ctx.fillRect(-30, -30, W + 60, H + 60); }
     if (fr && fr.t < 6) this.drawImpact(ctx, fr);
-    else drawStage(ctx, this.stage, this.camX, this.frame);
+    else drawStage(ctx, this.stage, clamp(this.camX, 0, Math.max(0, STAGE_W - W)), this.frame);
     ctx.save(); ctx.translate(-this.camX, 0);
     if (this.freeze > 0) { ctx.fillStyle = `rgba(16,10,30,${Math.min(.78, (46 - this.freeze) / 6 * .78)})`; ctx.fillRect(this.camX - 40, -40, W + 80, H + 80); }
     if (!fr) for (const f of this.fighters) this.drawReflection(ctx, f);
@@ -430,7 +430,7 @@ class FightScene {
     this.words_(ctx);
     if (this.tr.hitbox) this.drawBoxes(ctx);
     ctx.restore();
-    if (!fr && !Render.lite) drawForeground(ctx, this.stage, this.camX, this.frame);
+    if (!fr && !Render.lite) drawForeground(ctx, this.stage, clamp(this.camX, 0, Math.max(0, STAGE_W - W)), this.frame);
     ctx.restore();
     }
     if (this.freeze > 0) { if (in3) this.superTitle(ctx); else this.drawCutIn(ctx); }
@@ -543,7 +543,7 @@ class FightScene {
       if (c.t < 85 && c.dmg > 0) disp(ctx, c.dmg + ' damage', x, y + (r[1] ? 56 : 27), 17, '#fff', { align: al, sw: 4 });
       ctx.restore();
     });
-    if (this.training && !this.steps) { const tr = this.tr; disp(ctx, `${tr.curHits || tr.lastHits} hits   ${tr.curHits ? tr.curDmg : tr.lastDmg} damage`, W / 2, 112, 20, '#fff', { align: 'center' });
+    if (this.training && !this.steps) { const tr = this.tr; disp(ctx, `${tr.curHits || tr.lastHits} ${(tr.curHits || tr.lastHits) === 1 ? 'hit' : 'hits'}   ${tr.curHits ? tr.curDmg : tr.lastDmg} damage`, W / 2, 112, 20, '#fff', { align: 'center' });
       if (tr.rec) disp(ctx, tr.rec.length ? `Recording ${((300 - tr.rec.length) / 60).toFixed(1)}` : 'Recording starts with your first input', W / 2, 166, 20, '#FF5A3C', { align: 'center' });
       const d = this.fd; if (tr.data && d && this.frame - d.t < 400) { const L = { high: 'high', mid: 'mid', low: 'low', over: 'overhead', any: 'any height' }[d.lv]; disp(ctx, `${d.name}: hits on frame ${d.su}, ${L}`, W / 2, 138, 17, '#CFE9FF', { align: 'center', sw: 4 }); disp(ctx, d.adv == null ? (d.kind === 'hit' ? 'knocks down' : d.kind + ', knocks down') : `${d.kind}, ${d.side ? 'foe' : 'you'} ${d.adv >= 0 ? '+' : ''}${d.adv}`, W / 2, 160, 17, d.adv == null || d.adv > 0 ? '#7CF28A' : d.adv < -9 ? '#FF7A5A' : '#FFD02E', { align: 'center', sw: 4 }); } }
     if (this.opts.replay) disp(ctx, 'REPLAY', W / 2, 100, 20, (this.t >> 5) % 2 ? '#FF5A3C' : '#fff', { align: 'center' });

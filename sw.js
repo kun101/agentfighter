@@ -1,7 +1,7 @@
 // Offline support for the hosted version: network first, so updates arrive at once, with the last good copy as backup.
 'use strict';
-const CACHE = 'tech-fighter-v3';
-const CORE = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/icon-192.png', ...'util skins fonts voice audio input progress rig styles characters effects fighter ai stages ui touch fight menus three3d main'.split(' ').map(f => `js/${f}.js`)];
+const CACHE = 'tech-fighter-v4';
+const CORE = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/icon-192.png', ...'util sim skins fonts voice audio input progress rig styles characters effects moves fighter ai stages ui touch fight menus three3d main'.split(' ').map(f => `js/${f}.js`)];
 // fighters and arenas: fetched in the background after the first visit, so the game still opens quickly but ends up fully offline
 const MODELS = 'detail claude gpt gemini grok deepseek muse stage_library stage_paris stage_city stage_plaza stage_core stage_trench stage_observatory stage_launchpad stage_runway'.split(' ').map(f => `js/data/${f}.js`);
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });

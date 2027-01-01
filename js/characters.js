@@ -656,7 +656,7 @@ defChar({
   drawFront(ctx, rig) {
     gemBand(ctx, rig.FA[1], rig.FA[2], 0.4, 0.68, 13 * rig.s * 1.12 + 2, GEM.gold);
   },
-  stats: { hp: 1030, walkF: 3.8, walkB: 3.0, jumpV: 16.2, jumpX: 4.7, dmg: 1.06 },
+  stats: { hp: 970, walkF: 3.8, walkB: 3.0, jumpV: 16.2, jumpX: 4.7, dmg: 1.12 },
   poses: {
     // low, coiled guard: front claw up, rear fist loaded at the hip
     stance: P({ lean: 9, head: 2, fa: [64, 128], ba: [-34, 112], fl: [44, 0], bl: [-40, -22] }),
