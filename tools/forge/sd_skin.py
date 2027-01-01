@@ -91,7 +91,7 @@ def look(P, N, px=.002):
     cd, cw, cs = crack_d(P); col = mix(col, CY * .6, np.exp(-(cd / .010) ** 2) * .42); col = mix(col, H3('#06222C'), ss(.0040, .0022, cd) * .9)
     # --- lips, mouth, eye, blowhole
     u, v, w = eyeq(P); ez = np.linalg.norm(half(P) - EYE, axis=1); dep = -F['hd']; gg = np.maximum(g, 0); ins = ss(.006, .014, dep) * (np.abs(dz) < .06) * (t < .58) * (ez > .05) * (t > 0); lip = np.exp(-(np.maximum(0, np.abs(dz) - gg - .002) / .0042) ** 4) * ss(.95, .88, t) * (1 - ins) * hk; col = mix(col, H3('#0C1428'), lip * (.85 - .62 * ss(.60, .72, t))); rough += (.26 - rough) * lip
-    gum = mix(np.tile(H3('#7A4038'), (n, 1)), H3('#34121B'), ss(.022, .045, dep)); gum = mix(gum, H3('#0E0508'), ss(.045, .09, dep)) * (1 + .22 * mid)[:, None]; col = mix(col, gum, ins); rough += (.26 - rough) * ins; h *= 1 - .7 * ins
+    gum = mix(np.tile(H3('#7A4038'), (n, 1)), H3('#5C2F36'), ss(.022, .045, dep)); gum = mix(gum, H3('#33161C'), ss(.045, .09, dep)) * (1 + .22 * mid)[:, None]; col = mix(col, gum, ins); rough += (.26 - rough) * ins; h *= 1 - .7 * ins
     r = np.hypot(u / 1.25, (v - .16 * u) / .92) / 1.12; ey = ss(-.05, -.02, w) * hk; col = mix(col, NAVY * .55, ss(.040, .024, r) * ey * .78); col = mix(col, CY * .35, np.exp(-((r - .022) / .006) ** 2) * ey * .14); rough += (.24 - rough) * ss(.055, .03, r) * ey
     b = half(P) - (0, Y0 + .37 * HL, AZ + .135); br = np.hypot(b[:, 0] / .0165, b[:, 1] / .028); col = mix(col, H3('#05070C'), ss(1.02, .85, br) * hk * (z > AZ + .05)); col = mix(col, H3('#6FA0BC'), np.exp(-((br - 1.25) / .16) ** 2) * hk * (z > AZ + .09) * .35)
     return np.clip(col, .004, .60), np.clip(rough, .2, .8), h

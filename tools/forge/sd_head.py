@@ -14,8 +14,36 @@ def dome(c, n, r, h, mat, col, seg=7, rings=2, sink=.35):
     n = V(n).normalized(); x = n.orthogonal().normalized(); y = n.cross(x); vs = []; c = V(c)
     for j in range(rings + 1): a = j / (rings + 1) * math.pi / 2; vs += [c + (x * math.cos(2 * math.pi * i / seg) + y * math.sin(2 * math.pi * i / seg)) * r * math.cos(a) + n * (h * math.sin(a) - (sink * r if j == 0 else 0)) for i in range(seg)]
     vs.append(c + n * h); F = [(j * seg + i, j * seg + (i + 1) % seg, (j + 1) * seg + (i + 1) % seg, (j + 1) * seg + i) for j in range(rings) for i in range(seg)] + [(rings * seg + i, rings * seg + (i + 1) % seg, len(vs) - 1) for i in range(seg)]; o = from_data('barnacle', vs, F); A._turn(o, n); paint(o, mat, None, col); return o
+def jawed(o):
+    """Roof with the head, floor with the jaw, cheeks and throat shared: the same split as the skin has."""
+    p = co(o); z = p[:, 2]; zm, _, t = bite(p); w = np.interp(t, [0, .33, .41, .50, .62, .90], [.0012, .0012, .012, .024, .034, .050]); j = ss(-w, w, zm - z) * np.interp(t, [0, .60, .78, .96], [1, 1, .55, 0]); set_weights(o, ['head', 'jaw'], np.stack([1 - j, j], 1)); return o
+def mouth(x):
+    """The inside of the mouth: a ribbed roof, the floor, cheeks closing behind, a throat that runs back into the neck, a broad tongue and short baleen along the upper edge. Plain vertex colours with a wet coat (petal: it keeps a little of its own colour in deep shade, so it never goes black)."""
+    mix = lambda a, b, k: a + (b - a) * (np.clip(k, 0, 1) if np.ndim(k) else min(1, max(0, float(k))))
+    M = x.M['mouth']; out = []; T = np.concatenate([np.linspace(B.MT0, .44, 19), [.475, .51, .55, .59, .635, B.MT1]]); n = len(T); NU = 13; U = np.sin(np.linspace(-1, 1, NU) * math.pi / 2); iw = 18
+    C = lambda t: mix(mix(H('#9A6A6C')[None], H('#6E3C42'), ss(.10, .40, t)[:, None]), H('#2C1218'), ss(.40, .66, t)[:, None])
+    def sheet(name, top):
+        tt, u = np.repeat(T, NU), np.tile(U, n); a = np.abs(u); k = B.arch(a, tt); H_ = B.MU(tt) if top else B.ML(tt); rib = (.0016 * np.sin(np.repeat(np.arange(n), NU) * math.pi * 2 / 3 + 2.2 * a) * ss(.95, .6, a) + .0022 * np.exp(-(u / .12) ** 2)) * ss(.06, .12, tt) * ss(.50, .42, tt) * (1 if top else 0)
+        e = np.where(a > .999, .0016 * ss(.46, .42, tt), 0); z = B.MC(tt) + (1 if top else -1) * (np.maximum(H_ * k - rib, 0) * np.where(a > .999, ss(.50, .44, tt), 1) + e); P = np.stack([u * B.MW(tt), Y0 + tt * HL, AZ + z], 1); F = [(j * NU + i, j * NU + i + 1, (j + 1) * NU + i + 1, (j + 1) * NU + i) for j in range(n - 1) for i in range(NU - 1)]; o = A._turn(from_data(name, P, F), (0, 0, -1 if top else 1))
+        c = C(tt) * (1 + .22 * np.array([fbm(V(p), 45) for p in P]) + 90 * rib)[:, None] * (1 - .45 * ss(.75, 1, a) * ss(.50, .40, tt))[:, None]; return o, P, c
+    for top in (1, 0): o, P, c = sheet('palate' if top else 'mouthfloor', top); tint(o, M, c); jawed(o); out.append(o)
+    k = 14; a = np.arange(k) * 2 * math.pi / k; t1 = B.MT1; R = [np.stack([np.cos(a) * B.MW(t1) * s, np.full(k, Y0 + (t1 + d) * HL), AZ + B.MC(t1) + np.sin(a) * np.where(np.sin(a) > 0, B.MU(t1), B.ML(t1)) * s], 1) for s, d in ((1.06, -.004), (.60, .035))]; P = np.concatenate(R + [np.array([[0, Y0 + (t1 + .045) * HL, AZ + B.MC(t1)]])]); o = A._turn(from_data('gullet', P, [(i, (i + 1) % k, k + (i + 1) % k, k + i) for i in range(k)] + [(k + i, k + (i + 1) % k, 2 * k) for i in range(k)]), (0, -1, 0)); tint(o, M, np.tile(H('#2A1117'), (len(P), 1))); jawed(o); out.append(o)
+    # the tongue: broad and low, a groove down the middle, its root sinking into the throat
+    tt = np.array([.072, .080, .098, .125, .16, .20, .25, .30, .35, .40, .45, .50, .54]); wt = np.array([.010, .024, .034, .043, .051, .058, .063, .066, .066, .060, .050, .038, .026]); hz = np.array([-.0125, -.0105, -.0100, -.0100, -.0100, -.0095, -.0085, -.0070, -.0050, -.0030, -.0050, -.012, -.020]); nu = 11; vs, cs = [], []
+    for t, w, h in zip(tt, wt, hz):
+        for u in np.linspace(-1, 1, nu): a = abs(u); zf = -float(B.ML(t) * B.arch(min(.999, a * w / float(B.MW(t))), np.array(t))); zt = h - .0032 * math.exp(-(u / .16) ** 2) + .0015 * math.exp(-((a - .5) / .3) ** 2); q = (1 - a ** 3.2) ** .5 if a < 1 else 0; z = zf - .001 + (zt - zf + .001) * q; vs.append((u * w, Y0 + t * HL, AZ + float(B.MC(t)) + z)); cs.append(mix(mix(H('#A8686C')[None], H('#7E4249'), ss(.12, .42, t))[0], H('#2E131A'), ss(.42, .56, t)) * (1 - .35 * math.exp(-(u / .14) ** 2)) * (.62 + .38 * q) * (1 + .25 * fbm(V(vs[-1]), 60)))
+    m = len(tt); o = A._turn(from_data('tongue', vs, [(j * nu + i, j * nu + i + 1, (j + 1) * nu + i + 1, (j + 1) * nu + i) for j in range(m - 1) for i in range(nu - 1)]), (0, 0, 1)); tint(o, M, np.array(cs)); jawed(o); out.append(o)
+    # baleen: short worn plates hanging from the edge of the roof behind the teeth, like a comb
+    rnd = np.random.default_rng(9); vs, fs, cs = [], [], []
+    for s in (1, -1):
+        for i, t in enumerate(np.linspace(.075, .415, 19)):
+            w = float(B.MW(t)); dw = float(B.MW(t + .01) - B.MW(t - .01)); d = V((s * dw, .02 * HL, 0)).normalized(); nn = V((d.y * s, -d.x * s, 0)); c = V((s * w, Y0 + t * HL, AZ + float(B.MC(t)))) - nn * .0035; L = (-.0015 - .0060 * ss(.10, .30, t)) * rnd.uniform(.75, 1.1); hw = .0066; r0 = len(vs); g = rnd.uniform(.85, 1.15)
+            for z, k2, q in ((float(B.MU(t)) * .80, 1., .50), (.004, .92, 1.0), (L, .55, 1.35)):
+                for a, b in ((-1, 0), (.1, -.0), (1, 0), (0, 1)): vs.append(c + d * (a * hw * k2) - nn * (b * .017 * k2 if b else 0) + V((0, 0, z + (.004 if b and z == L else 0)))); cs.append(np.array(H('#A3937F')) * g * q * (.75 if b else 1))
+            fs += [(r0 + j * 4 + i2, r0 + j * 4 + (i2 + 1) % 4, r0 + (j + 1) * 4 + (i2 + 1) % 4, r0 + (j + 1) * 4 + i2) for j in range(2) for i2 in range(4)] + [tuple(range(r0 + 8, r0 + 12))]
+    o = face_out(from_data('baleen', vs, fs)); tint(o, M, np.array(cs)); rigid(o, 'head'); out.append(o); print('mouth', sum(len(f.vertices) - 2 for q in out for f in q.data.polygons), 'triangles'); return out
 def build(x):
-    M = x.M; out = []; st0 = mark_state(); rnd = np.random.default_rng(4); M['tooth'] = material('tooth_enamel', hexc('#6E4B40'), .34); M['mouth'] = material('mouth_flesh', hexc('#7A4038'), .26); M['shell'] = material('shell_suede', hexc('#4F483E'), .5)
+    M = x.M; out = []; st0 = mark_state(); rnd = np.random.default_rng(4); M['tooth'] = material('tooth_enamel', hexc('#6E4B40'), .34); M['mouth'] = material('petal_enamel', (1, 1, 1), .34); M['shell'] = material('shell_suede', hexc('#4F483E'), .5)
     bake.SURFACES['tooth_enamel'] = dict(noise=[(60, .05, .08, .10), (220, .1, .12, .1)], dip=.5)
     # --- teeth: one row of small blunt worn blocks above, a lower one behind the lip
     for top in (1, 0):
@@ -23,7 +51,7 @@ def build(x):
             for i in range(11):
                 t = [.008, .020, .040, .066, .095, .127, .160, .194, .229, .264, .298][i]; w = float(WID(t)); zm, g, _ = [float(q[0]) for q in bite(np.array([[0, Y0 + t * HL, 0]]))]; p, n = onhead(t, s * w, 0); n = np.array((n[0], n[1], 0)); n /= np.linalg.norm(n); c = V(p - n * .0095) + V((0, 0, zm - AZ - (p[2] - AZ))); u = V((n[1], -n[0], 0)); k = 1 if top else -1; hw = (.0080 if i > 2 else .0064 if i > 1 else .0055) * (.95 if top else .9) * rnd.uniform(.92, 1.06); L = g * (1.25 if top else .80) * rnd.uniform(.9, 1.08); hn = .0055
                 rows = [[c + u * (a * hw * m) + V(n) * (b * hn * m2) + V((0, 0, k * zz)) for a, b in ((-1, -1), (-1, .6), (-.6, 1), (.6, 1), (1, .6), (1, -1))] for zz, m, m2 in ((g + .006, .92, 1), (g * .25, 1., 1), (g - L * 1.25 if top else g - L * 1.3, .84, .7))]; o = from_data('tooth', [q for r in rows for q in r], [(j * 6 + i2, j * 6 + (i2 + 1) % 6, (j + 1) * 6 + (i2 + 1) % 6, (j + 1) * 6 + i2) for j in range(2) for i2 in range(6)] + [tuple(range(12, 18))]); o = outw(o); hi = dup(o); bevel(hi, .0012, 2, 25); tn = rnd.uniform(.8, 1.15); [paint(q, M['tooth'], lambda p, n, c=c, k=k: [tn * (1.25 - .55 * min(1, max(0, k * (p.z - c.z) / .010))) * f for f in (1, .96, .92)]) for q in (hi, o)]; A.pair(o, hi); rigid(o, 'head' if top else 'jaw'); out.append(o)
-    o = sphere('tongue', 1, (0, Y0 + .32 * HL, AZ - .034), 14, 8, (.058, .100, .014)); rigid(o, 'jaw'); paint(o, M['mouth'], lambda p, n: [.8 + .3 * fbm(p, 30)] * 3); out.append(o)
+    out += mouth(x)
     # --- eyes: glowing balls, a bright ring round the pupil, heavy lids
     for s in (1, -1):
         m = lambda v: V((v[0] * s, v[1], v[2])); c, f, r = m(EYE), m(EF), m(EU); u = V((0, 0, 1)); vs, cols = [], []; R_ = [0, .13, .22, .32, .44, .55, .68, .82, .98, 1.25]; C_ = ['#E8FFFF', '#9DF6FF', '#16A9BE', '#22D3E6', '#35E6F0', '#14B2C6', '#0A7488', '#053F4D', '#021B25', '#01121A']; seg = 16

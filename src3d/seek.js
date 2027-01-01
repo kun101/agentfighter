@@ -38,6 +38,8 @@ export function seekStep(a, f, c, tier) {
   const want = (ko ? .05 : .92 + .75 * up) * (hit && !ko ? .3 + .7 * (Math.sin(J.t * 1.7) * Math.sin(J.t * .6 + 1) > -.1) : 1); J.k += (want - J.k) * (c.reset ? 1 : 1 - Math.pow(.84, dt)); for (const [q, base] of J.glow) q.color.copy(base).multiplyScalar(J.k * br);
   // the tail lies in a bow to one side, as in the picture, and swings slowly; straight again for a strike
   const bow = c.strike || ko || f && f.state !== 'stand' && f.state !== undefined ? 0 : 1; J.bow = (J.bow == null || c.reset ? bow : J.bow + (bow - J.bow) * (1 - Math.pow(.90, dt))); if (J.bow > .01) for (let i = 0; i < 4; i++) { const b = a.bones['tail' + i]; if (!b) break; QP.identity(); for (let o = b.parent; o && o !== a.root; o = o.parent) QP.premultiply(o.quaternion); b.quaternion.premultiply(QT.copy(QP).invert().multiply(QY.setFromAxisAngle(YUP, J.bow * (TAILBOW[i] + (calm ? 0 : .05 * Math.sin(J.t * .03 - i * .7))))).multiply(QP)); }
+  // after the sweep he faces the camera: there the shout closes early to half its width
+  const jw = a.bones.jaw, half = m && f.state === 'attack' && m.anim === 'sweep' && f.mt > m.su + m.ac ? .45 : 1; J.jaw = c.reset || J.jaw == null ? half : J.jaw + (half - J.jaw) * (1 - Math.pow(.82, dt)); if (jw && J.jaw < .99) jw.quaternion.slerp(a.R.jaw.lq, 1 - J.jaw);
   if (!J.chest) return; const K = a.root.matrixWorld.getMaxScaleOnAxis() || 1, show = a.root.visible !== false && !low;
   // steam: a thin wisp, a jet on heavy blows and supers
   J.next -= dt * (ko ? .25 : hit ? 1.6 : 1 + 3.2 * up); const jet = up > .3 && !ko;
