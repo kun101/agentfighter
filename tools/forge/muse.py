@@ -4,7 +4,7 @@ def build(out, prev=None):
     reset(); J0 = dict(J_MALE); body = load_body('male')
     J = dict(J0, hips=(0, .02, .70), spine=(0, .02, .84), chest=(0, .01, 1.02), neck=(0, .0, 1.18), head=(0, -.01, 1.25), top=(0, -.01, 1.68), clav=(.08, .01, 1.14), shoulder=(.27, .01, 1.12), elbow=(.42, .01, .92), wrist=(.52, -.05, .74), hip=(.17, .0, .62), knee=(.20, -.02, .36), ankle=(.21, .03, .11), ball=(.225, -.10, .03), toe=(.235, -.17, .03))
     gl, F = hands_to(body, J0, J, 1.5, .018, .011)
-    M = {'fur': material('main_fur', hexc('#F58FB0'), .95), 'cream': material('cream_fur', hexc('#FFEBD3'), .95), 'paw': material('cream_plush', hexc('#FFE3C6'), .9), 'belt': material('accent_satin', hexc('#5B35C2'), .42), 'rope': material('rope_rope', hexc('#EBDCB8'), .9), 'gold': material('gold_metal', hexc('#F0B73C'), .22, 1), 'eye': material('eye_glass', (1, 1, 1), .06), 'ink': material('ink_enamel', hexc('#2A1220'), .3), 'paper': material('white_paper', hexc('#FBF8F2'), .9), 'blush': material('blush_plush', hexc('#FF7FA6'), .9), 'dark': material('dark_plush', hexc('#D4467F'), .9)}
+    M = {'fur': material('main_fur', hexc('#F58FB0'), .95), 'cream': material('cream_fur', hexc('#FFEBD3'), .95), 'paw': material('cream_plush', hexc('#FFE3C6'), .9), 'belt': material('accent_satin', hexc('#5B35C2'), .42), 'rope': material('rope_rope', hexc('#EBDCB8'), .9), 'gold': material('gold_metal', hexc('#F0B73C'), .22, 1), 'eye': material('eye_glass', (1, 1, 1), .06), 'ink': material('ink_enamel', hexc('#2A1220'), .3), 'paper': material('white_paper', hexc('#FBF8F2'), .9), 'blush': material('blush_plush', hexc('#FF7FA6'), .9), 'tooth': material('tooth_enamel', hexc('#FFFBF0'), .25), 'claw': material('claw_enamel', hexc('#3A1530'), .3), 'dark': material('dark_plush', hexc('#D4467F'), .9)}
     hb = [dict(name=f'scarf{s}', parent='head', pts=[(x * .05, .29, 1.55), (x * .10, .39, 1.51), (x * .14, .47, 1.40), (x * .16, .51, 1.27)]) for s, x in (('L', 1), ('R', -1))]
     sh = [dict(name='shide' + 'ABCD'[i], parent='hips', pts=[(x, y, .645), (x * 1.03, y * 1.05, .55), (x * 1.05, y * 1.08, .46)]) for i, (x, y) in enumerate(((.2, -.285), (-.2, -.285), (.33, -.10), (-.33, -.10)))]
     bell = dict(name='bell', parent='hips', pts=[(0, -.38, .66), (0, -.395, .58)]); ear = [dict(name=f'ear{s}', parent='head', pts=[(x * .19, .0, 1.60), (x * .22, .0, 1.74)]) for s, x in (('L', 1), ('R', -1))]
@@ -39,19 +39,22 @@ def build(out, prev=None):
         an = V((J['ankle'][0] * s, .02, .0)); d = (V((J['toe'][0] * s, J['toe'][1], 0)) - V((an.x, J['ankle'][1], 0))).normalized(); sd = V((-d.y, d.x, 0)); o = sphere('foot', 1, seg=36, rings=24)
         def ft(q): h = .105 * (1 - .28 * max(0, q.x)); return an + d * (.055 + q.x * .155) + sd * (q.y * (.098 + .012 * q.x)) + V((0, 0, max(0., h * (.92 + q.z)) * .78 if q.z > -.92 else 0))
         xform(o, ft); rigid(o, 'foot.' + L); paint(o, M['paw'], lambda p, n: [1 + .06 * fbm(p, 20)] * 3); parts.append(o)
-        for k in (-1, 0, 1): c = an + d * .205 + sd * (k * .045) + V((0, 0, .085)); o = tube('toe', [c - d * .05 + V((0, 0, .030)), c - d * .01 + V((0, 0, .012)), c + V((0, 0, -.02))], [.002, .005, .002], 8); rigid(o, 'foot.' + L); paint(o, M['dark']); parts.append(o)
+        for k in (-1, 0, 1): c = an + d * .205 + sd * (k * .045) + V((0, 0, .085)); o = tube('toe', [c - d * .035 + V((0, 0, .006)), c + d * .012 + V((0, 0, .004)), c + d * .050 + V((0, 0, -.045))], [.014, .0125, .0012], 10); rigid(o, 'foot.' + L); paint(o, M['claw']); parts.append(o)
     # face: glossy eyes, brows, blush, little cat mouth
     for s in (1, -1):
-        cx, cz = s * .092, 1.385; p0, n0 = front(B, cx, cz, .008); bone = 'eyeL0' if s > 0 else 'eyeR0'; o = sphere('eye', 1, seg=36, rings=26); R = n0.to_track_quat('Z', 'Y').to_matrix(); xform(o, lambda q: p0 + R @ V((q.x * .034, q.y * .042, q.z * .022))); rigid(o, bone); iv, dk = V(hexc('#7B45E0')), V(hexc('#1B0B36'))
+        cx, cz = s * .092, 1.385; p0, n0 = front(B, cx, cz, .008); bone = 'eyeL0' if s > 0 else 'eyeR0'; o = sphere('eye', 1, seg=36, rings=26); R = n0.to_track_quat('Z', 'Y').to_matrix(); xform(o, lambda q: p0 + R @ V((q.x * .036, min(q.y * .042, .020 + .34 * s * q.x * .036) , q.z * .022))); rigid(o, bone); iv, dk = V(hexc('#7B45E0')), V(hexc('#1B0B36'))
         def ec(p, n, p0=p0, R=R):
             q = R.transposed() @ (p - p0); u, v = q.x / .034, q.y / .042; r = math.hypot(u, v)
             if math.hypot(u - .30, v - .42) < .27 or math.hypot(u + .34, v + .34) < .15: return (1, 1, 1)
             return tuple(dk.lerp(iv, float(smoothstep(.1, -.75, v)) * (1 if r < .84 else .1))) if r < .97 else (.01, .0, .02)
         subsurf(o, 1); paint(o, M['eye'], ec); parts.append(o)
-        o = line_on('lash', B, [(cx + 0.041 * math.cos(a), cz + .048 * math.sin(a)) for a in np.linspace(.35, math.pi - .35, 11)], [.003] + [.0062] * 9 + [.003], .026, 10); rigid(o, bone); paint(o, M['ink']); parts.append(o)
-        o = line_on('brow', B, [(cx - s * .032, cz + .072), (cx, cz + .088), (cx + s * .036, cz + .090)], [.0055, .0105, .005], .026, 10); rigid(o, 'browL0' if s > 0 else 'browR0'); paint(o, M['ink']); parts.append(o)
+        o = line_on('lash', B, [(cx - s * .050, cz + .004), (cx - s * .020, cz + .026), (cx + s * .020, cz + .043), (cx + s * .050, cz + .046)], [.005, .0115, .0115, .004], .031, 10); rigid(o, bone); paint(o, M['ink']); parts.append(o)
+        o = line_on('brow', B, [(cx - s * .058, cz + .030), (cx - s * .012, cz + .066), (cx + s * .058, cz + .108)], [.010, .0195, .006], .034, 12); rigid(o, 'browL0' if s > 0 else 'browR0'); paint(o, M['ink']); parts.append(o)
         o = decal('blush', B, [(s * .150 + .028 * math.cos(a), 1.322 + .017 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 25)[:-1]], .026, 4); rigid(o, 'head'); paint(o, M['blush']); parts.append(o)
     o = line_on('mouth', B, [(-.038, 1.316), (-.028, 1.300), (-.012, 1.301), (0, 1.316), (.012, 1.301), (.028, 1.300), (.038, 1.316)], [.003, .0055, .0055, .005, .0055, .0055, .003], .026, 10); rigid(o, 'mouth0'); paint(o, M['ink']); parts.append(o); p0 = front(B, 0, 1.335, .03)[0]; o = sphere('nose', 1, seg=20, rings=14); xform(o, lambda q: p0 + V((q.x * .015 * (1 + .3 * q.z), q.y * .010, q.z * .0095))); rigid(o, 'mouth0'); paint(o, M['ink']); parts.append(o)
+    for s in (1, -1):                                                   # two fangs, and a scar through the brow
+        q = front(B, s * .021, 1.300, .028)[0]; o = tube('fang', [q + V((0, 0, .004)), q + V((0, -.004, -.014)), q + V((0, -.001, -.031))], [.0085, .0070, .0008], 10); rigid(o, 'mouth0'); paint(o, M['tooth']); parts.append(o)
+    o = line_on('scar', B, [(.128, 1.505), (.116, 1.462), (.120, 1.425)], [.002, .006, .002], .032, 8); rigid(o, 'head'); paint(o, M['dark']); parts.append(o); o = line_on('scar', B, [(.139, 1.330), (.147, 1.295), (.143, 1.262)], [.002, .006, .002], .030, 8); rigid(o, 'head'); paint(o, M['dark']); parts.append(o)
     # headband with star medal and tails
     def around(z, tilt, lift, cy): 
         r = []

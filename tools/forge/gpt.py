@@ -4,7 +4,7 @@ def build(out, prev=None):
     reset(); J0 = dict(J_MALE); body = load_body('male')
     J = dict(J0, hips=(0, 0, .84), spine=(0, 0, .95), chest=(0, 0, 1.08), neck=(0, 0, 1.36), head=(0, 0, 1.46), top=(0, 0, 1.75), clav=(.10, .01, 1.20), shoulder=(.31, .02, 1.16), elbow=(.44, .03, .95), wrist=(.52, -.02, .745), hip=(.14, .0, .80), knee=(.165, -.01, .45), ankle=(.18, .045, .095), ball=(.205, -.085, .028), toe=(.222, -.17, .025))
     gl, F = hands_to(body, J0, J, 1.42, .007, .0085)
-    M = {'fur': material('main_fur', hexc('#FFC21A'), .9), 'black': material('dark_jersey', hexc('#17161A'), .6), 'glove': material('glove_gi', hexc('#F4F2F6'), .8), 'frame': material('dark_enamel', hexc('#0C0B0E'), .18, .0), 'glass': material('lens_glass', hexc('#DDEBFF'), .03), 'satin': material('bow_satin', hexc('#121015'), .34), 'shoe': material('shoe_leather', hexc('#FFB81E'), .45), 'rub': material('rub_rubber', hexc('#F7F5F2'), .55), 'ink': material('ink_enamel', hexc('#1A120A'), .35), 'gold': material('gold_metal', hexc('#E3A83A'), .25, 1)}
+    M = {'fur': material('main_fur', hexc('#FFC21A'), .9), 'black': material('dark_jersey', hexc('#17161A'), .6), 'glove': material('glove_gi', hexc('#F4F2F6'), .8), 'frame': material('dark_enamel', hexc('#0C0B0E'), .18, .0), 'glass': material('lens_glass', hexc('#DDEBFF'), .03), 'satin': material('bow_satin', hexc('#121015'), .34), 'shoe': material('shoe_leather', hexc('#FFB81E'), .45), 'rub': material('rub_rubber', hexc('#F7F5F2'), .55), 'tooth': material('tooth_enamel', hexc('#F6F2EA'), .3), 'ink': material('ink_enamel', hexc('#1A120A'), .35), 'gold': material('gold_metal', hexc('#E3A83A'), .25, 1)}
     rig = build_rig(J, fingers=F, chains=eye_bones({'eyeL': (.112, -.2, 1.43), 'eyeR': (-.112, -.2, 1.43), 'browL': (.112, -.2, 1.55), 'browR': (-.112, -.2, 1.55)}) + [dict(name='bow', parent='chest', pts=[(0, -.27, 1.04), (0, -.27, 1.09)])]); parts = []
     # plush body: a soft tetrahedral wedge, fat at the bottom, slightly dented like stuffed fabric
     zs, we, de = [0, .08, .25, .5, .75, .92, 1], [.47, .515, .485, .37, .265, .185, .15], [.27, .31, .31, .265, .215, .165, .13]
@@ -36,11 +36,17 @@ def build(out, prev=None):
         cx, cz, R = s * .112, 1.42, .098; p0, n0 = front(B, cx, cz, .045); n0 = (n0 + V((0, -1.6, 0))).normalized(); q = n0.to_track_quat('Z', 'Y').to_matrix()
         o = torus('frame', R, .0088, (0, 0, 0), seg=64, ring=14); o.data.transform(Matrix.Translation(p0) @ q.to_4x4()); rigid(o, 'head'); paint(o, M['frame']); parts.append(o)
         t = tube('temple', [p0 + q @ V((0, 0, 0)) + V((s * R, 0, .01)), p0 + V((s * (R + .035), .07, .012)), p0 + V((s * (R + .045), .17, .0))], .006, 10); rigid(t, 'head'); paint(t, M['frame']); parts.append(t)
-        arc = [(cx + .050 * math.cos(a) * 1.15, cz - .004 + .034 * math.sin(a)) for a in np.linspace(math.pi * 1.04, math.pi * 1.96, 15)]; o = line_on('lid', B, arc, [.004] + [.0078] * 13 + [.004], .030, 12); rigid(o, 'eyeL0' if s > 0 else 'eyeR0'); paint(o, M['ink']); parts.append(o)
-        for k in (-1, 0, 1): x = cx + k * .03; z = cz - .030 + .008 * k * k; o = line_on('lash', B, [(x, z), (x + k * .008, z - .017)], [.005, .002], .030, 8); rigid(o, 'eyeL0' if s > 0 else 'eyeR0'); paint(o, M['ink']); parts.append(o)
-        o = line_on('brow', B, [(cx - .035, cz + .126), (cx, cz + .140), (cx + .035, cz + .126)], [.005, .0085, .005], .030, 10); rigid(o, 'browL0' if s > 0 else 'browR0'); paint(o, M['ink']); parts.append(o)
+        bn = 'eyeL0' if s > 0 else 'eyeR0'; lid = lambda x: cz + .012 + (x - cx) * s * .40                                       # a heavy lid slammed down over a hard stare
+        ol = [(x, lid(x)) for x in np.linspace(cx - .056, cx + .056, 13)] + [(cx + .056 * math.cos(a), lid(cx + .056 * math.cos(a)) + .052 * math.sin(a)) for a in np.linspace(0, -math.pi, 15)[1:-1]]
+        o = decal('white', B, ol, .029, 6); rigid(o, bn); paint(o, M['tooth']); parts.append(o); px = cx - s * .012; o = decal('pupil', B, [(px + .025 * math.cos(a), min(lid(px + .025 * math.cos(a)), cz - .012 + .027 * math.sin(a))) for a in np.linspace(0, 2 * math.pi, 25)[:-1]], .033, 5); rigid(o, bn); paint(o, M['ink']); parts.append(o)
+        o = decal('glint', B, [(px + .010 + .0065 * math.cos(a), cz - .008 + .0065 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 13)[:-1]], .036, 3); rigid(o, bn); paint(o, M['tooth']); parts.append(o)
+        o = line_on('lid', B, [(x, lid(x)) for x in np.linspace(cx - .064, cx + .064, 9)], [.005] + [.0125] * 7 + [.005], .031, 12); rigid(o, bn); paint(o, M['ink']); parts.append(o)
+        o = line_on('brow', B, [(cx - s * .074, cz + .088), (cx - s * .010, cz + .122), (cx + s * .070, cz + .156)], [.010, .0185, .006], .034, 12); rigid(o, 'browL0' if s > 0 else 'browR0'); paint(o, M['ink']); parts.append(o)
     a, b0 = front(B, .017, 1.44, .055)[0], front(B, -.017, 1.44, .055)[0]; o = tube('bridge', [a, (a + b0) / 2 + V((0, -.008, .010)), b0], .0078, 10); rigid(o, 'head'); paint(o, M['frame']); parts.append(o)
-    o = line_on('mouth', B, [(-.035, 1.262), (0, 1.256), (.035, 1.262)], [.004, .006, .004], .030, 10); rigid(o, 'chest'); paint(o, M['ink']); parts.append(o)
+    mo = lambda w, h: [(w * x, 1.252 - .24 * (w * x) ** 2 / .07 + h * y) for x, y in [(t, .5) for t in np.linspace(-.9, .9, 13)] + [(1, .15), (1, -.25)] + [(t, -.5) for t in np.linspace(.9, -.9, 13)] + [(-1, -.25), (-1, .15)]]  # gritted teeth, corners dragged down
+    o = decal('gum', B, mo(.078, .052), .029, 6); rigid(o, 'chest'); paint(o, M['ink']); parts.append(o); o = decal('teeth', B, mo(.068, .036), .033, 6); rigid(o, 'chest'); paint(o, M['tooth']); parts.append(o)
+    for t in np.linspace(-.72, .72, 7): x = .068 * t; z = 1.252 - .24 * x * x / .07; o = line_on('gap', B, [(x, z + .018), (x, z - .018)], .0024, .034, 6); rigid(o, 'chest'); paint(o, M['ink']); parts.append(o)
+    o = line_on('bite', B, [(.066 * t, 1.252 - .24 * (.066 * t) ** 2 / .07) for t in np.linspace(-1, 1, 9)], .0024, .034, 6); rigid(o, 'chest'); paint(o, M['ink']); parts.append(o)
     # bow tie
     c = front(B, 0, 1.06, .045)[0]
     for s in (1, -1):

@@ -335,12 +335,14 @@ def paint(o, mat, fn=None, color=(1, 1, 1)):
 def bake_ao(parts, samples=48, dist=.35, strength=1., floor=.18, skip=()):
     """Hemisphere ray-cast ambient occlusion against the whole character, multiplied into vertex colour."""
     V_, F_ = [], []
+    surf = lambda o: o.data.materials[0].name.split('_')[-1]
     for o in parts:
+        if surf(o) == 'flame': continue                                  # fire gives light, it doesn't block it
         b = len(V_); V_ += [tuple(c) for c in co(o)]; F_ += [tuple(i + b for i in p.vertices) for p in o.data.polygons]
     bvh = BVHTree.FromPolygons(V_, F_); dirs = []; ga = math.pi * (3 - 5 ** .5)
     for i in range(samples): z = 1 - (i + .5) / samples; r = math.sqrt(1 - z * z); dirs.append((math.cos(ga * i) * r, math.sin(ga * i) * r, z))
     for o in parts:
-        if o.name in skip: continue
+        if o.name.split('.')[0] in skip or surf(o) in skip: continue
         p, n = co(o), normals(o); ao = np.ones(len(p))
         for i in range(len(p)):
             N = V(n[i]); 
@@ -639,6 +641,15 @@ def ribbon(name, chain, w0, w1, mat, th=.007, n=36, cols=10, curl=.01, color=Non
     def fn(u, v): i = int(round(v * (n - 1))); c = pts[i]; x = (u - .5) * 2; w = w0 + (w1 - w0) * v; return c + V((x * w, curl * math.sin(x * 3.5 + v * 6), .25 * w * x * math.sin(v * 3)))
     o = sheet(name, cols, n, fn); solidify(o, th, 0); chain_weights(o, [f"{chain['name']}{i}" for i in range(len(P) - 1)], P, base); paint(o, mat, color or None) if color else paint(o, mat); return o
 
+def spike(c, d, up, L, r, bend=.3):
+    """A curved horn growing from c along d, hooking towards up."""
+    d, up = V(d).normalized(), V(up).normalized(); return tube('spk', spline([c, c + d * L * .5 + up * L * bend * .25, c + d * L * .92 + up * L * bend], 12), list(np.linspace(1, 0, 12) ** .8 * r + .0008), 10, flat=(1, .62))
+def brawn(body, chest=.02, arm=.014, leg=.01, delt=.01, trap=.012):
+    """Muscle over the base body; joints stay where they are."""
+    def f(p, n):
+        z, x = p.z, abs(p.x); a = float(smoothstep(.2, .27, x)) * float(smoothstep(.86, .95, z)); c = float(smoothstep(1.06, 1.24, z)) * float(smoothstep(1.45, 1.36, z)) * (1 - a); l = float(smoothstep(.14, .32, z)) * float(smoothstep(.98, .84, z))
+        return chest * c + arm * a + leg * l + delt * math.exp(-((p - V((math.copysign(.205, p.x), .01, 1.30))).length / .075) ** 2) + trap * math.exp(-((z - 1.40) / .05) ** 2) * float(smoothstep(.03, .07, x)) * float(smoothstep(.2, .12, x))
+    displace(body, f); smooth_mod(body, .3, 2)
 def split_legs(o, z=.84):
     """Each trouser leg follows its own thigh only, so a high kick never drags the other leg's cloth along."""
     nm, W = weights_of(o); P = co(o)

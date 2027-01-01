@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { gltf } from './assets.js';
-import { makeMaterial, slotOf, surfOf, SURF } from './materials.js';
+import { makeMaterial, slotOf, surfOf, SURF, FIRE, flameCard } from './materials.js';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, D = Math.PI / 180, clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1);
@@ -19,7 +19,7 @@ function frame(out, d, n, m = new THREE.Matrix4()) { const y = d.clone().normali
 
 // how each fighter carries itself in 3D: chest = how far the chest opens to the camera, fist/palm hands, arm twist, scale over the sculpt
 export const BUILD = {
-  claude: { k: 1.02, chest: 50, hands: 'open' }, gpt: { k: 1.0, chest: 20, hands: 'fist', stiff: 1, fur: .024, face: [0, 1.39, .25], lean: .45, look: 20 }, gemini: { k: 1.06, chest: 46, hands: 'blade', look: 18 }, grok: { k: 1.04, chest: 46, hands: 'fist', look: 30 }, deepseek: { k: 1.08, chest: 40, hands: 'fist', look: 52 }, muse: { k: 1.12, chest: 26, hands: 'fist', stiff: 1, fur: .034, face: [0, 1.36, .22], lean: .7, look: 24 },
+  claude: { k: 1.02, chest: 50, hands: 'open' }, gpt: { k: 1.0, chest: 20, hands: 'fist', stiff: 1, fur: .024, face: [0, 1.39, .25], lean: .45, look: 20 }, gemini: { k: 1.2, chest: 62, hands: 'fist', look: 34 }, grok: { k: 1.04, chest: 46, hands: 'fist', look: 30 }, deepseek: { k: 1.08, chest: 40, hands: 'fist', look: 52 }, muse: { k: 1.12, chest: 26, hands: 'fist', stiff: 1, fur: .034, face: [0, 1.36, .22], lean: .7, look: 24 },
 };
 const KEYS = ['lean', 'head', 'fa0', 'fa1', 'ba0', 'ba1', 'fl0', 'fl1', 'bl0', 'bl1', 'dy', 'dx', 'hx', 'grip'];
 
@@ -27,17 +27,17 @@ export class Actor3D {
   constructor(def, opts = {}) {
     this.def = def; this.id = (def.base || def).id; this.b = Object.assign({ k: 1, chest: 45, hands: 'fist' }, BUILD[this.id]); this.opts = opts;
     this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); this.ready = false; this.s = null; this.v = {}; this.rot = 0; this.jolt = new V3(); this.joltV = new V3(); this.face = 1; this.t = Math.random() * 100;
-    this.sway = { value: new V3() }; this.flash = 0; this.glow = 0;
+    this.sway = { value: new V3() }; this.time = { value: Math.random() * 500 }; this.flash = 0; this.glow = 0;
     const g = modelReady(this.id); if (g) this.attach(g); else model(this.id).then(m => this.attach(m)).catch(e => console.error('[3D]', e));
   }
   attach(g) {
-    if (this.dead) return;
+    if (this.dead) return; this.body.updateWorldMatrix(true, false);
     const sc = clone(g.scene); this.body.add(sc); this.bones = {}; this.meshes = []; this.mats = []; const lite = this.opts.lite;
     sc.traverse(o => { if (o.isBone) this.bones[o.name.replace(/[.\s]/g, '')] = o; if (o.isSkinnedMesh) this.meshes.push(o); });
-    const extra = [];
+    const extra = []; let hot = 0;
     for (const o of this.meshes) {
       const info = INFO.get(o.geometry), src = Object.assign({}, info.src, { color: info.src.color.clone() }), rest = info.rest; this.recolor(o, src);
-      o.material = makeMaterial(src, rest, { lite }); o.castShadow = true; o.receiveShadow = !lite; o.frustumCulled = false; this.mats.push(o.material);
+      const fire = surfOf(src.name) === 'flame'; o.material = makeMaterial(src, rest, { lite, time: this.time, sway: this.sway, fire: fire && this.firePal() }); o.castShadow = !fire; if (fire) hot = 1; o.receiveShadow = !lite; o.frustumCulled = false; this.mats.push(o.material);
       if (SURF[surfOf(src.name)] && SURF[surfOf(src.name)].fur) {
         const n = this.opts.shells || (lite ? 7 : 16), len = this.b.fur || .026;
         for (let i = 1; i <= n; i++) { const q = new THREE.SkinnedMesh(o.geometry, makeMaterial(src, rest, { lite, shell: i / n, furLen: len, face: this.b.face, sway: this.sway })); q.bind(o.skeleton, o.bindMatrix); q.frustumCulled = false; q.castShadow = false; q.receiveShadow = false; this.mats.push(q.material); extra.push([o.parent, q]); }
@@ -59,12 +59,17 @@ export class Actor3D {
     for (const k in this.bones) if (!core.test(k)) { const m = /^(.*?)(\d+)$/.exec(k); if (m) (this.chains[m[1]] = this.chains[m[1]] || [])[+m[2]] = k; }
     this.cs = Object.entries(this.chains).map(([n, ks]) => ({ n, ks, pts: null, parent: this.bones[ks[0]].parent.name.replace(/[.\s]/g, '') }));
     for (const c of this.cs) { c.len = c.ks.map((k, i) => { const nx = c.ks[i + 1]; return nx ? R[nx].p.distanceTo(R[k].p) : (i ? R[k].p.distanceTo(R[c.ks[i - 1]].p) : .1); }); c.rd = c.ks.map((k, i) => { const nx = c.ks[i + 1]; return nx ? d(k, nx).normalize() : new V3(0, 1, 0).applyQuaternion(R[k].q).normalize(); }); }
+    if (hot) { this.fire = flameCard(this.time, this.firePal()); this.root.add(this.fire); this.mats.push(this.fire.material); this.fireL = this.bones.head.worldToLocal(this.body.localToWorld(new V3(0, 1.655, -.03))); { const e = this.bones.head.matrixWorld.elements; this.fireS = 1 / Math.hypot(e[0], e[1], e[2]); } }
     this.ready = true; this.sc = sc; this.W = {};
+  }
+  firePal() { // the blaze follows the skin too
+    const S = window.SKIN && window.SKIN[this.def.skin]; if (!S || !S.fn) return FIRE;
+    return FIRE.map(x => { const h = {}; new THREE.Color(x).getHSL(h, THREE.SRGBColorSpace); const r = S.fn(h.h * 360, h.s, h.l, this.id); return new THREE.Color().setHSL(((r[0] % 360) + 360) % 360 / 360, clamp(r[1], 0, 1), clamp(r[2], .2, .8), THREE.SRGBColorSpace); });
   }
   // a skin rewrites the finished colours (material x painted vertex colour) once, on load
   recolor(o, src) {
     const sk = this.def.skin, fn = window.SKIN && window.SKIN[sk] && window.SKIN[sk].fn; if (!fn) return;
-    const nm = src.name; if (surfOf(nm) === 'void') return;
+    const nm = src.name; if (/void|flame/.test(surfOf(nm))) return;
     const geo = o.geometry = o.geometry.clone(); (this.ownGeo = this.ownGeo || []).push(geo); const c = geo.attributes.color, n = c.count, out = new Float32Array(n * 3), k = new THREE.Color(), cache = new Map();
     for (let i = 0; i < n; i++) {
       const ao = Math.max(c.getX(i), c.getY(i), c.getZ(i)) || 1e-4; k.setRGB(src.color.r * c.getX(i) / ao, src.color.g * c.getY(i) / ao, src.color.b * c.getZ(i) / ao);
@@ -90,7 +95,7 @@ export class Actor3D {
     this.rot = p.rot || 0;
     const s = this.s, J = this.jolt, JV = this.joltV; for (let i = 0; i < c.dt; i++) { JV.addScaledVector(J, -.09).multiplyScalar(.84); J.add(JV); }
     if (c.face !== this.face) { this.face = c.face; for (const q of this.cs) q.pts = null; }
-    this.t += c.dt; const B = this.b, Rb = this.R, W = this.W, L = this.L;
+    this.t += c.dt; this.time.value = this.t; const B = this.b, Rb = this.R, W = this.W, L = this.L;
     // --- how committed each limb is
     const ext = (a, b) => clamp(((Math.sin(a * D) + Math.sin(b * D)) / 2 - .58) / .36, 0, 1), eL = ext(s.fa0, s.fa1), eR = ext(s.ba0, s.ba1), kick = (a, b) => clamp(((a + b) / 2 - 48) / 42, 0, 1) * clamp((b + 20) / 60, 0, 1), kL = kick(s.fl0, s.fl1), kR = kick(s.bl0, s.bl1);
     const back = clamp(-Math.sin(s.ba0 * D) * .9, 0, 1), st = B.stiff ? .45 : 1, br = Math.sin(this.t * .05) ;
@@ -141,7 +146,7 @@ export class Actor3D {
     for (const side of ['L', 'R']) { const t = this.bones['toe' + side], r = Rb['toe' + side]; if (t) t.quaternion.copy(r.lq); }
     // --- place
     const K = B.k * (c.scale || 1); this.body.scale.set(c.face * K, K, K); this.sc.position.copy(Rb.hips.p).negate(); this.pivot(rt, hy); this.root.position.set(c.x + (s.dx || 0) * .01 * c.face, c.y, c.z || 0);
-    this.expr(c.expr, c.blink); this.springs(c, K);
+    this.expr(c.expr, c.blink); this.springs(c, K); if (this.fire) this.burn();
     const fl = c.flash || 0; if (fl !== this.flash || c.glow !== this.glow) { this.flash = fl; this.glow = c.glow || 0; for (const m of this.mats) { const u = m.userData.u; if (u) { u.uFlash.value.w = fl; u.uGlow.value = this.glow; if (c.glowC) u.uRimC.value.set(c.glowC); } } }
     this.root.visible = c.alpha == null || c.alpha > .4;
   }
@@ -157,8 +162,12 @@ export class Actor3D {
       if (f) { const dir = new V3(0, 1, 0).applyQuaternion(r.q), t = new V3().crossVectors(ax, dir); if (t.dot(palm[side]) < 0) ax.negate(); }
       const par = R[o.parent.name.replace(/[.\s]/g, '')].q, loc = ax.applyQuaternion(par.clone().invert()); o.quaternion.setFromAxisAngle(loc, an * D).multiply(r.lq); }
   }
+  burn() { // keep the sheet of fire on the head and trail it behind the movement
+    const u = this.fire.userData.u, b = this.bones.head; b.updateWorldMatrix(true, false); const p = this.fireP = (this.fireP || new V3()).copy(this.fireL).applyMatrix4(b.matrixWorld), e = b.matrixWorld.elements; u.uC.value.copy(p); u.uK.value = Math.hypot(e[0], e[1], e[2]) * this.fireS; u.uGlow.value = this.glow;
+    if (this.fq) { const dx = clamp((this.fq.x - p.x) * 5, -.5, .5), dy = clamp((this.fq.y - p.y) * 3, -.3, .3); u.uLean.value.x += (dx - u.uLean.value.x) * .2; u.uLean.value.y += (dy - u.uLean.value.y) * .2; } this.fq = (this.fq || new V3()).copy(p);
+  }
   expr(e, blink) {
-    const m = { normal: [1, 0], angry: [.72, 14], strain: [.5, 8], hurt: [.35, -12], ko: [.12, 0], happy: [.45, -8] }[e] || [1, 0], k = blink ? .08 : m[0]; this.ex = this.ex || [1, 0]; this.ex[0] += (k - this.ex[0]) * .45; this.ex[1] += (m[1] - this.ex[1]) * .3;
+    const m = { normal: [.9, 5], angry: [.72, 15], strain: [.5, 8], hurt: [.35, -12], ko: [.12, 0], happy: [.45, -8] }[e] || [1, 0], k = blink ? .08 : m[0]; this.ex = this.ex || [1, 0]; this.ex[0] += (k - this.ex[0]) * .45; this.ex[1] += (m[1] - this.ex[1]) * .3;
     for (const s of ['L', 'R']) { const b = this.bones['eye' + s + '0'], sg = s === 'L' ? 1 : -1; if (b) { b.scale.set(1, 1, 1); b.scale[this.eyeAxis || 'y'] = this.ex[0]; b.quaternion.copy(this.R['eye' + s + '0'].lq).multiply(new Q4().setFromAxisAngle(Z, 0)); } const w = this.bones['brow' + s + '0']; if (w) { const r = this.R['brow' + s + '0']; w.quaternion.copy(new Q4().setFromAxisAngle(Z, sg * this.ex[1] * 1.6 * D)).premultiply(r.lq); } }
     const mo = this.bones.mouth0; if (mo) mo.scale.setScalar(e === 'happy' ? 1.25 : e === 'hurt' || e === 'ko' ? .8 : 1);
   }

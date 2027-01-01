@@ -77,6 +77,11 @@ function present() {
   if (G3.tier > 0) { R.toneMapping = THREE.NoToneMapping; reflect(); post.render(scene, cam); } else { reflect(); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.15; R.setRenderTarget(null); R.render(scene, cam); }
 }
 function actorFor(slot, def, opts) { let a = fightActors[slot]; if (!a || a.def !== def || a.lite !== (G3.tier < 2)) { if (a) a.dispose(); a = fightActors[slot] = new Actor3D(def, Object.assign({ lite: G3.tier < 2 }, opts)); a.lite = G3.tier < 2; scene.add(a.root); } return a; }
+const EMBER = ['#FF3A4A', '#FF9A2A', '#FFE04A', '#3FE08A', '#3FB8FF', '#A05BFF', '#FF4FB0'];
+function embers(a, df) { // sparks lifting off a burning head
+  if (!df || !a.fireP || !a.root.visible || Math.random() > (G3.tier < 2 ? .12 : .26) * df) return; const p = a.fireP, k = a.fire.userData.u.uK.value;
+  vfx.add('spark', p.x + (Math.random() - .5) * .3 * k, p.y + (.05 + Math.random() * .4) * k, p.z + (Math.random() - .5) * .25, { vx: (Math.random() - .5) * .006, vy: .008 + Math.random() * .012, s: .012 + Math.random() * .01, st: 1.3, tr: 1, life: 26 + Math.random() * 20, c: vfx.col(EMBER[Math.random() * 7 | 0], 3) });
+}
 function dropActors(n = 0) { for (let i = n; i < fightActors.length; i++) if (fightActors[i]) { fightActors[i].dispose(); fightActors[i] = null; } }
 
 // ---------- fight ----------
@@ -99,6 +104,7 @@ G3.fight = function (g, view) { // view: { W, H, GROUND, zoom, fx, sx, sy }
     a.update(pose, { dt, speed: sp, face: f.drawFacing, x: Xw(f.x) + jx, y: Yw(f.y), z: 0, scale: f.def.scale * 1.08 * (f.scaleMul || 1), grounded: !air && !['juggle', 'thrown', 'air'].includes(S), strike: !!strike, expr: f.exprNow(), blink: (g.frame + i * 77) % 210 < 7, t: g.frame, alpha: f.alpha, flash: f.flash > 0 ? [0, .16, .3, .46][Math.min(3, Math.ceil(f.flash))] : 0, glow, glowC: gc, reset, yaw: lim ? 18 : null, yawK: S === 'win' ? .8 : .55, look: lim ? 40 : null });
   });
   const over = (g.phase === 'roundEnd' && g.endInfo) ? null : null; void over; void o3;
+  for (const a of fightActors) if (a) embers(a, df);
   effects(g, Xw, Yw, df, view); vfx.step(Math.max(df, g.freeze > 0 ? 1 : 0)); vfx.weather(stage.look.parts, stage.look.pc, mid, G3.tier < 2);
   const dimT = g.freeze > 0 ? .16 : 1; stage.dim.value += (dimT - stage.dim.value) * .25; floor.material.userData.u.uDim.value = lerp(.25, 1, stage.dim.value);
   lights(mid); planeCam(Xw(lx(0) + g.camX), Xw(lx(W) + g.camX), Yw(ly(H)), Yw(ly(0)), mid + (view.fx - W / 2) / 100 * (1 - 1 / z), EYE, DIST / z);
@@ -142,6 +148,7 @@ function effects(g, Xw, Yw, df, view) {
 G3.scene = function (o) {
   if (G3.lost) return; const nw = menu !== o.id; menu = o.id; if (fightScene) { fightScene = null; dropActors(); thrown.clear(); } setStage(o.stage in LOOK ? o.stage : 'library'); stage.g.position.x = floor.position.x = floor.material.userData.u.uGoff.value = 0; const df = o.dt == null ? 1 : o.dt; tFrame += df; stage.dim.value += ((o.dim == null ? .55 : o.dim) - stage.dim.value) * (nw ? 1 : .15); floor.material.userData.u.uDim.value = lerp(.3, 1, stage.dim.value);
   o.actors.forEach((q, i) => { const a = actorFor(i, q.def); if (!a.ready) return; a.update(q.pose, { dt: df, speed: q.speed || .2, face: q.face || 1, x: q.x || 0, y: q.y || 0, z: q.z || 0, scale: q.def.scale * 1.08, grounded: true, strike: false, expr: q.expr || 'normal', blink: tFrame % 230 < 7, t: tFrame, yaw: q.yaw == null ? 22 : q.yaw, yawK: .9, look: q.look == null ? 30 : q.look, reset: q.reset, glow: q.glow || 0, glowC: q.glowC }); }); dropActors(o.actors.length);
+  for (const a of fightActors) if (a) embers(a, df);
   vfx.step(df); vfx.weather(stage.look.parts, stage.look.pc, 0, G3.tier < 2); lights(0); const c = o.cam; if (c.plane) planeCam(...c.plane); else lookCam(new THREE.Vector3(...c.p), new THREE.Vector3(...c.t), c.fov || 32, c.roll || 0); if (c.shift) { cam.setViewOffset(G3.w, G3.h, c.shift[0] * G3.w, c.shift[1] * G3.h, G3.w, G3.h); cam.updateProjectionMatrix(); cam.clearViewOffset(); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
   const sm = post.fin.uniforms.smear.value; sm.z *= .8; if (sm.z < .004) sm.z = 0; present();
 };

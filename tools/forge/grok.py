@@ -1,8 +1,8 @@
 """Grokium: street brawler with a polished black sphere for a head and a ring in permanent orbit. Black techwear, bone-white panels."""
 from core import *
 def build(out, prev=None):
-    reset(); J = dict(J_MALE); body = load_body('male'); F = finger_joints(body, J); C = V((0, -.012, 1.63)); R = .178
-    M = {'main': material('main_canvas', hexc('#17161B'), .74), 'white': material('white_canvas', hexc('#ECEBEF'), .7), 'hide': material('white_leather', hexc('#F2F0F4'), .45), 'head': material('head_enamel', hexc('#050507'), .045, .3), 'rim': material('rim_metal', hexc('#DADCE6'), .2, 1), 'glow': material('glow', (1, 1, 1), 1, 0, (1, 1, 1)), 'ring': material('ring_glow', hexc('#CDBBFF'), 1, 0, hexc('#CDBBFF')),
+    reset(); J = dict(J_MALE); body = load_body('male'); brawn(body, .024, .015, .010, .012, .014); F = finger_joints(body, J); C = V((0, -.012, 1.63)); R = .178
+    M = {'main': material('main_canvas', hexc('#17161B'), .74), 'white': material('white_canvas', hexc('#ECEBEF'), .7), 'hide': material('white_leather', hexc('#F2F0F4'), .45), 'head': material('head_enamel', hexc('#050507'), .045, .3), 'rim': material('rim_metal', hexc('#DADCE6'), .2, 1), 'stud': material('stud_metal', hexc('#E6E8F0'), .3, .5), 'glow': material('glow', (1, 1, 1), 1, 0, (1, 1, 1)), 'ring': material('ring_glow', hexc('#CDBBFF'), 1, 0, hexc('#CDBBFF')),
          'knit': material('white_knit', hexc('#E6E4EA'), .9), 'rub': material('white_rubber', hexc('#F4F3F6'), .55), 'suit': material('dark_leather', hexc('#211F27'), .5), 'strap': material('strap_canvas', hexc('#3A3842'), .7)}
     tl = [dict(name=f'scarf{s}', parent='chest', pts=[(x * .07, .09, 1.44), (x * .10, .22, 1.41), (x * .13, .33, 1.29), (x * .15, .41, 1.12), (x * .16, .46, .94)]) for s, x in (('L', 1), ('R', -1))]
     fl = dict(name='flap', parent='hips', pts=[(.07, -.14, .95), (.078, -.16, .82), (.08, -.165, .68)])
@@ -33,7 +33,8 @@ def build(out, prev=None):
     weights_like(jk, o); paint(o, M['white']); parts.append(o); q, nn = front(bj, .0, 1.18, .010); o = box('sl', (.056, .012, .034), (0, 0, 0), bev=.004); o.data.transform(Matrix.Translation(q) @ Matrix.Rotation(-.98, 4, 'Y')); weights_like(jk, o); paint(o, M['rim']); parts.append(o)
     for s in (1, -1):                                                   # moulded shoulder caps
         a, b = V(J['shoulder']), V(J['elbow']); a.x *= s; b.x *= s; c = a + V((s * .012, 0, .018)); o = sphere('cap', 1, seg=28, rings=16); xform(o, lambda q: V((q.x * .083, q.y * .085, max(q.z, -.25) * .088))); o.data.transform(Matrix.Translation(c) @ Matrix.Rotation(s * .5, 4, 'Y')); weights_like(body, o); rigid(o, 'uarm.' + 'LR'[s < 0]); paint(o, M['white']); parts.append(o)
-        for zz, mt in ((1.0, 'main'),): pass
+        for y, L0, r0 in ((0, .115, .019), (.046, .085, .016), (-.046, .085, .016)):   # steel studs grown into spikes
+            d0 = V((s * .80, y * 7, .62)).normalized(); o = spike(c + V((d0.x * .070, d0.y * .070, d0.z * .072)), d0, (0, .1, 1), L0, r0, .2); rigid(o, 'uarm.' + 'LR'[s < 0]); paint(o, M['stud']); parts.append(o)
     fore = dup(body, 'fore'); delete_faces(fore, lambda c, n, f: abs(c.x) > .22 and .872 < c.z < 1.14); displace(fore, lambda p, n: .004); paint(fore, M['suit']); parts.append(fore)
     gl = hand_mesh(body, J, wrist=.035, off=.0055); paint(gl, M['hide']); parts.append(gl)
     for s in (1, -1):
@@ -59,10 +60,10 @@ def build(out, prev=None):
     nk = cyl('nk', .062, .09, (0, .0, 1.455), seg=28); rigid(nk, 'neck'); paint(nk, M['suit']); parts.append(nk)
     for s in (1, -1):
         e = sphere('eye', 1, seg=24, rings=16)
-        def ef(q): x, z = s * (.060 + q.x * .0155 + q.z * .006), q.z * .040 + .012; y = -math.sqrt(max(0, R * R - x * x - z * z)); return C + V((x, y * 1.006 - .0015 + q.y * .004, z))
+        def ef(q): x, z = s * (.066 + q.x * .046), (min(q.z, .25 + .15 * q.x)) * .030 * (1 + .45 * q.x) + .012 + .030 * q.x; y = -math.sqrt(max(0, R * R - x * x - z * z)); return C + V((x, y * 1.006 - .0015 + q.y * .004, z))
         xform(e, ef); rigid(e, 'eyeL0' if s > 0 else 'eyeR0'); paint(e, M['glow']); parts.append(e)
     rt = (Matrix.Rotation(.50, 4, 'Y') @ Matrix.Rotation(.30, 4, 'X')).to_3x3(); pts = [C + rt @ V((math.cos(a) * .30, math.sin(a) * .30, 0)) for a in np.linspace(0, 2 * math.pi, 97)]; o = tube('orbit', pts, .0052, 8, False); rigid(o, 'head'); paint(o, M['ring']); parts.append(o)
     o = sphere('moon', .021, pts[14], 20, 14); rigid(o, 'head'); paint(o, M['glow']); parts.append(o)
-    budget(parts, 64000); bake_ao(parts, 40, .3, skip=('glow',))
+    budget(parts, 64000); bake_ao(parts, 40, .3, skip=('glow', 'spk'))
     if prev: preview(prev, ((28, 1.0, 4.2, None), (-35, 1.3, 2.4, None), (165, 1.0, 4.2, None)), res=(620, 900), samples=16)
     return finish(parts, rig, out)

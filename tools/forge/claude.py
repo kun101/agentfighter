@@ -2,7 +2,7 @@
 from core import *
 
 def build(out, prev=None):
-    reset(); J = dict(J_MALE); body = load_body('male'); F = finger_joints(body, J)
+    reset(); J = dict(J_MALE); body = load_body('male'); brawn(body, .016, .012, .008); F = finger_joints(body, J)
     # a shoto build: athletic, slightly longer legs than the sculpt, broad shoulders
     M = {
         'main': material('main_wool', hexc('#EBDCC4'), .92), 'accent': material('accent_knit', hexc('#E8631C'), .85), 'dark': material('dark_canvas', hexc('#232033'), .8),
@@ -86,12 +86,12 @@ def build(out, prev=None):
     parts += [hood, rim, band, stitch]
     eyes = []
     for s in (1, -1):
-        e = sphere('eye', 1, seg=24, rings=12); xform(e, lambda q: V((s * (.040 + q.x * .030), -.138 + .010 * abs(q.x), 1.60 + q.z * .0125 * (1 + .35 * q.x) + .013 * q.x))); xform(e, lambda q, s=s: V((q.x, q.y - .006, q.z))); rigid(e, 'eyeL0' if s > 0 else 'eyeR0'); paint(e, M['glow']); eyes.append(e)
+        e = sphere('eye', 1, seg=24, rings=12); xform(e, lambda q: V((s * (.045 + q.x * .038), -.138 + .012 * abs(q.x), 1.60 + (min(q.z, .30 + .2 * q.x)) * .021 * (1 + .45 * q.x) + .024 * q.x))); xform(e, lambda q, s=s: V((q.x, q.y - .006, q.z))); rigid(e, 'eyeL0' if s > 0 else 'eyeR0'); paint(e, M['glow']); eyes.append(e)
     # ---- halo: eleven enamel petals floating behind the hood, each with a molten seam
     halo = []; hc = V((0, .175, 1.655))
     for i in range(11):
         a = math.pi / 2 + (i - 5) * 2 * math.pi / 11; d = V((math.cos(a), .0, math.sin(a))); r0, r1 = .115, .36 - .02 * (i % 2)
-        pr = [(r0, .012), (r0 + .02, .020), (r1 - .035, .036), (r1 - .004, .031), (r1, .024)]; vs, fs = [], []; side = V((-d.z, 0, d.x))
+        pr = [(r0, .011), (r0 + .02, .019), (r1 - .125, .034), (r1 - .09, .035), (r1 - .02, .017), (r1 + .045, .0015)]; vs, fs = [], []; side = V((-d.z, 0, d.x))
         for r, w in pr:
             c = hc + d * r + V((0, .05 * (r - r0), 0))
             for x, y in ((-1, 0), (-.62, -.62), (0, -1.0), (.62, -.62), (1, 0), (.62, .62), (0, .8), (-.62, .62)): vs.append(c + side * (x * w) + V((0, y * .011, 0)))
@@ -100,7 +100,7 @@ def build(out, prev=None):
             for k in range(8): fs.append((j * 8 + k, j * 8 + (k + 1) % 8, (j + 1) * 8 + (k + 1) % 8, (j + 1) * 8 + k))
         fs += [tuple(range(8))[::-1], tuple(range((n - 1) * 8, n * 8))]; o = from_data('petal', vs, fs, False); active(o); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
         bevel(o, .003, 2, 20); o.data.shade_smooth(); rigid(o, 'head'); paint(o, M['petal'], lambda p, n, a=a: [(.72 + .5 * min(1, max(0, ((p - hc).length - r0) / .25)))] * 3); halo.append(o)
-        s = tube('seam', [hc + d * (r0 + .03) + V((0, -.0125, 0)), hc + d * ((r0 + r1) / 2) + V((0, -.0085, 0)), hc + d * (r1 - .05) + V((0, -.0035, 0))], [.002, .0035, .002], 8); rigid(s, 'head'); paint(s, M['core']); halo.append(s)
+        s = tube('seam', [hc + d * (r0 + .03) + V((0, -.0125, 0)), hc + d * ((r0 + r1) / 2) + V((0, -.0085, 0)), hc + d * (r1 - .04) + V((0, .0, 0))], [.0025, .0045, .0015], 8); rigid(s, 'head'); paint(s, M['core']); halo.append(s)
     hub = torus('hub', .098, .0085, hc, (math.pi / 2, 0, 0)); rigid(hub, 'head'); paint(hub, M['gold']); halo.append(hub)
 
     # ---- scarf: two fat knitted loops, a front fall and a long tail behind

@@ -664,8 +664,8 @@ defChar({
   },
   stats: { hp: 1010, walkF: 3.8, walkB: 3.0, jumpV: 16.2, jumpX: 4.7, dmg: 1.06 },
   poses: {
-    // open palm reaching forward, rear fist chambered at the hip
-    stance: P({ lean: 2, head: -4, fa: [104, 122], ba: [-26, 104], fl: [38, -4], bl: [-36, -18] }),
+    // low, coiled guard: front claw up, rear fist loaded at the hip
+    stance: P({ lean: 9, head: 2, fa: [64, 128], ba: [-34, 112], fl: [44, 0], bl: [-40, -22] }),
     taunt: P({ lean: -4, head: -10, fa: [168, 176], ba: [20, 100], fl: [30, 0], bl: [-28, -14] }),
     win: P({ lean: -8, head: -14, fa: [160, 172], ba: [150, 166], fl: [34, 10], bl: [-20, -70] }),
   },
