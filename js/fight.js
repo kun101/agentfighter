@@ -224,7 +224,7 @@ class FightScene {
     this.rt++; if (this.frameFx && ++this.frameFx.t > 6) this.frameFx = null;
     // K.O.: the stop itself runs at full speed, then quarter speed, then half. sub = how far the picture is between the last two steps, so the body moves on every frame
     this.sub = 1;
-    if (this.slow > 0 && !(this.koInfo && this.koInfo.def.hitstop > 0)) { const n = --this.slow > 36 ? 4 : 2, r = this.slow % n; this.sub = r ? (n + 1 - r) / n : this.slow ? 1 / n : 1; if (r) { this.camera(); return; } }
+    if (this.slow > 0 && !(this.koInfo && this.koInfo.def.hitstop > 1)) { const n = --this.slow > 36 ? 4 : 2, r = this.slow % n; this.sub = r ? (n + 1 - r) / n : this.slow ? 1 / n : 1; if (r) { this.camera(); return; } }
     this.step(); if (!this.opts.headless) Sound.watch(this);
   }
   // one input word per player: read from a person, a CPU, the dummy, or a saved match
@@ -300,7 +300,7 @@ class FightScene {
   }
   // the fight view: closer when the fighters are close, and it jumps in on heavy hits. The dramatic shots live in the 3D layer and always come back to this picture
   camera() { // never read by the rules: on a narrow screen it pulls back until both fighters fit
-    const [a, b] = this.fighters, P = Render.portrait, d = Math.abs(a.x - b.x), fit = W / (d + (P ? 130 : 170)), calm = REDUCED_MOTION, e = this.endInfo, TALL = { gemini: 215, deepseek: 215 };
+    const [a, b] = this.fighters, P = Render.portrait, d = Math.abs(a.x - b.x), fit = W / (d + (P ? 130 : 170)), calm = REDUCED_MOTION, e = this.endInfo, TALL = { gemini: 205, deepseek: 198 };
     let z = Math.min(fit, clamp(W * .92 / (d + 260), 1, P ? 1.3 : 1.55)), k = this.phase === 'call' ? .14 : .08;
     const tall = Math.max(...this.fighters.map(f => GROUND - f.y + (f.state === 'juggle' ? 165 : TALL[(f.def.base || f.def).id] || 200) * f.s)), up = (GROUND + 34 - 92) / (tall + 34); z = Math.min(z, Math.max(up, .8)); // and up, when somebody is high in the air
     if (this.wide > 0) { if (--this.wide < 46) z *= .9; }

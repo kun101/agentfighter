@@ -87,6 +87,8 @@ const Sound = (() => {
   }
 
   // ---------- simple recipes: music, menu notes, and hits while the bank is still empty ----------
+  // a filter that only moves every 128 samples costs a fraction of one that moves on every sample, and sounds the same
+  function sweep(p, a, b, t, dur) { p.value = a; if (!b) return; if (p.automationRate) try { p.automationRate = 'k-rate'; } catch (e) { /* fixed here */ } p.setValueAtTime(a, t); p.exponentialRampToValueAtTime(b, t + dur); }
   function tone(o) {
     if (!ac) return;
     const t = (o.at || now()) + (o.delay || 0), dur = o.dur || .1;
@@ -101,7 +103,7 @@ const Sound = (() => {
     if (o.hold) g.gain.setValueAtTime(v, t + o.hold);
     g.gain.exponentialRampToValueAtTime(.0001, t + dur);
     let node = osc;
-    if (o.lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = o.q || .7; f.frequency.setValueAtTime(o.lp, t); if (o.lp2) f.frequency.exponentialRampToValueAtTime(o.lp2, t + dur); osc.connect(f); node = f; }
+    if (o.lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = o.q || .7; sweep(f.frequency, o.lp, o.lp2, t, dur); osc.connect(f); node = f; }
     node.connect(g); g.connect(o.bus || N.sfxBus); if (o.send) g.connect(o.send);
     osc.start(t); osc.stop(t + dur + .03);
   }
@@ -110,8 +112,7 @@ const Sound = (() => {
     const t = (o.at || now()) + (o.delay || 0), dur = o.dur || .1;
     const src = ac.createBufferSource(); src.buffer = noiseBuf;
     const f = ac.createBiquadFilter(); f.type = o.ft || 'lowpass';
-    f.frequency.setValueAtTime(o.f || 2000, t);
-    if (o.f2) f.frequency.exponentialRampToValueAtTime(o.f2, t + dur);
+    sweep(f.frequency, o.f || 2000, o.f2, t, dur);
     f.Q.value = o.q || 1;
     const g = ac.createGain(), v = Math.max(.0002, o.vol == null ? .3 : o.vol);
     if (o.atk) { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + o.atk); } else g.gain.setValueAtTime(v, t);
@@ -138,7 +139,7 @@ const Sound = (() => {
   }
   const MID = Math.SQRT2; // a panner takes 3 dB off a sound in the centre; give it back
   function shot(name, vol, o = {}) {
-    if (!live() || vol <= 0) return null;
+    if (!live() || vol <= 0 || Settings.sfx <= 0) return null;
     const t = now() + (o.at || 0), key = name + (o.as || ''), takes = bank[name]; if (Math.abs(t - (N.when[key] == null ? -9 : N.when[key])) < .025) return null; N.when[key] = t;
     if (!takes) { if (EARLY[name] && !o.at) EARLY[name](vol * .6); return null; }
     const pri = o.pri || 0; if (!room4(pri)) return null;
@@ -171,40 +172,42 @@ const Sound = (() => {
   function duck(sec, to) { if (ac) voxDuck(to == null ? -7 : 20 * Math.log10(Math.max(.01, to)), sec || .5); }
 
   // ---------- who sounds how ----------
-  // fist, foot, body: what the glove, the shoe and the body are made of [sound, level, rate]    own: one more layer that belongs to this fighter's blows    step: shoes    w: pitch of a falling body
+  // fist, foot, body, head: what strikes and what is struck [sound, level, rate, start inside the sound]    own: one more layer on every blow, power: on heavy blows and specials: the sparks he throws, a moment later, so they ring out of the blow (fifth number: delay)
+  // step: shoes, srate and sk their pitch and weight, lp duller    move: cloth, armour and chains when he moves    arm: the wind-up of a big strike    idle: what he does while he only stands there, every few seconds    w: pitch of a falling body
   const WHO = {
-    claude: { rate: 1, fist: ['slap', .35, 1], foot: ['slap', .35, 1], body: ['cloth', .22, 1], step: 'stepHard', lp: 1400, w: 1 },
-    gpt: { rate: 1.02, fist: ['leather', .35, 1], foot: ['leather', .35, .85], own: ['blockL', .7, .75], body: ['cloth', .22, 1], step: 'stepHard', w: 1 }, // a padded glove
-    gemini: { rate: 1, fist: ['slap', .35, 1], foot: ['slap', .35, 1], body: ['slap', .3, 1], step: 'stepBare', w: 1.03 },
-    grok: { rate: .97, fist: ['slap', .35, 1], foot: ['leather', .35, .85], own: ['stepHard', .9, .6], body: ['cloth', .22, 1], step: 'stepHard', w: .97 }, // a boot with a hard sole
-    deepseek: { rate: .84, fist: ['slap', .35, .65], foot: ['slap', .35, .65], body: ['slap', .45, .6], step: 'stepBare', srate: .68, sk: 1.8, w: .78 },
-    muse: { rate: 1.08, fist: ['plush', .6, 1], foot: ['plush', .6, 1], body: ['plush', .8, 1], step: 'stepSoft', w: 1 },
+    claude: { rate: 1, fist: ['leather', .35, 1.15], foot: ['slap', .35, 1], power: ['fire', .62, 1.2, .04, .04], body: ['cloth', .3, 1], head: ['slap', .24, .9], step: 'stepHard', lp: 1400, move: [['cloth', 1, 1]], arm: ['fire', .2, 1.1], w: 1 }, // leather wraps, embers
+    gpt: { rate: 1.02, fist: ['plate', .3, 1.1], foot: ['plate', .3, .9], own: ['blockL', .5, .75], power: ['tech', .75, 1.05, 0, .05], body: ['plate', .24, 1.2], head: ['slap', .26, 1.1], step: 'stepHard', tick: 1.7, move: [['cloth', .8, 1.1], ['plate', .35, 1.8]], arm: ['tech', .22, 1], w: 1 }, // machine arms in armour
+    gemini: { rate: 1, fist: ['slap', .35, 1], foot: ['plate', .28, 1.25], own: ['zap', .26, 1.15], power: ['zap', .62, .9, 0, .035], body: ['plate', .2, 1.35], head: ['slap', .28, 1.05], step: 'stepHard', srate: 1.12, sk: .9, lp: 3200, move: [['cloth', 1, 1.1]], arm: ['zap', .17, .9], idle: ['zap', .06, 1.3], w: 1.03 }, // star armour, lightning
+    grok: { rate: .97, fist: ['slap', .35, .95], foot: ['leather', .45, .7], own: ['stepHard', .8, .6], power: ['wind', .68, 1.05, .05, .03], body: ['cloth', .36, .85], head: ['plate', .34, 1.7], step: 'stepHard', srate: .84, sk: 1.15, move: [['cloth', 1.3, .8]], arm: ['wind', .2, 1], w: .97 }, // heavy boots, a long coat, a hard helmet, wind
+    deepseek: { rate: .84, fist: ['plate', .36, .66], foot: ['slap', .35, .65], own: ['chain', .3, .85], power: ['water', .62, .95, 0, .03], body: ['slap', .45, .6], head: ['slap', .4, .7], step: 'stepBare', srate: .68, sk: 1.8, move: [['chain', .8, .8], ['cloth', .6, .7]], arm: ['steam', .22, .9], idle: ['steam', .1, .8], w: .78 }, // steel gauntlets on chains, a wet hide, steam
+    muse: { rate: 1.08, soft: 3200, fist: ['plush', .4, 1], foot: ['plush', .46, .92], body: ['plush', .5, 1], head: ['plush', .6, 1.12], step: 'stepSoft', move: [['cloth', .8, .62]], arm: ['cloth', .2, .6], w: 1 }, // no bones, no edges
   }, who = f => WHO[f.id] || WHO.claude, KICK = /kick|knee|sweep|short|hop|round|stomp/;
-  const ELEMENT = { claude: ['fire', .5, 1], gemini: ['glass', .45, 1.35], deepseek: ['water', .7, 1], gpt: ['ram', .6, 1], grok: ['glass', .5, 1], muse: ['plush', .7, 1] };
-  const element = (id, k, o) => { const e = ELEMENT[id]; if (!e) return; for (let i = 0; i < (id === 'gpt' ? 3 : 1); i++) shot(e[0], e[1] * k, Object.assign({ rate: e[2] * wob(), pri: 2, as: 'e' + i }, o, { at: (o && o.at || 0) + i * .08 })); };
+  // what fills a super, a rising strike and a projectile: [sound, level, rate, start inside the sound, delay]
+  const ELEMENT = { claude: [['fire', .6, 1]], gemini: [['zap', .7, 1]], deepseek: [['water', .7, 1], ['steam', .4, 1, 0, .07]], gpt: [['tech', .6, 1], ['ram', .6, 1], ['ram', .6, 1, 0, .08], ['ram', .6, 1, 0, .16]], grok: [['wind', .8, 1, .04]], muse: [['plush', .7, 1]] };
+  const element = (id, k, o) => { (ELEMENT[id] || []).forEach((e, i) => shot(e[0], e[1] * k, Object.assign({ rate: e[2] * wob(), from: e[3], pri: 2 }, o, { as: 'e' + i, at: (o && o.at || 0) + (e[4] || 0) }))); };
+  const rustle = (f, v, i) => { for (const [n, k, r] of who(f).move) shot(n, v * k, { rate: r * wob(.08), x: f.x, as: i, lp: f.id === 'muse' ? 2400 : 0 }); };
 
   // a clean hit. pow 1 light, 2 heavy, 3 finisher
   function hit(att, def, mv, pow, x, y, counter, punish) {
     if (!live()) return; const A = who(att), D = who(def), toy = def.id === 'muse', kick = KICK.test(mv.anim || ''), some = mv.proj && !mv.kd; // one of several hits of a projectile
-    const head = y != null && y < def.y - 140 * def.s, low = pow === 2 && mv.lv === 'low', core = some ? ['hitM', .6] : pow === 3 ? ['hitX', 1] : low ? ['hitM', .95] : pow === 2 ? ['hitH', .9] : (mv.hit || 8) >= 8 ? ['hitM', .7] : ['hitL', .5];
-    const rate = A.rate * (low ? .84 : kick ? .9 : 1) * wob() * Math.pow(2, Math.min(def.combo || 0, 8) / 96), L = [], add = (n, v, r, o) => L.push([n, v, Object.assign({ rate: r, x, pri: 3 }, o)]);
+    const head = y != null && y < def.y - 140 * def.s, low = pow === 2 && mv.lv === 'low', core = some ? ['hitM', mv.hit >= 10 && !mv.super ? .8 : .6] : pow === 3 ? ['hitX', 1] : low ? ['hitM', .95] : pow === 2 ? ['hitH', .9] : (mv.hit || 8) >= 8 ? ['hitM', .7] : ['hitL', .5];
+    const rate = A.rate * (low ? .84 : kick ? .9 : 1) * wob() * Math.pow(2, Math.min(def.combo || 0, 8) / 96), L = [], add = (e, k, r, as, o) => e && L.push([e[0], e[1] * k, Object.assign({ rate: e[2] * r, from: e[3], at: e[4], x, pri: 3, as }, o)]), E = (ELEMENT[att.id] || [])[0];
     // the chest and the belly sound duller and deeper than the head
-    add(core[0], core[1] * (toy ? .7 : 1), rate * (head ? 1.03 : .95), toy ? { lp: 1800 } : head ? null : { lp: 6500 });
-    if (mv.super && pow === 3 && !some) { add('drop', .35, 1); const e = ELEMENT[att.id]; if (e) add(e[0], e[1] * 1.2, e[2] * wob()); }
-    if (mv.proj && att.id === 'gpt' && !mv.super) add('ram', .8, wob()); else if (!mv.proj) { const s = kick ? A.foot : A.fist; add(s[0], s[1] * (low ? 1.8 : 1.4), s[2] * rate / A.rate); }
-    else if (!mv.super) { const e = att.id === 'grok' ? ELEMENT.claude : ELEMENT[att.id]; if (e) add(e[0], e[1], e[2] * wob()); }
-    if (def.id === 'grok' && head) add('glass', .5, wob(), { as: 'b' }); else add(D.body[0], D.body[1] * (head ? 1 : 1.5), D.body[2] * wob(), { as: 'b' });
-    if (att.id === 'gemini' && !mv.proj) add('glass', .28 + .1 * (att.heat || 0), 1.4 * wob()); else if (att.id === 'deepseek' && mv.special) add('water', .6, wob()); else if (A.own && !mv.proj) add(A.own[0], A.own[1], A.own[2] * wob(), { as: 'o' });
+    add([core[0], core[1] * (toy ? .7 : A.soft ? .85 : 1), rate], 1, head ? 1.03 : .95, '', { lp: toy ? 1800 : A.soft && !mv.proj ? A.soft : head ? 0 : 6500 });
+    if (mv.super && !some) { add(['drop', .35, 1], 1, 1); add(E, 1.1, wob(), 'e'); } else if (mv.super) { if (att.id === 'gemini') add(E, .55, 1.3 * wob(), 'e'); } // each falling star crackles; a beam and a wave have their own loop
+    if (mv.proj && !mv.super) { if (att.id === 'gpt') add(['ram', .8, 1], 1, wob(), 'e'); add(E, att.id === 'gpt' ? .6 : 1, wob(), 'o'); } else if (!mv.proj) add(kick ? A.foot : A.fist, low ? 1.8 : 1.4, rate / A.rate);
+    add(head ? D.head : D.body, head ? 1 : 1.5, wob(), 'b');
+    if (!mv.proj) add((pow > 1 || mv.special) && A.power || A.own, 1 + .2 * (att.heat || 0), wob(), 'o');
     for (const [n, v, o] of L.slice(0, 4)) shot(n, v, o);
     if (counter) shot('counter', .6, { x, pri: 3 }); else if (punish) shot('counter', .35, { rate: 1.25, x, pri: 3 });
     if (core[0] === 'hitX') hitDuck(-7, .3); else if (core[0] === 'hitH') hitDuck(-4, .15); else if (core[0] === 'hitM') hitDuck(-1.5, .07);
     if (counter && pow > 1) ooh(.8);
   }
   function block(att, def, mv, x, pierce) {
-    if (!live()) return; const A = who(att), kick = KICK.test(mv.anim || ''), hv = (mv.hit || 8) >= 12, s = kick ? A.foot : A.fist, toy = def.id === 'muse';
+    if (!live()) return; const A = who(att), D = who(def), kick = KICK.test(mv.anim || ''), hv = (mv.hit || 8) >= 12, s = kick ? A.foot : A.fist, toy = def.id === 'muse';
     shot(hv ? 'blockH' : 'blockL', hv ? .7 : .55, { rate: A.rate * (kick ? .9 : 1) * wob(), x, pri: 2, lp: toy ? 1800 : 0 });
     if (!mv.proj) shot(s[0], s[1] * .5, { rate: s[2] * wob(), x, pri: 2 }); else if (att.id === 'gpt' && !mv.super) shot('ram', .5, { rate: wob(), x, pri: 2 });
-    if (toy) shot('plush', .4, { rate: wob(), x, pri: 2, as: 'b' }); if (pierce) shot('hitM', .4, { x, pri: 2 });
+    if (toy) shot('plush', .4, { rate: wob(), x, pri: 2, as: 'b' }); else if (hv) shot(D.body[0], D.body[1] * .7, { rate: D.body[2] * wob(), x, pri: 2, as: 'b' }); if (pierce) shot('hitM', .4, { x, pri: 2 });
   }
   function armour(att, def, mv, x, squish) {
     if (!live()) return;
@@ -216,19 +219,20 @@ const Sound = (() => {
     if (!live()) return; const D = who(f), x = f.x; N.fell.set(f, now());
     if (blow) { shot('hitH', blow, { rate: D.w, x, pri: 3 }); hitDuck(-4, .15); }
     if (f.id === 'muse') shot('plush', .9 * k, { rate: .9 * wob(), x, pri: 3, send: .4 }); shot('fall', (f.id === 'muse' ? .25 : .75) * k, { rate: D.w * wob(), x, pri: 3, send: .4 });
-    if (f.id !== 'gemini') shot('cloth', .25, { rate: wob(.1), x });
+    rustle(f, .25);
   }
   function wall(f) { if (!live()) return; const x = f.x, toy = f.id === 'muse'; shot('wall', .95, { rate: wob(), x, pri: 3, send: .45 }); shot('hitH', toy ? .4 : .6, { rate: who(f).w * wob(), x, pri: 3, lp: toy ? 1800 : 0 }); if (toy) shot('plush', .8, { x, pri: 3 }); hitDuck(-7, .3); ooh(1); }
-  function land(f) { if (!live()) return; tread(f, .3); tread(f, .3, .018); shot('cloth', .15, { rate: wob(.1), x: f.x }); if (f.id === 'deepseek') shot('fall', .25, { rate: .78 * wob(), x: f.x, pri: 1 }); }
+  function land(f) { if (!live()) return; tread(f, .3); tread(f, .3, .018); rustle(f, .15); if (f.id === 'deepseek') shot('fall', .25, { rate: .78 * wob(), x: f.x, pri: 1 }); }
   function tread(f, v, at) {
     const D = who(f), st = scene && scene.stageId, k = v * LEVEL.step * (D.sk || 1) * (st === 'runway' ? 1.1 : 1);
     shot(D.step, k, { rate: (D.srate || 1) * wob(.07), x: f.x, lp: D.lp, send: .15, at, as: at ? '2' : f.side });
+    if (D.tick) shot('plate', k * .22, { rate: D.tick * wob(.06), x: f.x, send: .15, at, as: at ? 't2' : 't' + f.side }); // metal heel
     if (st === 'launchpad' || st === 'trench' || st === 'core') shot('glass', .05 * k / .1 * .5, { rate: .3 * wob(.07), x: f.x, send: .3, at, as: at ? 's2' : 's' + f.side }); // metal floor rings
   }
 
   // ---------- watching the fight ----------
   // Called once per simulated frame. It only reads the fight; what it remembers is kept here, never on a fighter.
-  const seen = new WeakMap(), PEAK = { whL: .071, whH: .112, whK: .135 }, want = {}; // PEAK: where each whoosh is loudest
+  const seen = new WeakMap(), PEAK = { whL: .071, whH: .112, whK: .135 }, want = {}, BURST = /rise|spin|flash|dive|rushsuper/; // PEAK: where each whoosh is loudest
   const passed = (a, b, x) => b >= a ? a < x && b >= x : a < x || b >= x;
   // when the feet of each kind of walk in rig.js come down: cycle length in frames, then the two moments as a share of it
   function plants(def, run, back) {
@@ -239,7 +243,7 @@ const Sound = (() => {
   }
   function watch(g) {
     if (!live() || Game.scene !== g) return; scene = g; if (N.stage !== g.stageId) arena(g);
-    let m = seen.get(g); if (!m || m.round !== g.round) { m = { round: g.round, f: [{}, {}], ko: !!g.koInfo, phase: g.phase, freeze: g.freeze, heat: m ? m.heat : .1, n: 0, drip: now() + 4 }; seen.set(g, m); }
+    let m = seen.get(g); if (!m || m.round !== g.round) { m = { round: g.round, f: [{}, {}], ko: !!g.koInfo, phase: g.phase, freeze: g.freeze, heat: m ? m.heat : .1, n: 0, drip: now() + 4, idle: [now() + 2, now() + 4] }; seen.set(g, m); }
     const still = g.slow > 56, t = now(), lat = offline ? 0 : Math.min(.05, ac.outputLatency || ac.baseLatency || 0);
     for (let i = 0; i < 2; i++) {
       const f = g.fighters[i], q = m.f[i], S = f.state, mv = S === 'attack' ? f.move : null, x = f.x, came = S !== q.S || f.t < q.t && (S === 'dash' || S === 'slip'), busy = f.hitstop > 0 || g.freeze > 0;
@@ -253,22 +257,22 @@ const Sound = (() => {
           if (soon <= p + lat) { q.wd = true; const h = left > -2 ? shot(n, { whL: .22, whH: .3, whK: .34 }[n], { rate: r, x, pri: 1, send: .1, from: Math.max(0, (p + lat - soon) * r), as: i }) : null; if (h) q.wh = { h, id: mv.id, su: mv.su, mt: f.mt }; }
         }
         if (mv.kind === 'spin' && !busy && f.mt > mv.su + 4 && f.mt < mv.su + mv.ac - 3 && (f.mt - mv.su) % 10 === 5) shot('whH', .2, { rate: wob(.08), x, pri: 1, send: .1, from: .05, as: i });
-        if (mv.kind === 'rise' && f.mt === mv.su + 1 && !busy) element(f.id, .6, { x });
-        if (!q.cl && f.mt >= 2 && (mv.key === 'bHP' || mv.key === 'sig' || mv.super)) { q.cl = true; shot('cloth', .2, { x, as: i }); }
+        if (BURST.test(mv.kind) && f.mt === mv.su + 1 && !busy) element(f.id, mv.kind === 'rise' ? .6 : .45, { x });
+        if (!q.cl && f.mt >= 2 && (mv.key === 'bHP' || mv.key === 'sig' || mv.super)) { q.cl = true; const a = who(f).arm; shot(a[0], a[1], { rate: a[2] * wob(), x, as: 'a' + i }); }
         if (!q.pl && !mv.light && !mv.air && mv.box && f.mt >= Math.round(mv.su * .6)) { q.pl = true; tread(f, .24); } // the foot that carries the blow
         if (!q.vo && (mv.super && q.say || !busy && !held && soon <= (q.say ? .07 : .034) + lat)) { q.vo = true; if (q.say) grunt(f.id, 'e', q.say, f); else if (left > -2) shot('breath', .16, { rate: f.id === 'deepseek' ? .75 : wob(.1), x, as: i }); }
       }
       q.mt = mv ? f.mt : 0;
       if (!still) {
         if (came && q.S) {
-          if (S === 'air' && q.S === 'prejump') { shot('cloth', .18, { x, as: i }); shot('whL', .15, { rate: .7, x, pri: 1, send: .1, as: i }); }
-          else if (S === 'dash' || S === 'slip' || S === 'run') { shot('cloth', .2, { x, as: i }); shot('whH', .18, { rate: .8 * wob(), x, pri: 1, send: .1, as: i }); tread(f, .2); }
-          else if (S === 'getup') shot('cloth', .2, { x, as: i });
+          if (S === 'air' && q.S === 'prejump') { rustle(f, .18, i); shot('whL', .15, { rate: .7, x, pri: 1, send: .1, as: i }); }
+          else if (S === 'dash' || S === 'slip' || S === 'run') { rustle(f, .2, i); shot('whH', .18, { rate: .8 * wob(), x, pri: 1, send: .1, as: i }); tread(f, .2); }
+          else if (S === 'getup') rustle(f, .2, i);
         }
         const run = S === 'run', walk = run || S === 'stand' && Math.abs(f.vx) > .5;
         if (walk && !busy && (g.phase === 'fight' || g.phase === 'ko')) { const [c, p0, p1] = plants(f.def, run, f.vx * f.facing < 0), ph = f.t * (run ? 1.7 : 1) % c / c; if (q.ph != null && !came && (passed(q.ph, ph, p0) || passed(q.ph, ph, p1))) tread(f, run ? .16 : .1); q.ph = ph; } else if (!walk) q.ph = null;
       }
-      if (came && q.S && (S === 'down' || S === 'ko') && t - (N.fell.get(f) || -9) > .1) { shot('fall', .28, { rate: 1.15 * who(f).w, x, pri: 2, send: .4 }); if (!still) shot('cloth', .2, { x, as: i }); } // comes to rest
+      if (came && q.S && (S === 'down' || S === 'ko') && t - (N.fell.get(f) || -9) > .1) { shot('fall', .28, { rate: 1.15 * who(f).w, x, pri: 2, send: .4 }); if (!still) rustle(f, .2, i); } // comes to rest
       if (S === 'hit' && f.crumpled && f.t >= 14 && q.t < 14) shot('fall', .35, { rate: 1.3 * who(f).w, x, pri: 2 }); // knees
       if (f.combo >= 3 && !(q.combo >= 3)) q.hp0 = f.hp; if (f.combo > 0 && !q.combo) q.hp1 = q.hp; if (!f.combo && q.combo >= 3 && q.hp1 - f.hp > f.maxHp * .25) ooh(1);
       q.S = S; q.t = f.t; q.combo = f.combo; q.hp = f.hp;
@@ -279,6 +283,7 @@ const Sound = (() => {
     if (++m.n % 8 === 0) { // the murmur follows the fight
       const [a, b] = g.fighters, k = clamp(.1 + .1 * Math.max(a.combo, b.combo) + (Math.min(a.hp / a.maxHp, b.hp / b.maxHp) < .25 ? .35 : 0) + (g.freeze > 0 ? .3 : 0), 0, 1); m.heat += (k - m.heat) * (k > m.heat ? .2 : .04);
       if (!N.murmur && bank.murmur) murmur(); if (N.murmur) N.murmur.gain.setTargetAtTime(g.koInfo && g.koInfo.t < 21 ? 0 : LEVEL.murmur * (1 + 2.2 * m.heat), t, g.koInfo ? .02 : .25);
+      g.fighters.forEach((f, i) => { const d = who(f).idle; if (d && t > m.idle[i] && f.state === 'stand' && !still) { m.idle[i] = t + 3.5 + Math.random() * 4; shot(d[0], d[1], { rate: d[2] * wob(.1), x: f.x, as: 'i' + i }); } });
       if (g.stageId === 'trench' && t > m.drip) { m.drip = t + 4 + Math.random() * 5; shot('water', .05, { rate: .5, pan: Math.random() * 1.4 - .7, send: .9 }); }
     }
   }
@@ -338,14 +343,14 @@ const Sound = (() => {
     rise() { shot('whK', .34, { rate: 1.2, from: .117, pri: 1, send: .1, as: 'r' }); },
     proj() { // whatever has just left the hand
       const p = last(), ty = p && p.type, x = p ? p.x : null; shot('whH', .26, { rate: 1.1 * wob(), from: .06, x, pri: 1, as: 'p' });
-      if (ty === 'ram') shot('ram', .5, { rate: 1.15 * wob(), x, pri: 2 }); else if (ty === 'whale') { shot('water', .6, { rate: .8, x, pri: 2 }); shot('drop', .2, { rate: 1.5, x, pri: 2 }); } else if (ty === 'puff') shot('plush', .5, { rate: 1.2, x, pri: 2 });
-      else if (ty === 'saturn') { shot('glass', .3, { rate: .6, x, pri: 2 }); shot('fire', .3, { rate: .8, x, pri: 2 }); } else shot('fire', .5, { rate: 1.1 * wob(), x, pri: 2 });
+      if (ty === 'ram') shot('ram', .7, { rate: 1.15 * wob(), x, pri: 2 }); else if (ty === 'whale') { shot('water', .6, { rate: .8, x, pri: 2 }); shot('drop', .2, { rate: 1.5, x, pri: 2 }); shot('steam', .3, { x, pri: 2 }); } else if (ty === 'puff') shot('plush', .5, { rate: 1.2, x, pri: 2 });
+      else if (ty === 'saturn') shot('wind', .65, { rate: 1.1 * wob(), from: .04, x, pri: 2 }); else if (ty === 'twin' || ty === 'star') { shot('zap', .75, { rate: (ty === 'star' ? .8 : 1.1) * wob(), x, pri: 2 }); if (ty === 'star') shot('glass', .25, { rate: .8, x, pri: 2, as: 'p' }); } else shot('fire', .55, { rate: 1.1 * wob(), x, pri: 2 });
     },
     super() { // a flash of steel, the riser fills the freeze, the drop lands as time starts again
       shot('counter', .45, { rate: 1.5, pri: 3, send: .4, as: 's' }); shot('glass', .5, { rate: .7, pri: 3, send: .4, as: 's' }); shot('riser', .6, { pri: 3 }); shot('drop', .8, { at: .72, pri: 3, send: .4 }); hitDuck(-14, .77); const f = scene && scene.freeze > 0 && scene.freezeBy; if (f) element(f.id, 1, { x: f.x, at: .1 });
     },
     beam() {
-      const p = last(), wet = p && p.type === 'tsunami'; shot(wet ? 'water' : 'fire', .6, { rate: .5, loop: [.04, .3, .8], pri: 3, send: .4, as: 'beam' }); shot('drop', .4, { rate: 1.3, pri: 3 });
+      const p = last(), wet = p && p.type === 'tsunami'; shot(wet ? 'water' : 'arc', .6, { rate: wet ? .5 : 1, loop: wet ? [.04, .3, .8] : [.06, .56, .8], pri: 3, send: .4, as: 'beam' }); if (wet) shot('steam', .4, { rate: .8, pri: 3 }); shot('drop', .4, { rate: 1.3, pri: 3 });
       for (const f of [82, 83.5]) tone({ type: 'sawtooth', f, dur: .8, vol: .1, lp: 1100, hold: .5 });
     },
     ko(sup) { // the blow alone, the music shut behind a door, then the crowd
@@ -354,7 +359,7 @@ const Sound = (() => {
       const f = N.musLP.frequency, t = now(); f.cancelScheduledValues(t); f.setTargetAtTime(260, t, .015); f.setTargetAtTime(18000, t + 1.4, .35);
     },
     grab() { shot('slap', .3, { rate: .9, pri: 2 }); shot('cloth', .35, { pri: 1 }); },
-    tele() { shot('whK', .3, { rate: 1.5, pri: 1 }); shot('whL', .2, { rate: .8, at: .2, pri: 1 }); },
+    tele() { shot('whK', .3, { rate: 1.5, pri: 1 }); shot('whL', .2, { rate: .8, at: .2, pri: 1 }); shot('tech', .5, { pri: 2, send: .4 }); shot('tech', .3, { rate: 1.3, at: .24, pri: 2, send: .4, as: '2' }); },
     gong() { shot('drop', .5, { pri: 3, send: .4 }); shot('counter', .5, { rate: .6, pri: 3, send: .4 }); },
     cursor() { shot('ram', .28, { rate: 1.4, send: .1 }); }, confirm() { shot('blockH', .28, { pri: 2 }); shot('glass', .2); }, back() { shot('blockL', .25, { rate: .8 }); shot('cloth', .12); }, pause() { shot('blockL', .3); shot('ram', .1); },
     tick() { tone({ type: 'triangle', f: 1200, dur: .05, vol: .24 }); },
@@ -385,7 +390,7 @@ const Sound = (() => {
     while (i < n && Math.abs(d[i]) < pk * .1) i++;
     b.lead = Math.max(0, i / b.sampleRate - .004); b.norm = Math.min(3, dB(-11) / Math.sqrt(best / w || 1)); // loudest 50 ms at -11 dB
   }
-  const SAY = { round1: .64, round2: .82, youwin: .67, muse: .85, draw: .9, gameover: .9, cont: .9 }; // deep clips that come out too loud after the announcer's filters
+  const SAY = { round1: .6, round2: .82, youwin: .64, muse: .85, draw: .9, gameover: .9, cont: .9 }; // deep clips that come out too loud after the announcer's filters
   const withClip = (key, fn) => { const e = clip(key); if (e.b) fn(e.b); else e.p.then(b => { if (b && ac) fn(b); }); };
   // a shout on the strike, a cry on the hit. Pain always wins over the same fighter's own effort
   function grunt(id, kind, k, f, delay, slow) {
@@ -462,8 +467,8 @@ const Sound = (() => {
   function schedule() {
     if (!ac || !song || ac.state !== 'running') return;
     const spb = 60 / song.bpm / 4;
-    if (nextT < ac.currentTime - .3) nextT = ac.currentTime + .05; // woke from a long pause
-    while (nextT < ac.currentTime + .18) { try { playStep(step, nextT, spb); } catch (e) { /* keep time */ } step++; nextT += spb; }
+    while (nextT < ac.currentTime) { step++; nextT += spb; } // the game stood still: leave out what was missed, so it does not come all at once
+    while (nextT < ac.currentTime + .18) { if (Settings.music > 0) try { playStep(step, nextT, spb); } catch (e) { /* keep time */ } step++; nextT += spb; }
   }
   const degNote = (s, d) => s.root + s.scale[((d % 7) + 7) % 7] + Math.floor(d / 7) * 12;
   function playStep(i, t, spb) {

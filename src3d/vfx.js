@@ -56,8 +56,9 @@ void main(){ float r = length(vU), a = 0., al = 1. - vE.w, ad = step(.01, vE.w);
 const KIND = { spark: 0, glow: 0, ring: 1, smoke: 2, bubble: 3, leaf: 4, rod: 5, drop: 6, quad: 7, strand: 20, star: 24, bolt: 26, drops: 28, fluff: 30, scrap: 31, arc: 36 };
 const MANY = { smoke: 4, strand: 4, star: 2, bolt: 2, drops: 2, arc: 4 }, LIT = { smoke: 1, fluff: 1, scrap: 1 };
 // what a struck body gives off, and the colour of the dust on each floor
-const SPRAY = { gpt: 'sweat', gemini: 'volt', claude: 'lint', grok: 'grit', deepseek: 'water', muse: 'fluff' };
+const SPRAY = { gpt: 'chips', gemini: 'volt', claude: 'lint', grok: 'grit', deepseek: 'water', muse: 'fluff' };
 const GROUND = { library: '#8A6A50', city: '#7F86A0', observatory: '#9A9CAE', launchpad: '#B5714A', plaza: '#A98AA0', runway: '#B9B9B4', trench: '#6F8F8C', paris: '#8F8478', core: '#6a5570' };
+const ELEM = { gemini: ['#6FD8FF', '#8A6FFF'], claude: ['#FFAE5A', '#FF8426'], gpt: ['#6FF2B8', '#2BDC90'], deepseek: ['#8FE6FF', '#3CC4F0'], grok: ['#E2F1F6', '#C4E2EC'], muse: ['#FFC7B0', '#FF9E8A'] }; // light and heavy blow of each attacker
 const EDGE = { hit: '#FFB45A', counter: '#FF3A55', punish: '#FFD02E', wall: '#FFC27A' };
 export class VFX {
   constructor(scene, r) {
@@ -106,25 +107,36 @@ export class VFX {
     if (t === 'volt') { this.quad(x, y, z, 1, dir); return; }
     if (t === 'sweat' || t === 'water') { if (t === 'water') n *= 1.6; for (let i = 0; i < n; i++) fly('drop', .04, .12, { g: .006, d: .985, s: rnd(.010, .020), st: .004, tr: .25, life: rnd(24, 40), c: t === 'water' ? [.55, .8, .95] : [.85, .85, .85] }); }
     else if (t === 'fluff') for (let i = 0; i < n * .5; i++) fly('fluff', .02, .07, { g: .0012, d: .93, s: rnd(.035, .065), life: rnd(45, 65), rv: rnd(-.08, .08), c: [.9, .48, .36], a: .95, e1: .3 });
-    else if (t === 'lint') for (let i = 0; i < n * .6; i++) fly('fluff', .015, .05, { g: .0006, d: .92, s: rnd(.012, .03), as: rnd(.25, .8), life: 40, rv: rnd(-.1, .1), c: [.85, .78, .62], a: .85, e1: .3 });
-    else { for (let i = 0; i < n; i++) fly('scrap', .03, .1, { g: .006, d: .97, s: rnd(.008, .018), rv: rnd(-.3, .3), life: rnd(20, 34), c: [.10, .09, .14], a: 1 }); if (y > 1.35) this.glints(x, y, z + .1, 4, '#c9b8ff', .05); }
+    else if (t === 'lint') for (let i = 0; i < n * .6; i++) fly('fluff', .015, .05, { g: .0006, d: .92, s: rnd(.012, .03), as: rnd(.25, .8), life: 40, rv: rnd(-.1, .1), c: [.62, .34, .20], a: .85, e1: .3 });
+    else if (t === 'chips') for (let i = 0; i < n; i++) i % 2 ? fly('rod', .04, .11, { g: .004, d: .93, s: .009, st: rnd(.02, .04), life: rnd(12, 22), c: this.hue('#FFD9A0', 2.2, .3), c1: this.hue('#3FF0A0', 1.4), c2: this.hue('#0A6A40', .3), add: .6 }) : fly('scrap', .03, .09, { g: .006, d: .97, s: rnd(.007, .015), rv: rnd(-.3, .3), life: rnd(20, 34), c: i % 4 ? [.42, .30, .14] : [.07, .16, .11], a: 1 });
+    else { for (let i = 0; i < n; i++) fly('scrap', .03, .1, { g: .006, d: .97, s: rnd(.008, .018), rv: rnd(-.3, .3), life: rnd(20, 34), c: [.10, .09, .14], a: 1 }); if (y > 1.35) this.glints(x, y, z + .1, 4, '#D6F0F8', .05); }
   }
   quad(x, y, z, pw = 1, dir = 0) { for (let i = 0; i < 2 + pw * 2; i++) { const a = rnd(0, 6.3), v = rnd(.01, .05); this.add('quad', x + rnd(-.08, .08), y + rnd(-.08, .08), z + .1, { vx: Math.cos(a) * v + dir * .02, vy: Math.sin(a) * v + .006, d: .93, s: rnd(.07, .13) * (1 + pw * .25), rot: rnd(-.25, .25), life: rnd(14, 30), c: this.hue(i % 2 ? '#8A6FFF' : '#7FE6FF', 2.2, .1), tw: 1, zb: .8, add: .7 }); } for (let i = 1; i < pw; i++) this.add('bolt', x + dir * .1, y, z, { s: .6 + i * .2, as: .5, life: 9, jit: 2, c: this.hue(i % 2 ? '#7A6CFF' : '#5FB8FF', 2.2), hot: 1, e0: .03, e1: .3, zb: .7, add: .7 }); }
+  // what the attacker's blow is made of: embers, water and steam, wind and grit, circuit chips, fluff, or four-pointed stars with lightning
+  element(by, x, y, z, dir, pw) {
+    const q = [.4, .7, 1][this.tier], i = pw - 1, each = (n, k, v0, v1, w, f) => { n = Math.ceil(n * q); for (let j = 0; j < n; j++) { const a = rnd(-w, w) + .2, v = rnd(v0, v1); this.add(k, x + rnd(-.05, .05), y + rnd(-.06, .06), z + rnd(-.1, .2), Object.assign({ vx: Math.cos(a) * v * dir, vy: Math.sin(a) * v, vz: rnd(-.015, .03) }, f(j))); } };
+    if (by === 'gemini') this.quad(x, y, z, pw, dir);
+    else if (by === 'claude') { const c = this.hue('#FFA04A', 2.5, .2), c1 = this.hue('#FF6A1E', 1.6), c2 = this.hue('#B02A08', .4); each([7, 14, 22][i], 'glow', .02, .10, 1.2, () => ({ d: .92, g: -.0007, s: rnd(.018, .036), life: rnd(28, 56), c, c1, c2, tw: 1, zb: .4, add: .7 })); }
+    else if (by === 'deepseek') { each([8, 16, 26][i], 'drop', .04, .14, 1.2, () => ({ g: .006, d: .985, s: rnd(.010, .026), st: .004, tr: .25, life: rnd(24, 42), c: [.45, .85, 1], zb: .4 })); this.puffs(x, y + .05, z - .15, [1, 3, 5][i], [.2, .3, .4][i], dir * .5, { c: [.78, .88, .92], a: .30, vy: .012 }); }
+    else if (by === 'grok') { each([2, 4, 6][i], 'strand', .9, 1, .5, () => ({ ex: 1, st: [.35, .55, .7][i] * rnd(.7, 1.1), s: rnd(.14, .26), as: 1.15, life: rnd(12, 20), c: [.82, .9, .94], add: 0, lit: 1, a: .6, e0: .03, e1: .7, zb: .3 })); each([5, 10, 16][i], 'scrap', .03, .12, 1, j => ({ g: .006, d: .97, s: rnd(.007, j % 4 ? .014 : .026), rv: rnd(-.3, .3), life: rnd(20, 38), c: [.36, .38, .42] })); }
+    else if (by === 'gpt') each([4, 8, 13][i], 'scrap', .04, .13, 1.1, j => ({ g: .005, d: .97, s: rnd(.010, .020), as: .5, rv: rnd(-.4, .4), life: rnd(20, 36), lit: 0, add: .6, tw: 1, zb: .4, c: this.hue(j % 3 ? '#2BE08A' : '#E8B85A', 1.5) }));
+    else if (by === 'muse') each([3, 5, 9][i], 'fluff', .02, .08, 1.2, () => ({ g: .001, d: .93, s: rnd(.03, .065), life: rnd(40, 64), rv: rnd(-.08, .08), c: [.96, .60, .52], a: .95, e1: .3, zb: .3 }));
+  }
   // ---- recipes ----
   // kind: hit, special, counter, punish, wall, rapid (many blows in a row), final. who = struck fighter's id, h = the move's own colour
   hit(x, y, z, dir, pw, kind = 'hit', who = '', h, by = '') {
-    if (by === 'gemini' && (kind === 'hit' || kind === 'special')) h = pw > 1 ? '#8A6FFF' : '#6FD8FF'; const e = EDGE[kind] && !(kind === 'hit' && h) ? EDGE[kind] : h && !/^#fff/i.test(h) ? h : EDGE.hit, c = kind === 'hit' && !h && pw > 1 ? '#FF8A2E' : e, i = pw - 1, rapid = kind === 'rapid', low = y < .5, body = !low && y < 1.2, base = dir > 0 ? 0 : PI, strong = pw > 2 || kind === 'counter' && pw > 1;
-    if (!rapid) this.light(x - dir * .35, y + .1, 1.35, c, [2.4, 3.6, 4.8][i]);
+    if (ELEM[by] && (kind === 'hit' || kind === 'special' && by === 'gemini')) h = ELEM[by][pw > 1 ? 1 : 0]; const e = EDGE[kind] && !(kind === 'hit' && h) ? EDGE[kind] : h && !/^#fff/i.test(h) ? h : EDGE.hit, c = kind === 'hit' && !h && pw > 1 ? '#FF8A2E' : e, i = pw - 1, rapid = kind === 'rapid', low = y < .5, body = !low && y < 1.2, base = dir > 0 ? 0 : PI, strong = pw > 2 || kind === 'counter' && pw > 1;
+    if (!rapid) this.light(x - dir * .1, y + .1, 1.2, c, [1.6, 2.3, 3.2][i]);
     if (kind !== 'wall') this.star(x, y, z, [.42, .62, .84][i] * (body && pw < 3 ? .8 : 1), [4, 5, 6][i], c);
     const tn = rapid ? [.7, -.44, .17][this.turn++ % 3] * dir : 0, w = low ? .35 : .96;
     this.fan(x + dir * .05, y, z - .25, base + tn, w, [8, 12, 13][i], [.9, 1.35, 1.7][i], [10, 14, 17][i], this.hue(c, [1.9, 1.9, 1.6][i], .12), { zb: .1 });
-    if (pw > 1 && !rapid) this.fan(x, y, z - .35, base + .3 * dir, w * 1.4, [0, 6, 9][i], [0, 1.25, 1.7][i], [0, 26, 34][i], [.7, .69, .68], { add: 0, lit: 1, a: .7, e0: .0, e1: .55, zb: .5, wide: 1 });
+    if (pw > 1 && !rapid) this.fan(x, y, z - .35, base + .3 * dir, w * 1.4, [0, 4, 7][i], [0, 1.15, 1.6][i], [0, 18, 25][i], [.56, .55, .54], { add: 0, lit: 1, a: .5, e0: .04, e1: .85, zb: .5, wide: 1 });
     if (strong) this.fan(x, y, z - .45, base, 1.5, kind === 'counter' ? 6 : 4, 1.7, 11, [.012, .01, .014], { add: 0, a: .8, s: .42, e1: .7 });
     this.rods(x, y, z, dir, [12, 24, 38][i] * (rapid ? .5 : 1), .05, [.12, .16, .19][i], c);
     this.glints(x, y, z, [10, 26, 44][i] * (rapid ? .5 : 1), c); if (kind === 'punish') this.glints(x, y, z + .1, 16, c, .12, { s: .036, vy: .07, g: .003, d: .95 });
     if (pw > 1) this.puffs(x + dir * .1, y, z - .3, [0, 4, 7][i] + (kind === 'wall' ? 2 : 0), [0, .34, .46][i], dir); if (body && !rapid) this.puffs(x, y, z - .05, 3, .2, dir, { a: .3, life: 22 }); if (low) this.dust(x, 3, .8);
     if (pw > 2 && this.tier) for (let j = 0; j < 3; j++) this.add('glow', x + dir * rnd(.1, .6), y + rnd(-.3, .4), rnd(2, 4), { vx: dir * rnd(.02, .05), vy: rnd(0, .02), vz: .02, s: .09, life: 16, c: this.hue(c, 1), a: .25 });
-    if (by === 'gemini') this.quad(x, y, z, pw, dir); // his blows leave four-pointed stars and blue-violet lightning
+    if (by) this.element(by, x, y, z, dir, rapid ? 1 : pw);
     if (!rapid) this.spray(x, y, z, dir, [4, 9, 16][i], who);
   }
   // a torn crescent thrown back at the attacker, splinters across the line of attack. No star: nobody was hurt
@@ -134,6 +146,8 @@ export class VFX {
     this.rods(x - dir * .03, y, z, dir, pw > 1 ? 16 : 10, .06, .14, c, { p: { zb: .8 } }); for (let n = this.l.length - 1, j = 0; n >= 0 && j < 16 && this.l[n].k === 5; n--, j++) { const p = this.l[n], v = Math.hypot(p.vx, p.vy), a = rnd(-.9, 2.2); p.vy = Math.sin(a + .5) * v; p.vz = Math.cos(a) * v * .6; p.vx = -dir * rnd(0, .02); }
     this.puffs(x, y, z - .1, 2, .14, -dir * .4, { a: .22, life: 20 }); for (let i = 0; i < 3; i++) this.add('smoke', x + dir * rnd(.35, .6), .12, rnd(-.1, .25), { vx: dir * rnd(.01, .03), vy: .003, d: .9, s: .28, as: .6, grow: .01, life: 26, c: this.gnd, a: .45 });
   }
+  // a blow that hits but does not move him: a dull clang, splinters straight back, nothing flies through
+  armour(x, y, z, dir, h) { this.light(x - dir * .3, y, 1.3, h, 2); this.star(x, y, z, .46, 4, h, 2); this.rods(x, y, z, -dir, 16, .05, .13, h, { p: { zb: .8 } }); this.fan(x, y, z - .2, PI / 2, .7, 4, .8, 10, this.hue(h, 1.2)); this.fan(x, y, z - .2, -PI / 2, .7, 4, .8, 10, this.hue(h, 1.2)); this.puffs(x - dir * .1, y, z, 3, .2, -dir, { a: .3, life: 22 }); }
   // perfect guard and low parry: a cold star, lightning that jumps every other frame, a cloud of glints
   parry(x, y, z, dir) {
     const c = '#4DE3FF'; this.light(x - dir * .1, y, 1.4, c, 4); this.star(x, y, z, .7, 6, c, 2.6); for (let i = 0; i < 3; i++) this.add('bolt', x, y, z, { s: .95 + i * .15, as: .55, life: 11, jit: 2, c: this.hue(c, 2.4), hot: 1, e0: .03, e1: .3, zb: 1 - i * .5, add: .7 });
@@ -184,4 +198,82 @@ export class VFX {
     const n = this.n; this.g.instanceCount = n; for (const k in this.a) { this.a[k].clearUpdateRanges(); this.a[k].addUpdateRange(0, n * this.a[k].itemSize); this.a[k].needsUpdate = true; }
   }
   clear() { this.l.length = 0; }
+}
+// ---------- trails: torn threads that hang in the air behind a striking fist or foot, each fighter in his own matter ----------
+// c colour of the matter under the stage light, g what glows in it, k how strongly, v how much it covers, w width, l life, n cell of the sheet
+const MATTER = {
+  grok: { c: [.80, .88, .92], g: '#BFE6EF', k: .10, v: .74, w: 1.1, l: 1.15, n: 5 }, // wind
+  deepseek: { c: [.30, .74, .92], g: '#39D8FF', k: .34, v: .66, w: 1.25, l: 1, n: 7 }, // water
+  claude: { c: [.30, .22, .18], g: '#FF7A22', k: 1.25, v: .42, w: .95, l: 1, n: 4 }, // embers in thin smoke
+  gemini: { c: [.34, .36, .70], g: '#8A7BFF', k: 1.2, v: .5, w: 1, l: 1.1, n: 6 }, // star dust
+  gpt: { c: [.16, .42, .30], g: '#2BE08A', k: 1.15, v: .45, w: .9, l: 1, n: 5 }, // green light
+  muse: { c: [.96, .62, .54], g: '#FFB3A4', k: .06, v: .70, w: 1.3, l: 1, n: 7 }, // fluff
+};
+const TR = 8, TS = 22, TL = 3, TP = 26, TV = TR * TL * (TS + 1) * 2, LAY = [[-.11, 1, 0], [-.02, .72, 1], [.06, .46, 2]]; // layer: depth, width, next cell
+const TVS = `attribute vec3 tT; attribute vec4 tU; attribute vec4 tC; attribute vec4 tG; attribute float tI; uniform vec3 uHitP[2]; uniform vec3 uHitC[2]; varying vec4 vU; varying vec4 vC; varying vec4 vG; varying vec2 vA; varying vec3 vH;
+void main(){ vU = vec4(tU.xyz, tI); vC = tC; vG = tG; vec4 c = viewMatrix * vec4(position, 1.); vec3 s = cross((viewMatrix * vec4(tT, 0.)).xyz, -c.xyz); float l = length(s); s = l > 1e-5 ? s / l : vec3(0., 1., 0.); vA = s.xy;
+ vH = vec3(0.); for (int i = 0; i < 2; i++) { vec3 o = uHitP[i] - position; vH += uHitC[i] / (.35 + dot(o, o) * 1.6); } c.xyz += s * tU.y * tU.w; gl_Position = projectionMatrix * c; }`;
+const TFS = `uniform sampler2D uAtlas; uniform vec3 uAmb, uKey, uKeyD, uRim, uRim2; varying vec4 vU; varying vec4 vC; varying vec4 vG; varying vec2 vA; varying vec3 vH;
+void main(){ float cell = floor(vU.w + .01), age = clamp(vU.z, 0., 1.); vec2 p = vec2(min(vU.x * 1.6 - .72, 1.), clamp(vU.y, -1., 1.));
+ float l = clamp(log2(max(length(dFdx(p)), length(dFdy(p))) * 120.), 0., 3.); vec4 t = textureLod(uAtlas, (vec2(mod(cell, 4.), floor(cell / 4.)) + (p * .5 + .5) * .9375 + .03125) * .25, l);
+ float e = mix(.05, .9, pow(age, 1.2)), d = t.a * (.55 + .9 * t.b), a = smoothstep(e, e + .26, d) * vC.a * smoothstep(0., .05, vU.x) * smoothstep(1., .85, abs(vU.y)); if (a < .004) discard;
+ vec2 n = t.rg * 2. - 1.; vec3 N = normalize(vec3(vec2(vA.y, -vA.x) * n.x + vA * (n.y + vU.y * .5), .6));
+ vec3 L = uAmb + uKey * pow(dot(N, uKeyD) * .5 + .5, 2.) + uRim * pow(max(dot(N, vec3(-.859, .42, -.28)), 0.), 2.) + uRim2 * pow(max(dot(N, vec3(.859, .42, -.28)), 0.), 2.) + vH;
+ vec3 c = min(vC.rgb * L * .318, vec3(.8)) * vG.a; float hot = smoothstep(e + .12, e + .6, d) * (1. - age);
+ vec3 g = mix(vG.rgb, max(vG.r, max(vG.g, vG.b)) * vec3(1., .93, .84), .4 * hot * hot) * (.35 + 1.3 * hot) * (1. - age * .7);
+ gl_FragColor = vec4(c + g, a * vG.a);
+ #ifdef TONE_MAPPING
+  gl_FragColor.rgb = c + g * .6;
+ #endif
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ gl_FragColor.rgb *= a; }`;
+export class Trails {
+  constructor(scene, vfx) {
+    const g = this.g = new THREE.BufferGeometry(), I = []; this.a = {}; for (const [k, n] of [['position', 3], ['tT', 3], ['tU', 4], ['tC', 4], ['tG', 4], ['tI', 1]]) { const b = new THREE.BufferAttribute(new Float32Array(TV * n), n); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, this.a[k] = b); }
+    for (let r = 0, v = 0; r < TR * TL; r++, v += 2) for (let i = 0; i < TS; i++, v += 2) I.push(v, v + 1, v + 2, v + 2, v + 1, v + 3); g.setIndex(I); g.setDrawRange(0, 0);
+    const m = new THREE.ShaderMaterial({ uniforms: vfx.u, vertexShader: TVS, fragmentShader: TFS, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 19; scene.add(this.mesh); this.vfx = vfx; this.c = new THREE.Color();
+    this.s = [0, 1].map(() => ({ t: 0, n: 0, h: [0, 1, 2, 3].map(() => new Float32Array(TP * 4)), r: null, j: -1, mv: null })); // per fighter: own clock, last places of hands L R and feet L R, the ribbon being drawn out, its limb, its move
+    this.l = Array.from({ length: TR }, () => ({ on: 0, i: 0, p: new Float32Array(TP * 4), n: 0, life: 10, w: .1, a: 1, m: null, f: 0, g: [0, 0, 0] })); this.q = new Float32Array(6);
+  }
+  clear() { for (const r of this.l) r.on = 0; for (const s of this.s) { s.n = 0; s.r = null; s.mv = null; } }
+  // one picture of fighter i. T = TIP[i].t; w = { on, mv: which strike this is, pw 0 light 1 heavy 2 special, lock: the limb is settled, h: the move's own colour }; df frames gone by, stop: he hangs in the hit
+  sample(i, T, w, id, face, df, stop, jump) {
+    const s = this.s[i], M = MATTER[id] || MATTER.grok; s.t += df * (stop ? .25 : 1); if (jump) { s.n = 0; s.r = null; s.mv = null; }
+    let got = 0; if (df) { // remember where everything is. Small steps move the last place on, and in the stop of a hit only a limb that still travels counts
+      let way = 1; if (s.n) { way = 0; for (let j = 0; j < 4; j++) { const h = s.h[j], k = s.n * 4 - 4, t = T[j]; way = Math.max(way, Math.abs(t[0] - h[k]) + Math.abs(t[1] - h[k + 1]) + Math.abs(t[2] - h[k + 2])); } }
+      const o = s.n && s.t - s.h[0][s.n * 4 - 1] < .5 && way < .04; got = !stop || way > .01 ? 1 : 0; if (got) { if (!o && s.n === TP) { s.n--; for (const h of s.h) h.copyWithin(0, 4); } if (!o) s.n++; for (let j = 0; j < 4; j++) { const h = s.h[j], k = s.n * 4 - 4, t = T[j]; h[k] = t[0]; h[k + 1] = t[1]; h[k + 2] = t[2]; if (!o) h[k + 3] = s.t; } }
+    }
+    if (!w.on || !s.n) { s.r = null; if (!w.on) s.mv = null; return; }
+    if (s.mv !== w.mv) { s.mv = w.mv; s.r = null; s.t0 = s.t - 2.5; s.j = -1; s.done = 0; }
+    if (s.done || !got) return;
+    if (s.j < 0 || !w.lock) { let b = -1, m = .12; for (let j = 0; j < 4; j++) { const q = T[j][3] + .35 * Math.max(0, (T[j][0] - w.x) * face); if (T[j][3] > .1 && q > m) { m = q; b = j; } } if (b < 0) return; s.j = b; }
+    const h = s.h[s.j], n = s.n, e = (n - 1) * 4; let dx = 0, dy = 0, dz = 0, v = 0; if (n > 2) { dx = h[e] - h[e - 4]; dy = h[e + 1] - h[e - 3]; dz = h[e + 2] - h[e - 2]; v = Math.hypot(dx, dy, dz); const ax = h[e - 4] - h[e - 8], ay = h[e - 3] - h[e - 7], az = h[e - 2] - h[e - 6]; if (s.r && w.lock && v > .02 && dx * ax + dy * ay + dz * az < 0) { s.r = null; if (w.again) { s.t0 = s.t - 1; s.j = -1; } else s.done = 1; return; } } // the limb comes back: the trail stays where it is
+    if (!s.r) { let r = this.l.find(r => !r.on); if (!r) r = this.l.reduce((a, b) => a.f < b.f ? a : b); s.r = r; r.on = 1; r.i = i; r.m = M; r.f = s.t; r.life = [9, 13, 16][w.pw] * M.l; r.w = [.11, .18, .21][w.pw] * M.w; r.a = [.75, .95, 1][w.pw]; const c = this.c.set(w.pw > 1 && w.h ? w.h : M.g), k = M.k * (w.pw > 1 ? 1.25 : 1) / Math.max(c.r, c.g, c.b, .01); r.g[0] = c.r * k; r.g[1] = c.g * k; r.g[2] = c.b * k; r.sd = Math.random() * 4 | 0; }
+    const r = s.r; let k = 0; while (k < n - 2 && h[k * 4 + 3] < s.t0) k++; r.n = n - k; r.p.set(h.subarray(k * 4, n * 4)); if (v > .045) this.shed(id, h[e], h[e + 1], h[e + 2], dx, dy, dz, w.pw);
+  }
+  // what comes loose on the way
+  shed(id, x, y, z, dx, dy, dz, pw) {
+    const V = this.vfx; if (V.tier < 1 && Math.random() < .6) return; const R = (a, b) => a + Math.random() * (b - a), n = pw ? 2 : 1, q = V.tier < 2 ? .5 : 1;
+    for (let i = 0; i < n; i++) { const u = Math.random(), o = { vx: dx * R(.05, .3) + R(-.008, .008), vy: dy * R(.05, .3) + R(-.006, .01), vz: dz * .1 + R(-.01, .01), d: .93 }, X = x - dx * u, Y = y - dy * u, Z = z - dz * u; if (Math.random() > q) continue;
+      if (id === 'claude') V.add('glow', X, Y, Z, Object.assign(o, { g: -.0006, s: R(.018, .034), life: R(20, 38), c: V.hue('#FFA04A', 2.4, .2), c1: V.hue('#FF6A1E', 1.6), c2: V.hue('#B02A08', .5), tw: 1, add: .7 }));
+      else if (id === 'deepseek') V.add('drop', X, Y, Z, Object.assign(o, { g: .006, d: .985, s: R(.010, .024), st: .004, tr: .25, life: R(18, 34), c: [.45, .85, 1] }));
+      else if (id === 'gemini') V.add('quad', X, Y, Z, Object.assign(o, { s: R(.03, .07), rot: R(-.25, .25), life: R(12, 26), c: V.hue(u < .5 ? '#8A6FFF' : '#7FE6FF', 2, .1), tw: 1, add: .7 }));
+      else if (id === 'gpt') V.add('rod', X, Y, Z, Object.assign(o, { s: R(.007, .011), st: R(.02, .05), life: R(8, 16), c: V.hue('#3FF0A0', 2.2, .25), c1: V.hue('#1FC77E', 1.2), c2: V.hue('#0A6A40', .3), add: .7 }));
+      else if (id === 'muse') { if (i) continue; V.add('fluff', X, Y, Z, Object.assign(o, { g: .0008, s: R(.028, .05), life: R(30, 50), rv: R(-.08, .08), c: [.96, .60, .52], a: .9, e1: .3 })); }
+      else if (i) V.add('scrap', X, Y, Z, Object.assign(o, { g: .004, d: .97, s: R(.006, .014), rv: R(-.3, .3), life: R(16, 30), c: [.42, .44, .48] })); else V.add('strand', X, Y, Z - .08, Object.assign(o, { s: .10, st: R(.12, .22), as: 1.2, life: 10, c: [.8, .86, .9], add: 0, lit: 1, a: .35, e0: .05, e1: .7 })); }
+  }
+  // curves through the remembered places, three thin layers deep. hide: fighter a shot leaves out
+  flush(hide = -1) {
+    const A = this.a, P = A.position.array, T = A.tT.array, U = A.tU.array, C = A.tC.array, G = A.tG.array, N = A.tI.array, q = this.q; let v = 0, lay = 0; const many = this.vfx.tier < 1 ? 2 : TL; if (hide > 1) { this.g.setDrawRange(0, 0); return; } // menus show none
+    for (const r of this.l) { if (!r.on) continue; const s = this.s[r.i], p = r.p, n = r.n; if (n < 2) continue; if (s.t - p[(n - 1) * 4 + 3] > r.life && s.r !== r) { r.on = 0; continue; } if (r.i === hide) continue;
+      let len = 0; for (let i = 1; i < n; i++) len += Math.hypot(p[i * 4] - p[i * 4 - 4], p[i * 4 + 1] - p[i * 4 - 3], p[i * 4 + 2] - p[i * 4 - 2]); if (len < .3) continue; const M = r.m, W = r.w * Math.min(1, .35 + len * .8), al = r.a * Math.min(1, (len - .25) * 4);
+      for (let L = 0; L < many; L++, lay++) { const [dz, lw, nc] = LAY[L], cell = 4 + (M.n - 4 + nc + r.sd) % 4, flip = (nc + r.sd) % 2 ? -1 : 1;
+        for (let k = 0; k <= TS; k++) { const u = k / TS, f = (1 - u) * (n - 1), i = Math.min(n - 2, Math.floor(f)), x = f - i, a = Math.max(0, i - 1) * 4, b = i * 4, c = b + 4, d = Math.min(n - 1, i + 2) * 4, x2 = x * x, x3 = x2 * x; // a soft curve near the places, u 0 at the fist
+          for (let m = 0; m < 3; m++) { const B = p[b + m], D = p[c + m], A0 = i ? p[a + m] : 2 * B - D, E = i < n - 2 ? p[d + m] : 2 * D - B; q[m] = (A0 + 4 * B + D + 3 * (D - A0) * x + 3 * (A0 - 2 * B + D) * x2 + (3 * B - A0 - 3 * D + E) * x3) / 6; q[m + 3] = .5 * (D - A0) + (A0 - 2 * B + D) * x + .5 * (3 * B - A0 - 3 * D + E) * x2; }
+          const age = (s.t - (p[b + 3] + (p[c + 3] - p[b + 3]) * x)) / r.life, w = W * lw * (.35 + .65 * Math.min(1, u * 4)) * (1 - .55 * u * u) * (1 + .35 * Math.max(0, age));
+          for (const y of [-1, 1]) { const i3 = v * 3, i4 = v * 4; P[i3] = q[0]; P[i3 + 1] = q[1]; P[i3 + 2] = q[2] + dz; T[i3] = q[3]; T[i3 + 1] = q[4]; T[i3 + 2] = q[5]; U[i4] = u; U[i4 + 1] = y * flip; U[i4 + 2] = age; U[i4 + 3] = w * flip; C[i4] = M.c[0]; C[i4 + 1] = M.c[1]; C[i4 + 2] = M.c[2]; C[i4 + 3] = al; G[i4] = r.g[0]; G[i4 + 1] = r.g[1]; G[i4 + 2] = r.g[2]; G[i4 + 3] = M.v; N[v++] = cell; } } } }
+    this.g.setDrawRange(0, lay * TS * 6); if (v) for (const k in A) { A[k].clearUpdateRanges(); A[k].addUpdateRange(0, v * A[k].itemSize); A[k].needsUpdate = true; }
+  }
 }

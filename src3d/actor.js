@@ -48,9 +48,9 @@ const KEYS = ['lean', 'head', 'fa0', 'fa1', 'ba0', 'ba1', 'fl0', 'fl1', 'bl0', '
 const PART = { lean: .8, dy: .8, dx: .8, fl0: .8, fl1: .9, bl0: .8, bl1: .9, zf: .8, zb: .8, yh: .8, head: 1.4, lk: 1.4, fa0: 1.15, ba0: 1.15, fa1: 1.3, ba1: 1.3, go: .7, grip: .7 }, TURN = { rot: 1, tw: 1 };
 const FADE = { attack: 1.5, hit: .8, juggle: .9, locked: 1, splat: .8, block: .8, stand: 3, crouch: 2, dash: 1.4, getup: 2, down: 1.5, ko: 1.5, run: 2.5, land: 1.5, air: 1.8, slip: 1.6, throwing: 1.8, thrown: 1.5, superlock: 1.5, win: 6, lose: 8, timeout: 8, intro: 6 };
 // --- hands: how far thumb, index, middle, ring and little finger are closed (1 = hard fist), and the spread between them in degrees
-const HANDS = { rest: [.25, .22, .28, .34, .40, 4], loose: [.80, .80, .85, .90, .92, 1], fist: [1, 1, 1, 1, 1, 0], palm: [.35, .12, .10, .12, .16, 7], blade: [.50, .05, .05, .07, .10, 0], grab: [.30, .45, .45, .50, .50, 12], claw: [.20, .25, .20, .13, .07, 15], pain: [.10, .08, .10, .14, .20, 14], limp: [.30, .38, .45, .52, .58, 3], floor: [0, 0, 0, 0, 0, 10] }, QUICK = [1.9, 1.7, 1.5, 1.3, 1.1];
+const HANDS = { rest: [.25, .22, .28, .34, .40, 4], loose: [.80, .80, .85, .90, .92, 1], fist: [1, 1, 1, 1, 1, 0], palm: [.35, .12, .10, .12, .16, 7], blade: [.50, .05, .05, .07, .10, 0], grab: [.30, .45, .45, .50, .50, 12], claw: [.20, .25, .20, .13, .07, 15], pain: [.10, .08, .10, .14, .20, 14], limp: [.30, .38, .45, .52, .58, 3], clutch: [.72, .76, .82, .86, .88, 1], floor: [0, 0, 0, 0, 0, 10] }, QUICK = [1.9, 1.7, 1.5, 1.3, 1.1];
 // --- faces: how open the eyes are, brow angle (+ = frown), jaw in degrees, width of a mouth without a jaw
-const MOOD = { normal: [.92, 4, 2, 1], angry: [.72, 15, 6, 1], shout: [.60, 18, 20, 1.18], strain: [.45, 10, 4, .88], shut: [.05, -14, 18, .8], hurt: [.35, -12, 10, .8], ko: [.06, -2, 9, .8], happy: [.50, -8, 11, 1.25], tired: [.78, -4, 7, 1] };
+const MOOD = { normal: [.92, 4, 2, 1], angry: [.72, 15, 6, 1], shout: [.60, 18, 20, 1.18], strain: [.45, 10, 4, .88], shut: [.05, -14, 18, .8], hurt: [.35, -12, 10, .8], ko: [.06, -2, 9, .8], happy: [.50, -8, 11, 1.25], tired: [.78, -4, 7, 1], brace: [.22, 17, 3, .86], laugh: [.34, -9, 13, 1.3] };
 // --- hanging things by the name of their bones: pull to the sewn shape, weight, air (1 = none), slow float
 const CLOTH = [[/^(fin|ear|antenna|ring)/, .22, .0006, .80], [/^tail$/, .16, .0006, .86], [/^(hair|lock|bang|fringe)/, .10, .0035, .86], [/^(braid|pony|chain)/, .024, .0058, .93], [/^(cape|cloak|skirt|apron)/, .032, .0050, .92], [/^(coat|flap|tail[LR])/, .050, .0050, .88], [/^(scarf|sash|streamer)/, .016, .0042, .94], [/^aura/, .034, .0003, .955, .0014], [/^(rib|ribbon)/, .012, .0012, .95, .0011], [/^(badge|card)/, .05, .006, .9], [/^/, .024, .0058, .92]];
 // --- joints that keep their volume. At load every soft surface gets a few helper bones: one in each bend that takes half the angle, two along the forearm that share out its twist,
@@ -90,6 +90,8 @@ function limber(g, id) {
   for (const o of M) { const inv = o.skeleton.boneInverses.slice(); for (const [i, l] of off) inv.push(new THREE.Matrix4().makeTranslation(-l.x, -l.y, -l.z).multiply(inv[i])); o.bind(new THREE.Skeleton(bones, inv), o.bindMatrix); }
 }
 // --- a blow: each part is thrown to its peak 1 / w frames after the hit and is home again about 6 / w frames after
+// the two of them, so that each knows where the other one's body really is
+const PAIR = [null, null], REACH = new Map(), FALL = /^(juggle|down|ko|getup|splat)$/, SG = new Float32Array(64), PT = new Float32Array(64);
 const IMP = { cp: .34, cy: .34, cr: .34, hp: .46, hy: .46, hr: .40, pp: .38, ar: .30, dy: .32, sh: .4 }, wrap = a => a - 360 * Math.round(a / 360);
 
 export class Actor3D {
@@ -182,15 +184,47 @@ export class Actor3D {
     if (c.strike && m) { const A = f.def.poses[m.anim]; c.n1 = f.poseAhead(1); c.n2 = A && (A.tr || A[2]) ? c.n1 : f.poseAhead(3); } // moves with their own follow-through or key track bring their own lead
     c.low = f.hp < f.maxHp * .25; this.puff = clamp((this.puff || 0) * Math.pow(.9975, df) + (S === 'attack' ? .0035 : Math.abs(f.vx) > .5 ? .0006 : 0) * df, 0, .45); c.tired = clamp((1 - f.hp / f.maxHp) * .85 + this.puff, 0, 1); // out of breath after a long exchange, and for good when he is nearly beaten
     // his face and his hands know what is going on
-    if (hurt && S !== 'block') this.pain = Math.max(0, (this.pain || 0) - Math.max(c.cdt, df * .5)); else this.pain = 0; if (S === 'attack' && m && !m.light && f.mt >= m.su - 2 && f.mt <= m.su + m.ac + 6) c.mood = 'shout'; else if (hurt && !c.ko && this.pain > 0) c.mood = 'shut'; else if (S === 'stand' && c.low && !f.guarding) c.mood = 'tired';
-    c.hand = c.ko || S === 'down' || S === 'juggle' || S === 'thrown' ? this.pain > 2 ? 'pain' : 'limp' : hurt && S !== 'block' && this.pain > 2 ? 'pain' : S === 'throwing' && f.t < 30 || S === 'attack' && m.anim === 'grab' ? 'grab' : S === 'attack' && f.mt < m.su - 3 || S === 'stand' || S === 'crouch' || S === 'dash' || S === 'run' ? 'loose' : S === 'lose' || S === 'timeout' ? 'rest' : null; c.palmR = c.up && f.t < 14;
-    c.lp = E && !hurt && !p.twist && !/win|lose|intro|timeout/.test(S) ? clamp(Math.atan2(f.y - E.y, Math.max(60, Math.abs(E.x - f.x))) * 28.6, -18, 22) : 0; // his eyes follow a body in the air
+    if (hurt && S !== 'block') this.pain = Math.max(0, (this.pain || 0) - Math.max(c.cdt, df * .5)); else this.pain = 0; if (S === 'attack' && m && !m.light && f.mt >= m.su - 2 && f.mt <= m.su + m.ac + 6) c.mood = 'shout'; else if (hurt && !c.ko && this.pain > 0) c.mood = 'shut'; else if (S === 'block' && hs > 0) c.mood = 'brace'; else if (S === 'win' && f.t > 12 && f.t < 96) c.mood = 'laugh'; else if (S === 'stand' && c.low && !f.guarding) c.mood = 'tired';
+    const held = E && E.grab && (S === 'thrown' || S === 'juggle' && f.t < 2); // whoever is held grips the arms that hold him: no finger sticks out on the far side
+    c.hand = held ? 'clutch' : c.ko || S === 'down' || S === 'juggle' || S === 'thrown' ? this.pain > 2 ? 'pain' : 'limp' : hurt && S !== 'block' && this.pain > 2 ? 'pain' : S === 'throwing' && f.t < 30 || S === 'attack' && m.anim === 'grab' ? 'grab' : S === 'attack' && f.mt < m.su - 3 || S === 'stand' || S === 'crouch' || S === 'dash' || S === 'run' ? 'loose' : S === 'lose' || S === 'timeout' ? 'rest' : null; c.palmR = c.up && f.t < 14;
+    PAIR[f.side] = this; const O = PAIR[1 - f.side], on = this.foe = E && O && O !== this && O.ready && !O.dead && O.root.parent && O.def === E.def ? O : null, far = Math.max(.6, Math.abs(E ? E.x - f.x : 0) / 100), K = this.b.k * (c.scale || 1), up = on ? on.R.head.p.y * on.body.scale.y : 0;
+    c.lp = !E || hurt || p.twist || /win|lose|intro|timeout/.test(S) ? 0 : clamp(on ? Math.atan2(on.bones.head.matrixWorld.elements[13] - up, far) * 28.6 + Math.atan2(up - this.R.head.p.y * K - c.y, far) * 11 : Math.atan2(f.y - E.y, far * 100) * 28.6, -20, 22); // his head follows the other one's: up into the air, down to the floor, a little up to a giant
+    this.lunge(f, c, m, S, on, df); this.apart(f, c, S, E, on, df);
+  }
+  // trunk, head and legs as thick lines: x y z, x y z, radius. Returns how many
+  bulk(A, dx = 0) {
+    const B = this.b, t = B.stub ? .35 : B.thick || .15, h = B.stub ? .33 : B.thick ? .20 : .12, l = B.stub ? .11 : B.thick ? .13 : .08, k = Math.abs(this.body.scale.y); let n = 0;
+    const put = (a, b, r, q) => { const e = this.bones[a].matrixWorld.elements, g = this.bones[b].matrixWorld.elements; A[n] = e[12] + dx; A[n + 1] = e[13]; A[n + 2] = e[14]; A[n + 3] = (g[12] - e[12]) * q; A[n + 4] = (g[13] - e[13]) * q; A[n + 5] = (g[14] - e[14]) * q; A[n + 6] = r * k; n += 7; };
+    put('hips', 'chest', t, 1); put('chest', 'head', h, 1.4); put('thighL', 'shinL', l, 1); put('thighR', 'shinR', l, 1); put('shinL', 'footL', l * .75, 1.1); put('shinR', 'footR', l * .75, 1.1); return n / 7;
+  }
+  // Two bodies cannot be in one place. The rules let them pass through each other, so in the picture whoever falls, lies, tumbles over or is swung about goes by on the far side. From the front that hardly moves him
+  apart(f, c, S, E, O, df) {
+    const was = this.side || 0; let need = 0, cap = 0; if (c.reset) this.side = 0;
+    if (O && !c.reset) { const g = E.grab; if (FALL.test(S) && !f.hitFrozen) cap = FALL.test(E.state) && f.side === 0 ? 0 : 1; else if (S === 'thrown' && g && !g.cmd && g.t > (O.b.stub && !g.back ? g.dur - 7 : 15)) cap = 1; else if (S === 'air') cap = .5; else if (S === 'hit') cap = .25; }
+    if (cap) {
+      const n = this.bulk(PT, c.x - this.root.position.x), m = O.bulk(SG), far = S === 'hit' ? 2 : n; // a man who doubles over only has his head in the way
+      for (let i = S === 'hit' ? 1 : 0; i < far; i++) for (let u = 0; u < 4; u++) { const a = i * 7, x = PT[a] + PT[a + 3] * u / 3, y = PT[a + 1] + PT[a + 4] * u / 3, z = PT[a + 2] + PT[a + 5] * u / 3 + was;
+        for (let j = 0; j < m; j++) { const b = j * 7, ux = SG[b + 3], uy = SG[b + 4], t = clamp(((x - SG[b]) * ux + (y - SG[b + 1]) * uy) / (ux * ux + uy * uy + 1e-6), 0, 1), dx = x - SG[b] - ux * t, dy = y - SG[b + 1] - uy * t, R = PT[a + 6] + SG[b + 6], d = Math.hypot(dx, dy); if (d >= R) continue;
+          const q = (Math.sqrt(R * R - d * d) + z - SG[b + 2] - SG[b + 5] * t) * sm(0, .10, R - d); if (q > need) need = q; } }
+    }
+    need = Math.min(need, cap); const q = this.side || 0; this.side = q + (need - q) * (1 - Math.pow(need > q ? .66 : .92, df)); if (this.side < .001) this.side = 0; c.z = (c.z || 0) - this.side; this.dz = was - this.side;
+  }
+  // The rules reach a little further than some arms and legs do. In the last frames before contact the whole body goes those few centimetres along, feet and all, so that the blow lands on him and not in front of him
+  lunge(f, c, m, S, O, df) {
+    const hit = S === 'attack' && m && m.box && !m.proj && !m.cmdgrab, key = hit ? this.id + m.anim + (m.id || m.key || '') : 0, left = hit ? m.su + 1 - f.mt : -1; let want = null; this.learn = hit && Math.abs(left) < .51 ? key : 0;
+    if (hit && O && left < 5 && left > -2 && REACH.has(key)) { const d = c.face || f.facing, n = O.bulk(SG), top = -m.box[1] / 100 * f.s + .2, low = top - m.box[3] / 100 * f.s - .4; let near = 9;
+      for (let i = 0; i < n; i++) for (let u = 0; u < 4; u++) { const a = i * 7, y = SG[a + 1] + SG[a + 4] * u / 3; if (y < low || y > top) continue; near = Math.min(near, (SG[a] + SG[a + 3] * u / 3 - c.x) * d - SG[a + 6]); }
+      const gap = near - REACH.get(key) - (m.step || 0) * Math.max(0, left) / 100; want = gap < .6 ? clamp(gap, 0, .25) : 0; }
+    const q = this.lun || 0; this.lun = c.reset ? 0 : want == null ? q * Math.pow(S === 'attack' && left > -3 ? 1 : .88, f.hitstop > 0 ? 0 : df) : want > q ? q + (want - q) * Math.min(1, df / Math.max(1, left)) : q; if (this.lun < .001) this.lun = 0; c.x += this.lun * (c.face || f.facing);
+  }
+  learnReach(f, c) { // how far this blow reaches at full stretch, seen once and kept
+    const m = f.move; if (!m || !m.box) return; const top = -m.box[1] / 100 * f.s + .25, low = top - m.box[3] / 100 * f.s - .5, x0 = this.root.position.x; let r = .2; for (const k of this.ends || (this.ends = ['f21L', 'f21R', 'handL', 'handR', 'toeL', 'toeR', 'footL', 'footR', 'shinL', 'shinR'].filter(k => this.bones[k]))) { const e = this.bones[k].matrixWorld.elements; if (e[13] > low && e[13] < top) r = Math.max(r, (e[12] - x0) * c.face); } REACH.set(this.learn, r);
   }
   ownLock() { const S = typeof STYLES !== 'undefined' && STYLES[this.def.style]; return S && S.seq && S.seq.lock; }
   // where he was hit decides where he goes
   struck(f, m, hs) {
     const K = (hs < 11 ? .6 : hs < 15 ? 1 : 1.35) * (this.b.react || 1) * (f.hitPose === 'hitHard' || f.hitPose === 'hitGut' ? .7 : 1), a = m && m.anim || '', A = m && f.opp && f.opp.def.poses[a], q = A && A[1], H = f.hitPose; let o;
-    if (f.state === 'block') return this.impact({ cp: -8, pp: -4, ar: 9 }, hs < 9 ? 1 : 1.5); this.pain = 8 * (hs < 11 ? .6 : 1); this.gust = -(hs < 11 ? .5 : hs < 15 ? 1 : 1.5) * (f.koed ? 1.5 : 1); this.slap = (H === 'hitLow' || H === 'hitGut' ? .020 : .010) * K; if (f.state === 'juggle' && f.jug > 0 && f.y < 466) { this.rotK = -16; return this.impact({ cp: 30, hp: 26, ar: 20 }, K); }
+    if (f.state === 'block') return this.impact({ cp: -8, pp: -4, ar: 9 }, hs < 9 ? 1 : 1.5); this.pain = 8 * (hs < 11 ? .6 : 1); this.wince = Math.random() < .5 ? 'L' : 'R'; this.gust = -(hs < 11 ? .5 : hs < 15 ? 1 : 1.5) * (f.koed ? 1.5 : 1); this.slap = (H === 'hitLow' || H === 'hitGut' ? .020 : .010) * K; if (f.state === 'juggle' && f.jug > 0 && f.y < 466) { this.rotK = -16; return this.impact({ cp: 30, hp: 26, ar: 20 }, K); }
     if (/^(slam|astraight|ahkick|crush)$/.test(a)) o = { cp: 20, hp: 30, dy: 14, ar: 12 }; else if (/cupper|upper|hop/.test(a)) o = { hp: -38, cp: -18, dy: -5, ar: 30 };
     else if (H === 'hitLeg' || /sweep|short/.test(a)) { o = { cr: 14, pp: 8, dy: 8, sh: -25 }; } else if (H === 'hitLow' || H === 'hitGut') { o = { cp: 24, pp: -10, ar: 26 }; this.late = [2, { hp: 22 }, K]; }
     else if (q && (q.hf > .1 || q.hb > .1 || q.turn || q.vl || q.vr) || /roundhouse/.test(a)) { const s = q && Math.max(q.fl[0], q.fa[0]) >= Math.max(q.bl[0], q.ba[0]) ? 1 : -1; o = { hy: 46 * s, hr: 16 * s, hp: -6, cy: 22 * s, cr: 8 * s, ar: 24 }; }
@@ -332,7 +366,7 @@ export class Actor3D {
     for (const side of ['L', 'R']) { const t = this.bones['toe' + side], r = Rb['toe' + side]; if (!t) continue; if (heels[side]) t.quaternion.copy(W['foot' + side].q).invert().multiply(W['foot' + side].R.clone().multiply(new Q4().setFromAxisAngle(X, -heels[side])).multiply(r.q)); else t.quaternion.copy(r.lq); } // the toes stay flat under a lifted heel
     // --- place
     this.body.scale.set(c.face * K * sqh, K * sqy, K * sqh); this.sc.position.copy(Rb.hips.p).negate(); this.pivot(rs, hy); this.root.position.set(c.x + (s.dx || 0) * .01 * c.face, c.y, c.z || 0);
-    this.expr(c, blinkOf(this, c)); this.root.updateMatrixWorld(true); if (this.gale) this.gale.roll(); this.flesh(c, heels, K); if (this.gale) this.gale.step(c); this.springs(c, K); if (this.bare) wear(this, src, c); if (this.eyeU) gaze(this, src, c); if (this.fire) this.burn(); if (this.gemi) gemiStep(this, src, c, K); if (this.claw) clawStep(this, src, c, K); if (this.jip) jipStep(this, src, c); if (this.seek) seekStep(this, src, c, window.G3 && G3.tier); if (this.fur) this.fur.step(c.key == null || window.G3 && G3.cine > 0, K);
+    this.expr(c, blinkOf(this, c)); this.root.updateMatrixWorld(true); if (src && this.learn) this.learnReach(src, c); if (this.gale) this.gale.roll(); this.flesh(c, heels, K); if (this.gale) this.gale.step(c); this.springs(c, K); if (this.bare) wear(this, src, c); if (this.eyeU) gaze(this, src, c); if (this.fire) this.burn(); if (this.gemi) gemiStep(this, src, c, K); if (this.claw) clawStep(this, src, c, K); if (this.jip) jipStep(this, src, c); if (this.seek) seekStep(this, src, c, window.G3 && G3.tier); if (this.fur) this.fur.step(c.key == null || window.G3 && G3.cine > 0, K);
     const fl = c.flash || 0; if (fl !== this.flash || c.glow !== this.glow) { this.flash = fl; this.glow = c.glow || 0; for (const m of this.mats) { const u = m.userData.u; if (u) { u.uFlash.value.w = fl; u.uGlow.value = this.glow; if (c.glowC) u.uRimC.value.set(c.glowC); } } }
     this.root.visible = c.alpha == null || c.alpha > .4;
   }
@@ -355,7 +389,7 @@ export class Actor3D {
   // g: 0 open .. 1 fist as the pose asks. What the fighter is going through decides how the hand looks on the way there; each finger has its own speed, the little one first
   hand(side, g, floor, c, s) {
     const F = this.fin[side]; if (!F) return; const G = this.fg[side], B = this.b, fist = B.hands === 'fist', H = HANDS; let T, q = null;
-    if (floor > .3 || c.palmR && side === 'R') T = H.floor; else if (c.hand === 'pain' || c.hand === 'limp' || c.hand === 'grab') T = H[c.hand]; else if (c.hand === 'rest' && Math.abs(s.go) < .1) T = H.rest;
+    if (floor > .3 || c.palmR && side === 'R') T = H.floor; else if (c.hand === 'pain' || c.hand === 'limp' || c.hand === 'grab' || c.hand === 'clutch') T = H[c.hand]; else if (c.hand === 'rest' && Math.abs(s.go) < .1) T = H.rest;
     else if (g > .35) { T = H.rest; q = c.hand === 'loose' && fist && s.go > -.2 && s.jn < .1 ? H.loose : H.fist; g = (g - .35) / .65; } else { T = s.go > .1 || !fist ? c.strike ? H.palm : H.blade : H.palm; if (!c.strike && !fist && s.go < .6) T = H.palm; q = H.rest; g = g / .35; }
     if (B.claw && side === 'L' && !c.strike && floor < .3 && (!c.hand || c.hand === 'loose') && s.jn < .1) { T = H.claw; q = null; } // the mechanical hand stays open
     const dt = c.cdt == null ? c.dt : c.cdt, lively = c.key == null || !c.strike && !c.hurt ? .035 : 0; let d = 0;
@@ -396,11 +430,11 @@ export class Actor3D {
   }
   expr(c, blink) {
     const e = c.expr, m = MOOD[c.mood && e !== 'ko' ? c.mood : e] || MOOD.normal, X0 = this.ex || (this.ex = m.slice()), dt = c.cdt == null ? c.dt : c.cdt, go = (i, t, up, dn) => { X0[i] = c.reset ? t : X0[i] + (t - X0[i]) * (1 - Math.pow(.5, dt / (t > X0[i] ? up : dn))); };
-    if (blink) X0[0] += (.05 - X0[0]) * .6; else go(0, m[0], 2, 1); go(1, m[1], 1.2, 5); go(2, m[2] + (c.mood === 'tired' ? 4 * (.5 + .5 * Math.sin(this.bp)) : 0), 1, 5); go(3, m[3], 1, 4); const ex = X0, { q0, q1, v0 } = this;
-    for (const s of ['L', 'R']) { const b = this.bones['eye' + s + '0'], sg = s === 'L' ? 1 : -1, lid = this.bones['lid' + s + '0'], w = this.bones['brow' + s + '0'];
-      if (lid) { const r = this.R['lid' + s + '0']; lid.quaternion.copy(r.lq).multiply(q0.setFromAxisAngle(v0.copy(X).applyAxisAngle(Y, sg * (this.b.lidYaw || 0) * D).applyQuaternion(q1.copy(r.q).invert()), (1 - ex[0]) * (this.b.lid || 62) * D)); } // eyelids close over the eye, which then keeps its shape
-      if (b && !lid) b.scale.set(1, ex[0], 1);
-      if (w) { const r = this.R['brow' + s + '0']; w.quaternion.copy(r.lq).multiply(q0.setFromAxisAngle(Z, sg * ex[1] * 1.6 * D)); } }
+    if (blink) X0[0] += (.05 - X0[0]) * .6; else go(0, m[0], 2, 1); go(1, m[1], 1.2, 5); go(2, m[2] + (c.mood === 'tired' ? 4 * (.5 + .5 * Math.sin(this.bp)) : c.mood === 'laugh' ? 6 * Math.sin(this.t * .55) : 0), 1, c.mood === 'laugh' ? 1.5 : 5); go(3, m[3], 1, 4); const ex = X0, { q0, q1, v0 } = this;
+    for (const s of ['L', 'R']) { const b = this.bones['eye' + s + '0'], sg = s === 'L' ? 1 : -1, open = c.mood === 'shut' && s === this.wince ? Math.max(ex[0], .30) : ex[0], lid = this.bones['lid' + s + '0'], w = this.bones['brow' + s + '0'];
+      if (lid) { const r = this.R['lid' + s + '0']; lid.quaternion.copy(r.lq).multiply(q0.setFromAxisAngle(v0.copy(X).applyAxisAngle(Y, sg * (this.b.lidYaw || 0) * D).applyQuaternion(q1.copy(r.q).invert()), (1 - open) * (this.b.lid || 62) * D)); } // eyelids close over the eye, which then keeps its shape
+      if (b && !lid) b.scale.set(1, open, 1);
+      if (w) { const r = this.R['brow' + s + '0']; w.quaternion.copy(r.lq).multiply(q0.setFromAxisAngle(Z, sg * (ex[1] + (open > ex[0] ? 16 : 0)) * 1.6 * D)); } }
     const j = this.bones.jaw || this.bones.jaw0; if (j) { const r = this.R[j === this.bones.jaw ? 'jaw' : 'jaw0']; j.quaternion.copy(r.lq).multiply(q0.setFromAxisAngle(v0.copy(X).applyQuaternion(q1.copy(r.q).invert()), Math.max(0, ex[2] - (this.b && this.b.shut || 0)) * D)); } else if (this.bones.mouth0) this.bones.mouth0.scale.setScalar(ex[3]);
   }
   // what the cloth runs into: trunk, thighs, shins and upper arms as thick lines [bone, bone, radius]. A point that was sewn closer to the body than that may stay as close as it was
@@ -409,6 +443,7 @@ export class Actor3D {
   springs(c, K) {
     const face = c.face, { q0, q1, q2, v0, v1, v2, W } = this, e0 = b => { const e = b.matrixWorld.elements; return [e[12] * face, e[13], e[14]]; }, rs = this.sc.quaternion;
     if (this.cs.length) {
+      if (this.dz) for (const q of this.cs) if (q.pts) for (const a of q.pts) { a.z += this.dz; a.c += this.dz; } this.dz = 0; // a step aside is not wind
       if (!this.hl_) this.hulls(); for (const h of this.hl_) { const a = this.bones[h[0]].matrixWorld.elements, b = this.bones[h[1]].matrixWorld.elements; h[3] = a[12] * face; h[4] = a[13]; h[5] = a[14]; h[6] = b[12] * face - h[3]; h[7] = b[13] - h[4]; h[8] = b[14] - h[5]; }
       // cloth has its own clock: it runs on, slowly, while a hit holds the bodies still
       const wind = (this.b.wind || 1) * (Math.sin(this.t * .031) * .5 + .5 + Math.sin(this.t * .083) * .25), n0 = Math.floor(this.cd = (this.cd || 0) + Math.min(4, c.cdt == null ? c.dt : c.cdt)), sub = Math.min(3, n0); this.cd -= n0; const fr = this.cd, mv = this.pv ? c.x * face - this.pv.x : 0; (this.pv || (this.pv = {})).x = c.x * face; if (Math.abs(mv) > .8) for (const q of this.cs) q.pts = null;
@@ -432,7 +467,7 @@ export class Actor3D {
     const sw = this.sway.value; if (this.bones.chest) { const o = e0(this.bones.chest), p = this.pc; if (p) { v2.set(p.x - o[0], p.y - o[1], p.z - o[2]).clampLength(0, .12); sw.lerp(v2.multiplyScalar(14), .25); } (this.pc || (this.pc = new V3())).set(o[0], o[1], o[2]); sw.applyQuaternion(q0.copy(rs).multiply(W.chest.q).invert().premultiply(this.R.chest.q)); }
   }
   dispose() {
-    this.dead = true; if (this.gale) this.gale.dispose(); this.root.removeFromParent(); for (const m of this.mats || []) m.dispose();
+    this.dead = true; for (const i of [0, 1]) if (PAIR[i] === this) PAIR[i] = null; if (this.gale) this.gale.dispose(); this.root.removeFromParent(); for (const m of this.mats || []) m.dispose();
     this.root.traverse(o => { if (o.skeleton) o.skeleton.dispose(); }); for (const g of this.ownGeo || []) g.dispose(); // bone textures and skin colours belong to this copy only
   }
 }

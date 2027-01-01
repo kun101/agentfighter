@@ -78,7 +78,7 @@ def cloth(C, O, pos, part, px, names, x):
                 d = ((u - np.interp(v, [k[0] for k in line], [k[1] for k in line]) + 180) % 360 - 180) * D2R * r; m = own & (abs(d) < abs(D)); D = np.where(m, d, D); S = np.where(m, v, S)
         fly = (p[:, 1] < 0) & (p[:, 2] > .80); d = p[:, 0] - .020 * smoothstep(.82, .88, p[:, 2]); m = fly & (abs(d) < abs(D)); D, S = np.where(m, d, D), np.where(m, p[:, 2], S)
         ad = abs(D); cl = .28 * n0 + .32 * n1 + .40 * n2; z = p[:, 2]; zone = smoothstep(.90, .80, z) * smoothstep(.52, .60, z)
-        rub = smoothstep(.56, .68, cl + .11 * front * zone + .08 * np.exp(-(ad / .009) ** 2) + .05 * np.exp(-((z - .63) / .04) ** 2) - .06 * (1 - zone)); rub = rub * (.12 + .88 * smoothstep(.42, .58, n3 * .6 + n2 * .4))
+        rub = smoothstep(.56, .68, cl + .13 * front * zone + .08 * np.exp(-(ad / .009) ** 2) + .05 * np.exp(-((z - .63) / .04) ** 2) - .06 * (1 - zone)); rub = rub * (.12 + .88 * smoothstep(.42, .58, n3 * .6 + n2 * .4))
         c = c * (.82 + .36 * n1)[:, None] * (.90 + .20 * n3)[:, None]; c = c * (1 - .70 * rub[:, None]) + (np.array((.165, .088, .046)) * (1 - n2[:, None] * .5) + .010) * .70 * rub[:, None]
         pale = smoothstep(.60, .74, .5 * vnoise(p * 17 + 31) + .3 * vnoise(p * 60 + 3) + .2 * n3 + .06 * front * zone) * (1 - rub) * .40; c = c * (1 - pale[:, None]) + np.array((.060, .078, .125)) * pale[:, None]                         # rubbed thin: paler blue
         gr = np.exp(-(D / np.maximum(.0017, w * 1.1)) ** 2); lip = np.exp(-((ad - .0052) / .0030) ** 2); st = np.exp(-((ad - .0054) / np.maximum(.0008, w * .7)) ** 2) * (np.mod(S, .0080) < .0052); c = c * (1 - .86 * gr[:, None]) * (1 + .62 * lip[:, None]); c = c * (1 - .55 * st[:, None]) + np.array((.115, .105, .110)) * .55 * st[:, None]

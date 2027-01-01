@@ -2,7 +2,7 @@
 // Detail is projected from the rest pose along three axes, so models need no texture coordinates and the weave never swims when a limb bends.
 import * as THREE from 'three';
 import { data, texture } from './assets.js';
-import { SKIN, skinUniforms, patchSkin, eyeUniforms, patchEye } from './skin.js';
+import { SKIN, skinUniforms, patchSkin, eyeUniforms, patchEye, joints } from './skin.js';
 
 export const SURF = {
   suit: { tex: 'suit', k: 12.8, bump: .6, tint: .55, fuzz: .3 }, wool: { tex: 'flannel', k: 10, bump: .8, tint: .6, fuzz: .5 }, twill: { tex: 'twill', k: 10, bump: .65, tint: .55, fuzz: .25 }, canvas: { tex: 'sack', k: 9.5, bump: 1., tint: .6, fuzz: .22 },
@@ -15,10 +15,26 @@ export const SURF = {
   hair: { tex: 'crepe', k: 14, bump: .5, tint: .5, fuzz: .35, rk: .3 }, glass: { tex: null, coat: 1 },
   plush: { tex: 'wool', k: 9, bump: 1.2, tint: .4, fuzz: .8 }, fur: { tex: 'wool', k: 8, bump: .6, tint: .3, fuzz: .6, fur: 1 }, glow: { glow: 1 }, void: { flat: 1 }, flame: { flame: 1 }, crystal: { tex: null, coat: 1, holo: 1 },
 };
+// Cloth: the ends of its fibres catch light at a grazing angle. That light is nearly white and does not depend on the colour of the cloth, so it is dark cloth it gives a body to. [how much, how close to the edge]
+const SHEEN = { suit: [.05, 3], wool: [.07, 2.2], suede: [.06, 2.2], twill: [.045, 3.2], canvas: [.03, 3.4], gi: [.04, 3], linen: [.045, 3], rope: [.04, 3], jersey: [.05, 3], knit: [.08, 2.2], chunky: [.08, 2.2], satin: [.07, 2.4], ripstop: [.03, 3.4] };
+// how round a shape the coloured edge light sees: 1 only the body under the folds, 0 every dent of the normal map. Plates keep their bevels, cloth and skin get a soft edge
+const ROUND = { metal: .25, enamel: .35, glass: .2, crystal: 0, rubber: .6, leather: .8, hair: .55, rope: .7 };
 const TEX = {}; let white;
 export async function loadDetail() {
   const d = await data('detail'); white = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); white.needsUpdate = true;
-  await Promise.all(Object.keys(d).map(async k => { TEX[k] = await texture(d[k], 'image/jpeg', { repeat: true, aniso: 2 }); }));
+  await Promise.all(Object.keys(d).map(async k => { TEX[k] = slopes(await texture(d[k], 'image/jpeg', { repeat: true, aniso: 2 })); }));
+}
+// A tile comes as a height picture (kept in blue). Its slopes go into red and green, so that grain is lit from a real gradient, in no more texture reads and without the 2 x 2 blocks of a screen derivative
+function slopes(t) {
+  const im = t.image, n = im && im.width; if (!n || n !== im.height) return t; const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); const a = g.getImageData(0, 0, n, n).data, o = new Uint8Array(n * n * 4), px = v => v < 0 ? 0 : v > 255 ? 255 : v + .5 | 0;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = (y * n + x) * 4, h = (u, v) => a[(((v + n) % n) * n + (u + n) % n) * 4]; o[i] = px(127.5 + (h(x + 1, y) - h(x - 1, y))); o[i + 1] = px(127.5 + (h(x, y + 1) - h(x, y - 1))); o[i + 2] = a[i]; o[i + 3] = 255; }
+  const q = new THREE.DataTexture(o, n, n); q.wrapS = q.wrapT = THREE.RepeatWrapping; q.magFilter = THREE.LinearFilter; q.minFilter = THREE.LinearMipmapLinearFilter; q.generateMipmaps = true; q.anisotropy = 2; q.needsUpdate = true; t.dispose(); if (im.close) im.close(); return q;
+}
+// per vertex: how near to a fist (1) or a foot (.5). Energy of a special gathers there, and leaves the clothes alone
+function tips(o, rest) {
+  const g = o.geometry, W = g.attributes.skinWeight, I = g.attributes.skinIndex; if (g.attributes.aTip || !W || !o.skeleton) return; const J = joints(o.skeleton, rest), B = o.skeleton.bones.map(b => { const m = /^(hand|f\d\d|farm|tw[ab]|foot|toe|shin)([LR])$/.exec(b.name.replace(/[.\s]/g, '')); if (!m) return null; const arm = /^(farm|tw)/.test(m[1]); return arm || m[1] === 'shin' ? [J[(arm ? 'farm' : 'shin') + m[2]], J[(arm ? 'hand' : 'foot') + m[2]], arm ? 1 : .5] : /^(foot|toe)/.test(m[1]) ? .5 : 1; });
+  const P = g.attributes.position, v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), d = new Uint8Array(P.count); for (let i = 0; i < P.count; i++) { let t = 0; for (let k = 0; k < 4; k++) { const w = W.getComponent(i, k), q = w > 0 && B[I.getComponent(i, k)]; if (!q) continue; if (q > 0) { t += w * q; continue; } if (!q[0] || !q[1]) continue; v.fromBufferAttribute(P, i).applyMatrix4(rest).sub(q[0]); const x = clamp01((v.dot(b.subVectors(q[1], q[0])) / b.lengthSq() - .35) / .65); t += w * q[2] * x * x; } d[i] = Math.min(255, t * 255); }
+  g.setAttribute('aTip', new THREE.BufferAttribute(d, 1, true));
 }
 // a skin as a 32 x 32 x 32 colour table: every colour in the maps goes through the same rewrite as painted parts do
 const LUTS = new Map();
@@ -37,23 +53,27 @@ export const RIG = { uRimLc: { value: new THREE.Color(0, 0, 0) }, uRimRc: { valu
 const RIGS = new WeakMap(); // one per actor, found by an object every material of that actor shares
 export function rigOf(o) { let r = o && RIGS.get(o); if (!r) { r = { uFront: { value: new THREE.Vector3(0, .24, .97) }, uLampP: { value: new THREE.Vector3() }, uLampC: { value: new THREE.Color(0, 0, 0) }, uOwnL: { value: new THREE.Color(0, 0, 0) }, uOwnR: { value: new THREE.Color(0, 0, 0) } }; if (o) RIGS.set(o, r); } return r; }
 const RIG_F = `
-  float rigNv = 1. - saturate(dot(normal, normalize(vViewPosition))), rigAo = 1.;
+  vec3 rigN = normalize(mix(normal, nonPerturbedNormal, uRound)); float rigNv = 1. - saturate(dot(rigN, normalize(vViewPosition))), rigAo = 1.; // the edge belongs to the outline of the body, not to every fold
   #ifdef USE_AOMAP
     rigAo = clamp(ambientOcclusion, 0., 1.);
   #endif
   { vec3 A = max(diffuseColor.rgb, vec3(.02)), Ad = material.diffuseContribution * RECIPROCAL_PI;
     reflectedLight.directDiffuse *= mix(1., rigAo, .45); reflectedLight.directSpecular *= mix(1., rigAo, .6);
     reflectedLight.directDiffuse += Ad * uFillC * pow(saturate(dot(normal, uFront) * .7 + .3), 1.5) * rigAo;
-    vec3 ld = uLampP + vViewPosition; float l2 = dot(ld, ld); reflectedLight.directDiffuse += Ad * PI * uLampC * (saturate(dot(normal, ld / sqrt(l2 + 1e-5)) * .8 + .2) / (1. + 9. * l2)) * rigAo; // his own flames or halo
+    vec3 ld = uLampP + vViewPosition; float l2 = dot(ld, ld); reflectedLight.directDiffuse += Ad * PI * uLampC / (1. + .7 * min(uGlow, 1.)) * (saturate(dot(normal, ld / sqrt(l2 + 1e-5)) * .8 + .2) / (1. + 9. * l2)) * rigAo; // his own flames or halo
     vec3 E = reflectedLight.directDiffuse / A, I = reflectedLight.indirectDiffuse / A; const vec3 LW = vec3(.2126, .7152, .0722);
-    reflectedLight.directDiffuse = A * mix(vec3(dot(E, LW)), E, uKeep); reflectedLight.indirectDiffuse = A * mix(vec3(dot(I, LW)), I, uKeep); // how much stage colour lands on the body
+    E = mix(vec3(dot(E, LW)), E, uKeep); I = mix(vec3(dot(I, LW)), I, uKeep); reflectedLight.directDiffuse = A * E; reflectedLight.indirectDiffuse = A * I; rigE = E + I; // how much stage colour lands on the body
   }
-  outgoingRim = ((uRimLc + uOwnL) * saturate(dot(normal, vec3(-.859, .420, -.280)) * 1.6 - .15) + (uRimRc + uOwnR) * saturate(dot(normal, vec3(.859, .420, -.280)) * 1.6 - .15)) * smoothstep(.5, .9, rigNv) * rigAo * (.22 + .22 * min(1., dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)) * 4.)) * uRimM * uRigK;
+  outgoingRim = ((uRimLc + uOwnL) * saturate(dot(rigN, vec3(-.859, .420, -.280)) * 1.6 - .15) + (uRimRc + uOwnR) * saturate(dot(rigN, vec3(.859, .420, -.280)) * 1.6 - .15)) * smoothstep(.5, .9, rigNv) * rigAo * (.22 + .22 * min(1., dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)) * 4.)) * uRimM * uRigK;
 `;
-const HEAD_V = `varying vec3 vRest; varying vec3 vRestN; uniform mat4 uRest;\n`;
-const HEAD_F = `varying vec3 vRest; varying vec3 vRestN; uniform sampler2D uDet; uniform vec4 uDetK; uniform vec3 uFuzz; uniform vec4 uFlash; uniform float uGlow; uniform vec3 uRimC;
-uniform vec3 uRimLc, uRimRc, uFillC, uFront, uLampP, uLampC, uOwnL, uOwnR; uniform float uRigK, uKeep, uRimM; vec3 outgoingRim = vec3(0.);
-float tri(vec3 p, vec3 w){ return texture2D(uDet, p.zy, 1.2).b * w.x + texture2D(uDet, p.xz, 1.2).b * w.y + texture2D(uDet, p.xy, 1.2).b * w.z; }
+const HEAD_V = `varying vec3 vRest; varying vec3 vRestN; attribute float aTip; varying float vTip; uniform mat4 uRest;\n`;
+const HEAD_F = `varying vec3 vRest; varying vec3 vRestN; varying float vTip; uniform sampler2D uDet; uniform vec4 uDetK; uniform vec3 uFuzz; uniform vec4 uFlash; uniform float uGlow; uniform vec3 uRimC;
+uniform vec3 uRimLc, uRimRc, uFillC, uFront, uLampP, uLampC, uOwnL, uOwnR; uniform float uRigK, uKeep, uRimM, uRound; uniform vec2 uSheen; vec3 outgoingRim = vec3(0.), rigE = vec3(0.), gSlope = vec3(0.);
+#ifdef LITE
+float tri(vec3 p, vec3 w){ vec3 q = texture2D(uDet, w.x > .5 ? p.zy : w.y > .5 ? p.xz : p.xy, 1.2).rgb; q.rg -= .502; gSlope = w.x > .5 ? vec3(0., q.g, q.r) : w.y > .5 ? vec3(q.r, 0., q.g) : vec3(q.rg, 0.); return q.b; } // phones: one look at the tile instead of three
+#else
+float tri(vec3 p, vec3 w){ vec3 a = texture2D(uDet, p.zy, 1.2).rgb, b = texture2D(uDet, p.xz, 1.2).rgb, c = texture2D(uDet, p.xy, 1.2).rgb; a.rg -= .502; b.rg -= .502; c.rg -= .502; gSlope = w.x * vec3(0., a.g, a.r) + w.y * vec3(b.r, 0., b.g) + w.z * vec3(c.rg, 0.); return a.b * w.x + b.b * w.y + c.b * w.z; }
+#endif
 vec3 triW(){ vec3 w = pow(abs(vRestN), vec3(5.)); return w / (w.x + w.y + w.z); }
 float gDet;
 #ifdef RELUT
@@ -114,12 +134,13 @@ export function makeMaterial(src, rest, opts = {}) {
   const lit = sf.holo || /^(petal|halo|star)/.test(name); // parts that carry their own colour into dark arenas
   if (lit) { m.emissive.set(0xffffff); m.emissiveIntensity = /^star/.test(name) ? .85 : sf.holo ? .22 : .5; }
   m.name = name; const sn = surfOf(name), skinny = SKIN.test(sn);
-  const u = m.userData.u = { ...RIG, ...rigOf(opts.sway), uKeep: { value: skinny || slotOf(name) === 'face' ? .45 : sf.fur || sn === 'plush' ? .5 : .8 }, uRimM: { value: skinny ? .45 : sn === 'metal' ? 1.2 : sn === 'glass' ? .6 : 1 }, uRest: { value: rest }, uDet: { value: TEX[sf.tex] || white }, uDetK: { value: new THREE.Vector4(sf.k || 1, (sf.bump || 0) * .0011, sf.tint || 0, sf.rk || .12) }, uFuzz: { value: new THREE.Vector3(sf.fuzz || 0, sf.fuzz || 0, sf.fuzz || 0) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uGlow: { value: 0 }, uRimC: { value: new THREE.Color(1, 1, 1) } };
+  const u = m.userData.u = { ...RIG, ...rigOf(opts.sway), uKeep: { value: skinny || slotOf(name) === 'face' ? .45 : sf.fur || sn === 'plush' ? .5 : .8 }, uRound: { value: ROUND[sn] == null ? .9 : ROUND[sn] }, uSheen: { value: new THREE.Vector2(...(slotOf(name) === 'lining' ? [0, 1] : SHEEN[sn] || [0, 1])) }, uRimM: { value: skinny ? .45 : sn === 'metal' ? 1.2 : sn === 'glass' ? .6 : 1 }, uRest: { value: rest }, uDet: { value: TEX[sf.tex] || white }, uDetK: { value: new THREE.Vector4(sf.k || 1, (sf.bump || 0) * .0011, sf.tint || 0, sf.rk || .12) }, uFuzz: { value: new THREE.Vector3().setScalar(SHEEN[sn] ? 0 : sf.fuzz || 0) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uGlow: { value: 0 }, uRimC: { value: new THREE.Color(1, 1, 1) } };
   if (tx) { u.uDetK.value.y *= .45; u.uDetK.value.z *= .35; u.uDetK.value.w *= .5; if (opts.lut) { u.uLut = { value: opts.lut }; m.defines = Object.assign(m.defines || {}, { RELUT: 1 }); } } // the maps hold the detail; the tiling layer only adds grain up close
   if (sk) { Object.assign(u, skinUniforms(opts.mesh, rest, sf, opts)); if (opts.lite) m.defines = Object.assign(m.defines || {}, { SKLITE: 1 }); } if (ey) { m.roughness = 1; m.metalness = 0; Object.assign(u, eyeUniforms(opts.mesh, rest, opts.id)); }
+  if (opts.mesh) tips(opts.mesh, rest); if (opts.lite) m.defines = Object.assign(m.defines || {}, { LITE: 1 });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = HEAD_V + s.vertexShader.replace('#include <begin_vertex>', `vRest = (uRest * vec4(position, 1.)).xyz; vRestN = normal;
+    s.vertexShader = HEAD_V + s.vertexShader.replace('#include <begin_vertex>', `vRest = (uRest * vec4(position, 1.)).xyz; vRestN = normal; vTip = aTip;
       vec3 transformed = vec3(position);`);
     s.fragmentShader = HEAD_F + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -135,15 +156,15 @@ export function makeMaterial(src, rest, opts = {}) {
         #endif
         roughnessFactor = clamp(roughnessFactor - gDet * uDetK.w * 1.4, .04, 1.);`)
       .replace(own ? '~~' : '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        { float h = gDet * uDetK.y * 2.; vec2 dh = vec2(dFdx(h), dFdy(h)); vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); vec3 R1 = cross(sy, normal), R2 = cross(normal, sx); float det = dot(sx, R1); float fade = clamp(1.4 - length(fwidth(vRest)) * uDetK.x * 46., 0., 1.);
-          vec3 gr = sign(det) * (dh.x * R1 + dh.y * R2) * fade, bn = abs(det) * normal - gr; if (dot(bn, bn) > 1e-30) normal = normalize(bn); }`)
+        { vec2 dh = vec2(dot(gSlope, dFdx(vRest)), dot(gSlope, dFdy(vRest))) * (uDetK.x * uDetK.y * 256.); vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); vec3 R1 = cross(sy, normal), R2 = cross(normal, sx); float det = dot(sx, R1);
+          vec3 gr = sign(det) * (dh.x * R1 + dh.y * R2), bn = abs(det) * normal - gr; if (dot(bn, bn) > 1e-30) normal = normalize(bn); }`)
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + RIG_F)
-      .replace('#include <opaque_fragment>', `{ outgoingLight += outgoingRim; float nv = 1. - saturate(dot(normal, normalize(vViewPosition))); outgoingLight += diffuseColor.rgb * uFuzz * pow(nv, 2.5) * (reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(.02)) * .9 + .05);
-          outgoingLight += uRimC * pow(nv, 3.5) * uGlow; outgoingLight = mix(outgoingLight, uFlash.rgb * 1.15, uFlash.w * (.15 + .85 * nv * nv)); }
+      .replace('#include <opaque_fragment>', `{ outgoingLight += outgoingRim; float nv = 1. - saturate(dot(normal, normalize(vViewPosition))); if (uSheen.x > 0.) outgoingLight += uSheen.x * (1. - metalnessFactor) * pow(mix(nv, rigNv, .5), uSheen.y) * rigE * mix(vec3(1.), diffuseColor.rgb / max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), .02), .6); outgoingLight += diffuseColor.rgb * uFuzz * pow(nv, 2.5) * (reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(.02)) * .9 + .05);
+          nv = rigNv; outgoingLight += uRimC * (pow(nv, 3.5) * uGlow * nv * nv * .45 + min(uGlow, 1.6) * vTip * (.012 + .5 * nv * nv * nv)) * (.25 + .75 * rigAo); outgoingLight = mix(outgoingLight, uFlash.rgb * 1.15, uFlash.w * (.15 + .85 * nv * nv)); }
         #include <opaque_fragment>`);
     if (lit) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= diffuseColor.rgb;');
     if (own) (sk ? patchSkin : patchEye)(s); // skin and eyes bring their own grain, roughness, normal and light
   };
-  m.customProgramCacheKey = () => (sk ? opts.lite ? 'kq' : 'k' : ey ? 'e' : '') + 'f' + (lit ? 'h' : '') + (phys ? 'p' : '') + (tx ? 'm' : '') + (tx && opts.lut ? 'l' : '');
+  m.customProgramCacheKey = () => (sk ? 'k' : ey ? 'e' : '') + (opts.lite ? 'q' : '') + 'f' + (lit ? 'h' : '') + (phys ? 'p' : '') + (tx ? 'm' : '') + (tx && opts.lut ? 'l' : '');
   return m;
 }

@@ -27,7 +27,7 @@ const ALIAS = { gpt: { face_glass: 'face_eye' } };
 export function trueName(id, name, all, o, rest) { const a = ALIAS[id] && ALIAS[id][name]; return a && !(/_eye$/.test(a) && (all.some(n => /_eye$/.test(n)) || !ball(o, rest).ok)) ? a : name; }
 export const SKIN = /^(skin|flesh|hide)$/;
 
-function joints(sk, rest) { const J = {}, m = new THREE.Matrix4(); sk.bones.forEach((b, i) => { m.copy(sk.boneInverses[i]).invert().premultiply(rest); J[b.name.replace(/[.\s]/g, '')] = new V3().setFromMatrixPosition(m); }); return J; }
+export function joints(sk, rest) { const J = {}, m = new THREE.Matrix4(); sk.bones.forEach((b, i) => { m.copy(sk.boneInverses[i]).invert().premultiply(rest); J[b.name.replace(/[.\s]/g, '')] = new V3().setFromMatrixPosition(m); }); return J; }
 const at = (J, n) => J[n + 'L0'] || J[n + 'L'] || J[n] || new V3(0, -9, 0);
 // centre and radius of the left eyeball, from its bone and its points. ok: most of the mesh really is two balls round the eye bones (and not, say, the glasses)
 function ball(o, rest) {
@@ -88,7 +88,6 @@ export function patchSkin(s) {
   f = rep(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(clamp(roughness * gO.g * .9 + .09, .36, .78) + gPore.b * .10 * gNear, .22, gWet * .85), .12, gDrop);'); f = rep(f, '#include <metalnessmap_fragment>', 'float metalnessFactor = 0.;');
   f = rep(f, '#include <normal_fragment_maps>', 'vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz * 2. - 1.; mapN.xy *= normalScale * (1. + .5 * uSt.z + .3 * gWet); gNs = normalize(tbn * vec3(mapN.xy * .5, mapN.z)); mapN.xy += (gPore.rg * 2. - 1.) * .24 * gNear * (1. - gWet * .6) + (gBead.rg * 2. - 1.) * gDrop * .5; normal = normalize(tbn * mapN);');
   f = rep(f, '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor = material.specularColorBlended = vec3(mix(.028, .05, gWet)); kernel(uScat * (1. + 1.6 * vSk.r));');
-  f = rep(f, 'outgoingLight += outgoingRim;', 'outgoingRim *= smoothstep(.30, .72, 1. - saturate(dot(nonPerturbedNormal, normalize(vViewPosition)))); outgoingLight += outgoingRim;'); // the coloured edge belongs to the outline, not to every groove
   f = rep(f, '#include <opaque_fragment>', 'outgoingLight += uEmb.rgb * (mk * (.05 + .35 * uSt.z + 1.1 * uGlow));\n #include <opaque_fragment>');
   // the edge of a shadow lying on skin is warm, because light leaks in sideways
   s.fragmentShader = rep(f, '#include <lights_fragment_begin>', C.lights_fragment_begin.replace(/directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]+);/, '{ float sh = $1; directLight.color *= sh + (1. - sh) * sh * vec3(.55, .08, 0.); }'));

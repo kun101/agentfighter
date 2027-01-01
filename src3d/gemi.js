@@ -57,7 +57,7 @@ export function gemi(a) {
   for (let i = 0; i < 5; i++) for (const j of [1, 2]) { const b = a.bones['f' + i + j + 'L']; if (b) b.position.multiplyScalar(1.35); } // long steel fingers: LONG in tools/forge/gemi_arms.py
   a.gemi = G;
 }
-const TURN = -.9, FIST = -.8, FISTG = 1.1, FLEX = .5, UP = new V3(-.20, -.94, .25).normalize(), FO = new V3(-.62, .04, .78).normalize(), Q1 = new THREE.Quaternion(), p0 = new V3(), M1 = new THREE.Matrix4();
+const TURN = -.9, FIST = -.8, FISTG = .95, FLEX = .55, UP = new V3(-.20, -.94, .28).normalize(), FO = new V3(-.52, .05, .85).normalize(), Q1 = new THREE.Quaternion(), p0 = new V3(), M1 = new THREE.Matrix4();
 // standing still and in the menus he holds the rear fist out to the side at the height of the waist: k = how much of the arm is free for it
 export function gemiArm(G, u, f, k) { k *= G.g || 0; if (k < .01) return; const T = window.GT || {}; u.lerp(T.u ? new V3(...T.u).normalize() : UP, k).normalize(); f.lerp(T.f ? new V3(...T.f).normalize() : FO, k).normalize(); }
 // f: the fighter in a fight (only read), or nothing in the menus and on the winner's screen, where the twin always stands by him

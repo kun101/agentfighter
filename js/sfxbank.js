@@ -7,7 +7,7 @@ function sfxBankCore() {
   function rng(s) { s = s >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
   const j = (r, a) => 1 + (r() * 2 - 1) * a; // a number near 1, for small differences between takes
 
-  // k  n filtered noise, s sine, m ringing modes, c a burst of micro cracks    b  filter: band, high, otherwise low    q  sharpness
+  // k  n filtered noise, s sine, z electric buzz (narrow pulses, p sharpness), m ringing modes, c a burst of micro cracks    b  filter: band, high, otherwise low    q  sharpness
   // at start, a attack, h hold, d decay: seconds    g level    f to f2 glides over ft    up  rises during the attack instead    sh attack curve    fl flutter
   function layer(out, r, o) {
     const t0 = Math.round((o.at || 0) * R), N = out.length, a = Math.max(1, (o.a || .0003) * R), d = o.d * R, g = o.g;
@@ -30,12 +30,13 @@ function sfxBankCore() {
       if (i % 16 === 0) { // the pitch and the filter move in small steps, which is far cheaper and cannot be heard
         f = o.up ? f1 + (f2 - f1) * Math.min(1, i / (a + h)) : f2 + (f1 - f2) * Math.exp(-i / ft);
         if (i > a + h && o.up) f = f1 + (f2 - f1) * Math.exp(-(i - a - h) / (d * 1.5));
-        if (o.k !== 's') { f = Math.min(f, R / 6.5); F = 2 * Math.sin(Math.PI * f / R); const bw = o.b === 'b' ? 1.57 * f * q : o.b === 'h' ? R / 2 - f : 1.57 * f; nf = 1.73 / Math.sqrt(bw / (R / 2)); }
+        if (o.k !== 's' && o.k !== 'z') { f = Math.min(f, R / 6.5); F = 2 * Math.sin(Math.PI * f / R); const bw = o.b === 'b' ? 1.57 * f * q : o.b === 'h' ? R / 2 - f : 1.57 * f; nf = 1.73 / Math.sqrt(bw / (R / 2)); }
         if (o.fl && i % (o.fl | 0) < 16) flv = r();
         fl += (flv - fl) * .18;
       }
       if (o.fl) e *= .25 + .75 * fl;
       if (o.k === 's') { ph += 2 * Math.PI * f / R; out[t0 + i] += g * e * Math.sin(ph); }
+      else if (o.k === 'z') { ph += 2 * Math.PI * f / R; out[t0 + i] += g * e * Math.pow(.5 + .5 * Math.cos(ph), o.p || 30); }
       else { const x = r() * 2 - 1; l += F * b; const hh = x - l - q * b; b += F * hh; out[t0 + i] += .33 * g * e * nf * (o.b === 'b' ? b * q : o.b === 'h' ? hh : l); }
     }
   }
@@ -126,7 +127,8 @@ function sfxBankCore() {
       { k: 's', f: 55.7, f2: 224, up: 1, a: .72, sh: 1.5, d: .03, g: .35 }
     ], { drive: 1.8, peak: .55, fade: .02 }],
     drop: [1.5, r => [
-      { k: 'n', b: 'h', f: 2200, d: .006, g: 1.2 }, { k: 's', f: 110, f2: 34, ft: .5, d: .45, g: 1.3 }, { k: 's', f: 220, f2: 70, ft: .3, d: .2, g: .5 }, { k: 'n', f: 900, f2: 160, d: .4, g: .9 }
+      { k: 'n', b: 'h', f: 2200, d: .006, g: 1.2 }, { k: 's', f: 110, f2: 34, ft: .5, d: .45, g: 1.3 }, { k: 's', f: 220, f2: 70, ft: .3, d: .2, g: .5 }, { k: 'n', f: 900, f2: 160, d: .4, g: .9 },
+      { k: 'n', b: 'b', f: 1100, f2: 500, q: .6, d: .13, g: 3.4 } // the part of the blow a phone can play
     ], { drive: 2.4, peak: .85 }],
     fire: [.7, r => [
       { k: 'n', b: 'b', f: 300, f2: 900, up: 1, a: .05, d: .16, q: .7, g: 1.6, fl: 700 }, { k: 'n', b: 'h', f: 3000, a: .04, d: .12, g: .3, fl: 260 }, { k: 'c', n: 16, span: .5, f: 3200, g: .7, pw: 1 }
@@ -143,8 +145,33 @@ function sfxBankCore() {
       { k: 'n', b: 'b', f: 2100, q: 1.5, d: .005, g: 1.1, at: .028 * j(r, .4) }, { k: 'n', b: 'b', f: 500, q: 1, d: .012, g: .9 }
     ], { drive: 1.4, peak: .6 }],
     plush: [.3, r => [
-      { k: 'n', f: 420, a: .003, d: .05, g: 1.7 }, { k: 's', f: 120, f2: 62, d: .05, g: .9 }, { k: 'n', b: 'b', f: 1500, q: .7, a: .012, d: .06, g: .45, fl: 420 }
+      { k: 'n', f: 420, a: .003, d: .05, g: 1.7 }, { k: 's', f: 120, f2: 62, d: .05, g: .9 }, { k: 'n', b: 'b', f: 1500, q: .7, a: .012, d: .06, g: .6, fl: 420 }, { k: 'n', b: 'b', f: 680, q: .7, a: .002, d: .032, g: 1.9 } // the soft slap of the fur: all a phone can play of it
     ], { drive: 1.5, peak: .8 }],
+    // what the fighters are made of and what they throw
+    zap: [.46, r => [ // a spark jumps: snap, arc, scattered crackle
+      { k: 'n', b: 'h', f: 4200, d: .0025, g: 1.5 }, { k: 's', f: 2600, f2: 260, ft: .03, d: .016, g: .5 }, { k: 'z', f: 116 * j(r, .12), d: .085, g: 1.1, p: 90, fl: 700 }, { k: 'z', f: 231 * j(r, .1), at: .03, d: .06, g: .5, p: 60, fl: 420 },
+      { k: 'n', b: 'b', f: 2600, q: .8, d: .05, g: .6, fl: 260 }, { k: 'c', n: 26, span: .36, at: .004, f: 3300, q: 2.4, g: 1.1, pw: 1.5, d: .002 }
+    ], { drive: 1.7, peak: .6 }],
+    arc: [.7, r => [ // the same, held: the loop of a beam
+      { k: 'z', f: 104, a: .02, h: .6, d: .03, g: .8, p: 60, fl: 900 }, { k: 'z', f: 156.5, a: .02, h: .6, d: .03, g: .5, p: 40, fl: 640 }, { k: 'n', b: 'b', f: 1900, q: .7, a: .02, h: .6, d: .03, g: .7, fl: 380 }, { k: 'c', n: 34, span: .64, f: 3000, g: .7, pw: 1, d: .002 }
+    ], { drive: 1.5, peak: .6, fade: .03 }],
+    wind: [.85, r => [ // a gust that swells, whistles round an edge and throws grit
+      { k: 'n', b: 'b', f: 260, f2: 980 * j(r, .12), up: 1, a: .13, sh: 1.4, d: .17, q: 1.2, g: 1.5 }, { k: 'n', b: 'b', f: 900, f2: 2300 * j(r, .1), up: 1, a: .15, sh: 1.8, d: .12, q: 1.6, g: .7 },
+      { k: 'n', b: 'b', f: 820, f2: 1500 * j(r, .12), up: 1, a: .14, d: .16, q: 11, g: .55 }, { k: 'c', n: 14, span: .5, at: .09, f: 3000, g: .3, pw: 1.2, d: .002 }
+    ], { drive: 1.1, peak: .6 }],
+    steam: [.8, r => [ // a valve opens
+      { k: 'n', b: 'h', f: 3000, a: .01, h: .07, d: .14, g: .5 }, { k: 'n', b: 'b', f: 2500 * j(r, .12), q: 1.1, a: .014, h: .05, d: .17, g: 1.6, fl: 180 }, { k: 'n', b: 'b', f: 700, q: .9, a: .003, d: .035, g: .7 }
+    ], { drive: 1.1, peak: .5 }],
+    plate: [.26, r => [ // armour: a dull clank over padding, never a bell
+      { k: 'n', b: 'h', f: 3200, d: .0015, g: .9 }, { k: 'm', j: .05, m: [[415, .026, .7], [890, .03, .7], [1510, .024, .6], [2640, .018, .45], [4120, .012, .25]], g: .6 }, { k: 'n', b: 'b', f: 640 * j(r, .12), q: 1, d: .016, g: 1.6 }
+    ], { drive: 1.5, peak: .7 }],
+    chain: [.34, r => [ // loose links
+      ...Array.from({ length: 9 }, (_, i) => ({ k: 'm', j: .09, at: i * .02 + r() * .022, g: .2 + .3 * r() * (1 - i / 11), m: [[2350, .016, .6], [3480, .022, .7], [5200, .014, .5]] })), { k: 'n', b: 'b', f: 3000, q: 1, a: .01, d: .07, g: .35, fl: 300 }
+    ], { drive: 1.2, peak: .4 }],
+    tech: [.36, r => [ // electronics: a relay, a servo running up, a burst of data
+      { k: 'n', b: 'b', f: 2400, q: 1.4, d: .004, g: 1.4 }, { k: 'z', f: 170, f2: 430 * j(r, .1), up: 1, a: .15, d: .035, g: .55, p: 6 },
+      ...Array.from({ length: 7 }, (_, i) => ({ k: 's', at: .03 + i * .027, f: 700 * Math.pow(2, r() * 2), a: .002, h: .012, d: .004, g: .3 })), { k: 'n', b: 'b', f: 3400, q: 2, at: .03, a: .01, h: .14, d: .03, g: .3, fl: 130 }
+    ], { drive: 1.4, peak: .5 }],
     slap: [.18, r => [
       { k: 'n', b: 'h', f: 2400, d: .004, g: 1.2 }, { k: 'n', b: 'b', f: 1500 * j(r, .15), q: .9, d: .012, g: 2.2 }, { k: 'n', b: 'b', f: 900, q: 1, d: .016, g: 1, at: .007 }
     ], { drive: 1.8, peak: .8 }],
@@ -186,9 +213,9 @@ function sfxBankCore() {
     });
   }
 
-  // what gets baked, most needed first. Long or rare sounds have two takes, the rest four; a weak phone gets one and two
-  const ORDER = [...new Set(['hitL', 'hitM', 'hitH', 'hitX', 'blockL', 'blockH', 'whL', 'whH', 'whK', 'fall', 'wall', 'ko', ...Object.keys(S)])], RARE = { hitX: 1, wall: 1, ko: 1, drop: 1, riser: 1, counter: 1 };
-  const jobs = lite => ORDER.flatMap(n => Array.from({ length: (RARE[n] ? 2 : 4) / (lite ? 2 : 1) }, (_, v) => [n, v]));
+  // what gets baked, most needed first. Long or rare sounds have fewer takes, the rest four; a weak phone gets half
+  const ORDER = [...new Set(['hitL', 'hitM', 'hitH', 'hitX', 'blockL', 'blockH', 'whL', 'whH', 'whK', 'fall', 'wall', 'ko', ...Object.keys(S)])], RARE = { hitX: 2, wall: 2, ko: 2, drop: 2, riser: 1, counter: 2, arc: 1, parry: 2, glass: 2, water: 3, wind: 3, steam: 3, fire: 3, tech: 3, plush: 3, fall: 3 };
+  const jobs = lite => ORDER.flatMap(n => Array.from({ length: Math.ceil((RARE[n] || 4) / (lite ? 2 : 1)) }, (_, v) => [n, v]));
   const make = (n, v) => bake(...S[n], v + 1);
   // clips: [{ id, kind, d }]. cheer for a win, ooh for a wall or a big combo, murmur for the whole fight
   const CROWD = {

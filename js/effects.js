@@ -55,19 +55,11 @@ function updatePart(p) {
   if (p.drag) { p.vx *= p.drag; p.vy *= p.drag; }
   return p.t < p.life;
 }
-// what belongs on the glass in front of the 3D world: swipes, damage numbers and callouts. Everything else, 'cut' included, is drawn in 3D
+// what belongs on the glass in front of the 3D world: damage numbers and callouts. Everything else is drawn in 3D
 function drawPart(ctx, p) {
   const k = p.t / p.life, a = 1 - k;
   ctx.save();
   switch (p.type) {
-    case 'swoosh': {
-      const f = p.f, q = p.face, x0 = f.x + p.a.x * q, y0 = f.y + p.a.y, x1 = f.x + p.b.x * q, y1 = f.y + p.b.y;
-      const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, side = ny > 0 ? -1 : 1, bow = L * .32 * side, w = p.w * (1 - k);
-      const mx = (x0 + x1) / 2 + nx * bow, my = (y0 + y1) / 2 + ny * bow;
-      const s0 = Math.min(.85, k * 1.1), xs = lerp(x0, x1, s0), ys = lerp(y0, y1, s0);
-      const arc = o => { ctx.beginPath(); ctx.moveTo(xs, ys); ctx.quadraticCurveTo(mx + nx * o * side, my + ny * o * side, x1 + dx / L * 14, y1 + dy / L * 14); ctx.quadraticCurveTo(mx - nx * o * .7 * side, my - ny * o * .7 * side, xs, ys); ctx.fill(); };
-      ctx.globalAlpha = Math.min(1, a * 1.7); ctx.fillStyle = p.col; arc(w * 1.7); ctx.fillStyle = '#fff'; arc(w * .85); break;
-    }
     case 'num': {
       const pop = k < .14 ? lerp(1.9, 1, k / .14) : 1; ctx.globalAlpha = Math.min(1, a * 3);
       ctx.translate(p.x, p.y); ctx.scale(pop, pop); disp(ctx, p.text, 0, 0, p.size, p.col, { align: 'center', stroke: '#0d0b11' }); break;

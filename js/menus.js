@@ -21,6 +21,11 @@ function menuActor(ctx, slot, def, t, o = {}) {
 const FRAMING = { claude: [2.3, .72, .95, 1.24, .04], gpt: [2.1, .58, .82, .92, .13], gemini: [1.95, .62, .88, .95, .1], grok: [2.02, .80, .95, 1.12, .34], deepseek: [2.42, .84, 1.17, 1.24, .2], muse: [2.3, .7, 1.27, 1.2, .1] };
 const framing = d => FRAMING[(d.base || d).id] || FRAMING.gpt;
 const taunt = d => [].concat(poseOf(d, 'taunt'))[0];
+// room a fighter needs in front of his head and around his hands, glow and wind included, in metres
+const REACH = { claude: [.5, .22], gpt: [.32, .22], gemini: [.34, .32], grok: [.34, .4], deepseek: [.95, .36], muse: [.66, .34] }, CLOSE = { gpt: { yaw: 84, look: 92 } };
+// front arm drawn in: two fighters face to face keep their hands on their own side of the picture
+const TUCK = { claude: .75, gpt: .6, gemini: .55, grok: .8, muse: .8 };
+const tuck = (d, p) => { const q = TUCK[(d.base || d).id] || 0, f = ([a, e]) => { const k = q * clamp((a - 8) / 30, 0, 1); return [a * (1 - .6 * k), lerp(e, 150, k)]; }; return q ? { ...p, fa: f(p.fa), ba: f(p.ba) } : p; };
 // the health bars of the coming fight need these faces; asking early means no empty plates
 const busts = (...defs) => { for (const d of defs) for (const e of ['angry', 'hurt']) G3.portrait(d, e); };
 // One fighter close up, filling the height: the camera looks for his head, so a bow, a squat or a handstand stays in the picture.
@@ -28,12 +33,16 @@ const busts = (...defs) => { for (const d of defs) for (const e of ['angry', 'hu
 function heroShot(s, d, pose, at, h, o = {}) {
   const A = (G3.ok ? G3.debug().actors : [])[0], F = framing(d), T = F[0], hd = s.hd || (s.hd = [0, T * .84]), fresh = s.t < 3 || !s.seen;
   if (A && A.id === (d.base || d).id && A.ready && s.t > 1) { const e = A.bones.head.matrixWorld.elements, k = s.seen ? .07 : 1; s.seen = 1; hd[0] += (e[12] - hd[0]) * k; hd[1] += (Math.max(.5, e[13]) - hd[1]) * k; }
-  h *= F[3]; const f = o.face || -1, x = hd[0] + (.5 - at[0]) * h * W / H, y = hd[1] + (at[1] - .5) * h;
+  h *= F[3];
+  // the text column stays free of hands, snout and sparks: he moves aside first, then the camera steps back
+  if (o.clear) { const id = (d.base || d).id, R = REACH[id] || REACH.gpt, D = h / 2 / Math.tan(13 * D2R); let r = R[0]; if (A && A.id === id && A.ready && s.t > 1) for (const b of ['handL', 'handR', 'f20L', 'f20R']) { const e = A.bones[b] && A.bones[b].matrixWorld.elements; if (e) r = Math.max(r, (hd[0] - e[12]) * D / Math.max(D * .5, D - e[14]) + R[1]); }
+    s.rch = s.rch == null || s.t < 4 ? r : s.rch + (r - s.rch) * (r > s.rch ? .14 : .012); const w = h * W / H, a = clamp(o.clear + s.rch / w, at[0], o.far); h = clamp(s.rch / Math.max(.05, a - o.clear) / W * H, h, h * 1.5); at = [a, at[1]]; }
+  o = { ...CLOSE[(d.base || d).id], ...o }; const f = o.face || -1, x = hd[0] + (.5 - at[0]) * h * W / H, y = hd[1] + (at[1] - .5) * h;
   Menu3.custom = { id: s, stage: Menu3.stage, dim: o.dim || .5, actors: [{ def: d, pose, x: 0, z: 0, face: f, yaw: o.yaw || 60, look: o.look == null ? 74 : o.look, expr: o.expr, reset: fresh }], cam: { p: [x + (REDUCED_MOTION ? 0 : Math.sin(s.t * .005) * .13 * h) - f * .15, Math.max(.25, y - .06), h / 2 / Math.tan(13 * D2R)], t: [x, y, 0], fov: 26 } };
 }
 const short = () => typeof innerHeight !== 'undefined' && innerHeight <= 520 && !Render.portrait; // a phone held sideways
 // smoked steel under a column of text, clear again where the picture starts
-function smoke(ctx, x, k) { const g = ctx.createLinearGradient(0, 0, x, 0); for (const [q, a] of [[0, .9], [.66, .84], [.8, .6], [.92, .2], [1, 0]]) g.addColorStop(q, `rgba(17,15,22,${a * k})`); ctx.fillStyle = g; ctx.fillRect(0, 0, x, H); }
+function smoke(ctx, x, k) { const g = ctx.createLinearGradient(0, 0, x, 0); for (const [q, a] of [[0, .95], [.5, .93], [.68, .82], [.82, .5], [.93, .16], [1, 0]]) g.addColorStop(q, `rgba(17,15,22,${a * k})`); ctx.fillStyle = g; ctx.fillRect(0, 0, x, H); }
 class MenuBase {
   constructor() { this.t = 0; }
   update() { this.t++; if (Input.pressed('fullscreen')) toggleFullscreen(); }
@@ -224,8 +233,8 @@ class VsScene extends MenuBase {
   draw(ctx) {
     const t = this.t, P = Render.portrait, a = this.p1, b = this.p2, shot = t < CUT[0] ? 0 : t < CUT[1] ? 1 : 2, t0 = shot ? CUT[shot - 1] : 0, k = clamp((t - t0) / (shot > 1 ? 90 : 44), 0, 1), calm = REDUCED_MOTION;
     posterBg(ctx, { stage: this.stage }); if (this.shot !== shot) { this.shot = shot; this.fresh = 2; }
-    const pose = (d, i) => shot === i ? lerpPose(idlePose(t + i * 20, d), taunt(d), Math.sin(Math.PI * clamp((t - t0) / 50, 0, 1))) : idlePose(t + i * 20, d), split = P && shot === 2;
-    const gap = d => shot < 2 || P ? 3 : framing(d)[4] + .1 + framing(d)[3] * .6, wide = gap(a) + gap(b), look = { yaw: shot < 2 ? 62 : 55, look: shot < 2 ? 60 : 52, expr: 'angry', z: 0, reset: !!this.fresh }; if (this.fresh) this.fresh--;
+    const pose = (d, i) => shot === i ? lerpPose(idlePose(t + i * 20, d), taunt(d), Math.sin(Math.PI * clamp((t - t0) / 50, 0, 1))) : shot > 1 ? tuck(d, idlePose(t + i * 20, d)) : idlePose(t + i * 20, d), split = P && shot === 2;
+    const gap = d => shot < 2 || P ? 3 : framing(d)[4] + .16 + framing(d)[3] * .6 + ((d.base || d).id === 'muse' ? .16 : 0), wide = gap(a) + gap(b), look = { yaw: shot < 2 ? 62 : 55, look: shot < 2 ? 60 : 52, expr: 'angry', z: 0, reset: !!this.fresh }; if (this.fresh) this.fresh--;
     const S = Menu3.custom = { id: this, stage: this.stage, dim: .42, actors: [{ def: a, pose: pose(a, 0), x: -gap(a), face: 1, ...look }, { def: b, pose: pose(b, 1), x: gap(b), face: -1, ...look }] };
     if (split) { S.cam = this.close(0, [.42, .535], 1.16, k); S.half = { ...S, cam: this.close(1, [.42, .16], 1.16, k) }; }
     else if (shot < 2) S.cam = P ? this.close(shot, [.46, .15], 1.2, k) : this.close(shot, [.42, .15], 2.5, k);
@@ -293,7 +302,7 @@ class ReportScene extends MenuBase {
     // the win ritual goes on from where the fight left it; one that ends upside down is no portrait, so that fighter beckons instead
     let pose = idlePose(t, d); const w = o.idle ? null : seqPose(d, 'win', t + L) || d.winPose || [].concat(poseOf(d, 'win'))[0], u = Math.min(H, W * .57) / 100; if (w) pose = Math.abs(w.rot || 0) % 360 > 50 ? lerpPose(pose, taunt(d), .8) : w;
     if (P) { const c = Math.min(H * .56, this.edgeOf('.card', 'top', H * .42)), room = c - 46 - (Render.insT || 0); heroShot(this, d, pose, [.5, (46 + (Render.insT || 0) + room * .46) / H], 1.25 * H / room, { expr: o.expr, face: 1 }); if (k) { ctx.globalAlpha = k; glass(ctx, [[-20, c + 14], [W + 20, H + 20]]); ctx.globalAlpha = 1; } }
-    else { heroShot(this, d, pose, [short() ? .79 : .71, .36], 1.42, { expr: o.expr }); if (k) smoke(ctx, (short() ? 150 : 110) * u * (.8 + .2 * k), k); }
+    else { const c = this.edgeOf('.card', 'right', 79 * u) / W; heroShot(this, d, pose, [short() ? .79 : .71, .36], 1.42, { expr: o.expr, clear: c + .012, far: short() ? .87 : .8 }); if (k) smoke(ctx, (short() ? 150 : 116) * u * (.8 + .2 * k), k); }
   }
 }
 function nextSkinHint(def) {

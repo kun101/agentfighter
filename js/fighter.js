@@ -412,7 +412,6 @@ class Fighter {
     if (this.rehit > 0) this.rehit--;
     if (m.kind === 'normal' || m.kind === 'throw') {
       if (m.step && mt > su * .35 && mt <= activeEnd) this.vx = m.step * this.facing; else if (!m.air) this.vx *= 0.6;
-      if (mt === activeStart && m.box) g.addPart(swooshPart(this, m));
       if (m.kind === 'throw' && mt >= activeStart && mt <= activeEnd) { const o = this.opp; if (this.canThrow(o, m.range)) { this.startThrow(m.back, g); return; } }
       if (m.gen) { // Generate: stand still and the memory frees up quickly
         if (mt > su && mt <= activeEnd) { if ((mt - su) % 12 === 0 && this.ammo < 4) { this.ammo++; Sound.play('tick'); g.addPart({ type: 'ring', x: this.x, y: this.y - 120 * this.s, life: 14, col: this.def.color, size: 50 }); } if (mt > su + 6 && (inp.guard || inp.dir !== 5 || this.btnBuf.length)) this.mt = activeEnd + 1; }
@@ -760,13 +759,6 @@ function afterDamage(g, att, def, dmg, mv) {
   if (def.mods.thorns && att.hp > 1) { const d = Math.min(att.hp - 1, Math.round(dmg * def.mods.thorns)); if (d > 0) { att.hp -= d; g.number(att, d, 'burn'); } }
   if (att.mods.burn && mv && mv.special) { def.burnT = 120; def.burnN = att.mods.burn; }
 }
-// the arc a fist or foot travels between wind-up and contact
-function swooshPart(f, m) {
-  let A = poseOf(f.def, m.anim); if (!Array.isArray(A)) A = [poseOf(f.def, 'stance'), A];
-  const a = limbTips(f.def, A[0]), b = limbTips(f.def, A[1]);
-  let i = 0; for (let j = 1; j < 4; j++) if (Math.hypot(b[j].x - a[j].x, b[j].y - a[j].y) + b[j].x * .6 > Math.hypot(b[i].x - a[i].x, b[i].y - a[i].y) + b[i].x * .6) i = j;
-  return { type: 'swoosh', f, a: a[i], b: b[i], face: f.facing, x: 0, y: 0, life: m.light ? 9 : 13, w: (m.light ? 11 : 21) * f.s, col: f.def.color };
-}
 
 // ---------- combat resolution (called by the fight scene) ----------
 const UNHITTABLE = { thrown: 1, ko: 1, down: 1, getup: 1 };
@@ -825,7 +817,7 @@ function applyHit(g, att, def, mv, hb, proj) {
     const d = Math.min(def.hp - 1, Math.round(mv.dmg * (squish ? .5 : .8))); def.hp -= d; addGrey(def, Math.round(d * .7)); D.armed = (D.armed || 0) + 1; def.flash = 3; g.number(def, d, '');
     if (squish) { def.stored = mv.dmg; D.dmg += Math.round(mv.dmg * .8); def.mt = D.su - 5; }
     if (def.id === 'deepseek') { att.depthT = 300; }
-    g.hitstop(10, att, def); g.addPart({ type: 'ring', x: hx, y: hy, life: 16, col: def.def.color, size: 60 }); g.addPart({ type: 'text', x: def.x, y: def.y - 225, text: squish ? 'SQUISH' : 'ARMOUR', col: def.def.color, life: 36, size: 24 }); Sound.armour(att, def, mv, hx, squish); return;
+    g.hitstop(10, att, def); g.addPart({ type: 'ring', x: hx, y: hy, life: 16, col: def.def.color, size: 60, k: 'armour', dir: awayDir, att, proj }); g.addPart({ type: 'text', x: def.x, y: def.y - 225, text: squish ? 'SQUISH' : 'ARMOUR', col: def.def.color, life: 36, size: 24 }); Sound.armour(att, def, mv, hx, squish); return;
   }
   const bl = def.state === 'juggle' || def.state === 'locked' || def.state === 'splat' ? 0 : def.blocks(mv.lv, srcX);
   const perfect = bl && !mv.super && (def.inp.guard && g.frame - def.pgOpen <= 4 + def.mods.pgWin || !def.human && def.pgChance > 0 && g.rng.chance(def.pgChance));
