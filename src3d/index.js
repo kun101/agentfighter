@@ -227,14 +227,14 @@ function pick(g) {
   const bone = (id, att, f, k, o) => { const p = A(f).bones[k].getWorldPosition(V3()); return Object.assign(mid(id, att, { fire: 0 }), { hh: headH(f), x: p.x, y: p.y + (k === 'head' ? HC[who(f)] : 0), soft: 1 }, o); };
   if (K && !K.double && (ph === 'ko' || ph === 'roundEnd' && K.att.state !== 'win')) {
     const d = K.def, at = K.att, way = { side: Math.sign(A(d).wx - A(at).wx) || at.facing }, hit = d.hitstop > 0, t = g.rt - (g.koRt || 0);
-    if (ph === 'ko') { if (D.id === 'R4' && hit) return mid('R4', at, { len: 40 }); if (D.id !== 'R4' && D.id !== 'K2' && (hit || t < 18) && D.id !== 'K3') return mid('K1', at, Object.assign(way, { len: 18 })); if (g.slow > 0) return bone('K2', at, d, 'hips', Object.assign(way, { hh: 2.05, len: 64, k: clamp((headH(at) + (A(at).fire ? .4 : 0)) / 1.75, 1, 1.35) * wide(at, 0), hy: A(at).fire ? .14 : null, y: Math.max(.5, A(d).bones.hips.getWorldPosition(hv).y) })); }
+    if (ph === 'ko') { if (D.id === 'R4' && hit) return mid('R4', at, { len: 40 }); if (D.id !== 'R4' && D.id !== 'K2' && (hit || t < 18) && D.id !== 'K3') return mid('K1', at, Object.assign(way, { len: 18 })); if (g.slow > 0) return bone('K2', at, d, 'hips', Object.assign(way, { hh: 2.05, len: 64, k: clamp((headH(at) + (A(at).fire ? .4 : 0)) / 1.75, 1, 1.35) * Math.max(wide(at, 0), wide(d, 0)), hy: A(at).fire ? .14 : null, y: Math.max(.5, A(d).bones.hips.getWorldPosition(hv).y) })); }
     return mid('K3', at, Object.assign(way, { y: headH(at), hh: headH(at), k: Math.max(1, Math.abs(A(a).wx - A(b).wx) / 2.6), fire: A(at).fire ? 1 : 0, len: 60 }));
   }
-  if (g.freeze > 0 && g.freezeBy) { const z = g.freeze; return z > 28 ? face('S1', g.freezeBy, { u: (46 - z) / 18 }) : z > 8 ? face('S2', g.freezeBy, { u: (28 - z) / 20 }) : null; }
-  const L = a.lock ? a : b.lock ? b : null; if (L && L.state === 'superlock') { const { n, t } = L.lock; D.rush = L; D.hold = 8; const k = wide(L, 2); return n < 2 ? mid('R1', L, { u: t / 12, k }) : n < 4 ? bone('R2', L, other(L), 'head', { u: (t - 12) / 12, k }) : t < 46 ? mid('R3', L, { u: (t - 24) / 22, k }) : mid('R4', L, { len: 40 }); }
+  if (g.freeze > 0 && g.freezeBy) { const z = g.freeze; return z > 28 ? face('S1', g.freezeBy, { u: (46 - z) / 18 }) : z > 8 ? face('S2', g.freezeBy, { u: (28 - z) / 20, az: { muse: 30, gpt: 24 }[who(g.freezeBy)] }) : null; }
+  const L = a.lock ? a : b.lock ? b : null; if (L && L.state === 'superlock') { const { n, t } = L.lock; D.rush = L; D.hold = 8; const k = wide(L, 2); return n < 2 ? mid('R1', L, { u: t / 12, k }) : n < 4 ? bone('R2', L, other(L), 'head', { u: (t - 12) / 12, k: Math.max(k, wide(other(L), 1)) }) : t < 46 ? mid('R3', L, { u: (t - 24) / 22, k }) : mid('R4', L, { len: 40 }); }
   if (D.id === 'R4' && D.rush && ph === 'fight') { if (a.hitstop > 0 || b.hitstop > 0) D.hold = 8; else D.hold -= D.dr; if (D.hold > 0) return mid('R4', D.rush, { len: 40, k: .92 }); }
   for (const f of g.fighters) { const q = f.grab, t = q && q.t; if (q && f.state === 'throwing' && t >= (q.cmd ? 3 : 15) && (t < (q.cmd ? 34 : q.dur) || f.hitstop > 0)) return mid('T', f, { u: q.cmd ? (t - 3) / 29 : (t - 15) / 21, bl: q.cmd ? 4 : 5, k: q.back ? 1.2 : 1, hy: q.back ? .15 : null }); }
-  if ((ph === 'roundEnd' || ph === 'end') && e && e.winner && e.winner.state === 'win') { const w = e.winner, t = w.t, done = w.wins >= g.roundsToWin && who(w) !== 'grok'; /* he ends on his hands */ if (e.time && t < 24) return null; return done && t >= 70 ? face('W2', w, { u: (t - 70) / 60 }) : self('W1', w, { u: t / (done ? 69 : 130) }); }
+  if ((ph === 'roundEnd' || ph === 'end') && e && e.winner && e.winner.state === 'win') { const w = e.winner, t = w.t, done = w.wins >= g.roundsToWin && who(w) !== 'grok'; /* he ends on his hands */ if (e.time && t < 24) return null; return done && t >= 70 ? face('W2', w, { u: (t - 70) / 60 }) : self('W1', w, Object.assign({ u: t / (done ? 69 : 130) }, who(w) === 'grok' && { k: 1.18 })); }
   if (ph === 'intro') { const f = g.pt < 78 ? a : b, t = g.pt - (f === b ? 78 : 0), bt = BEAT[who(f)] || 34; return t < bt ? self('I1', f, { u: t / bt }) : face('I2', f, { u: (t - bt) / 44 }); }
   if (ph === 'call' && g.round === 1 && !g.opts.quick && g.pt <= 34 && (g.roundsToWin > 1 || g.opts.boss)) return mid('C', a, { side: 1, u: g.pt / 34 });
   return null;
@@ -248,7 +248,7 @@ function direct(g, s, dr) {
   }
   D.fresh = false; D.round = g.round; D.n += dr;
   if (s) {
-    const q = 1 - Math.pow(.75, dr), v = calm ? 1 : clamp(s.len ? (g.rt - D.t0) / s.len : s.u, 0, 1), m = 1 - (1 - v) * (1 - v), [A, B] = SHOT[id], o = A.map((x, i) => lerp(x, B[i], m)); if (s.hy != null) o[5] = s.hy;
+    const q = 1 - Math.pow(.75, dr), v = calm ? 1 : clamp(s.len ? (g.rt - D.t0) / s.len : s.u, 0, 1), m = 1 - (1 - v) * (1 - v), [A, B] = SHOT[id], o = A.map((x, i) => lerp(x, B[i], m)); if (s.hy != null) o[5] = s.hy; if (s.az) o[0] += s.az; /* his arm is in the way */
     D.H.x += (s.x - D.H.x) * q; D.H.y += (s.y - D.H.y) * (s.soft ? q : 1); D.kk += ((s.k || 1) - D.kk) * (1 - Math.pow(.4, dr)); o[2] *= D.kk; if (s.fire) { o[2] *= 1 + .16 * s.fire; o[5] -= .14 * s.fire; } // flames need room above the head
     const ln = s.f.lock ? s.f.lock.n : 0; if (id[0] === 'R' && ln > D.ln) { D.ln = ln; D.jerk = ln % 2 ? .8 : -.8; } o[6] += D.jerk; D.jerk *= Math.pow(.8, dr); if (calm) o[6] = 0; // every blow of the flurry tips the horizon
     frameShot(D.H, s.hh, D.side, o, s.face ? D.H.y - s.hh : 0, id === 'C' ? 1.45 : s.hide ? 1.12 : 1.25); if (!calm) { shot.p.x += .02 * Math.sin(g.rt * .02); shot.p.y += .02 * Math.sin(g.rt * .017 + 1); } lookCam(shot.p, shot.t, shot.f, shot.r);
@@ -278,11 +278,13 @@ function tips(i, df) {
   for (let j = 0; j < 4; j++) { const s = j % 2 ? 'R' : 'L', e = (j < 2 ? B['f20' + s] || B['hand' + s] : B['foot' + s]).matrixWorld.elements, t = T.t[j]; t[0] = e[12]; t[1] = e[13]; t[2] = e[14]; if (j > 1 && B['toe' + s]) { const o = B['toe' + s].matrixWorld.elements; for (let k = 0; k < 3; k++) t[k] = (t[k] + o[12 + k]) / 2; } row.push(t[0] - h[12], t[1] - h[13], t[2] - h[14]); }
   if (df || !T.h.length) { T.h.push(row); if (T.h.length > 6) T.h.shift(); } const o = T.h[0]; for (let j = 0; j < 4; j++) T.t[j][3] = Math.hypot(row[j * 3] - o[j * 3], row[j * 3 + 1] - o[j * 3 + 1], row[j * 3 + 2] - o[j * 3 + 2]);
 }
+const GIRTH = { deepseek: .42, muse: .46, grok: .2, claude: .2 }; // how far the front of a body is from its middle
 // the blow lands where the picture shows it: on the fist or foot that did the work, when it is near the spot the rules name
 function contact3(g, p, x, y) {
-  OFF.x = x; OFF.y = y; OFF.z = .12; const i = p.proj || !p.att ? -1 : g.fighters.indexOf(p.att), T = i < 0 ? null : TIP[i]; if (!T || !T.on) return OFF; let b = null, m = 1e9;
-  for (const t of T.t) { const d = Math.hypot(t[0] - x, t[1] - y), s = d - t[3] * .6; if (d < .9 && s < m) { m = s; b = t; } }
-  if (b) { const d = Math.hypot(b[0] - x, b[1] - y), k = d > .45 ? .5 : 0; OFF.x = b[0] + (x - b[0]) * k; OFF.y = b[1] + (y - b[1]) * k; OFF.z = b[2]; } return OFF; // a limb further off than 45 cm meets the rules half way
+  OFF.x = x; OFF.y = y; OFF.z = .12; const n = p.att ? g.fighters.indexOf(p.att) : -1, i = p.proj ? -1 : n, T = i < 0 ? null : TIP[i], V = n < 0 ? null : fightActors[1 - n]; if (!V || !V.ready) return OFF; let b = null, m = 1e9;
+  if (T && T.on) for (const t of T.t) { const d = Math.hypot(t[0] - x, t[1] - y), s = d - t[3] * .6; if (d < .9 && s < m) { m = s; b = t; } }
+  if (b) { const d = Math.hypot(b[0] - x, b[1] - y), k = d > .45 ? .5 : 0; OFF.x = b[0] + (x - b[0]) * k; OFF.y = b[1] + (y - b[1]) * k; OFF.z = b[2]; } // a limb further off than 45 cm meets the rules half way
+  if (OFF.y > .6) { const B = V.bones, c = (OFF.y > 1.15 ? B.chest : B.hips).matrixWorld.elements[12] - p.dir * ((GIRTH[V.id] || .17) + (p.k === 'block' || p.k === 'parry' ? .14 : 0)); if ((OFF.x - c) * p.dir > 0) OFF.x = c; } return OFF; // never deeper than the skin
 }
 function effects(g, Xw, Yw, df, view, sub = 1) { // df is 1 when the rules have just moved, else 0: everything that is thrown out comes once per step
   const lite = G3.tier < 2; for (const i of [0, 1]) tips(i, df); for (const p of g.parts) { if (p._3) continue; p._3 = 1; const x = Xw(p.x || 0), y = Yw(p.y || 0);
@@ -293,7 +295,7 @@ function effects(g, Xw, Yw, df, view, sub = 1) { // df is 1 when the rules have 
     else if (p.type === 'dust') vfx.dust(x, lite ? 1 : 2, .9); else if (p.type === 'flash') { const k = clamp((p.size || 60) / 160, .3, 1); vfx.burst(x, y, p.col, (lite ? 20 : 60) * k, .13 * (.45 + .55 * k), k); } else if (p.type === 'shock') { vfx.dust(x, 8, 1.5); vfx.burst(x, .2, p.col, 24, .1); }
     else if (p.type === 'ring' && p.size > 50) vfx.pulse(x, y, p.col, p.size / 100);
     else if (p.type === 'pillar') { for (let i = 0; i < 26; i++) vfx.add('spark', x + (Math.random() - .5) * .7, Math.random() * .4, .1, { vx: .01 * (Math.random() - .5), vy: .06 + Math.random() * .12, d: .97, s: .018, st: 1.2, tr: 1, life: 24, c: vfx.col(p.col, 4) }); vfx.light(x, 1, 1, p.col, 6); }
-    else if (p.type === 'flame' || p.type === 'dot' || p.type === 'spark') { if (lite && Math.random() < .5) continue; vfx.add(p.type === 'flame' ? 'glow' : 'spark', x, y, .15, { vx: (p.vx || 0) / 100, vy: -(p.vy || 0) / 100, s: (p.size || 3) / (p.type === 'flame' ? 40 : 75), st: p.type === 'spark' ? 1.5 : 0, tr: p.type === 'spark', life: p.life, c: vfx.col(p.col || '#fff', p.type === 'flame' ? 1.6 : 3) }); } }
+    else if (p.type === 'flame' || p.type === 'dot' || p.type === 'spark') { if (lite && Math.random() < .5) continue; vfx.add(p.type === 'flame' ? 'glow' : 'spark', x, y, .15, { vx: (p.vx || 0) / 100, vy: -(p.vy || 0) / 100, s: (p.size || 3) / (p.type === 'flame' ? 40 : 75), st: p.type === 'spark' ? 1.5 : 0, tr: p.type === 'spark', life: p.life, c: vfx.col(p.col || '#fff', p.type === 'flame' ? .9 : 2.4) }); } }
   thrown.step(g, Xw, Yw, vfx, df); for (const [p, o] of thrown.live) { o.visible = !hid || p.owner !== hid; if (sub < 1 && !p.beam) o.position.x -= p.vx * (1 - sub) / 100; }
   // a heavy body: the floor answers his stomps, slams and charges, and the ritual stomp of his entrance and his win
   if (df) g.fighters.forEach((f, i) => { const A = fightActors[i]; if (f.def.style !== 'sumo' || !A) return; const m = f.state === 'attack' && f.move, x = Xw(f.x), s = f.drawFacing, at = (v, k) => v >= k && A._d3 < k; let v = m ? f.mt : f.state === 'intro' ? f.t - (f.side ? 78 : 0) : f.state === 'win' ? f.t : -1; if (A._dm !== f.state + (m ? m.anim : '')) { A._dm = f.state + (m ? m.anim : ''); A._d3 = -1; }

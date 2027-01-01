@@ -115,7 +115,10 @@ def groove(on, pts, w=.0016, d=.0008, col='#050607', closed=False, smooth=False,
 def panel(on, outline, col, rough=.4, metal=0., d=.0006, rim=None, lift=0., pitch=.0011):
     """A field of another colour and finish set into a plate (slots, windows, inlays, painted zones). d < 0 stands proud. No triangles."""
     k = np.array(on.k); Q = np.array(outline, float) * k; lo, hi = Q.min(0), Q.max(0); g = np.stack(np.meshgrid(np.arange(lo[0], hi[0], pitch), np.arange(lo[1], hi[1], pitch)), -1).reshape(-1, 2); g = g[_inside(g, Q)]
-    if len(g): mark('fill', [on.at(u, v, lift)[0] for u, v in g / k], pitch * .78, col, 1., rough, metal, d)
+    if len(g):                                                                  # where the surface is wider than its average the dots are set closer, so the field has no holes
+        q = g[::max(1, len(g) // 60)] / k; e = .002 / k; wide = max(1., max(max((on.p(u + e[0], v) - on.p(u, v)).length, (on.p(u, v + e[1]) - on.p(u, v)).length) for u, v in q) / .002)
+        if wide > 1.04: p2 = pitch / min(wide, 3.); g = np.stack(np.meshgrid(np.arange(lo[0], hi[0], p2), np.arange(lo[1], hi[1], p2)), -1).reshape(-1, 2); g = g[_inside(g, Q)]
+        mark('fill', [on.at(u, v, lift)[0] for u, v in g / k], pitch * .80, col, 1., rough, metal, d)
     if rim: mark('worn', [on.at(u, v, lift)[0] for u, v in _walk(on, outline, .0011, True)], .0009, rim, .9)
 # ---------------------------------------------------------------- plates
 def _inset(Q, d):

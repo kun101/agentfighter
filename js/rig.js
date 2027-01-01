@@ -157,7 +157,8 @@ const WALKS = {
   },
   step(t, N, dir, b, W, S) {
     const u = t / N, A = (dir > 0 ? S.walkF : S.walkB) * N * (W.k || .2), [f, Lf] = footOf(dir > 0 ? u : u + .5, .5), [r, Lr] = footOf(dir > 0 ? u + .5 : u, .5);
-    return { lean: b.lean + (dir > 0 ? 2 : -3) + 1.2 * Math.sin(4 * Math.PI * u), yh: b.yh + 2 * (f - r) * dir, yc: b.yc - 1.5 * (f - r) * dir, ul: 9 * Lf, ur: 7 * Lr, hr: b.hr + 14 * Lr, fl: add2(b.fl, dir * A * f), bl: add2(b.bl, dir * A * r) };
+    return { lean: b.lean + (dir > 0 ? 2 : -3) + 1.2 * Math.sin(4 * Math.PI * u), yh: b.yh + 2 * (f - r) * dir, yc: b.yc - 1.5 * (f - r) * dir, ul: (W.up || 9) * Lf, ur: (W.up || 9) * .78 * Lr, hr: b.hr + 14 * Lr, fl: add2(b.fl, dir * A * f), bl: add2(b.bl, dir * A * r),
+      fa: add2(b.fa, 2.5 * f * dir, -3.5 * f * dir), ba: add2(b.ba, -2 * r * dir, 3 * r * dir) }; // the hands trail the step. W.up: how high the feet come, in cm
   },
   suri(t, N, dir, b, W, S) {
     const u = t / N * dir, foot = q => { q -= Math.floor(q); return q < .5 ? 1 - 4 * q : 2 * Ease.inOut((q - .5) * 2) - 1; }, A = W.amp * (dir < 0 ? S.walkB / S.walkF : 1), f = foot(u) * A, r = foot(u + .5) * A, s = Math.sin(u * 2 * Math.PI), c2 = Math.cos(u * 4 * Math.PI);

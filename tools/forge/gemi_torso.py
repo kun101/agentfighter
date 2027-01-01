@@ -5,19 +5,19 @@ def chains(J): return [dict(name=n, parent='chest', pts=p) for n, p in RIBBON.it
 def parts(x):
     M, T, F, B = x.M, x.trunk, x.front, x.back; P = []; add = P.append; PL = lambda u, o, **k: add(plate(u, o, k.pop('mat', M['paint']), k.pop('bone', 'chest'), **k))
     # ---- undersuit
-    o = shell(x.body, lambda c, n, f: .935 < c.z < 1.46 and abs(c.x) < .235, lambda c: .004, 'suit', 2); q = no_arms(copy_weights(x.body, o), 'chest'); c, n = x.NECK; trim(o, c, -n)
+    o = shell(x.body, lambda c, n, f: .935 < c.z < 1.46 and abs(c.x) < .235 and x.armness(c) < .62, lambda c: .004, 'suit', 2); q = no_arms(copy_weights(x.body, o), 'chest'); c, n = x.NECK; trim(o, c, -n)
     for s in (1, -1): c, n = x.ARMHOLE; c, n = V((c.x * s, c.y, c.z)) + V((n.x * s, n.y, n.z)) * .012, V((-n.x * s, -n.y, -n.z)); cut(o, c, n, r=.16)
     solidify(o, .003, -1); copy_weights(x.body, o); no_arms(o); paint(o, M['under'], color=C['under']); o['tris'] = 1500; add(o)
     for s in (1, -1):                                                          # a rolled edge round each arm hole
         c, n = x.ARMHOLE; c, n = V((c.x * s, c.y, c.z)), V((n.x * s, n.y, n.z)); a = V((0, 1, 0)); b = n.cross(a).normalized(); pt = []
         for i in range(28): w = 2 * math.pi * i / 28; d = a * math.cos(w) + b * math.sin(w); h = x.bvh.ray_cast(c, d, .12); pt.append(c + d * min((h[3] if h[0] else .07) + .009, .082))
-        o = tube('hole', pt + pt[:1], .0085, 8, False, flat=(1.5, 1), up=tuple(n)); paint(o, M['leather'], color=C['strap']); o['tris'] = 260; add(rigid(o, 'chest'))
+        o = tube('hole', pt + pt[:1], .0085, 8, False, flat=(1.5, 1), up=tuple(n)); paint(o, M['leather'], color=C['strap']); weld(o, .0006); outward(o); o['tris'] = 260; add(rigid(o, 'chest'))
     # ---- both sides alike: outlines in (degrees round the trunk, height)
     for s in (1, -1):
-        m = lambda l: [(u * s, z) for u, z in l]; L = 'LR'[s < 0]; neb = nebula('blue', '#5A86C8' and hexc('#4E78BE'), .5, 11, s); vio = nebula('violet', 'blue', .55, 13, 3 + s)
+        m = lambda l: [(u * s, z) for u, z in l]; L = 'LR'[s < 0]; neb = nebula('#223464', '#3B3C7C', .6, 9, s); vio = nebula('#624E98', '#2E3468', .55, 12, 3 + s)
         PL(T, m([(2.5, 1.222), (22, 1.204), (24, 1.224), (56, 1.302), (52, 1.362), (37, 1.376), (20, 1.362), (9, 1.338), (2.5, 1.322)]), col=neb, th=.013, lift=.006, bev=.004, step=.008, shape=lambda u, v: .007 * math.exp(-((abs(u) - 28) / 22) ** 2 - ((v - 1.285) / .045) ** 2), name='pec')
         PL(T, m([(57, 1.298), (63, 1.246), (46, 1.192), (24, 1.201), (25.5, 1.221)]), col=vio, th=.013, lift=.006, bev=.004, shape=lambda u, v: .004 * max(0, 1 - abs(v - 1.222 - (abs(u) - 40) * .0017) / .02), name='pec')
-        PL(T, m([(18, 1.197), (35, 1.188), (31, 1.165), (11.5, 1.171)]), col=nebula('blue', hexc('#5579A8'), .9, 20), th=.008, bone='chest', name='block')
+        PL(T, m([(18, 1.197), (35, 1.188), (31, 1.165), (11.5, 1.171)]), col=nebula('blue', hexc('#3F5A88'), .9, 20), th=.008, bone='chest', name='block')
         PL(T, m([(35, 1.184), (60, 1.222), (67, 1.238), (75, 1.212), (64, 1.180), (45, 1.147)]), col=vio, th=.010, name='rib')
         PL(T, m([(45.5, 1.143), (63, 1.176), (73, 1.166), (66, 1.118), (54, 1.116)]), col=vio, th=.010, bone='spine', name='rib')
         PL(T, m([(70, 1.236), (77, 1.212), (74, 1.176), (96, 1.180), (98, 1.240)]), col=neb, th=.009, name='rib'); PL(T, m([(75, 1.170), (70, 1.140), (104, 1.142), (106, 1.174)]), col=vio, th=.009, bone='spine', name='rib')
@@ -28,8 +28,8 @@ def parts(x):
         for a, b in (((45, 1.126), (37, 1.097)), ((37, 1.097), (29, .965))): pass
         PL(T, m([(41.5, 1.128), (46, 1.128), (39, 1.097), (32, .965), (28, .965), (34.5, 1.096)]), mat=M['glow'], col='strip', th=.006, lift=.003, bev=.001, edge=0, bone='spine', name='strip', tris=60)
         # shoulder strap over the shoulder, with a buckle in front
-        PL(x.yoke, [(s * .088, 24), (s * .142, 24), (s * .136, 90), (s * .136, 155), (s * .086, 155), (s * .082, 90)], col=vio, th=.009, lift=.010, bev=.003, step=.012, name='strap', tris=240)
-        PL(x.yoke, [(s * .080, 32), (s * .150, 32), (s * .148, 52), (s * .080, 52)], mat=M['steel'], col='gun', th=.016, lift=.012, bev=.004, edge=.6, name='buckle', tris=110); PL(x.yoke, [(s * .094, 37), (s * .136, 37), (s * .135, 47), (s * .094, 47)], mat=M['steel'], col='silver', th=.004, lift=.028, bev=.002, edge=0, name='buckle', tris=40)
+        PL(x.yoke, [(s * .088, 24), (s * .142, 24), (s * .136, 90), (s * .136, 155), (s * .086, 155), (s * .082, 90)], col=vio, th=.009, lift=.010, bev=.003, step=.012, back=True, name='strap', tris=240)
+        PL(x.yoke, [(s * .080, 32), (s * .150, 32), (s * .148, 52), (s * .080, 52)], mat=M['steel'], col='gun', th=.016, lift=.012, bev=.004, edge=.6, back=True, name='buckle', tris=110); PL(x.yoke, [(s * .094, 37), (s * .136, 37), (s * .135, 47), (s * .094, 47)], mat=M['steel'], col='silver', th=.004, lift=.028, bev=.002, edge=0, name='buckle', tris=40)
         # back: blades, ribs, flanks
         bk = lambda l: [(180 - u, z) if s > 0 else (-180 + u, z) for u, z in l]
         PL(T, bk([(4, 1.345), (30, 1.360), (58, 1.330), (62, 1.270), (38, 1.225), (4, 1.250)]), col=neb, th=.012, lift=.006, name='blade'); PL(T, bk([(7, 1.240), (38, 1.216), (60, 1.258), (66, 1.200), (40, 1.150), (7, 1.170)]), col=vio, th=.010, name='blade'); PL(T, bk([(7, 1.160), (40, 1.140), (64, 1.180), (70, 1.110), (40, 1.060), (7, 1.080)]), col='abs', th=.009, bone='spine', edge=.25, name='blade')
@@ -45,11 +45,11 @@ def parts(x):
     # ---- ribbons: colour tells the shader where it is, along = (r - .25) / .4, across = (b - .8) / .2
     for n, c in x.chains.items():
         if not n.startswith('rib'): continue
-        pts = [V(p) for p in c['pts']]; N = 56; sp = spline(pts, N); K = 9; vs, cs = [], []
+        pts = [V(p) for p in c['pts']]; N = 34; sp = spline(pts, N); K = 5; vs, cs = [], []
         for i, p in enumerate(sp):
             t = i / (N - 1); d = (sp[min(i + 1, N - 1)] - sp[max(i - 1, 0)]).normalized(); w = .020 + .070 * float(smoothstep(0, .5, t)) + .035 * float(smoothstep(.6, 1, t)); a = .5 + 1.1 * math.sin(t * 4.2 + (n == 'ribB')); side = (V((0, 0, 1)) - d * d.z).normalized(); side = (side * math.cos(a * .6) + d.cross(side) * math.sin(a * .6))
             for j in range(K): q = j / (K - 1) * 2 - 1; fork = .085 * (1 - abs(q)) * float(smoothstep(.86, 1, t)); vs.append(p + side * (q * w) - d * fork + d.cross(side) * (.016 * math.sin(q * 2.6 + t * 7))); cs.append((.25 + .4 * t, .75 - .4 * t, .8 + .2 * j / (K - 1), 1))
         o = from_data('ribbon', vs, [(i * K + j, i * K + j + 1, (i + 1) * K + j + 1, (i + 1) * K + j) for i in range(N - 1) for j in range(K - 1)]); paint(o, M['aura']); o.data.color_attributes['Col'].data.foreach_set('color', np.array(cs).ravel()); q = dup(o, 'ribbon'); q.data.flip_normals(); o = join('ribbon', [o, q])
-        chain_weights(o, [f'{n}{i}' for i in range(len(pts) - 1)], pts, 'chest'); o['nocull'] = 1; o['tris'] = 99999; add(o)
+        chain_weights(o, [f'{n}{i}' for i in range(len(pts) - 1)], pts, 'chest'); o['nocull'] = 1; o['tris'] = len(o.data.polygons) * 2; add(o)
         u, v = {'ribA': (136, 1.170), 'ribB': (140, 1.120)}[n]; PL(T, [(u - 9, v - .020), (u + 9, v - .024), (u + 11, v + .020), (u - 7, v + .024)], mat=M['steel'], col='gun', th=.016, lift=.008, edge=.6, name='socket2')
     return P

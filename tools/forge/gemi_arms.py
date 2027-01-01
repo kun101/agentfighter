@@ -1,55 +1,75 @@
 """Gemi's arms: his left is a machine (pauldron, cracked shell, steel bracer, metal hand), his right is bare with an arm band, a steel bracer and a studded fingerless glove."""
 from gemini import *
 def parts(x): return left(x) + right(x)
+def band(f, lo, hi, off, mat, bone, col, th=.004, name='band', tris=300, seg=48, rows=7):
+    """A ring round a limb whose two edges run free: lo, hi = metres along, as fn(degrees) or numbers; off = metres off the skin from lo to hi."""
+    g = lambda q, u: q(u) if callable(q) else q; of = lambda t: float(np.interp(t, np.linspace(0, 1, len(off)), off)); o = ring_sheet(name, seg, rows, lambda w, t: f.at(w / D2R, g(lo, w / D2R) * (1 - t) + g(hi, w / D2R) * t, of(t))[0]); m = o.data.polygons[len(o.data.polygons) // 2]
+    if m.normal.dot(V(m.center) - f.a - f.d * (V(m.center) - f.a).dot(f.d)) < 0: o.data.flip_normals()
+    solidify(o, th, -1); o.data.set_sharp_from_angle(angle=40 * D2R); paint(o, mat, col if callable(col) else None, (1, 1, 1) if callable(col) else (C[col] if col in C else hexc(col))); o['tris'] = tris; return rigid(o, bone)
+def key(pts): return lambda u: float(np.interp((u - pts[0][0]) % 360, [p[0] - pts[0][0] for p in pts] + [360], [p[1] for p in pts] + [pts[0][1]]))
 def bracer(x, L, P):
-    """Steel forearm guard, elbow fin and wrist ring: both arms wear one."""
-    M = x.M; f = x.limb['farm.' + L]; b = 'farm.' + L; n = f.L; sheen = lambda p, nn: mixc(mixc('steel', 'violet', .35 + .5 * fbm(p, 16)), 'blue', .25 + .3 * fbm(p, 9))
-    P.append(sleeve(f, .030, n * .80, [.022, .020, .016, .015], M['iris'], b, sheen, 44, 10, .004, 'bracer', tris=620)); P.append(sleeve(f, .022, .085, [.026, .027, .025], M['steel'], b, 'steel', 44, 6, .005, 'bracerlip', tris=420))
-    P.append(sleeve(f, n * .80, n * .93, [.018, .021, .021, .018], M['paint'], b, 'violet', 40, 6, .005, 'ring', tris=380)); P.append(sleeve(f, n * .835, n * .895, [.024, .024], M['paint'], b, 'dark', 40, 3, .003, 'ring', tris=200))
-    P.append(plate(Spike(f), [(-.020, .100), (.020, .100), (.016, .020), (0, -.055), (-.016, .020)], M['iris'], b, 'gun', .008, .014, .003, .008, back=True, edge=.6, name='fin', tris=90))
+    """Polished forearm guard with the cuff that laps over it, the elbow fin and the ring at the wrist: both arms wear one."""
+    M = x.M; f = x.limb['farm.' + L]; b = 'farm.' + L; n = f.L; sheen = lambda p, nn: mixc(mixc('#5C6672', '#5A4C8E', min(1, max(0, .35 + 1.3 * fbm(p, 15)))), '#2A3560', min(1, max(0, .30 + .9 * fbm(p + V((3, 0, 0)), 11)))); steel = lambda p, nn: mixc('#6E7784', '#565074', min(1, max(0, .3 + fbm(p, 13))))
+    edge = key([(-180, .134), (-142, .126), (-92, .122), (-60, .112), (0, .100), (90, .112), (150, .134)]) if L == 'R' else key([(-180, .112), (-162, .150), (-120, .128), (-60, .112), (0, .100), (80, .100), (126, .108)])
+    back = key([(-180, .060), (-130, .068), (-92, .046), (0, .020), (70, .034), (110, .052), (150, .062)])                                     # open in the bend of the elbow
+    P.append(band(f, lambda u: edge(u) - .012, n * .855, [.0165, .0150, .0125, .0110], M['iris'], b, sheen, .004, 'bracer', 560, 48, 9)); P.append(band(f, back, edge, [.0205, .0215, .0205, .0190], M['iris'], b, steel, .0045, 'cuff', 640, 48, 9)); P.append(band(f, lambda u: edge(u) - .0035, lambda u: edge(u) + .0015, [.0212, .0206], M['steel'], b, 'gun', .003, 'cuff', 190, 48, 2))
+    P.append(band(f, n * .845, n * .965, [.0150, .0205, .0215, .0195, .0150], M['paint'], b, '#6A5C98', .006, 'ring', 380, 40, 8)); P.append(band(f, n * .885, n * .925, [.0222, .0226, .0222], M['paint'], b, '#4A3E74', .003, 'ring', 200, 40, 3)); P.append(band(f, n * .93, n * 1.0, [.0120, .0085], M['under'], b, 'under', .003, 'ring2', 120, 32, 3))
+    P.append(plate(Spike(f), [(-.026, .118), (.026, .118), (.030, .060), (.020, -.005), (.004, -.062), (-.004, -.062), (-.020, -.005), (-.030, .060)], M['iris'], b, steel, .007, .023, .003, .008, back=True, edge=.6, name='fin', tris=130))
 class Spike(On):
-    """The back of the forearm, running straight on past the elbow: u across, v along."""
+    """The back of the forearm, running on past the elbow and lifting off it: u across, v along."""
     def __init__(s, f): s.f = f
-    def p(s, u, v): w = max(v, .03); q = s.f.p(-90 + u / s.f.k[0], w); return q + s.f.d * (v - w) + s.f.dir(-90) * (.20 * max(0, .03 - v))
+    def p(s, u, v): w = max(v, .035); q = s.f.p(-90 + u / s.f.k[0], w); return q + s.f.d * (v - w) + s.f.dir(-90) * (.10 * max(0, .06 - v) + .9 * max(0, .035 - v) ** 2)
     def out(s, u, v): return s.f.out(-90, v)
 def left(x):
-    M = x.M; P = []; add = P.append; u, f = x.limb['uarm.L'], x.limb['farm.L']; neb, vio = nebula('blue', hexc('#4E78BE'), .5, 11, 1), nebula('violet', 'blue', .55, 13, 4); U, FA = 'uarm.L', 'farm.L'
-    add(sleeve(u, -.020, u.L, .006, M['under'], U, 'under', 32, 12, .003, 'core', tris=420))
-    add(sleeve(u, .070, .205, [.016, .024, .024, .018, .014], M['paint'], U, neb, 44, 10, .005, 'shell', tris=620)); add(plate(u, [(-40, .050), (40, .050), (48, .120), (30, .190), (-20, .190), (-52, .120)], M['paint'], U, vio, .009, .026, .003, name='shellp'))
-    for l in ([(62, .080), (84, .096), (78, .118), (104, .130), (98, .156), (126, .170)], [(104, .130), (122, .118), (140, .126)], [(78, .118), (58, .140), (66, .165), (48, .186)], [(66, .165), (88, .184)]): add(rod(u, l, M['glow'], U, .0016, 'strip', .0255, 5, name='crack'))
-    e = x.at('elbow'); d = (x.at('wrist') - e).normalized(); o = sphere('joint', .046, e, 24, 16); paint(o, M['under'], color=C['under']); o['tris'] = 300; add(rigid(o, FA))
-    for i in range(4): add(sleeve(u, u.L - .050 + i * .014, u.L - .041 + i * .014, .012 + .002 * (i % 2), M['under'], U, 'strap', 28, 3, .004, 'ribs', tris=110))
+    M = x.M; P = []; add = P.append; u, f = x.limb['uarm.L'], x.limb['farm.L']; neb, vio = nebula('#232E5C', '#4A3F86', .75, 11, 1), nebula('#6A539E', 'blue', .5, 13, 4); U, FA = 'uarm.L', 'farm.L'
+    add(sleeve(u, -.020, u.L, .004, M['under'], U, 'under', 32, 12, .003, 'core', tris=420))
+    lo = key([(-180, .125), (-90, .070), (0, .066), (65, .086), (112, .096), (150, .135)]); hi = key([(-180, .222), (-90, .205), (0, .214), (40, .216), (90, .208), (130, .224)])
+    add(band(u, lo, hi, [.0085, .0150, .0170, .0160, .0125, .0070], M['paint'], U, neb, .005, 'shell', 620, 48, 12)); add(band(u, lambda q: lo(q) - .004, lambda q: lo(q) + .004, [.0100, .0120], M['steel'], U, 'gun', .003, 'shelledge', 170, 48, 2))
+    add(plate(u, [(36, .088), (33, .104), (25, .140), (24, .160), (34, .200), (18, .214), (0, .206), (-20, .150), (-22, .088)], M['paint'], U, vio, .007, .0165, .003, name='shellp', tris=150)); add(plate(u, [(130, .176), (122, .206), (130, .226), (155, .240), (200, .228), (205, .190), (160, .176)], M['paint'], U, vio, .006, .0135, .003, name='shellp', tris=110))
+    for l in ([(84, .112), (86, .130), (96, .133), (104, .158), (97, .176), (90, .180), (90, .208)], [(98, .126), (97, .099), (110, .098), (122, .114), (135, .134), (150, .150)], [(112, .156), (118, .158), (126, .183), (111, .212), (112, .224)], [(72, .094), (84, .090)], [(-60, .100), (-80, .130), (-70, .150), (-90, .185)], [(-80, .130), (-105, .145)]): add(rod(u, l, M['glow'], U, .0011, 'strip', .0168, 5, name='crack'))
+    e = x.at('elbow'); o = sphere('joint', .043, e, 24, 16); paint(o, M['under'], color=C['under']); o['tris'] = 300; add(rigid(o, FA))
+    for i in range(3): add(sleeve(u, u.L - .052 + i * .020, u.L - .038 + i * .020, .0085 + .001 * (i % 2), M['under'], U, 'strap', 28, 3, .004, 'ribs', tris=110))
+    for i in range(9): a = 20 + i * 20; add(plate(u, [(a - 7, u.L - .046), (a + 7, u.L - .046), (a + 7, u.L - .004), (a - 7, u.L - .004)], M['steel'], U, 'gun', .006, .010, .002, edge=.3, name='ribs2', tris=20))
     bracer(x, 'L', P)
-    # pauldron: a dome over the shoulder in a pointed silver rim
-    c = x.at('shoulder') + V((.012, .0, .006)); dome = Dome(c, V((.62, -.10, .78)), .092); rimo = [(-98, .2), (-70, .0), (-35, .6), (0, .2), (35, .6), (70, .0), (98, .2), (140, .0), (180, .2), (220, .0)]
-    add(plate(dome, [(t, 62 + 12 * k) for t, k in rimo], M['steel'], 'clav.L', 'silver', .008, .0, .003, .010, back=True, edge=0, name='pauldron', tris=420)) if 0 else None
-    O = [(a * D2R, (72 + 14 * (i % 2))) for i, a in enumerate(range(0, 360, 36))]; xy = lambda r0, k: [(math.cos(a) * r * k, math.sin(a) * r * k) for a, r in r0]
-    add(plate(dome, xy(O, 1.0), M['steel'], 'clav.L', 'silver', .012, .0, .004, .011, back=True, edge=0, name='pauldron', tris=420)); add(plate(dome, xy(O, .86), M['paint'], 'clav.L', neb, .010, .007, .004, .009, name='paulplate', tris=420)); add(star(dome, 0, 8, .044, M['star'], 'clav.L', top='star', lift=.019, h=.003, name='pstar'))
-    add(rod(dome, [(-46, -6), (-34, -2), (-28, 8)], M['glow'], 'clav.L', .0015, 'strip', .018, 5, name='crack'))
-    # metal hand: palm shell and three steel segments per finger on dark ball joints
-    J = x.J; ax = (x.at('hand') - x.at('wrist')).normalized(); al = lambda c: (V(c) - x.at('wrist')).dot(ax); h = hand_mesh(x.body, J, off=.003); th = np.array(x.F[0]); kn = [V(f_[3]) for f_ in x.F[1:]]
-    delete_faces(h, lambda c, n, f: c.x > 0 and al(c) < min(al(k) for k in kn) + .012 and min((c - V(t)).length for t in th[:3]) > .016); solidify(h, .003, 1); paint(h, M['paint'], lambda p, n: mixc('dark', 'blue', .5)); rigid(h, 'hand.L'); h['tris'] = 420; h['texel'] = 1.5; add(h)
-    for i, fg in enumerate(x.F):
-        p = [V(q) for q in fg[::-1]]; r = .0105 if i else .0125
+    # pauldron: a dome over the shoulder, its silver rim and its star read off the picture
+    cb = 'clav.L'; I = x.D[cb].inverted(); ce = V(x.D[cb] @ x.at('shoulder')) + V((.022, -.010, .020)); dome = Dome(I @ ce, I.to_3x3() @ V((.36, -.55, .66)), .098); dv = lambda px: [dome.pixel(x, *q) for q in px]
+    rim = dv([(1496, 300), (1464, 322), (1457, 362), (1484, 390), (1515, 383), (1553, 393), (1578, 379), (1606, 388)]); back = [(r * math.cos(a * D2R), r * math.sin(a * D2R)) for a, r in ((-8, 92), (14, 98), (38, 104), (62, 100), (84, 96), (106, 84))]; rim = rim + back
+    face = [(u_ * .865, v_ * .865) for u_, v_ in rim]; add(plate(dome, rim, M['steel'], cb, '#A9B4C0', .0115, .0, .004, .010, back=True, edge=0, name='pauldron', tris=520)); add(plate(dome, face, M['paint'], cb, neb, .0075, .0085, .003, .008, name='paulplate', tris=460))
+    add(plate(dome, dv([(1529, 307), (1542, 318), (1569, 323), (1563, 335), (1568, 357), (1555, 343), (1540, 336), (1518, 340), (1534, 327)]), M['glow'], cb, '#58D8F0', .002, .0158, .0006, .006, edge=0, name='pstar', tris=60)); add(plate(dome, dv([(1526, 303), (1543, 316), (1573, 321), (1566, 335), (1570, 362), (1554, 346), (1540, 339), (1513, 342), (1531, 327)]), M['under'], cb, 'under', .0026, .0146, .0008, .006, edge=0, name='pstar2', tris=60))
+    add(plate(dome, dv([(1466, 353), (1485, 349), (1498, 354), (1502, 372), (1486, 376)]), M['paint'], cb, '#3E5E94', .0025, .0148, .001, edge=.4, name='paulplate2', tris=40)); add(rod(dome, dv([(1470, 360), (1484, 375)]), M['glow'], cb, .0022, 'strip', .0182, 5, name='crack')); add(rod(dome, dv([(1496, 328), (1505, 325), (1512, 321)]), M['glow'], cb, .0009, 'strip', .0162, 5, name='crack')); add(rod(dome, dv([(1475, 330), (1478, 326), (1490, 324), (1492, 328), (1480, 332), (1475, 330)]), M['under'], cb, .0014, 'under', .0162, 5, name='slot'))
+    # metal hand: a steel and violet palm, three steel segments per finger on dark joints
+    J = x.J; W0, H0 = x.at('wrist'), x.at('hand'); ax = (H0 - W0).normalized(); fg = [[V(q) for q in k[::-1]] for k in x.F]; kn = [k[0] for k in fg[1:]]; wd = (kn[0] - kn[3]); wd = (wd - ax * wd.dot(ax)).normalized(); nn = wd.cross(ax).normalized(); mid = sum(kn, V((0, 0, 0))) / 4; Lp = (mid - W0).dot(ax)
+    def palm(w, t): c_ = W0.lerp(mid, t) if t < 1 else mid; hw, hn = np.interp(t, [0, .18, .6, 1], [.024, .027, .038, .0405]), np.interp(t, [0, .18, .6, 1], [.0215, .0205, .0190, .0125]); a, b_ = math.cos(w), math.sin(w); q = lambda v, e_: (abs(v) ** e_) * (1 if v > 0 else -1); return c_ + wd * q(a, .75) * hw + nn * q(b_, .75) * hn
+    o = ring_sheet('palm', 28, 12, lambda w, t: palm(w, -.10 + 1.12 * t)); fill_ends(o); paint(o, M['iris'], lambda p, n: mixc('#3B3A78', '#232B55', min(1, max(0, .5 + fbm(p, 26))))); o['tris'] = 320; o['texel'] = 1.5; outward(o); add(rigid(o, 'hand.L'))
+    for i in range(3): o = ring_sheet('ribs', 24, 2, lambda w, t, i=i: W0 + (palm(w, .02 + i * .06 + .035 * t) - W0) * 1.0 + (palm(w, .02 + i * .06) - W0.lerp(mid, .02 + i * .06)) * .07); solidify(o, .002, 0); paint(o, M['under'], color=C['strap']); o['tris'] = 90; add(rigid(outward(o) or o, 'hand.L'))
+    th = fg[0]; o = tube('thumbbase', [W0.lerp(mid, .30) + wd * .016, th[0].lerp(W0, .25), th[0], th[1]], [.0145, .0165, .0150, .0125], 12); paint(o, M['iris'], color=hexc('#3B3A78')); o['tris'] = 110; add(rigid(o, 'f00.L'))
+    for i, p in enumerate(fg):
+        r = (.0135, .0122, .0125, .0120, .0108)[i]
         for j in range(3):
-            a, b = p[j], p[j + 1]; d = (b - a).normalized(); bn = f'f{i}{j}.L'; R = [r * .86, r * 1.05, r * 1.0, r * .84] if j < 2 else [r * .9, r * .98, r * .8, r * .35]; L_ = (b - a).length * (.84 if j < 2 else 1.12)
-            o = tube('finger', [a + d * (L_ * t + .003) for t in (0, .12, .8, 1)], [q * (1 - .07 * j) for q in R], 10); o.data.set_sharp_from_angle(angle=50 * D2R); paint(o, M['steel'], color=C['silver']); o['tris'] = 70; o['texel'] = 1.5; add(rigid(o, bn)); o = sphere('ball', r * .92 * (1 - .07 * j), a, 10, 7); paint(o, M['under'], color=C['under']); o['tris'] = 60; add(rigid(o, bn))
-    q = x.at('wrist').lerp(x.at('hand'), .62); n = (kn[0] - kn[3]).cross(ax).normalized(); n = n if n.x < 0 else -n; hh = x.bvh.ray_cast(q, n, .06); add(star(Flat((hh[0] or q + n * .02) + n * .004, n.cross(ax), ax), 0, 0, .020, M['star'], 'hand.L', lift=.004, h=.004, name='palm'))
+            a, b_ = p[j], p[j + 1]; d = (b_ - a).normalized(); bn = f'f{i}{j}.L'; R = [r * .90, r * 1.10, r * 1.06, r * .92] if j < 2 else [r * .94, r * 1.04, r * .92, r * .42]; L_ = (b_ - a).length * (.84 if j < 2 else 1.14)
+            o = tube('finger', [a + d * (L_ * t + .003) for t in (0, .10, .80, 1)], [q * (1 - .06 * j) for q in R], 12); o.data.set_sharp_from_angle(angle=50 * D2R); paint(o, M['steel'], color=hexc('#B9C2CC') if j else hexc('#59608A')); o['tris'] = 78; o['texel'] = 1.5; add(rigid(o, bn)); o = sphere('ball', r * .98 * (1 - .06 * j), a, 10, 7); paint(o, M['under'], color=C['under']); o['tris'] = 60; add(rigid(o, bn))
+    n = nn if (nn.x < 0) else -nn; q = W0.lerp(mid, .60) + n * .0195; add(star(Flat(q, ax.cross(n), ax), 0, 0, .026, M['star'], 'hand.L', lift=.001, h=.004, name='palm'))
     return P
+def fill_ends(o):
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0); bm.to_mesh(o.data); bm.free(); return o
 class Dome(On):
     """A ball cap: u, v are degrees away from its pole."""
     def __init__(s, c, n, r): s.c, s.n, s.R = V(c), V(n).normalized(), r; s.Y = (V((0, 0, 1)) - s.n * s.n.z).normalized(); s.X = s.Y.cross(s.n); s.k = (r * D2R, r * D2R)
     def out(s, u, v): a = math.hypot(u, v) * D2R; d = s.X * (u / max(math.hypot(u, v), 1e-9)) + s.Y * (v / max(math.hypot(u, v), 1e-9)); return s.n * math.cos(a) + d * math.sin(a)
+    def pixel(s, x, px, py, bone='clav.L'):
+        """(u, v) of the place that lies under a pixel of the picture."""
+        I = x.D[bone].inverted(); o, d = RP.ray(px, py); o = I @ o; d = (I.to_3x3() @ d).normalized(); q = o - s.c; b = q.dot(d); D = b * b - q.length_squared + s.R ** 2; p = (q + d * (-b - math.sqrt(max(D, 0)))).normalized(); a = math.degrees(math.acos(max(-1, min(1, p.dot(s.n))))); x_, y_ = p.dot(s.X), p.dot(s.Y); h = math.hypot(x_, y_) + 1e-9; return (a * x_ / h, a * y_ / h)
     def p(s, u, v): return s.c + s.out(u, v) * s.R
 def right(x):
     M = x.M; P = []; add = P.append; U, FA, H = 'uarm.R', 'farm.R', 'hand.R'; u, f = x.limb[U], x.limb[FA]; c, n = x.ARMHOLE; c, n = V((-c.x, c.y, c.z)), V((-n.x, n.y, n.z)); wr = x.at('wrist', -1); ax = (x.at('hand', -1) - wr).normalized()
     hi = load_body('male', 2); brawn(hi, .010, .007, .010, .006, .004); delete_faces(hi, lambda q, m, k: q.x < -.12 and (q - c).dot(n) > -.006 and q.z > .6 and (q - wr).dot(ax) < .012); hi.name = 'arm'; copy_weights(x.body, hi, 1); paint(hi, M['skin'], color=C['skin']); hi['tris'] = 900; hi['texel'] = 1.5; add(hi)
-    for v0, v1, of, cl, t in ((.148, .196, .005, 'strap', .004), (.158, .186, .009, 'dark', .003)): add(sleeve(u, v0, v1, of, M['leather'] if cl == 'strap' else M['paint'], U, cl, 36, 4, t, 'band', tris=230))
-    bracer(x, 'R', P); add(plate(f, [(70, .110), (112, .100), (120, .150), (96, .190), (74, .180)], M['glow'], FA, 'strip', .002, .0205, .0008, edge=0, name='inlay', tris=30)); add(plate(f, [(73, .115), (109, .106), (116, .149), (95, .184), (77, .175)], M['paint'], FA, 'blue', .004, .0195, .001, edge=.1, name='inlay2', tris=40))
+    lo = key([(-180, .126), (-90, .122), (0, .118), (72, .122), (116, .124)])
+    for a0, a1, of, cl, t, nm in ((-.014, .018, [.0035, .0050, .0035], 'strap', .004, 'band'), (-.005, .009, [.0080, .0085, .0080], '#3E2E5C', .003, 'band2')): add(band(u, lambda q: lo(q) + a0, lambda q: lo(q) + a1, of, M['leather'], U, cl, t, nm, 230, 40, 4))
+    bracer(x, 'R', P); I1 = [(-85, .234), (-97, .188), (-131, .182), (-176, .222)]; add(plate(f, I1, M['paint'], FA, '#3A3A8A', .0025, .0150, .001, edge=.1, name='inlay2', tris=40)); add(rod(f, [I1[0], I1[1], I1[2], I1[3]], M['glow'], FA, .0010, '#9C8CF0', .0180, 5, name='crack')); add(rod(f, [(-78, .216), (-91, .193), (-93, .152), (-82, .160), (-64, .201)], M['glow'], FA, .0009, 'strip', .0170, 5, name='crack'))
     # glove: palm and the first finger segments in black, tips bare
     F = [[V((-q[0], q[1], q[2])) for q in fg] for fg in x.F]; g = load_body('male', 1); brawn(g, .010, .007, .010, .006, .004); keep = lambda q: q.x < -.28 and (q - wr).dot(ax) > -.012 and q.z < wr.z + .05; delete_faces(g, lambda q, m, k: keep(q)); g.name = 'fingers'
     def tip(q): i = min(range(5), key=lambda i: min((q - F[i][j]).length for j in range(4))); a, b = F[i][2], F[i][1]; return (q - a.lerp(b, .25)).dot((b - a).normalized()) > 0 and min((q - F[i][j]).length for j in range(3)) < .030
     gl = dup(g, 'glove'); delete_faces(g, lambda q, m, k: tip(q)); delete_faces(gl, lambda q, m, k: not tip(q)); copy_weights(x.body, g, 0); copy_weights(x.body, gl, 1); displace(gl, lambda p, n: .0028); solidify(gl, .002, -1); paint(g, M['skin'], color=C['skin']); paint(gl, M['leather'], color=C['strap']); g['tris'] = 700; gl['tris'] = 900; g['texel'] = gl['texel'] = 1.5; P += [g, gl]
     kn = [F[i][3] for i in range(1, 5)]; pn = (kn[0] - kn[3]).cross(ax).normalized(); pn = pn if pn.x < 0 else -pn; bg = bvh_of(gl)
-    for k in kn: h_ = bg.ray_cast(k + pn * .06, -pn, .1); q = h_[0] if h_[0] is not None else k + pn * .012; o = sphere('stud', .0085, q, 12, 8, (1, 1, 1)); paint(o, M['steel'], color=C['silver']); o['tris'] = 110; add(rigid(o, H))
+    for k in kn: h_ = bg.ray_cast(k + pn * .06, -pn, .1); q = h_[0] if h_[0] is not None else k + pn * .012; o = sphere('stud', .0098, q, 12, 8, (1, 1, 1)); paint(o, M['steel'], color=C['silver']); o['tris'] = 110; add(rigid(o, H))
     return P

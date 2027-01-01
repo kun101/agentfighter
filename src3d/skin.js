@@ -21,14 +21,19 @@ const ZONES = {
   deepseek: [['head', 0, .2, 0, .2, 1, .2, 0], ['chest', 0, 0, .2, .25, .7, .4, 0], ['uarm', 0, 0, 0, .15, .8, .4, 0]],
 };
 // a, b iris near the pupil and at the rim, w the white, I iris radius / ball radius, lid opening up and down in radians, lidK how far the lid edge follows its bone, yaw and pitch where the eye points at rest
-const EYES = { gpt: { a: '#7FAE86', b: '#2F6E58', w: '#CFC5BE', R: .0156, I: .44, lid: [.30, -.44], lidK: .68, oval: [1, 1], yaw: 0, pitch: -2 }, deepseek: { a: '#7FB0BF', b: '#2F6C86', w: '#ADA598', R: .0285, I: .58, lid: [.62, -.62], lidK: 1, oval: [.74, 1.1], yaw: 30, pitch: -3 } };
+const EYES = { gpt: { a: '#7FAE86', b: '#2F6E58', w: '#CFC5BE', I: .44, lid: [.30, -.44], lidK: .68, oval: [1, 1], yaw: 0, pitch: -2 }, deepseek: { a: '#7FB0BF', b: '#2F6C86', w: '#ADA598', I: .58, lid: [.62, -.62], lidK: 1, oval: [.74, 1.1], yaw: 30, pitch: -3 } };
 // models name these surfaces after how they are baked: here is what they really are
 const ALIAS = { deepseek: { main_skin: 'main_hide', eye_glass: 'eye_eye' }, gpt: { face_glass: 'face_eye' } };
-export function trueName(id, name, all) { const a = ALIAS[id] && ALIAS[id][name]; return a && !(/_eye$/.test(a) && all.some(n => /_eye$/.test(n))) ? a : name; }
+export function trueName(id, name, all, o, rest) { const a = ALIAS[id] && ALIAS[id][name]; return a && !(/_eye$/.test(a) && (all.some(n => /_eye$/.test(n)) || !ball(o, rest).ok)) ? a : name; }
 export const SKIN = /^(skin|flesh|hide)$/;
 
 function joints(sk, rest) { const J = {}, m = new THREE.Matrix4(); sk.bones.forEach((b, i) => { m.copy(sk.boneInverses[i]).invert().premultiply(rest); J[b.name.replace(/[.\s]/g, '')] = new V3().setFromMatrixPosition(m); }); return J; }
 const at = (J, n) => J[n + 'L0'] || J[n + 'L'] || J[n] || new V3(0, -9, 0);
+// centre and radius of the left eyeball, from its bone and its points. ok: most of the mesh really is two balls round the eye bones (and not, say, the glasses)
+function ball(o, rest) {
+  const J = joints(o.skeleton, rest), C = J.eyeL0 || J.lidL0, p = o.geometry.attributes.position, v = new V3(), L = []; if (!C) return { C: new V3(), R: .016, ok: false }; C.x = Math.abs(C.x);
+  for (let i = 0; i < p.count; i += 3) { v.fromBufferAttribute(p, i).applyMatrix4(rest); v.x = Math.abs(v.x); L.push(v.distanceTo(C)); } L.sort((a, b) => a - b); const R = L[L.length >> 1]; return { C, R, ok: R > .004 && R < .09 && L[L.length * .15 | 0] > R * .8 && L[L.length * .8 | 0] < R * 1.2 };
+}
 // per vertex: thin, sweat, flush, and how many metres one atlas unit covers in this piece of the atlas (pieces are baked at different sizes, pores must not be). Once per model
 function skinAttr(g, rest, zones, J) {
   if (g.userData.mpu) return g.userData.mpu; const p = g.attributes.position, uv = g.attributes.uv, ix = g.index, n = p.count, P = new Float32Array(n * 3), v = new V3(), a = new Uint8Array(n * 4), Z = zones.map(z => { const q = at(J, z[0]); return [Math.abs(q.x) + z[1], q.y + z[2], q.z + z[3], ...z.slice(4)]; });
@@ -90,8 +95,8 @@ export function patchSkin(s) {
 }
 // The eye is computed, not painted: the iris lies on a flat disc behind a clear cornea, so it stays round and has depth, and the lids throw their shade on the ball
 export function eyeUniforms(o, rest, id) {
-  const E = EYES[id] || EYES.gpt, J = joints(o.skeleton, rest), C = (J.eyeL0 || J.lidL0 || J.head).clone(), y = E.yaw * D, p = E.pitch * D; C.x = Math.abs(C.x);
-  return { uEyeC: { value: C }, uEyeI: { value: new THREE.Vector2(E.I, E.R * 1.075) }, uLookL: { value: new V3(Math.sin(y), Math.tan(p), Math.cos(y)).normalize() }, uLookR: { value: new V3(-Math.sin(y), Math.tan(p), Math.cos(y)).normalize() }, uPupil: { value: new THREE.Vector4(.30, E.oval[0], E.oval[1], .9) }, uIrisA: COL(E.a), uIrisB: COL(E.b), uScl: COL(E.w), uLid: { value: new THREE.Vector2(...E.lid) } };
+  const E = EYES[id] || EYES.gpt, { C, R } = ball(o, rest), y = E.yaw * D, p = E.pitch * D;
+  return { uEyeC: { value: C }, uEyeI: { value: new THREE.Vector2(E.I, R * 1.08) }, uLookL: { value: new V3(Math.sin(y), Math.tan(p), Math.cos(y)).normalize() }, uLookR: { value: new V3(-Math.sin(y), Math.tan(p), Math.cos(y)).normalize() }, uPupil: { value: new THREE.Vector4(.30, E.oval[0], E.oval[1], .9) }, uIrisA: COL(E.a), uIrisB: COL(E.b), uScl: COL(E.w), uLid: { value: new THREE.Vector2(...E.lid) } };
 }
 const EL = `void RE_Direct_Eye(const in IncidentLight L, const in vec3 P, const in vec3 N, const in vec3 V, const in vec3 Nc, const in PhysicalMaterial m, inout ReflectedLight o) { o.directDiffuse += saturate(dot(gNd, L.direction) * .8 + .2) * gLidAO * L.color * m.diffuseContribution * RECIPROCAL_PI; o.directSpecular += saturate(dot(N, L.direction)) * mix(.35, 1., gLidAO) * L.color * BRDF_GGX(L.direction, V, N, m); }
 #undef RE_Direct

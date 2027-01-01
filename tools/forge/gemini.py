@@ -2,15 +2,17 @@
 a black karate belt and two ribbons of star dust. This file makes the body, the rig, the colours and the tools every piece of armour is cut with;
 gemi_head, gemi_torso, gemi_arms and gemi_legs make the pieces. How to build one of them alone: /home/user/work3d/GEMI.md"""
 from core import *
-import types, importlib
+import types, importlib, gemi_pose as RP
 from mathutils.geometry import delaunay_2d_cdt
 from scipy.ndimage import gaussian_filter
-MODULES = ('head', 'torso', 'arms', 'legs'); SHARE = dict(head=13000, torso=9000, arms=9500, legs=12000)                 # triangles each module may use in the game
+MODULES = ('head', 'torso', 'arms', 'legs'); SHARE = dict(head=16000, torso=7500, arms=8300, legs=11700)                 # triangles each module may use in the game
 # ---------------------------------------------------------------- colours, sampled from the picture
 HEX = dict(blue='#283D6A', violet='#826CBA', dark='#372C60', abs='#232E48', under='#1A1E27', silver='#C4D2DE', steel='#7D8796', gun='#3A414E', star='#9DEEFB', pink='#E9B6F2', strip='#5FE3FF', navy='#252C42', rust='#6A4A30', belt='#24262B', strap='#22242B',
     pouch='#4A3444', boot='#2B2C33', sole='#55565A', skin='#C3967F', lip='#B5776B', hair='#191A1F', hairblue='#2E7BD6', hairviolet='#8A6FD0', iris='#81ACCD', irishot='#8FE4FF', lid='#3A2434', rib0='#4FC3F2', rib1='#A88BEA')
-C = {k: hexc(v) for k, v in HEX.items()}
-def mixc(a, b, t): a, b = (C[q] if isinstance(q, str) else q for q in (a, b)); return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
+class Colours(dict):
+    def __missing__(s, k): return hexc(k)                                      # '#RRGGBB' works wherever a name does
+C = Colours({k: hexc(v) for k, v in HEX.items()})
+def mixc(a, b, t): a, b = ((hexc(q) if q[0] == '#' else C[q]) if isinstance(q, str) else q for q in (a, b)); return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
 def materials():
     """Every look he is made of. Colour comes from the vertex paint (most bases are white), so one material carries many colours and the game draws few pieces."""
     W = (1, 1, 1); M = dict(paint=material('main_enamel', W, .25), steel=material('trim_metal', W, .30, 1), iris=material('accent_metal', W, .20, 1), under=material('dark_rubber', W, .52), leather=material('gear_leather', W, .48), pants=material('pants_leather', W, .46),
@@ -63,6 +65,15 @@ class Flip(On):
     def __init__(s, on): s.q = on; s.k = on.k
     def p(s, u, v): return s.q.p(-u, v)
     def out(s, u, v): return s.q.out(-u, v)
+class Pic(On):
+    """As in the picture: u, v are pixels of it. The line of sight meets `surf` (BVH at rest) as if it had moved with `bone` into the drawn stance; so outlines can be read off the picture."""
+    def __init__(s, x, bone, surf): s.i = x.D[bone].inverted(); s.r = s.i.to_3x3(); s.b = surf; s.k = (1 / 772., 1 / 772.); s.e = .003
+    def ray(s, u, v): o, d = RP.ray(u, v); return s.i @ o, (s.r @ d).normalized()
+    def p(s, u, v):
+        o, d = s.ray(u, v); h = s.b.ray_cast(o, d)
+        if h[0] is None: q = s.b.find_nearest(o + d * ((s.b.find_nearest(o + d * 4.2)[0]) - o).dot(d))[0]; return q
+        return h[0]
+    def out(s, u, v): return -s.ray(u, v)[1]
 # ---------------------------------------------------------------- cutting plates
 def _inset(Q, d):
     a, b, c = np.roll(Q, 1, 0), Q, np.roll(Q, -1, 0); t0, t1 = b - a, c - b; t0 /= np.linalg.norm(t0, axis=1, keepdims=True) + 1e-12; t1 /= np.linalg.norm(t1, axis=1, keepdims=True) + 1e-12; n0, n1 = np.stack([-t0[:, 1], t0[:, 0]], 1), np.stack([-t1[:, 1], t1[:, 0]], 1); m = n0 + n1; L = np.maximum((m * m).sum(1, keepdims=True) / 2, .35); return Q + m / L * d
@@ -146,22 +157,24 @@ def context():
     reset(); J = dict(J_MALE); body = load_body('male'); brawn(body, .010, .007, .010, .006, .004); F = finger_joints(body, J); mods = [importlib.import_module('gemi_' + m) for m in MODULES]
     x = types.SimpleNamespace(J=J, F=F, body=body, M=materials(), C=C, NECK=NECK, ARMHOLE=ARMHOLE, BELT=BELT, mods=dict(zip(MODULES, mods))); ch = [c for m in mods if hasattr(m, 'chains') for c in m.chains(J)]; own = tuple(c['name'] for c in ch); x.chains = {c['name']: c for c in ch}
     x.rig = build_rig(J, fingers=F, chains=ch); auto_weights(body, x.rig, lambda b: not b.startswith(own)); x.bvh = bvh_of(body)
-    nm, W = weights_of(body); arm = W[:, [i for i, n in enumerate(nm) if n.startswith(('uarm', 'farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4'))]].sum(1); t = dup(body, 'form'); bm = bmesh.new(); bm.from_mesh(t.data); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[v for v in bm.verts if arm[v.index] > .6 or v.co.z < .80 or v.co.z > 1.47], context='VERTS'); bm.to_mesh(t.data); bm.free(); smooth_mod(t, .5, 14); x.form = bvh_of(t); bpy.data.objects.remove(t)
+    x.D = RP.solve(x); nm, W = weights_of(body); arm = W[:, [i for i, n in enumerate(nm) if n.startswith(('uarm', 'farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4'))]].sum(1); t = dup(body, 'form'); bm = bmesh.new(); bm.from_mesh(t.data); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[v for v in bm.verts if arm[v.index] > .6 or v.co.z < .80 or v.co.z > 1.47], context='VERTS'); bm.to_mesh(t.data); bm.free(); smooth_mod(t, .5, 14); x.form = bvh_of(t); bpy.data.objects.remove(t)
     x.trunk = Round(x.form, (0, 0, .88), (0, 0, 1.40), front0=True, lo=0, hi=0, soft=(2.6, 2.), nv=72, reach=.26, rmin=.06, z0=.88)
     x.front, x.back, x.left, x.right, x.yoke = (Ray(x.form, k) for k in ('front', 'back', 'left', 'right', 'yoke'))
     x.at = lambda k, s=1: V((J[k][0] * s, J[k][1], J[k][2])); x.limb = {}
     for s, L in ((1, 'L'), (-1, 'R')):
         for n, a, b in (('uarm', 'shoulder', 'elbow'), ('farm', 'elbow', 'wrist'), ('thigh', 'hip', 'knee'), ('shin', 'knee', 'ankle')): x.limb[f'{n}.{L}'] = Round(x.bvh, x.at(a, s), x.at(b, s), s, reach=.13 if n != 'uarm' else .075)
         x.limb['uarm.' + L].R = np.minimum(x.limb['uarm.' + L].R, .062)                                                  # at the shoulder the rays meet chest and neck: a round arm goes on there
-    return x
+    armv = cKDTree(co(body)); x.armness = lambda c: float(arm[armv.query(tuple(c))[1]]); return x
 def build(out, prev=None):
     only = [m for m in os.environ.get('ONLY', '').split(',') if m] or MODULES; x = context(); parts = []
     for m in only:
         t = sum(1 for _ in parts); new = merge(x.mods[m].parts(x)); [o.__setitem__('mod', m) for o in new]; parts += new; print('module', m, 'parts', len(new), 'full detail', sum(len(o.data.polygons) for o in new))
     for m in only:                                                             # every module lives within its own share, so nobody can eat the triangles of the others
-        g = [o for o in parts if o['mod'] == m]; print(m, end=': '); budget(g, SHARE[m])
+        g = [o for o in parts if o['mod'] == m]; own = [o for o in g if 0 < o.get('tris', 0) < 90000]; fix = sum(len(o.data.polygons) * 2 if o.data.materials[0].name != 'face_hair' else sum(len(p.vertices) - 2 for p in o.data.polygons) for o in g if o not in own); k = (SHARE[m] - fix) / max(1, sum(o['tris'] for o in own)); print(m, 'asked', sum(o['tris'] for o in own) + fix, end=': ')
+        for o in own: o['tris'] = int(o['tris'] * min(1, k)) if o['tris'] > 60 else o['tris']
+        budget(g, SHARE[m])
     for o in parts:
         if 'sharp_edge' in o.data.attributes: o.data.attributes.remove(o.data.attributes['sharp_edge'])                    # the crisp edges are in the maps, the game mesh is smooth
     bake_ao(parts, 32, .28, skip=('glow', 'aura'))
     if prev: preview(prev, ((20, 1.0, 4.2, None), (-30, 1.3, 2.4, None), (165, 1.0, 4.2, None)), res=(620, 900), samples=8)
-    return finish(parts, x.rig, out)
+    import gemi_paint; bake.POST = gemi_paint.painter(parts, x); return finish(parts, x.rig, out)

@@ -156,8 +156,8 @@ def turn(obs, cx, cy, deg):
 class turned:
     """with turned('shop', cx, cy, 25): everything added to the layer inside is turned about (cx, cy). Queued boxes (qb) are included."""
     def __init__(s, layer, cx, cy, deg): s.a = (layer, cx, cy, deg)
-    def __enter__(s): flush(); s.n = len(LAY.get(s.a[0], [])); s.l = {o for o in bpy.data.objects if o.type == 'LIGHT'}; return s
-    def __exit__(s, *e): flush(); bpy.context.view_layer.update(); turn(LAY.get(s.a[0], [])[s.n:] + [o for o in bpy.data.objects if o.type == 'LIGHT' and o not in s.l], *s.a[1:])
+    def __enter__(s): flush(); s.n = len(LAY.get(s.a[0], [])); s.l = {o for o in bpy.data.objects if o.type == 'LIGHT'}; s.v = len(KIT['live'].get(s.a[0], [])); return s
+    def __exit__(s, *e): flush(); bpy.context.view_layer.update(); turn(LAY.get(s.a[0], [])[s.n:] + [o for o in bpy.data.objects if o.type == 'LIGHT' and o not in s.l], *s.a[1:]); _, cx, cy, d = s.a; c, q = math.cos(math.radians(d)), math.sin(math.radians(d)); L = KIT['live'].get(s.a[0], []); L[s.v:] = [(cx + (v[0] - cx) * c - (v[1] - cy) * q, cy + (v[0] - cx) * q + (v[1] - cy) * c, v[2], max(v[3] * c, .2), *v[4:]) for v in L[s.v:]]
 def wall(layer, x0, x1, z0, z1, y, th, m, holes=()):
     """A wall with real openings: holes = [(centre x, centre z, width, height)]. Front face at y, th thick. Put flatwin(), interior() or a door behind each hole."""
     xs = sorted({x0, x1, *[v for cx, cz, w, h in holes for v in (max(x0, cx - w / 2), min(x1, cx + w / 2))]}); zs = sorted({z0, z1, *[v for cx, cz, w, h in holes for v in (max(z0, cz - h / 2), min(z1, cz + h / 2))]})
@@ -257,7 +257,7 @@ def glasspane(name='pane', k=.10):
     m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N = t.nodes.new; o, mx, tr, gl = N('ShaderNodeOutputMaterial'), N('ShaderNodeMixShader'), N('ShaderNodeBsdfTransparent'), N('ShaderNodeBsdfGlossy'); gl.inputs['Roughness'].default_value = .04; mx.inputs[0].default_value = k; t.links.new(tr.outputs[0], mx.inputs[1]); t.links.new(gl.outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], o.inputs[0]); MATS['pane', name] = m; return m
 def figure(layer, x, y, z, h=1.72, m=None, rz=0., seed=None):
     """One still person for a room or a balcony, dressed by chance; cheap, for more than 8 m away."""
-    c = Cast('street', 1, R.randint(0, 9999) if seed is None else seed)[0]; obs = person(c, 2, 0); M = Matrix.Translation((x, y, z)) @ Matrix.Rotation(rz, 4, 'Z') @ Matrix.Scale(h / 1.72, 4)
+    k = R.randint(0, 9999) if seed is None else seed; c = Cast('street', 9, k)[k % 9]; c['act'] = ('stand', 'hips', 'work', 'phone')[k % 4]; obs = person(c, 2, 0); M = Matrix.Translation((x, y, z)) @ Matrix.Rotation(rz, 4, 'Z') @ Matrix.Scale(h / 1.72, 4)
     for o in obs: o.matrix_world = M @ o.matrix_world; (setm(o, m) if m else None)
     return add(layer, *obs)
 def interior(layer, cx, y, w, h, d=2.4, kind='cafe', z=0., light=1., who=None, glass=True):
@@ -518,16 +518,16 @@ def end_walls(kind, m=None, m2=None):
         m = m or tx('marble_01', 2.4, '#b9bcc8', gloss=(.3, .6))
         for i in range(4):
             a, b = Y[i], Y[i + 1]; c, l = (a + b) / 2, b - a; wall_add(_wl(bx, (.34, l, .18), (-x, c, .09), m, bev=.02), 'fixed'); wall_add(_wl(bx, (.32, l - .01, .13), (-x, c, 1.02), m, bev=.02), part(i))
-            for k in range(int(l / .27)): wall_add(_wl(lathe, [(.05, .18), (.09, .3), (.045, .48), (.06, .8), (.045, .96)], (-x, a + .14 + k * .27, 0), m, 7), part(i))
+            for k in range(int((l - .1) / .29)): wall_add(_wl(lathe, [(.05, .18), (.09, .32), (.04, .55), (.05, .96)], (-x, a + .14 + k * .29, 0), m, 6), part(i))
         for y in (-3.1, -.85, .85, 4.9): wall_add(_wl(bx, (.42, .36, 1.2), (-x, y, .6), m, bev=.02), 'fixed')
         wall_add(_wl(lathe, [(.1, 1.2), (.07, 1.28), (.24, 1.5), (.28, 1.66), (.2, 1.72), (.24, 1.78), (0, 1.74)], (-x, .85, 0), m, 14), 'fixed'); r = random.Random(4); wall_add([setm(_rock((-X - r.uniform(.05, .5), r.uniform(-.6, .6), r.uniform(.2, .28)), r.uniform(.08, .2), q), m) for q in range(7)], 'broken'); shards('stone', ('#b9bcc8', '#9a9daa', '#d0d2da'))
     elif kind == 'shelf':
         m = m or tx('dark_wood', 1.6, '#b07c52', gloss=(.3, .6)); br = m2 or pm('wbr', '#b8893a', .3, 1); pal = [pm(f'bk{i}', c, .7) for i, c in enumerate(('#5a2020', '#22384f', '#2c4a34', '#6a5426', '#38284a', '#6f3826', '#b8a67e'))]
         for i in range(4):
-            a, b = Y[i], Y[i + 1]; c, l = (a + b) / 2, b - a; wall_add(_wl(bx, (.5, l, .07), (-x, c, 1.28), m, bev=.015), part(i)); wall_add(_wl(bx, (.46, l, .14), (-x, c, .07), m), 'fixed'); wall_add(_wl(bx, (.04, l, 1.2), (-x - .2, c, .66), m), part(i)); wall_add(_wl(bx, (.4, l, .03), (-x, c, .68), m), part(i)); wall_add(_wl(bx, (.48, .07, 1.2), (-x, a + .035, .66), m, bev=.01), 'fixed')
+            a, b = Y[i], Y[i + 1]; c, l = (a + b) / 2, b - a; wall_add(_wl(bx, (.5, l, .07), (-x, c, 1.28), m), part(i)); wall_add(_wl(bx, (.46, l, .14), (-x, c, .07), m), 'fixed'); wall_add(_wl(bx, (.04, l, 1.2), (-x - .2, c, .66), m), part(i)); wall_add(_wl(bx, (.4, l, .03), (-x, c, .68), m), part(i)); wall_add(_wl(bx, (.48, .07, 1.2), (-x, a + .035, .66), m), 'fixed')
             for z_ in (.14, .7): 
                 y = a + .1; r = random.Random(i * 7 + int(z_ * 10))
-                while y < b - .12: w_ = r.uniform(.05, .11); h_ = r.uniform(.3, .46); wall_add(_wl(bx, (.28, w_ * .96, h_), (-x + .06, y + w_ / 2, z_ + h_ / 2), r.choice(pal)), part(i)); y += w_ + (.1 if r.random() < .1 else 0)
+                while y < b - .12: w_ = r.uniform(.08, .17); h_ = r.uniform(.3, .46); wall_add(setm(_spine(-x + .2, y, w_ * .96, z_, h_), r.choice(pal)), part(i)); y += w_ + (.1 if r.random() < .1 else 0)
             wall_add(_wl(lambda l_: rod(l_, [(-x + .1, a, 1.5), (-x + .1, b, 1.5)], .02, br, 6)), part(i)); wall_add(_wl(lambda l_: rod(l_, [(-x + .1, a, 1.3), (-x + .1, a, 1.52)], .018, br, 6)), 'fixed')
         r = random.Random(5); wall_add([o for _ in range(12) for o in _wl(bx, (r.uniform(.2, .3), r.uniform(.04, .08), r.uniform(.14, .2)), (-X - r.uniform(-.25, .45), r.uniform(-.8, .8), r.uniform(.05, .16)), r.choice(pal), (r.uniform(-1.6, 1.6), r.uniform(-.5, .5), r.uniform(0, 3)))], 'broken'); shards('page', ('#e8dfc8', '#d8ccb0', '#f0eadc'), 30)
     elif kind in ('rail', 'crates', 'rock'):
@@ -545,6 +545,7 @@ def end_walls(kind, m=None, m2=None):
             wall_add([o for _ in range(6) for o in _wl(bx, (r.uniform(.1, .5), r.uniform(.2, .6), .04), (-X - r.uniform(.1, .6), r.uniform(-.7, .7), r.uniform(.05, .35)), m, (r.uniform(-.7, .7), r.uniform(-.7, .7), r.uniform(0, 3)))], 'broken'); shards('wood', ('#7a8068', '#5a5f4c', '#9aa088'), sparks=True)
         else:
             m = m or tx('aerial_rocks_02', 3, '#8a8078'); r = random.Random(8); [wall_add(setm(_rock((-X - .5, y, .35), r.uniform(.6, .8), q, (1, 1.3, r.uniform(1.0, 1.5))), m), 'mid' if abs(y) < .8 else 'fixed') for q, y in enumerate((-3, -2., -1.2, -.4, .4, 1.3, 2.3, 3.3, 4.4))]; wall_add([setm(_rock((-X - r.uniform(0, .5), r.uniform(-.7, .7), .1), r.uniform(.12, .28), q), m) for q in range(8)], 'broken'); shards('stone', ('#8a8078', '#6a625c', '#a89e94'))
+def _spine(x, y, w, z, h): P = [(a, b, c) for a in (x, x - .2) for b in (y, y + w) for c in (z, z + h)]; return from_data('bk', P, [(0, 2, 3, 1), (1, 3, 7, 5), (0, 1, 5, 4), (2, 6, 7, 3)], False)
 def _rock(c, r, seed, k=(1, 1, 1)):
     o = sphere('rk', r, (0, 0, 0), 9, 6, k); p = co(o); set_co(o, p * np.array([[1 + .55 * noise.noise(V(q) * (1.9 / r) + V((seed * 5.1, 0, 0)))] for q in p]) + np.array(c)); return o
 def _walls(key, px=640, spp=48, q=72, lum=.045):
@@ -554,13 +555,14 @@ def _walls(key, px=640, spp=48, q=72, lum=.045):
     bpy.context.view_layer.update(); obs = KIT['wall']
     for o in obs:
         bake(o); bm = bmesh.new(); bm.from_mesh(o.data)
-        if int(o['part']) < 8: bmesh.ops.recalc_face_normals(bm, faces=bm.faces)                                        # the bake looks outward from every face
+        if int(o['part']) < 8 and not o.name.startswith('bk'): bmesh.ops.recalc_face_normals(bm, faces=bm.faces)                                        # the bake looks outward from every face
         bm.to_mesh(o.data); bm.free()
-    o = join('endwall', obs); active(o); o.data.update(); mod(o, 'TRIANGULATE'); uv = o.data.uv_layers.new(name='bk'); o.data.uv_layers.active = uv; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.004); bpy.ops.object.mode_set(mode='OBJECT'); sc = bpy.context.scene; im = bpy.data.images.new('wb', px, px, alpha=False, float_buffer=True); im.colorspace_settings.name = 'Non-Color'
+    o = join('endwall', obs); active(o); o.data.update(); mod(o, 'TRIANGULATE'); uv = o.data.uv_layers.new(name='bk'); o.data.uv_layers.active = uv; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.004); bpy.ops.object.mode_set(mode='OBJECT'); sc = bpy.context.scene; pf = np.empty(len(o.data.polygons), 'i'); o.data.attributes['part'].data.foreach_get('value', pf); gone = np.zeros(len(o.data.vertices), bool); gone[[v for q_, k_ in zip(o.data.polygons, pf) if k_ & 7 == 2 for v in q_.vertices]] = True; P0 = co(o).copy(); P1 = P0.copy(); P1[gone] += [2.2, 0, 0]; set_co(o, P1)      # rubble is baked in the open, or it leaves black spots on the whole wall
+    im = bpy.data.images.new('wb', px, px, alpha=False, float_buffer=True); im.colorspace_settings.name = 'Non-Color'
     for m in {s.material for s in o.material_slots if s.material}: n = m.node_tree.nodes.new('ShaderNodeTexImage'); n.image = im; m.node_tree.nodes.active = n
     for q_ in bpy.data.objects: q_.visible_camera = True; q_.is_holdout = False
     sc.cycles.samples = spp; fill = [lamp((-2.5, -2, 5), 220, '#fff6ee', 4, 'AREA', (-WALL_X, 0, .8)), lamp((-4, 6, 4), 90, '#eef2ff', 3, 'AREA', (-WALL_X, 2, .8))]; bpy.ops.object.bake(type='COMBINED', margin=4); [bpy.data.objects.remove(q_) for q_ in fill]; a = np.empty(px * px * 4, 'f'); im.pixels.foreach_get(a); a = a.reshape(px, px, 4)[::-1, :, :3].astype(float); a = a * 2 ** KIT['expo']; on = a.max(2) > .0005; mean = float((a[on] @ np.array([.2126, .7152, .0722])).mean()); kw = float(np.clip(lum / (2 * look(key)['gain']) / max(mean, 1e-5), .35, 8)); a = soft_clip(a * kw); print('wall mean', round(mean, 4), 'x', round(kw, 2)); b = webp(SRGB(np.clip(a, 0, 1)) * 255, q)
-    me = o.data; me.calc_loop_triangles(); uvs = me.uv_layers['bk'].uv; part = np.empty(len(me.polygons), 'i'); me.attributes['part'].data.foreach_get('value', part); P, U, T, I, seen = [], [], [], [], {}
+    set_co(o, P0); me = o.data; me.calc_loop_triangles(); uvs = me.uv_layers['bk'].uv; part = np.empty(len(me.polygons), 'i'); me.attributes['part'].data.foreach_get('value', part); P, U, T, I, seen = [], [], [], [], {}
     for t in me.loop_triangles:
         for l, v in zip(t.loops, t.vertices):
             u = uvs[l].vector; k = (v, round(u.x * 4096), round(u.y * 4096), int(part[t.polygon_index])); i = seen.get(k)
@@ -595,7 +597,7 @@ def render_layers(key, out, order, spp=40, expo=-1., width=None, q=None, gq=80, 
             for o in obs: o.is_holdout = l == 'ground' and not gr; o.visible_camera = l == n or (l == 'ground' and not first); o.visible_glossy = not gr or l == n
         sc.world.cycles_visibility.glossy = not gr
         for o in bpy.data.objects:
-            if o.type == 'LIGHT': o.visible_glossy = not gr
+            if o.type == 'LIGHT': o.visible_glossy = not gr and not (o.data.type == 'AREA' and o.data.size >= 2)                # big studio lamps must not show as white sheets in window glass
         a, e = _shot(f'{out}/{key}_{n}', w, h, spp, not first, expo); cut = not first and not gr; y = o_['y']; rec = dict(name=n, kit=1, y=y, hx=hx, lo=lo, hi=hi, mime='image/webp', cut=cut, gain=2 ** -expo)
         if gr:                                                          # expose the floor so fighters and shadows always read on it
             s8 = SRGB(np.clip(a[..., :3], 0, 1)) * 255; kk = np.clip(floor_lum / max(8., np.percentile(s8.max(2), 55)), .5, 3.2); c = SRGB(soft_clip(LIN(np.clip(s8 * kk, 0, None) / 255) if kk <= 1 else LIN(s8 * kk / 255), .7)) * 255; alpha = None; print('floor exposure x', round(float(kk), 2))
