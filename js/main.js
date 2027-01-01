@@ -31,7 +31,7 @@
     if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
     css(canvas, 'width', cw + 'px'); css(canvas, 'height', ch + 'px');
     css(canvas, 'transform', `translate(${x}px,${y}px)`);
-    if (in3) { G3.setTier(Render.lite || TOUCH ? 1 : 2); const q = Math.min(1, Math.sqrt((Render.lite ? 5e5 : TOUCH ? 1.1e6 : 2.4e6) / (pw * ph))); css(gl, 'width', cw + 'px'); css(gl, 'height', ch + 'px'); css(gl, 'transform', `translate(${x}px,${y}px)`); G3.size(pw * q, ph * q); }
+    if (in3) { const hi = Settings.gfx === 1, lo = Settings.gfx === 2 || (!hi && Render.lite); gl.hidden = !in3d(); G3.setTier(!hi && (lo || TOUCH) ? 1 : 2); const q = Math.min(1, Math.sqrt((lo ? 5e5 : TOUCH && !hi ? 1.1e6 : 2.4e6) / (pw * ph))); css(gl, 'width', cw + 'px'); css(gl, 'height', ch + 'px'); css(gl, 'transform', `translate(${x}px,${y}px)`); G3.size(pw * q, ph * q); }
     Render.px = rs; Render.rs = clamp(Math.ceil(rs * 2) / 2, 1, TOUCH ? 1.5 : 2);
     Render.insL = Math.max(0, v.sl - x) / scale; Render.insR = Math.max(0, v.sr - x) / scale; Render.insT = Math.max(0, v.st - y) / scale;
     Render.portrait = v.portrait; Render.scale = scale;
@@ -64,6 +64,17 @@
     qualityCap = Math.max(.75, Math.min(qualityCap, rs) * (med > 30 ? .65 : .82)); layout();
   }
 
+  // No usable graphics chip: below about 15 fps for some seconds, even on the light setting, the hand-drawn version takes over.
+  const slow = { n: 0, ms: 0 };
+  function tooSlow(dt) {
+    if (!in3 || !in3d() || Settings.gfx === 1 || dt > 8000) return;
+    slow.n++; slow.ms += dt; if (slow.ms < 3000) return;
+    const avg = slow.ms / slow.n; slow.n = slow.ms = 0;
+    if (avg < 66 || Game.scene.t < 30) return;
+    if (!Render.lite) { Render.lite = true; layout(); return; }
+    G3.off = true; layout(); UI.toast('Switched to 2D graphics', 'This device was too slow for 3D. You can change it in Options.', '#FFD02E');
+  }
+
   const seen = new Set();
   function report(e) {
     const k = String(e && e.stack || e);
@@ -80,7 +91,7 @@
     requestAnimationFrame(frame);
     const dt = now - last;
     acc += Math.min(100, dt); last = now;
-    if (!document.hidden && dt < 500 && Game.scene instanceof FightScene) trackPerf(dt);
+    if (!document.hidden && Game.scene instanceof FightScene && !Game.scene.paused) { if (dt < 500) trackPerf(dt); tooSlow(dt); }
     let steps = 0;
     while (acc >= STEP - .5 && steps < 4) {
       try { Input.poll(); UI.update(); Game.scene.update(); } catch (e) { report(e); }
@@ -95,7 +106,7 @@
       Render.warmMs = 6;
       ctx.setTransform(rs, 0, 0, rs, 0, 0);
       ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = true;
-      const shoot = in3 && !G3.lost && !Game.scene.fightView; window.POSE_SMOOTH = shoot;
+      const shoot = in3 && in3d() && !Game.scene.fightView; window.POSE_SMOOTH = shoot;
       Game.scene.draw(ctx); window.POSE_SMOOTH = false;
       if (shoot && Game.scene.t != null) menu3d(Game.scene);
       // background sprite baking: each frame earns warmMs of credit and a bake spends its measured cost, so

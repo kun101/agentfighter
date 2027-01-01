@@ -97,7 +97,7 @@ const motion = (dirs, btn) => `<span class="mo">${[...dirs].map(d => `<svg viewB
 
 // ---------- 3D backdrops ----------
 // With WebGL every menu is a lit scene: posterBg() picks the arena, menuActor() places fighters, and menu3d() shoots it
-const in3d = () => typeof G3 !== 'undefined' && G3.ok && !G3.lost;
+const in3d = () => typeof G3 !== 'undefined' && G3.ok && !G3.lost && !G3.off && Settings.gfx !== 3;
 const Menu3 = { stage: 'library', actors: [], dim: .5, custom: null, t: 0 };
 const stageFor = d => (d && (d.base || d).stage) || 'library';
 function menu3d(scene) {

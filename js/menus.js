@@ -413,7 +413,7 @@ class OptionsScene extends MenuBase {
     return [
       ['h', 'Fighting'], ['assist', 'Auto-combo on Punch', on(S.assist), [false, true]], ['difficulty', 'CPU level', DIFF_NAMES[S.difficulty], [0, 1, 2, 3]], ['rounds', 'Rounds to win', S.rounds, [1, 2, 3]], ['timer', 'Round timer', S.timer || 'Off', [60, 99, 0]], ['inputDisplay', 'Show stick inputs', on(S.inputDisplay), [false, true]],
       ['h', 'Sound'], ['sfx', 'Effects', Math.round(S.sfx * 10), vol], ['music', 'Music', Math.round(S.music * 10), vol], ['announcer', 'Announcer', on(S.announcer), [false, true]],
-      ['h', 'Screen'], ['shake', 'Screen shake', on(S.shake), [false, true]], ['flashes', 'Impact flashes', on(S.flashes), [false, true]], ...(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen ? [['fs', 'Full screen', on(isFullscreen())]] : []),
+      ['h', 'Screen'], ...(typeof G3 !== 'undefined' && G3.ok ? [['gfx', 'Graphics', ['Auto', 'High', 'Light', '2D'][S.gfx], [0, 1, 2, 3]]] : []), ['shake', 'Screen shake', on(S.shake), [false, true]], ['flashes', 'Impact flashes', on(S.flashes), [false, true]], ...(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen ? [['fs', 'Full screen', on(isFullscreen())]] : []),
       ...(TOUCH || navigator.maxTouchPoints ? [['h', 'Touch controls'], ['padSize', 'Button size', ['Small', 'Medium', 'Large'][S.padSize], [0, 1, 2]], ['padAlpha', 'Button opacity', Math.round(S.padAlpha * 100) + '%', [.35, .5, .65, .8, 1]], ['haptics', 'Vibration', on(S.haptics), [false, true]]] : []),
     ];
   }
@@ -430,7 +430,7 @@ class OptionsScene extends MenuBase {
     } else if (a === 'fs') { toggleFullscreen(); setTimeout(() => { if (UI.$('[data-a=fs]')) this.render(true); }, 400); return; } else {
       const v = this.rows().find(r => r[0] === a)[3], i = v.findIndex(x => x === Settings[a] || Math.abs(x - Settings[a]) < .01), n = i + (d || 1);
       Settings[a] = a === 'sfx' || a === 'music' ? v[clamp(n, 0, v.length - 1)] : v[(n + v.length) % v.length];
-      saveSettings(); Sound.applyVolume(); Sound.play(a === 'sfx' ? 'heavy' : 'cursor'); if (a === 'padSize' || a === 'padAlpha') window.TF_layout();
+      saveSettings(); Sound.applyVolume(); Sound.play(a === 'sfx' ? 'heavy' : 'cursor'); if (a === 'padSize' || a === 'padAlpha' || a === 'gfx') { if (a === 'gfx' && typeof G3 !== 'undefined') G3.off = false; window.TF_layout(); }
     }
     this.render(true);
   }

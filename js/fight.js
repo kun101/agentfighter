@@ -276,7 +276,7 @@ class FightScene {
   // zoom: closer when the fighters are close, a punch-in on hits, dramatic on supers and the final blow
   camera() {
     const [a, b] = this.fighters, d = Math.abs(a.x - b.x);
-    const in3 = typeof G3 !== 'undefined' && G3.ok; // the 3D camera rides closer, the way arena fighters frame a duel
+    const in3 = typeof in3d === 'function' && in3d(); // the 3D camera rides closer, the way arena fighters frame a duel
     let z = in3 ? clamp((W * .86) / (d + 330), 1, Render.portrait ? 1.16 : 1.42) : clamp((W * .7) / (d + 330), 1, 1.2), x = (a.x + b.x) / 2 - this.camX, k = .06;
     if (this.freeze > 0) { z = 1.45; x = this.freezeBy.x - this.camX; k = .22; }
     else if (this.phase === 'ko' && this.koInfo && this.koInfo.t < 60) { z = 1.38; x = this.koInfo.def.x - this.camX; k = .12; }
@@ -388,7 +388,7 @@ class FightScene {
 
   // --- render
   draw(ctx) {
-    const [a, b] = this.fighters, in3 = typeof G3 !== 'undefined' && G3.ok && !G3.lost, fr = in3 ? null : this.frameFx, ay = GROUND + 34;
+    const [a, b] = this.fighters, in3 = typeof in3d === 'function' && in3d(), fr = in3 ? null : this.frameFx, ay = GROUND + 34;
     if (in3) this.draw3(ctx); else {
     ctx.save();
     if (this.shake > 0 && Settings.shake) ctx.translate(Math.sin(this.frame * 2.3) * this.shake, Math.cos(this.frame * 3.1) * this.shake * .55);

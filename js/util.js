@@ -141,6 +141,7 @@ const Settings = Object.assign({
   haptics: true,
   padSize: 1,          // on-screen control size 0 small 1 medium 2 large
   padAlpha: 0.65,
+  gfx: 0, // 0 auto, 1 high, 2 light, 3 flat 2D
 }, Store.get('settings', {}));
 delete Settings.graphics; delete Settings.gfxV;
 function saveSettings() { Store.set('settings', Settings); }

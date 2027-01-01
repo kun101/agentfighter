@@ -12,8 +12,8 @@ def build(out, prev=None):
     for s in (1, -1):                                                   # side stripes laid on the cloth
         vs = []
         for i in range(60):
-            z = .93 - .72 * i / 59
-            for w in (-.021, -.018, .018, .021): h = bp.ray_cast(V((s * .6, .012 + w - .02 * i / 59, z)), V((-s, 0, 0)), 1); vs.append((h[0] + V((s * (.0045 if abs(w) < .02 else 0), 0, 0))) if h[0] else V((s * .16, w, z)))
+            z = .93 - .665 * i / 59
+            for w in (-.021, -.018, .018, .021): h = bp.ray_cast(V((s * .6, .012 + w - .02 * i / 59, z)), V((-s, 0, 0)), 1); vs.append((h[0] + V((s * (.0085 if abs(w) < .02 else .001), 0, 0))) if h[0] else V((s * .16, w, z)))
         o = from_data('st', vs, [(i * 4 + j, i * 4 + j + 1, i * 4 + 5 + j, i * 4 + 4 + j) for i in range(59) for j in range(3)]); face_out(o); 
         if normals(o)[:, 0].mean() * s < 0: o.data.flip_normals()
         weights_like(pants, o); paint(o, M['white']); parts.append(o)

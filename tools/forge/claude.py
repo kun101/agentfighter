@@ -28,7 +28,7 @@ def build(out, prev=None):
     boots = boot('boots', body, J, .19); copy_weights(body, boots); paint(boots, M['hide']); so = sole_of('sole', boots); copy_weights(body, so); paint(so, M['hide'], color=(.5, .5, .5))
     sh = []
     for s in (1, -1):
-        w = wraps('shin', body, J, .60, .97, 6, s, .046, .007); copy_weights(body, w); paint(w, M['wrap'], lambda p, n: [.92 + .1 * fbm(p, 60)] * 3); sh.append(w)
+        w = wraps('shin', body, J, .60, .97, 6, s, .050, .0155); copy_weights(body, w); paint(w, M['wrap'], lambda p, n: [.92 + .1 * fbm(p, 60)] * 3); sh.append(w)
         w = wraps('fore', body, J, .3, .97, 7, s, .034, .006, ('elbow', 'wrist')); copy_weights(body, w); paint(w, M['wrap'], lambda p, n: [.92 + .1 * fbm(p, 60)] * 3); sh.append(w)
         for k, zz in ((.24, .012), (.99, .0)):
             a, b = V(J['elbow']), V(J['wrist']); c = a.lerp(b, k); c.x *= s; d = (b - a).normalized(); d.x *= s
