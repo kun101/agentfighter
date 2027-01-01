@@ -30,7 +30,7 @@ class Spike(On):
     def out(s, u, v): return s.f.out(-90, v)
 def left(x):
     M = x.M; P = []; add = P.append; u, f = x.limb['uarm.L'], x.limb['farm.L']; neb, vio = nebula('#293A68', '#45437C', .65, 11, 1), nebula('#5C4E88', '#2F3C66', .55, 13, 4); U, FA = 'uarm.L', 'farm.L'
-    add(sleeve(u, -.020, u.L, .004, M['under'], U, 'under', 32, 12, .003, 'core', tris=420))
+    add(sleeve(u, -.020, u.L, .004, M['under'], U, 'under', 32, 12, .003, 'core', tris=260))
     lo = key([(-180, .125), (-90, .070), (0, .066), (65, .086), (112, .096), (150, .135)]); hi = key([(-180, .222), (-90, .205), (0, .214), (40, .216), (90, .208), (130, .224)])
     add(band(u, lo, hi, [.0085, .0150, .0170, .0160, .0125, .0070], M['paint'], U, neb, .005, 'shell', 620, 48, 12))
     add(plate(u, [(36, .088), (33, .104), (25, .140), (24, .160), (34, .200), (18, .214), (0, .206), (-20, .150), (-22, .088)], M['paint'], U, vio, .007, .0165, .003, name='shellp')); add(plate(u, [(130, .176), (122, .206), (130, .226), (155, .240), (200, .228), (205, .190), (160, .176)], M['paint'], U, vio, .006, .0135, .003, name='shellp'))
@@ -54,11 +54,15 @@ def left(x):
     o = ring_sheet('palm', 28, 12, lambda w, t: palm(w, -.10 + 1.12 * t)); fill_ends(o); paint(o, M['iris'], lambda p, n: mixc('#4A5278', '#262E4E', min(1, max(0, .5 + fbm(p, 26))))); o['tris'] = 320; o['texel'] = 1.5; outward(o); add(rigid(o, 'hand.L'))
     for i in range(3): o = ring_sheet('ribs', 24, 2, lambda w, t, i=i: W0 + (palm(w, .02 + i * .06 + .035 * t) - W0) * 1.0 + (palm(w, .02 + i * .06) - W0.lerp(mid, .02 + i * .06)) * .07); solidify(o, .002, 0); paint(o, M['under'], color=C['strap']); o['tris'] = 90; add(rigid(outward(o) or o, 'hand.L'))
     th = fg[0]; o = tube('thumbbase', [W0.lerp(mid, .30) + wd * .016, th[0].lerp(W0, .25), th[0], th[1]], [.0145, .0165, .0150, .0125], 12); paint(o, M['iris'], color=hexc('#3B3A78')); o['tris'] = 110; add(rigid(o, 'f00.L'))
-    for i, p in enumerate(fg):
-        r = (.0118, .0104, .0106, .0102, .0092)[i]
+    def loft(nm, rings): k = len(rings[0]); m = len(rings); o = from_data(nm, [q for g_ in rings for q in g_], [(a * k + b, a * k + (b + 1) % k, (a + 1) * k + (b + 1) % k, (a + 1) * k + b) for a in range(m - 1) for b in range(k)] + [tuple(range(k))[::-1], tuple((m - 1) * k + b for b in range(k))]); outward(o); o.data.set_sharp_from_angle(angle=24 * D2R); return o
+    def pin(nm, c_, h_, r_, l_, mat, cl, bn, n_): e_ = h_.orthogonal().normalized(); g_ = h_.cross(e_); o = loft(nm, [[c_ + h_ * (l_ * q) + e_ * (r_ * math.cos(2 * math.pi * k / n_)) + g_ * (r_ * math.sin(2 * math.pi * k / n_)) for k in range(n_)] for q in (-1, 1)]); paint(o, mat, color=hexc(cl)); o['tris'] = 99999; add(rigid(o, bn))
+    for i, p in enumerate(fg):                                                  # squared steel segments with flat tops and cut corners, a dark hinge drum between them, its bright pin showing on both sides
+        r = (.0122, .0110, .0112, .0107, .0097)[i]; hx = (p[1] - p[0]).cross(p[3] - p[1]); hx = hx.normalized() if hx.length > 2e-5 else wd; hx = hx if i == 0 or abs(hx.dot(wd)) > .6 else wd
         for j in range(3):
-            a, b_ = p[j], p[j + 1]; d = (b_ - a).normalized(); bn = f'f{i}{j}.L'; R = [r * .84, r * 1.06, r * .98, r * .80] if j < 2 else [r * .88, r * 1.02, r * .84, r * .40]; L_ = (b_ - a).length * LONG * ((.80, .82, 1.62)[j] if i else (.85, .85, 1.5)[j])
-            o = tube('finger', [a + d * (L_ * t + .003) for t in (0, .10, .84, 1)], [q * (1 - .06 * j) for q in R], 12); o.data.set_sharp_from_angle(angle=50 * D2R); paint(o, M['steel'], color=hexc('#D6DFEA') if j else hexc('#C2CCDA')); o['tris'] = 78; o['texel'] = 1.5; add(rigid(o, bn)); o = sphere('ball', r * .90 * (1 - .06 * j), a, 10, 7); paint(o, M['under'], color=C['under']); o['tris'] = 60; add(rigid(o, bn))
+            a, b_ = p[j], p[j + 1]; d = (b_ - a).normalized(); bn = f'f{i}{j}.L'; h_ = (hx - d * hx.dot(d)).normalized(); tp = h_.cross(d); tp = tp if tp.dot(nn if nn.x > 0 else -nn) > 0 else -tp; L_ = (b_ - a).length * LONG * ((.90, .90, 1.50)[j] if i else (.92, .92, 1.45)[j]); q_ = r * (1 - .07 * j)
+            S_ = ((.10, .62, .62, .0), (.17, 1.02, .96, 0), (.30, 1.08, 1.04, 0), (.70, 1.00, .96, 0), (.78, .86, .82, 0), (1., .80, .74, 0)) if j < 2 else ((.07, .62, .62, 0), (.13, 1.0, .96, 0), (.45, 1.04, 1.0, 0), (.78, .82, .74, -.10), (.96, .58, .42, -.26), (1., .44, .26, -.34))
+            o = loft('finger', [[a + d * (L_ * t) + h_ * (q_ * w_ * u_) + tp * (q_ * (v_ * hh + dz)) for u_, v_ in ((1, -.50), (1, .50), (.62, .92), (-.62, .92), (-1, .50), (-1, -.50), (-.58, -.88), (.58, -.88))] for t, w_, hh, dz in S_]); paint(o, M['steel'], color=hexc(('#C6D0DD', '#D2DBE7', '#DCE4EE')[j])); o['tris'] = 99999; o['texel'] = 1.5; add(rigid(o, bn))
+            pin('ball', a, h_, q_ * .80, q_ * .90, M['under'], '#14161C', bn, 10); pin('pinn', a, h_, q_ * .40, q_ * 1.10, M['steel'], '#AEB8C6', bn, 7)
     n = nn if (nn.x < 0) else -nn; q = W0.lerp(mid, .60) + n * .0195; add(star(Flat(q, ax.cross(n), ax), 0, 0, .026, M['star'], 'hand.L', lift=.001, h=.004, name='palm'))
     return P
 def fill_ends(o):
@@ -73,14 +77,22 @@ class Dome(On):
     def p(s, u, v): return s.c + s.out(u, v) * s.R
 def right(x):
     M = x.M; P = []; add = P.append; U, FA, H = 'uarm.R', 'farm.R', 'hand.R'; u, f = x.limb[U], x.limb[FA]; c, n = x.ARMHOLE; c, n = V((-c.x, c.y, c.z)), V((-n.x, n.y, n.z)); wr = x.at('wrist', -1); ax = (x.at('hand', -1) - wr).normalized()
-    hi = load_body('male', 2); brawn(hi, .010, .007, .010, .006, .004); delete_faces(hi, lambda q, m, k: q.x < -.12 and (q - c).dot(n) > -.010 and q.z > .6 and (q.z > 1.27 or x.armness(q) > .45) and (q - wr).dot(ax) < -.003); hi.name = 'arm'; copy_weights(x.body, hi, 1); paint(hi, M['skin'], color=C['skin']); hi['tris'] = 1500; hi['texel'] = 1.5; add(hi)
-    lo = key([(-180, .126), (-90, .122), (0, .118), (72, .122), (116, .124)])
-    for a0, a1, of, cl, t, nm in ((-.014, .018, [.0085, .0110, .0085], 'strap', .010, 'band'), (-.005, .009, [.0145, .0150, .0145], '#4A3670', .004, 'band2')): add(band(u, lambda q: lo(q) + a0, lambda q: lo(q) + a1, of, M['leather'], U, cl, t, nm, 230, 40, 4))
+    hi = load_body('male', 2); brawn(hi, .010, .007, .010, .006, .004); delete_faces(hi, lambda q, m, k: q.x < -.12 and (q - c).dot(n) > -.010 and q.z > .6 and (q.z > 1.27 or x.armness(q) > .25) and (q - wr).dot(ax) < -.003); trim(hi, c + n * .001, n, .17); hi.name = 'arm'; copy_weights(x.body, hi, 1); nm_, W_ = weights_of(hi); nm_ = list(nm_); 'chest' in nm_ or (nm_.append('chest'), W_ := np.c_[W_, np.zeros(len(W_))]); k_ = (.75 * smoothstep(.040, .002, (co(hi) - np.array(c)) @ np.array(n)))[:, None]; W_ = W_ * (1 - k_); W_[:, nm_.index('chest')] += k_[:, 0]; set_weights(hi, nm_, W_); paint(hi, M['skin'], color=C['skin']); hi['tris'] = 1300; hi['texel'] = 1.5; add(hi)
+    lo = key([(-180, .144), (-90, .138), (0, .132), (72, .136), (116, .142)])
+    for a0, a1, of, cl, t, nm in ((-.014, .018, [.0105, .0135, .0105], 'strap', .010, 'band'), (-.005, .009, [.0168, .0174, .0168], '#4A3670', .004, 'band2')): add(band(u, lambda q: lo(q) + a0, lambda q: lo(q) + a1, of, M['leather'], U, cl, t, nm, 230, 40, 4))
     bracer(x, 'R', P); I1 = [(-85, .234), (-97, .188), (-131, .182), (-176, .222)]; add(plate(f, I1, M['paint'], FA, '#3A3A8A', .0025, .0150, .001, edge=.1, name='inlay2')); add(rod(f, [I1[0], I1[1], I1[2], I1[3]], M['glow'], FA, .0010, '#9C8CF0', .0180, 5, name='crack')); add(rod(f, [(-78, .216), (-91, .193), (-93, .152), (-82, .160), (-64, .201)], M['glow'], FA, .0009, 'strip', .0170, 5, name='crack'))
     # glove: palm and the first finger segments in black, tips bare
     F = [[V((-q[0], q[1], q[2])) for q in fg] for fg in x.F]; g = load_body('male', 1); brawn(g, .010, .007, .010, .006, .004); keep = lambda q: q.x < -.28 and (q - wr).dot(ax) > -.018 and q.z < wr.z + .06; delete_faces(g, lambda q, m, k: keep(q)); g.name = 'fingers'
-    def tip(q): i = min(range(5), key=lambda i: min((q - F[i][j]).length for j in range(4))); a, b = F[i][2], F[i][1]; return (q - a.lerp(F[i][3], .10 if i else -.3)).dot((F[i][3] - a).normalized()) > 0 and min((q - F[i][j]).length for j in range(3)) < .030
-    gl = dup(g, 'glove'); delete_faces(g, lambda q, m, k: tip(q)); delete_faces(gl, lambda q, m, k: not tip(q)); [trim(gl, F[i][2].lerp(F[i][3], .38) if i else F[i][2].lerp(F[i][1], .30), F[i][3] - F[i][2] if i else F[i][2] - F[i][1], .0165) for i in range(5)]; weld(gl, .0009); copy_weights(x.body, g, 0); copy_weights(x.body, gl, 1); displace(gl, lambda p, n: .0030 + .0022 * float(smoothstep(.030, .0, (p - wr).dot(ax)))); solidify(gl, .002, -1); paint(g, M['skin'], color=C['skin']); paint(gl, M['leather'], color=C['strap']); g['tris'] = 950; gl['tris'] = 1900; g['texel'] = gl['texel'] = 1.5; P += [g, gl]
+    # F[i] runs from the finger tip (0) to the knuckle (3). The glove ends on the first segment, just before its far joint (the thumb: on the second); all beyond is bare
+    cuts = [(F[i][2].lerp(F[i][3], .12), (F[i][2] - F[i][3]).normalized(), f'f{i}0.R') if i else (F[0][2].lerp(F[0][1], .34), (F[0][1] - F[0][2]).normalized(), 'f01.R') for i in range(5)]
+    def seg(q, a, b): d = b - a; return (q - a - d * max(0, min(1, (q - a).dot(d) / d.length_squared))).length
+    def past(q): i = min(range(5), key=lambda i: min(seg(q, F[i][j], F[i][j + 1]) for j in range(3))); return (q - cuts[i][0]).dot(cuts[i][1])
+    gl = dup(g, 'glove'); delete_faces(g, lambda q, m, k: past(q) > -.009); delete_faces(gl, lambda q, m, k: past(q) < .006); [trim(gl, c_, -d_, .021) for c_, d_, _ in cuts]; weld(gl, .0006); copy_weights(x.body, g, 0); copy_weights(x.body, gl, 1); displace(gl, lambda p, n: .0030 + .0022 * float(smoothstep(.030, .0, (p - wr).dot(ax)))); bg = bvh_of(gl)
+    for i, (c_, d_, b_) in enumerate(cuts):                                     # a rolled hem round every finger: one clean line where leather ends and skin begins
+        e_ = d_.cross(V((0, 0, 1))).normalized(); h_ = e_.cross(d_).normalized(); c0 = c_ - d_ * .0022; N = 20; ds = [e_ * math.cos(2 * math.pi * q / N) + h_ * math.sin(2 * math.pi * q / N) for q in range(N)]
+        r = np.array([(lambda h: h[3] if h[0] is not None and h[3] < .019 else np.nan)(bg.ray_cast(c0, d, .03)) for d in ds]); r = np.where(np.isnan(r), np.nanmedian(r) if (~np.isnan(r)).any() else .0125, r); r = gaussian_filter(r, 1.6, mode='wrap'); pt = [c0 + d * (q + .0004) for d, q in zip(ds, r)]
+        o = tube('hem', pt + pt[:1], .0021, 6, False, flat=(1.35, .85), up=tuple(d_)); weld(o, .0004); outward(o); paint(o, M['leather'], color=hexc('#2A2C34')); o['tris'] = 120; o['nocull'] = 1; add(rigid(o, b_))
+    solidify(gl, .002, -1); paint(g, M['skin'], color=C['skin']); paint(gl, M['leather'], color=C['strap']); g['tris'] = 1250; gl['tris'] = 1500; g['texel'] = gl['texel'] = 1.5; P += [g, gl]
     kn = [F[i][3] for i in range(1, 5)]; pn = (kn[0] - kn[3]).cross(ax).normalized(); pn = pn if pn.x < 0 else -pn; bg = bvh_of(gl)
     for k in kn: h_ = bg.ray_cast(k + pn * .06, -pn, .1); q = h_[0] if h_[0] is not None else k + pn * .012; o = sphere('stud', .0098, q, 12, 8, (1, 1, 1)); paint(o, M['steel'], color=C['silver']); o['tris'] = 110; add(rigid(o, H))
     return P

@@ -94,7 +94,7 @@ def parts(x):
                     if fine and v > 0: gr = -.07 * (1 - abs(math.sin(f_ * math.pi * 3.5 + part[0] * 3 + t * part[1] * 4))) ** 3 - .02 * s0
                     vs.append(p + S * (u * h) + N_ * ((v + gr - .25 * u * u) * h * flat * 2))
                     if fine:
-                        m = float(smoothstep(.52 + late + .26 * (s1 - .5), .92 + late * .5, t)); c0 = mixc('#0D0E13', '#23252F', .6 * max(0, s0 - .5) + .06 * shine); c1 = mixc(tc, '#B4BEFF', .30 * max(0, s2 - .55) * 2 * float(smoothstep(.5, .9, t)) + .45 * float(smoothstep(.80, 1., abs(u))) * float(smoothstep(.45, .8, t))); c1 = mixc(c1, '#14161F', .45 * max(0, .5 - s0) * 2)
+                        vt = tip in (V_, P_); m = float(smoothstep(.80 + .16 * (s1 - .5), 1.04, t)) * .52 if vt else float(smoothstep(.52 + late + .26 * (s1 - .5), .92 + late * .5, t)); c0 = mixc('#0D0E13', '#23252F', .6 * max(0, s0 - .5) + .06 * shine); c1 = mixc(tc, '#8FB4E8', .30 * max(0, s2 - .55) * 2 * float(smoothstep(.5, .9, t)) + .45 * float(smoothstep(.80, 1., abs(u))) * float(smoothstep(.45, .8, t))); c1 = mixc(c1, '#14161F', .45 * max(0, .5 - s0) * 2)
                         k_ = mixc(c0, c1, m * (.92 if tip != 'hair' else .12)); r_ = p - HC; el_ = math.degrees(math.atan2(r_.z, math.hypot(r_.x, r_.y))); sh = math.exp(-((el_ - 42 - 5 * (s1 - .5)) / 4.2) ** 2) * (.42 + .46 * s0) * float(smoothstep(.02, .10, t)) * (1 - .6 * m); k_ = mixc(k_, '#A3ADD6', min(.85, sh)) if v > 0 else tuple(q * .55 for q in k_); cs.append((*k_, 1))
                     else: cs.append((1, 1, 1, 1))
             fs += [(base + i * ring + j, base + i * ring + (j + 1) % ring, base + (i + 1) * ring + (j + 1) % ring, base + (i + 1) * ring + j) for i in range(ns) for j in range(ring)] + [tuple(base + j for j in range(ring))[::-1], tuple(base + ns * ring + j for j in range(ring))]
@@ -113,18 +113,18 @@ def parts(x):
         return [RP_eye + (p - RP_eye) * (e / l) for p, e, l in zip(out, E, D)]
     RP_eye = Mi @ RP.ray(0, 0)[0]
     for i_, (px, w, lift, tip) in enumerate(TRACE):
-        if px[-1][0] < 1262 or px[-1][0] > 1444 or px[-1][1] < 90: m_ = np.array(px[len(px) // 2], float); px = [tuple(np.array(q_, float) + (np.array(q_, float) - m_) * .30 * max(0, (j_ / (len(px) - 1) - .5) * 2) ** 1.5) for j_, q_ in enumerate(px)]          # the outer locks sweep out further: no round helmet                                              # every drawn lock: one body and slimmer ones beside it that part from it towards the tip
+        if px[-1][0] < 1262 or px[-1][0] > 1444 or px[-1][1] < 90: m_ = np.array(px[len(px) // 2], float); px = [tuple(np.array(q_, float) + (np.array(q_, float) - m_) * .17 * max(0, (j_ / (len(px) - 1) - .5) * 2) ** 1.5) for j_, q_ in enumerate(px)]          # the outer locks sweep out further: no round helmet                                              # every drawn lock: one body and slimmer ones beside it that part from it towards the tip
         q = np.array(px, float); d = np.gradient(q, axis=0); pr = np.stack([-d[:, 1], d[:, 0]], 1) / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6); tt = np.linspace(0, 1, len(q))[:, None]; fr = .05 if 1290 < px[-1][0] < 1395 and px[-1][1] > 190 else 0.; sh = .9 if 1340 < px[len(px) // 2][0] < 1400 and px[-1][1] > 190 else .3
-        lock(place(px, lift / 1e3 + .002), w * (.00074 if w > 13 else .00080), tip, shine=sh, late=fr)
+        lock(place(px, lift / 1e3 + .004), w * (.00088 if w > 13 else .00086), tip, shine=sh, late=fr)
         if min(q_[1] for q_ in px) < 113:                                       # what stands up on the crown goes on behind and before the drawn lock, so he has no crest from the side
             b_ = place(px, lift / 1e3 + .002)
             for dy, dz in ((.030, .004), (.058, .013), (-.024, .005), (-.050, .016)):
                 dp = R.uniform(.014, .042); jy = R.uniform(-.014, .020); lock([p_ + V((R.uniform(-.006, .006), dy * (.35 + .65 * min(1, t_ * 1.6)) + jy * t_ ** 2, -dz * min(1, t_ * 1.6) - .002 - dp * t_ ** 2)) for p_, t_ in zip(b_, np.linspace(0, 1, len(b_)))], w * .00066, tip if dy > 0 else R.choice((B_, V_)), shine=.2)
         for k in ((-1, 1) if w > 20 else (R.choice((-1, 1)),) if w > 15 else ()):
-            f = R.uniform(.80, .93); z = np.stack([np.interp(np.linspace(0, f, len(q)), tt[:, 0], (q + pr * k * w * (.38 + .10 * np.sin(tt * 3)))[:, i]) for i in (0, 1)], 1); lock(place([tuple(v) for v in z], lift / 1e3 + R.uniform(-.0015, .0025)), w * R.uniform(.44, .56) * 1e-3, tip if R.random() < .6 else R.choice((B_, V_)), shine=sh, late=fr)
+            f = R.uniform(.80, .93); z = np.stack([np.interp(np.linspace(0, f, len(q)), tt[:, 0], (q + pr * k * w * (.38 + .10 * np.sin(tt * 3)))[:, i]) for i in (0, 1)], 1); lock(place([tuple(v) for v in z], lift / 1e3 + R.uniform(-.0015, .0025)), w * R.uniform(.54, .66) * 1e-3, tip if R.random() < .6 else R.choice((B_, V_)), shine=sh, late=fr)
     def sph(az, el, h): a, e = az * D2R, el * D2R; d = V((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e))); q = sb.ray_cast(HC + d * .3, -d, .3); return (q[0] if q[0] is not None else HC + d * .1) + d * h
-    def comb(a0, e0, a1, e1, h, fl, w, tip, late=.02): lock([sph(a0 + (a1 - a0) * t, e0 + (e1 - e0) * t, h * float(np.interp(t, [0, .3, 1], [-.1, 1, .8])) + fl * (1.9 if num[0] % 4 == 1 else 1) * max(0, t - .55) ** 2 * 5) for t in np.linspace(0, 1, 6)], w, tip, shine=.2, late=late)
-    tips = [V_, P_, V_, B_, P_, V_]; J_ = lambda v: R.uniform(-v, v)
+    def comb(a0, e0, a1, e1, h, fl, w, tip, late=.02): lock([sph(a0 + (a1 - a0) * t, e0 + (e1 - e0) * t, (h + .003) * float(np.interp(t, [0, .3, 1], [-.1, 1, .8])) + fl * (1.9 if num[0] % 4 == 1 else 1) * max(0, t - .55) ** 2 * 3.2) for t in np.linspace(0, 1, 6)], w * 1.17, tip, shine=.2, late=late)
+    tips = [V_, 'hair', P_, B_, 'hair', V_]; J_ = lambda v: R.uniform(-v, v)
     for i in range(8): a = 78 + i * 26; comb(150 + (a - 180) * .25, 74, a + J_(4), 2 + J_(7), .011, .014, .0250, tips[i % 6])
     for i in range(8): a = 88 + i * 24; comb(a * .5 + 90 + J_(4), 44, a + J_(4), -24 + J_(6), .008, .016, .0230, tips[(i + 2) % 6])
     for i in range(9): a = 100 + i * 20; comb(a + J_(4), 4, a + J_(5), -56 + J_(6), .005, .018, .0205, tips[(i + 4) % 6])

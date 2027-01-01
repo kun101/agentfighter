@@ -10,7 +10,7 @@ def parts(x):
     solidify(o, .003, -1); copy_weights(x.body, o); no_arms(o); paint(o, M['under'], color=C['under']); o['tris'] = 1500; add(o)
     for s in (1, -1):                                                          # a rolled edge round each arm hole
         c, n = x.ARMHOLE; c, n = V((c.x * s, c.y, c.z)), V((n.x * s, n.y, n.z)); a = V((0, 1, 0)); b = n.cross(a).normalized(); ds = [a * math.cos(2 * math.pi * i / 32) + b * math.sin(2 * math.pi * i / 32) for i in range(32)]
-        r = np.array([(lambda h: h[3] if h[0] else .07)(x.bvh.ray_cast(c, d, .12)) for d in ds]); r = np.minimum(np.maximum(gaussian_filter(r, 2.2, mode='wrap'), r - .004) + .007, .086); pt = [c + d * q for d, q in zip(ds, r)]
+        r = np.array([(lambda h: h[3] if h[0] else .07)(x.bvh.ray_cast(c, d, .12)) for d in ds]); r = np.minimum(np.maximum(gaussian_filter(r, 2.2, mode='wrap'), r - .004) + (.0095 if s < 0 else .007), .090 if s < 0 else .086); pt = [c + d * q for d, q in zip(ds, r)]
         o = tube('hole', pt + pt[:1], .0100, 8, False, flat=(1.7, .9), up=tuple(n)); paint(o, M['leather'], color=C['strap']); weld(o, .0006); q = co(o); nq = normals(o); i0 = int(np.argmin(q @ np.array(a))); nq[i0] @ np.array(a) > 0 and o.data.flip_normals(); o['nocull'] = 1; o['tris'] = 420; add(rigid(o, 'chest'))
     # ---- both sides alike: outlines in (degrees round the trunk, height)
     for s in (1, -1):

@@ -71,18 +71,18 @@ def cloth(C, O, pos, part, px, names, x):
         if nm != 'pants': continue
         Y, X = np.nonzero(part == i)
         if not len(Y): continue
-        p = pos[Y, X]; w = np.maximum(px[Y, X], .0006); c = C[Y, X]; h = np.zeros(len(p)); n0, n1, n2, n3 = vnoise(p * 15 + 2), vnoise(p * 42 + 5), vnoise(p * 120 + 1), vnoise(p * 330 + 7); D = np.full(len(p), 9.); S = D.copy(); T = np.zeros(len(p)); front = np.zeros(len(p))
+        p = pos[Y, X]; w = np.maximum(px[Y, X], .0006); c = C[Y, X]; h = np.zeros(len(p)); n0, n1, n2, n3 = vnoise(p * 15 + 2), vnoise(p * 55 + 5), vnoise(p * 170 + 1), vnoise(p * 420 + 7); D = np.full(len(p), 9.); S = D.copy(); T = np.zeros(len(p)); front = np.zeros(len(p))
         for s, L in ((1, 'L'), (-1, 'R')):
-            f = x.limb['thigh.' + L]; q = p - np.array(f.a); v = q @ np.array(f.d); a, b = q @ np.array(f.X), q @ np.array(f.Y); u = np.degrees(np.arctan2(b, a)); r = np.hypot(a, b); own = p[:, 0] * s > .004; front = np.maximum(front, own * np.exp(-((u - 62) / 62) ** 2))
-            for line in (((-.08, 52), (.10, 50), (.25, 56), (.42, 62)), ((-.08, -62), (.12, -70), (.28, -84), (.42, -92))):
+            f = x.limb['thigh.' + L]; q = p - np.array(f.a); v = q @ np.array(f.d); a, b = q @ np.array(f.X), q @ np.array(f.Y); u = np.degrees(np.arctan2(b, a)); r = np.hypot(a, b); own = p[:, 0] * s > .004; front = np.maximum(front, own * np.exp(-((u - (112 if s > 0 else 62)) / 62) ** 2))
+            for line in (((-.08, 100), (.08, 118), (.17, 129), (.29, 129), (.42, 112)) if s > 0 else ((-.08, 52), (.10, 50), (.25, 56), (.42, 62)), ((-.08, -62), (.12, -70), (.28, -84), (.42, -92))):
                 d = ((u - np.interp(v, [k[0] for k in line], [k[1] for k in line]) + 180) % 360 - 180) * D2R * r; m = own & (abs(d) < abs(D)); D = np.where(m, d, D); S = np.where(m, v, S)
         fly = (p[:, 1] < 0) & (p[:, 2] > .80); d = p[:, 0] - .020 * smoothstep(.82, .88, p[:, 2]); m = fly & (abs(d) < abs(D)); D, S = np.where(m, d, D), np.where(m, p[:, 2], S)
-        ad = abs(D); cl = .36 * n0 + .34 * n1 + .30 * n2; z = p[:, 2]; zone = smoothstep(.90, .80, z) * smoothstep(.52, .60, z)
-        rub = smoothstep(.57, .76, cl + .10 * front * zone + .08 * np.exp(-(ad / .009) ** 2) + .05 * np.exp(-((z - .63) / .04) ** 2) - .06 * (1 - zone)); rub = rub * (.25 + .75 * smoothstep(.38, .62, n3 * .55 + n2 * .45))
+        ad = abs(D); cl = .28 * n0 + .32 * n1 + .40 * n2; z = p[:, 2]; zone = smoothstep(.90, .80, z) * smoothstep(.52, .60, z)
+        rub = smoothstep(.56, .68, cl + .11 * front * zone + .08 * np.exp(-(ad / .009) ** 2) + .05 * np.exp(-((z - .63) / .04) ** 2) - .06 * (1 - zone)); rub = rub * (.12 + .88 * smoothstep(.42, .58, n3 * .6 + n2 * .4))
         c = c * (.82 + .36 * n1)[:, None] * (.90 + .20 * n3)[:, None]; c = c * (1 - .70 * rub[:, None]) + (np.array((.165, .088, .046)) * (1 - n2[:, None] * .5) + .010) * .70 * rub[:, None]
         pale = smoothstep(.60, .74, .5 * vnoise(p * 17 + 31) + .3 * vnoise(p * 60 + 3) + .2 * n3 + .06 * front * zone) * (1 - rub) * .40; c = c * (1 - pale[:, None]) + np.array((.060, .078, .125)) * pale[:, None]                         # rubbed thin: paler blue
-        gr = np.exp(-(D / np.maximum(.0013, w * .9)) ** 2); lip = np.exp(-((ad - .0052) / .0030) ** 2); st = np.exp(-((ad - .0054) / np.maximum(.0008, w * .7)) ** 2) * (np.mod(S, .0080) < .0052); c = c * (1 - .78 * gr[:, None]) * (1 + .22 * lip[:, None]); c = c * (1 - .55 * st[:, None]) + np.array((.115, .105, .110)) * .55 * st[:, None]
-        h += .0011 * lip - .0014 * gr + .0003 * st + .00022 * (n3 - .5) + .0004 * (n2 - .5) - .0002 * rub; H[Y, X] = h; C[Y, X] = np.clip(c, 0, 1); O[Y, X, 1] = np.clip(np.maximum(O[Y, X, 1], .74) + .10 * rub + .06 * (n2 - .5), .70, 1); O[Y, X, 2] = 0
+        gr = np.exp(-(D / np.maximum(.0017, w * 1.1)) ** 2); lip = np.exp(-((ad - .0052) / .0030) ** 2); st = np.exp(-((ad - .0054) / np.maximum(.0008, w * .7)) ** 2) * (np.mod(S, .0080) < .0052); c = c * (1 - .86 * gr[:, None]) * (1 + .62 * lip[:, None]); c = c * (1 - .55 * st[:, None]) + np.array((.115, .105, .110)) * .55 * st[:, None]
+        h += .0017 * lip - .0020 * gr + .0003 * st + .00022 * (n3 - .5) + .0004 * (n2 - .5) - .0002 * rub; H[Y, X] = h; C[Y, X] = np.clip(c, 0, 1); O[Y, X, 1] = np.clip(np.maximum(O[Y, X, 1], .74) + .10 * rub + .06 * (n2 - .5), .70, 1); O[Y, X, 2] = 0
     return H
 def vnoise(q):
     """Smooth noise 0..1 at many points at once."""
@@ -114,5 +114,5 @@ def worn(C, O, pos, part, px, raw):
         if nm in ('shin', 'calf', 'instep', 'heel', 'kneecap', 'tassetp'): r2 = np.maximum(.0011, w * .9); l2 = (smoothstep(r2, r2 * .45, np.abs(d - .0003)) * (.62 + .38 * smoothstep(.3, .6, n2)))[:, None]; c = c * (1 - l2) + np.array((.66, .73, .82)) * l2; O[Y, X, 1] = O[Y, X, 1] * (1 - l2[:, 0]) + .30 * l2[:, 0]       # leg plates: a thin, steady steel edge, as round the knee in the picture
         c = c * (1 - (.18 if sf == 'metal' else .08) * dirt[:, None]); c = c * (1 - .5 * s[:, None]) + (c * 1.3 + .10) * .5 * s[:, None]; c = c * (1 - chip[:, None]) + steel * (.8 + .4 * n1[:, None]) * chip[:, None]; C[Y, X] = np.clip(c, 0, 1); H[Y, X] -= .00018 * chip + .00006 * s
         O[Y, X, 1] = np.clip(O[Y, X, 1] + .14 * dirt + .12 * s + .10 * chip, .1, 1); O[Y, X, 2] = np.maximum(O[Y, X, 2], np.maximum(chip * .9, .35 * (sf == 'enamel')))
-        if nm in ('bracer', 'cuff', 'finger', 'palm', 'thumbbase', 'shell', 'rim', 'fin'): O[Y, X, 2] = np.minimum(O[Y, X, 2], .55); C[Y, X] = np.clip(C[Y, X] * 1.30, 0, .9)        # part lacquer, part steel: pure metal would only mirror the dark stage                  # metal flakes under the lacquer
+        if nm in ('bracer', 'cuff', 'finger', 'pinn', 'palm', 'thumbbase', 'shell', 'rim', 'fin'): O[Y, X, 2] = np.minimum(O[Y, X, 2], .55); C[Y, X] = np.clip(C[Y, X] * 1.30, 0, .9)        # part lacquer, part steel: pure metal would only mirror the dark stage                  # metal flakes under the lacquer
     return H

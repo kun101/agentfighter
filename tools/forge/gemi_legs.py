@@ -3,7 +3,7 @@ from gemini import *
 from gemi_arms import band, key
 TAIL = dict(tailA=[(.022, -.185, .965), (.040, -.215, .87), (.046, -.220, .76), (.044, -.215, .65), (.040, -.21, .55)], finB=[(-.022, -.185, .965), (-.085, -.225, .905), (-.165, -.235, .865), (-.245, -.230, .835), (-.315, -.22, .785)])
 def chains(J): return [dict(name=n, parent='hips', pts=p) for n, p in TAIL.items()]             # bones tailA0..3 (hangs down) and finB0..3 (flies to his right, stiffer): springs
-def cavity(o, k=150.):
+def cavity(o, k=185.):
     """Deep folds are dark at the bottom and rubbed pale on the crest: how far each point lies above or below its smoothed surroundings goes into the colour."""
     P = co(o); e = np.empty(len(o.data.edges) * 2, int); o.data.edges.foreach_get('vertices', e); e = e.reshape(-1, 2); g = np.bincount(e.ravel(), minlength=len(P))[:, None] + 1; S = P.copy()
     for _ in range(26): T = S.copy(); np.add.at(T, e[:, 0], S[e[:, 1]]); np.add.at(T, e[:, 1], S[e[:, 0]]); S = T / g
@@ -21,7 +21,7 @@ def cinch(o, x):
                 if r[i] > lim: P[i] -= (X * c[i] + Y * e[i]) / r[i] * (r[i] - lim)
         T = x.trunk; z = P[:, 2]; c, e = (P - np.array(T.a)) @ np.array(T.X), (P - np.array(T.a)) @ np.array(T.Y); u = np.degrees(np.arctan2(e, c)); r = np.hypot(c, e)
         for i in np.flatnonzero((z > .775) & (abs(u) < 146) & (abs(u) > 2)):
-            lim = T.r(u[i], max(z[i], .925)) + .004 + .034 * max(0, (.955 - z[i]) / .15) ** .8 + .024 + .05 * max(0, .80 - z[i]) / .025
+            lim = T.r(u[i], max(z[i], .925)) + .004 + .034 * max(0, (.955 - z[i]) / .15) ** .8 + .024 + .05 * max(0, .785 - z[i]) / .025 + (.030 * float(smoothstep(20, 78, u[i])) * float(smoothstep(.955, .84, z[i])) if 8 < u[i] < 100 else 0) + (.05 if 0 < u[i] < 40 and z[i] < .93 - .0038 * u[i] else 0)
             if r[i] > lim: P[i] -= (np.array(T.X) * c[i] + np.array(T.Y) * e[i]) / r[i] * (r[i] - lim)
         set_co(q, P)
     run(o); later(o, run)
@@ -36,14 +36,14 @@ def parts(x):
     big = []                                                                   # heavy cloth: pulls out of the crotch, long slack folds down the thigh, rolls that pile up on the knee plate
     for s in (1, -1):
         th = x.limb['thigh.' + 'LR'[s < 0]]; f = lambda l, n=12, th=th: [th.at(a, b, .035)[0] for a, b in zip(np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(l)), [q[0] for q in l]), np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(l)), [q[1] for q in l]))]
-        for l, w, d in (([(150, .035), (112, .060), (70, .070)], .012, .0105), ([(155, .065), (118, .105), (76, .135)], .012, .0110), ([(160, .100), (128, .150), (96, .205)], .012, .0100), ([(168, .140), (140, .200), (118, .262)], .011, .0085), ([(40, .060), (52, .150), (70, .235)], .012, .0070), ([(-20, .080), (-8, .170), (20, .250)], .012, .0075),
-            ([(10, .238), (62, .256), (118, .240), (160, .222)], .0095, .0105), ([(-40, .268), (20, .284), (80, .276), (140, .262)], .0090, .0100), ([(60, .296), (110, .290), (165, .276), (215, .262)], .0085, .0085), ([(-150, .250), (-100, .272), (-50, .262)], .010, .0100), ([(-170, .290), (-115, .306), (-60, .300)], .0095, .0095), ([(-165, .070), (-120, .100), (-70, .090)], .012, .0095), ([(-160, .125), (-110, .165), (-60, .160)], .012, .0090), ([(-175, .190), (-120, .218), (-75, .206)], .011, .0085)):
+        for l, w, d in (([(152, .030), (112, .058), (64, .078)], .0150, .0125), ([(158, .062), (122, .115), (78, .160)], .0165, .0145), ([(164, .100), (136, .170), (104, .245)], .0165, .0120), ([(172, .150), (152, .215), (132, .280)], .0140, .0115), ([(40, .060), (52, .150), (70, .235)], .012, .0070), ([(-20, .080), (-8, .170), (20, .250)], .012, .0075),
+            ([(0, .236), (62, .258), (118, .242), (168, .212)], .0125, .0135), ([(-40, .272), (20, .290), (80, .282), (150, .258)], .0120, .0130), ([(60, .312), (110, .306), (165, .290), (215, .268)], .0110, .0110), ([(-150, .250), (-100, .272), (-50, .262)], .010, .0100), ([(-170, .290), (-115, .306), (-60, .300)], .0095, .0095), ([(-165, .070), (-120, .100), (-70, .090)], .012, .0095), ([(-160, .125), (-110, .165), (-60, .160)], .012, .0090), ([(-175, .190), (-120, .218), (-75, .206)], .011, .0085)):
             j = 7 if s < 0 else 0; big.append((f([(a + j * (1 if i % 2 else -1), b + (.010 if s < 0 and i == 1 else 0)) for i, (a, b) in enumerate(l)]), w, d * 1.35))
-    creases(pn, big, .011, .009, seed=3); folds(pn, J, 'waist crotch', 'canvas', k=.8, body=x.body, gap=.004); folds(pn, J, 'waist knee', 'leather', body=x.body); cinch(pn, x); base = lambda p, n: mixc('#1F2639', '#303D60', .15 + .7 * float(smoothstep(-.2, .4, fbm(p + V((5, 0, 0)), 7)))); paint(pn, M['pants'], base); cavity(pn); solidify(pn, .004, 1); pn['tris'] = 7200; pn['share'] = 1.; add(pn)
+    creases(pn, big, .011, .009, seed=3); folds(pn, J, 'waist crotch', 'canvas', k=.45, body=x.body, gap=.004); folds(pn, J, 'waist knee', 'leather', body=x.body); cinch(pn, x); base = lambda p, n: mixc('#1F2639', '#303D60', .15 + .7 * float(smoothstep(-.2, .4, fbm(p + V((5, 0, 0)), 7)))); paint(pn, M['pants'], base); cavity(pn); solidify(pn, .004, 1); pn['tris'] = 7200; pn['share'] = 1.; add(pn)
     # ---- belt: three turns of black canvas with sewn rows, the knot, two tails
     def rows(f, n=5): k_ = abs((f * n) % 1 - .5) * 2; return mixc('#17181C', '#34353A', .25 + .75 * float(smoothstep(.02, .30, k_)))
     for z, of, hh in ((x.BELT - .018, .021, .040), (x.BELT + .006, .0245, .044), (x.BELT + .024, .021, .030)):
-        sa = sash('belt', x.body, z, hh, of, t=.0022, folds=3, cy=-.02, seg=120); solidify(sa, .005, 1); rigid(sa, 'hips'); paint(sa, M['belt'], lambda p, n, z=z, hh=hh: rows((p.z - z) / hh + .5, 4)); sa['tris'] = 560; add(sa)
+        sa = sash('belt', x.body, z, hh, of, t=.0022, folds=3, cy=-.02, seg=120); solidify(sa, .005, 1); rigid(sa, 'hips'); paint(sa, M['belt'], lambda p, n, z=z, hh=hh: rows((p.z - z) / hh + .5, 4)); sa['tris'] = 420; add(sa)
     ky = min(c[1] for c in co(sa)) - .002; K0 = V((.004, ky - .004, x.BELT + .002)); o = sphere('knot', .030, K0, 24, 16, (1.12, .62, 1.0)); paint(o, M['belt'], color=hexc('#1B1C20')); o['tris'] = 150; add(rigid(o, 'hips'))
     for a, w, lift, sq in ((62, .030, .0165, 1.0), (128, .026, .0225, .92)):                                                        # the two wraps that cross over it
         d = V((math.cos(a * D2R), 0, math.sin(a * D2R))); sd = V((-d.z, 0, d.x)); W_ = lambda u, v, d=d, sd=sd, w=w, lift=lift, sq=sq: K0 + d * (math.sin((v - .5) * 3.0) * .041 * sq) + V((0, -1, 0)) * (math.cos((v - .5) * 3.0) * (.0155 + lift * .55)) + sd * ((u - .5) * w * (1.15 - .35 * abs(v - .5) * 2)) + V((0, 1, 0)) * (.006 * (2 * u - 1) ** 2)
@@ -59,9 +59,14 @@ def parts(x):
         def ride(o, tb=tb):                                                     # the hip plates lie on the thigh: they follow it half way, as one stiff piece
             for q in (o, bpy.data.objects.get(o.get('hi', ''))):
                 if q: rigid(q, 'hips'); q.vertex_groups['hips'].add(range(len(q.data.vertices)), .16 if s < 0 else .88, 'REPLACE'); q.vertex_groups.new(name=tb).add(range(len(q.data.vertices)), .84 if s < 0 else .12, 'REPLACE')
-        so = 46 if s > 0 else 0; E1 = 110 if s > 0 else 126; h = lambda l: [((u - so) * s, z) for u, z in l]; T2 = Flare(T, .044, .955, .15)
-        PL(T2, h([(38, .950), (E1, .950), (E1 + 5, .836), (E1 - 10, .792), (86, .794), (66, .822), (54, .842), (44, .900)]), col=neb, th=.009, lift=.030, back=True, bone='hips', edge=.3, name='tasset')
-        ride(P[-1]); add(rim(T2, h([(40, .948), (E1 - 2, .948), (E1 + 3, .837), (E1 - 11, .795), (86, .797), (67, .824), (56, .844), (46, .899)]), .0052, .0050, M['iris'], 'hips', lift=.0385)); ride(P[-1]); PL(T2, h([(66, .946), (E1 - 6, .946), (E1 - 3, .902), (88, .896), (80, .890), (72, .898)]), col=vio, th=.006, lift=.0418, bone='hips', name='tassetp'); ride(P[-1]); PL(T2, h([(84, .888), (E1 - 3, .895), (E1 - 2, .846), (E1 - 14, .824), (92, .830), (80, .856)]), col=vio, th=.006, lift=.0418, bone='hips', name='tassetp'); ride(P[-1]); add(bolt(T2, (54 - so) * s, .934, .007, M['steel'], 'hips', lift=.044)); ride(P[-1])
+        if s > 0:                                                              # the long plate of the picture: from under the belt at the knot it runs out and down to a corner on the outer thigh. Three flat facets, the crotch stays free
+            T2 = Flare(T, .050, .955, .15, (20, 78, .030)); OL = [(7, .952), (70, .952), (84, .792), (55, .783), (44, .806), (35, .846), (13, .898), (7, .918)]; q_ = lambda u, v: u - (34 + (.952 - v) * 155); fc = lambda u, v: .0085 - .00042 * max(0, q_(u, v)) - .00075 * max(0, -q_(u, v)) - .030 * max(0, .838 - v)
+            ti = nebula('#56617C', '#7C88A2', .6, 16, 3); T_ = x.trunk; inner = lambda p, n: (lambda u: ti(p) if q_(u, p.z) < 1.5 else neb(p))(math.degrees(math.atan2((p - T_.a).dot(T_.Y), (p - T_.a).dot(T_.X)))); PL(T2, OL, col=inner, th=.009, lift=.028, back=True, bone='hips', edge=.3, name='tasset', shape=fc, lstep=.022); ride(P[-1]); add(rim(On2(T2, fc), [(8.6, .950), (68.5, .950), (81.5, .7955), (55.8, .787), (45.8, .8085), (36.5, .849), (14.5, .901), (8.6, .9195)], .0036, .0036, M['iris'], 'hips', lift=.0365, lstep=.022)); ride(P[-1])
+            PL(T2, [(44, .947), (65, .947), (72, .872), (52, .872)], col=vio, th=.004, lift=.0372, bone='hips', name='tassetp', shape=fc, lstep=.022); ride(P[-1]); PL(T2, [(53, .865), (72.6, .865), (77.5, .806), (59, .800), (53, .815)], col=vio, th=.004, lift=.0372, bone='hips', name='tassetp', shape=fc, lstep=.022); ride(P[-1]); add(bolt(T2, 15, .932, .0068, M['steel'], 'hips', lift=.0415)); ride(P[-1])
+        else:
+            E1 = 126; h = lambda l: [(u * s, z) for u, z in l]; T2 = Flare(T, .044, .955, .15)
+            PL(T2, h([(38, .950), (E1, .950), (E1 + 5, .836), (E1 - 10, .792), (86, .794), (66, .822), (54, .842), (44, .900)]), col=neb, th=.009, lift=.030, back=True, bone='hips', edge=.3, name='tasset')
+            ride(P[-1]); add(rim(T2, h([(40, .948), (E1 - 2, .948), (E1 + 3, .837), (E1 - 11, .795), (86, .797), (67, .824), (56, .844), (46, .899)]), .0042, .0042, M['iris'], 'hips', lift=.0385)); ride(P[-1]); PL(T2, h([(66, .946), (E1 - 6, .946), (E1 - 3, .902), (88, .896), (80, .890), (72, .898)]), col=vio, th=.006, lift=.0418, bone='hips', name='tassetp'); ride(P[-1]); PL(T2, h([(84, .888), (E1 - 3, .895), (E1 - 2, .846), (E1 - 14, .824), (92, .830), (80, .856)]), col=vio, th=.006, lift=.0418, bone='hips', name='tassetp'); ride(P[-1]); add(bolt(T2, 54 * s, .934, .007, M['steel'], 'hips', lift=.044)); ride(P[-1])
         if s < 0: PL(T2, h([(30, .948), (41, .948), (43, .905), (36, .898), (28, .905)]), mat=M['steel'], col='gun', th=.006, lift=.022, back=True, bone='hips', edge=.5, name='clip')
         # thigh strap, buckle, pouch or holster
         sv = STRAP(s); add(band(th, lambda u: sv(u) - .022, lambda u: sv(u) + .022, [.041, .0455, .041], M['leather'], tb, 'strap', .006, 'strap', 300, 44, 5))
@@ -89,7 +94,7 @@ def parts(x):
         for u, v in ((8, .118), (164, .120)): add(bolt(sh, u, v, .0075, M['steel'], sb, lift=.028))
         PL(sh, [(-40, .086), (-90, .072), (-160, .086), (-178, .130), (-165, .190), (-90, .222), (-42, .196), (-36, .135)], col=neb, th=.009, lift=.014, bone=sb, step=.014, name='calf')
         for v in (.236, .305): add(sleeve(sh, v, v + .024, .0165, M['leather'], sb, 'strap', 28, 3, .004, 'strap', tris=130))
-    add(sleeve(x.limb['shin.L'], .05, .37, .009, M['under'], 'shin.L', 'under', 24, 14, .003, 'sock', tris=300)); add(sleeve(x.limb['shin.R'], .05, .37, .009, M['under'], 'shin.R', 'under', 24, 14, .003, 'sock', tris=300))
+    add(sleeve(x.limb['shin.L'], .05, .37, .009, M['under'], 'shin.L', 'under', 24, 14, .003, 'sock', tris=180)); add(sleeve(x.limb['shin.R'], .05, .37, .009, M['under'], 'shin.R', 'under', 24, 14, .003, 'sock', tris=180))
     for s in (1, -1): P += shoe(x, s)
     return P
 # ---------------------------------------------------------------- boots: (metres ahead of the ankle, half width, top)
@@ -125,8 +130,13 @@ class Heel(On):
     def p(s, u, v): m = s.o - s.d * .030 + V((0, 0, min(v, .150))); q = s.out(u, v); h = s.b.ray_cast(m, q, .2); return (h[0] if h[0] is not None else m + q * .045) + V((0, 0, v - min(v, .150)))
 class Flare(On):
     """The trunk, opening out below height z0 like a skirt: for the hip plates."""
-    def __init__(s, on, out, z0, k): s.q = on; s.o_, s.z0, s.kk = out, z0, k; s.k = on.k
-    def p(s, u, v): w = max(v, s.z0 - .03); return s.q.a + s.q.d * (v - s.q.z0) + s.q.dir(u) * (s.q.r(u, w) + .004 + s.o_ * max(0, (s.z0 - v) / s.kk) ** .8 + .016 * float(smoothstep(28, 62, u)) * float(smoothstep(.955, .90, v)))
+    def __init__(s, on, out, z0, k, side=(28, 62, .016)): s.q = on; s.o_, s.z0, s.kk, s.sd = out, z0, k, side; s.k = on.k
+    def p(s, u, v): w = max(v, s.z0 - .03); return s.q.a + s.q.d * (v - s.q.z0) + s.q.dir(u) * (s.q.r(u, w) + .004 + s.o_ * max(0, (s.z0 - v) / s.kk) ** .8 + s.sd[2] * float(smoothstep(s.sd[0], s.sd[1], u)) * float(smoothstep(.955, .84, v)))
+    def out(s, u, v): return s.q.out(u, v)
+class On2(On):
+    """A surface with the facets of a plate laid on it, for the moulding along its edge."""
+    def __init__(s, on, f): s.q = on; s.f = f; s.k = on.k
+    def p(s, u, v): return s.q.p(u, v) + s.q.out(u, v) * s.f(u, v)
     def out(s, u, v): return s.q.out(u, v)
 class Top(On):
     """A foot seen from above and in front: u across, v along from the ankle to the toes."""

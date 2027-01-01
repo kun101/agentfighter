@@ -7,7 +7,7 @@ import { makeMaterial, skinLut, slotOf, surfOf, SURF, FIRE, flameCard, RIG, rigO
 import { groom, coat } from './fur.js';
 import { Wind } from './grok3d.js';
 import { SKIN, trueName, wearU, wear, blinkOf, gaze } from './skin.js';
-import { gemi, gemiStep, auraMaterial } from './gemi.js';
+import { gemi, gemiStep, gemiArm, auraMaterial } from './gemi.js';
 import { claw, clawStep } from './claw.js';
 import { jip, jipStep } from './jip.js';
 import { seek, seekStep } from './seek.js';
@@ -258,7 +258,7 @@ export class Actor3D {
       const cl = 'clav' + side, ua = 'uarm' + side, fo = 'farm' + side, ha = 'hand' + side; step(cl, 'chest', RC);
       const raise = clamp((a0 - 70) / 90, 0, 1), fw = e * .5, go = clamp(s.go, -1, 1); W[cl] = { R: RC.clone().multiply(q1.setFromAxisAngle(Y, (sg < 0 ? -1 : 1) * fw * 22 * D)).multiply(q2.setFromAxisAngle(Z, (sg < 0 ? 1 : -1) * (raise * 18 + br * 1.35) * D)) }; W[cl].q = W[cl].R.clone().multiply(Rb[cl].q); step(ua, cl, W[cl].R);
       const sz = pos[ua].z, lo = B.near && sg > 0 ? 1 - sm(125, 160, a1) : 0, zu = lerp(sg * lerp(B.out || (B.stiff ? .34 : .30), B.near || 0, lo) * (1 - .4 * raise), -sz * .9 / (L.uarm + L.farm), e), zf = lerp(sg * lo * .34 - sg * (B.stiff ? .1 : .38) * (1 - lo) * clamp((a1 - 60) / 60, 0, 1), -sz * .9 / (L.uarm + L.farm), e);
-      const u = limb(a0, clamp(lerp(zu, sg * .66, hk), -.9, .9)), f = limb(a1, clamp(lerp(zf, -sg * .74, hk), -.9, .9)); let n = new V3().crossVectors(u, f); const def = new V3().crossVectors(u, new V3(.35, .9, 0).normalize()), nl = n.length(); if (def.lengthSq() < 1e-4) def.set(0, 0, 1); def.normalize(); n = nl < 1e-4 ? def : n.normalize().lerp(def, 1 - sm(.08, .35, nl)); if (n.lengthSq() < 1e-5) n.copy(def); n.normalize();
+      const u = limb(a0, clamp(lerp(zu, sg * .66, hk), -.9, .9)), f = limb(a1, clamp(lerp(zf, -sg * .74, hk), -.9, .9)); if (this.gemi && sg > 0) gemiArm(this.gemi, u, f, lo * (1 - e) * (1 - hk)); let n = new V3().crossVectors(u, f); const def = new V3().crossVectors(u, new V3(.35, .9, 0).normalize()), nl = n.length(); if (def.lengthSq() < 1e-4) def.set(0, 0, 1); def.normalize(); n = nl < 1e-4 ? def : n.normalize().lerp(def, 1 - sm(.08, .35, nl)); if (n.lengthSq() < 1e-5) n.copy(def); n.normalize();
       const H = this.hinge['arm' + side], fr = (k, dd) => { const a = frame(new Q4(), this.dir[k], H), b = frame(new Q4(), dd, n); return b.multiply(a.invert()); };
       const RU = fr(ua, u), RF = fr(fo, f), grip = go >= 0 ? s.grip * (1 - Math.max(go, sg < 0 ? s.pf : s.pb)) : lerp(s.grip, 1, -go), open = B.hands === 'open' ? 1 - grip : Math.max(0, go) * .7, tw = (e * 78) * (sg < 0 ? -1 : 1) * lerp(1, -.15, open); W[ua] = { R: RU, q: RU.clone().multiply(Rb[ua].q) };
       const RF2 = new Q4().setFromAxisAngle(f.clone().normalize(), tw * .5 * D).multiply(RF); W[fo] = { R: RF2, q: RF2.clone().multiply(Rb[fo].q) }; const bend = lerp(lerp(6, 0, e), lerp(18, 62, e), open), hn = n; const RW = new Q4().setFromAxisAngle(hn, bend * D).multiply(new Q4().setFromAxisAngle(f.clone().normalize(), tw * D)).multiply(RF); W[ha] = { R: RW, q: RW.clone().multiply(Rb[ha].q) };

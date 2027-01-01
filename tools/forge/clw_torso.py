@@ -119,8 +119,16 @@ def leatherband(rb, tone, edge=1., seed=0):
     def fn(S, F, t):
         x = np.sin(F); e = np.clip((abs(x) - .78) / .2, 0, 1); n = fb(np.stack([S * 30, x * .8, np.cos(F) * .3], -1), 1., 4, seed); g = groove(abs(x) - .74, .045); h = .0012 * smoothstep(.76, .86, abs(x)) - .0011 * g + .0005 * n; k = np.clip(.25 + .5 * n + .55 * edge * smoothstep(.80, .96, abs(x)), 0, 1); return h, mixa(C[tone] * .55 if isinstance(tone, str) else tone * .55, C[tone] * 1.5 if isinstance(tone, str) else tone * 1.5, k) * (1 - .5 * g)[..., None]
     return fn
+def overshoulder(over, P, N):
+    """The strap's ring lies in one plane and so slips under the arm at the back. From the middle of the back it is led over the top of the shoulder instead, on a second plane through the same two points."""
+    a = P[np.argmin(abs(P[:, 2] - 1.215) + 9 * (P[:, 1] < 0))]; c = P[np.argmin(abs(P[:, 2] - 1.375) + 9 * (P[:, 1] > 0))]; t = np.array((-.098, 0., 1.47)); nn = _unit(np.cross(a - t, c - t)); l = taut(over, (a + c + t) / 3, nn, .0035)
+    def arc(Q, M_, i, j, want):
+        n = len(Q); f = [(i + k) % n for k in range((j - i) % n + 1)]; b = [(i - k) % n for k in range((i - j) % n + 1)]; q = max((f, b), key=lambda I: want(Q[I])); return Q[q], M_[q]
+    near = lambda Q, x: int(np.argmin(np.linalg.norm(Q - x, axis=1))); P1, N1 = arc(P, N, near(P, c), near(P, a), lambda Q: -Q[:, 2].min()); P2, N2 = arc(l.P, l.N, near(l.P, a), near(l.P, c), lambda Q: Q[:, 2].max())
+    Q, M_ = np.vstack([P1[:-1], P2[:-1]]), np.vstack([N1[:-1], N2[:-1]]); d = np.r_[0, np.cumsum(np.linalg.norm(np.roll(Q, -1, 0) - Q, axis=1))]; u = np.arange(len(P)) / len(P) * d[-1]; I = lambda X: np.stack([np.interp(u, d, np.r_[X[:, k], X[:1, k]]) for k in range(3)], 1); sg = .010 / (d[-1] / len(P))
+    Q, M_ = gaussian_filter1d(I(Q), sg, axis=0, mode='wrap'), _unit(gaussian_filter1d(I(M_), sg * 1.5, axis=0, mode='wrap')); print('strap over the shoulder', len(Q), Q.min(0).round(3), Q.max(0).round(3)); return Q, M_
 def strapring(K, over):
-    M = K.M; l = taut(over, SP, SN, .0035); P, N = l.P, l.N; T = cKDTree(P); nrm = lambda t, Q: N[T.query(Q)[1]]; out = []
+    M = K.M; l = taut(over, SP, SN, .0035); P, N = overshoulder(over, l.P, l.N); T = cKDTree(P); nrm = lambda t, Q: N[T.query(Q)[1]]; out = []
     o = tube_of('strap', P, .0032, .0225, M['hide'], nrm, (34, 4), (620, 60), True, 5., leatherband(.0225, 'leather', .8, 3), texel=1.25); out.append(rigid(o, 'chest'))
     fr = P[:, 1] < 0; i0 = int(np.argmin(np.where(fr, np.linalg.norm(P - (-.150, P[:, 1].min() * .5, 1.390), axis=1) + 9 * ~fr, 9))); i1 = int(np.argmin(np.where(fr, abs(P[:, 2] - 1.245) + abs(P[:, 0] + .085), 9))); st = 1 if (i1 - i0) % len(P) < (i0 - i1) % len(P) else -1; n = (i1 - i0) * st % len(P); ix = [(i0 + st * k) % len(P) for k in range(n + 1)]; Q = P[ix] + N[ix] * .0062; Nq = N[ix]; K.strapQ = Q
     tp = lambda t: .0285 * np.interp(t, [0, .86, .95, 1.], [1, 1, .62, .06]); o = tube_of('strapend', Q, .0036, tp, M['hide'], lambda t, X: Nq[cKDTree(Q).query(X)[1]], (14, 4), (300, 70), False, 5., leatherband(.0285, C['leather'] * 1.25, 1., 5), texel=1.4); out.append(rigid(o, 'chest'))
