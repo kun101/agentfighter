@@ -257,6 +257,10 @@ def waist_ring(W, z, n=120, tilt=0., lift=0.):
     out = []; r = np.linspace(.12, .47, 260)
     for i in range(n): a = 2 * math.pi * i / n; d = np.array((math.cos(a), math.sin(a), 0.)); zz = z + tilt * (.5 + .5 * d[1]); P = np.array((0, -.02, zz)) + r[:, None] * d; h, am, _ = W.human(P); f = smin(W.trunk(P), np.where(am > .3, .3, h), .05); k = max(1, int(np.argmax(f > 0))); t = f[k - 1] / (f[k - 1] - f[k]); R = r[k - 1] + (r[k] - r[k - 1]) * t; out.append((V(np.array((0, -.02, zz)) + d * (R + lift)), V(d)))
     return out
+def clean(o):
+    """Takes out pairs of triangles that lie back to back on the same three points (the reducer leaves some): the unwrapper cannot lay them flat."""
+    t = np.empty(len(o.data.loops), np.int32); o.data.loops.foreach_get('vertex_index', t); _, inv, n = np.unique(np.sort(t.reshape(-1, 3), 1), axis=0, return_inverse=True, return_counts=True); bad = set(np.flatnonzero(n[inv.ravel()] > 1).tolist())
+    if bad: bm = bmesh.new(); bm.from_mesh(o.data); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.faces[i] for i in bad], context='FACES'); bm.to_mesh(o.data); bm.free(); o.data.update(); print('back to back', o.name, len(bad))
 def build(out, prev=None):
     reset(); J = dict(JOINTS); body = load_body('male'); W = Whale(load_body('male', 2)); [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o is not body]; bpy.context.view_layer.update(); set_co(body, reframe(co(body))); F = finger_joints(body, J); BLUE = hexc('#2A4F98')
     M = {'hide': material('main_skin', BLUE, .46), 'mouth': material('mouth_flesh', hexc('#8C4A55'), .24), 'gi': material('gi_rope', hexc('#E4DAC4'), .88), 'paper': material('shide_paper', hexc('#F1EDE2'), .75), 'belt': material('belt_satin', hexc('#47248C'), .46), 'glove': material('glove_leather', hexc('#A3191C'), .36), 'tooth': material('tooth_enamel', hexc('#E6DCC0'), .26), 'eye': material('eye_glass', (1, 1, 1), .08), 'band': material('wrist_canvas', hexc('#4E2A98'), .7)}
@@ -314,6 +318,6 @@ def build(out, prev=None):
     for s in (1, -1):
         a, b = V(J['elbow']), V(J['wrist']); a.x *= s; b.x *= s
         for k0, k1, r0, r1, m in ((.72, 1.0, .068, .070, 'glove'), (.56, .74, .070, .068, 'band')): c0, c1 = a.lerp(b, k0), a.lerp(b, k1); o = tube('cuff', [c0.lerp(c1, t) for t in np.linspace(0, 1, 9)], [r0 * .9] + list(np.linspace(r0, r1, 7)) + [r1 * .92], 24); displace(o, lambda p, n: .002 * fbm(p, 40)); rigid(o, 'farm.' + 'LR'[s < 0]); paint(o, M[m]); parts.append(o)
-    budget(parts, 42000); bake.POST = hide_paint(W, low, EYE); bake_ao(parts, 40, .3)
+    budget(parts, 42000); [clean(o) for o in parts]; bake.POST = hide_paint(W, low, EYE); bake_ao(parts, 40, .3)
     if prev: preview(prev, ((28, 1.05, 4.6, None), (-30, 1.55, 2.3, None), (150, 1.05, 4.8, None)), res=(620, 900), samples=8)
     return finish(parts, rig, out)

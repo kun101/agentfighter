@@ -62,7 +62,7 @@ def skin_paint(cut, brows, EC):
         # lips, drawn on their own outline
         x = q[:, 0] * 1e3; n = .5 * fog(p, 350, 2, 4) + .5 * fog(p, 120, 2, 9); top = np.interp(x, [0, 2, 6, 14, 22, 27.5, 29], [1510.3, 1510.5, 1511.4, 1509.2, 1506., 1503.3, 1502.6]) / 1e3; bot = np.interp(x, [0, 8, 15, 22, 27.5, 29], [1491.6, 1492.2, 1494.3, 1498., 1501.8, 1502.4]) / 1e3; e = .0006 + n * .0006
         z = b[:, 2] - .0009 * (b[:, 0] > 0) * smoothstep(.015, .03, q[:, 0]); lip = smoothstep(-e, e + .0005, top - z) * smoothstep(-e, e + .0005, z - bot) * smoothstep(-.130, -.136, b[:, 1]) * (x < 29.5); low = z < 1.5023
-        zone((.86, .50, .50), .85 * lip); zone((1.06, 1.06, 1.06), lip * low); seam = np.exp(-((z - 1.5024) / .0011) ** 2) * smoothstep(-.130, -.136, b[:, 1]) * smoothstep(.0315, .027, q[:, 0]); zone((.42, .24, .24), .8 * seam); inn = smoothstep(-.1478, -.1465, b[:, 1]) * np.exp(-((z - 1.5024) / .0016) ** 2) * smoothstep(.026, .022, q[:, 0]) * lip; zone((.3, .14, .14), inn)
+        zone((.90, .62, .60), .80 * lip); zone((1.06, 1.06, 1.06), lip * low); seam = np.exp(-((z - 1.5024) / .0011) ** 2) * smoothstep(-.130, -.136, b[:, 1]) * smoothstep(.0315, .027, q[:, 0]); zone((.42, .24, .24), .8 * seam); inn = smoothstep(-.1478, -.1465, b[:, 1]) * np.exp(-((z - 1.5024) / .0016) ** 2) * smoothstep(.026, .022, q[:, 0]) * lip; zone((.3, .14, .14), inn)
         # lids: a pink wet rim where the skin meets the ball
         rim = 0
         for s in (1, -1): d = np.linalg.norm(p - EC * np.array((s, 1, 1)), axis=1); rim = rim + smoothstep(.0172, .0164, d) * (p[:, 1] < EC[1] - .002)
@@ -105,17 +105,18 @@ def head_parts(body, M, C, EC, line, part, out):
     # the scalp without ears carries the hair
     sk = dup(lo, 'skull'); bl = {i for i, c in enumerate(base_lo) if abs(c[0]) > .0775 and 1.52 < c[2] < 1.590 and -.060 < c[1] < .0}; bm = bmesh.new(); bm.from_mesh(sk.data); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.verts[i] for i in bl], context='VERTS'); bm.to_mesh(sk.data); bm.free(); skull = bvh_of(sk); bpy.data.objects.remove(sk); cut = Cut(skull, C, line, part)
     # inside of the sockets and the mouth, and scalp far under the hair, are never seen
-    def behind(c): h = HB.ray_cast(V((c[0], -1, c[2])), V((0, 1, 0)), 2); return h[0] is not None and h[0].y < c[1] - (.0012 if abs(c[0]) < .027 else .0045)
+    views = [V((math.sin(a * D2R) * math.cos(t * D2R), -math.cos(a * D2R) * math.cos(t * D2R), math.sin(t * D2R))) for a in (-70, -35, 0, 35, 70) for t in (-30, 0, 30)]
+    def inside(c, n): o = V(c + n * .0004); return sum(HB.ray_cast(o, d, .2)[0] is None for d in views if d.dot(V(n)) > -.05) < 1   # nobody standing in front of him can see it
     nc = co(lo); nb = base_lo; bm = bmesh.new(); bm.from_mesh(lo.data); bm.verts.ensure_lookup_table(); kill = []
     for f in bm.faces:
         i = [v.index for v in f.verts]; c, b, n = nc[i].mean(0), nb[i].mean(0), np.array(f.normal); e = c - EC * np.array((1 if c[0] > 0 else -1, 1, 1)); r = np.linalg.norm(e)
         if (r < .0222 or r < .036 and e[1] > -.004) and e.dot(n) / r < -.30 and abs(b[0]) < .06 and b[1] < -.085 and 1.545 < b[2] < 1.60: kill.append(f)
-        elif b[1] < -.05 and abs(b[0]) < .036 and 1.484 < b[2] < 1.524 and behind(c): kill.append(f)
+        elif b[1] < -.045 and abs(b[0]) < .045 and 1.462 < b[2] < 1.545 and all(inside(p, n) for p in (c, *(nc[i] * .8 + c * .2))): kill.append(f)
         elif cut.over(c[None])[0] > 16: kill.append(f)
     print('head: faces', len(bm.faces), 'hidden', len(kill)); bmesh.ops.delete(bm, geom=kill, context='FACES'); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bm.to_mesh(lo.data); bm.free(); lo.data.shade_smooth()
     g = lo.vertex_groups.new(name='keep'); bq = base(co(lo)); bq[:, 0] = np.abs(bq[:, 0]); ky = np.clip(soft(bq, EYE0 + np.array((0, -.008, 0)), (.021, .02, .015)) * 1.6 + soft(bq, (0, -.15, 1.502), (.030, .02, .014)) * 1.3 + .8 * soft(bq, (.008, -.155, 1.537), (.016, .02, .012)) + .30 + .15 * (bq[:, 1] < -.05) + .25 * (bq[:, 0] > .077), 0, 1)
     for i, k in enumerate(ky): g.add([i], float(1 - k * .97), 'REPLACE')
-    mod(lo, 'TRIANGULATE', quad_method='BEAUTY'); n1 = len(lo.data.polygons); mod(lo, 'DECIMATE', ratio=min(1, 8600 / n1), vertex_group='keep', vertex_group_factor=2.5); kq = base(co(lo)); print('thinned', n1, '->', len(lo.data.polygons), 'points near eyes', int(((np.abs(np.abs(kq[:, 0]) - .034) < .02) & (np.abs(kq[:, 2] - 1.5725) < .013) & (kq[:, 1] < -.1)).sum()), 'lips', int(((np.abs(kq[:, 0]) < .032) & (np.abs(kq[:, 2] - 1.502) < .012) & (kq[:, 1] < -.12)).sum()), 'of', len(kq)); lo.vertex_groups.clear()
+    mod(lo, 'TRIANGULATE', quad_method='BEAUTY'); n1 = len(lo.data.polygons); mod(lo, 'DECIMATE', ratio=min(1, 7800 / n1), vertex_group='keep', vertex_group_factor=2.5); kq = base(co(lo)); print('thinned', n1, '->', len(lo.data.polygons), 'points near eyes', int(((np.abs(np.abs(kq[:, 0]) - .034) < .02) & (np.abs(kq[:, 2] - 1.5725) < .013) & (kq[:, 1] < -.1)).sum()), 'lips', int(((np.abs(kq[:, 0]) < .032) & (np.abs(kq[:, 2] - 1.502) < .012) & (kq[:, 1] < -.12)).sum()), 'of', len(kq)); lo.vertex_groups.clear()
     copy_weights(body, lo, 1); nm, W = weights_of(lo); P = co(lo); add = {k: np.zeros(len(P)) for k in ('lidL0', 'lidR0', 'browL0', 'browR0')}
     for s, L in ((1, 'L'), (-1, 'R')):                                  # the upper lid turns about the ball with its bone: most at the edge, nothing at the fold. A little of the forehead follows the brow
         e = P - EC * np.array((s, 1, 1)); r = np.linalg.norm(e, axis=1); el = np.degrees(np.arctan2(e[:, 2], np.hypot(e[:, 0], e[:, 1]))); az = np.degrees(np.arctan2(e[:, 0] * s, -e[:, 1])); rim = 14 - 12 * (az / 62) ** 2
@@ -183,16 +184,26 @@ def head_parts(body, M, C, EC, line, part, out):
     if solid: paint_keep(hr, M['hair']); hr['texel'] = .8
     else: ship(paint_keep(hr, M['strand']), out)
     parts.append(hr); return parts, HB, cut
+def lap(u, n=.0008):
+    """Says how much of an unwrap lies on top of itself: two places that share a texel get each other's paint."""
+    k = np.random.default_rng(1); own = {}; bad = tot = 0
+    for i, (a, b, c) in enumerate(u):
+        A = abs(((b - a) * np.conj(c - a)).imag) / 2
+        for r, s in k.random((max(1, int(A / n / n * 2)), 2)):
+            if r + s > 1: r, s = 1 - r, 1 - s
+            z = a + (b - a) * r + (c - a) * s; q = (int(z.real // n), int(z.imag // n)); j = own.setdefault(q, i); tot += 1; bad += j != i and not len({*u[j].round(7)} & {*u[i].round(7)})
+    print('lying on itself: %.1f %%' % (100 * bad / max(1, tot)))
 def flat_uv(o):
-    """Unwraps the head in four pieces: face, two ears, and neck with nape, cut where nobody looks. Each starts as a wrap round a cylinder and is then evened out until every triangle is close to its real size."""
+    """Unwraps the head in six pieces: face, lower lip with chin (or the two lips would be flattened over each other), two ears, throat, and nape with the back of the head, cut where nobody looks. Each starts as a wrap round a cylinder and is then evened out until every triangle is close to its real size."""
     me = o.data; P = co(o); B = base(P); t = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', t); t = t.reshape(-1, 3); c = B[t].mean(1); ax = np.abs(c[:, 0])
-    ch = np.where((ax > .0762) & (c[:, 2] > 1.524) & (c[:, 2] < 1.588) & (c[:, 1] > -.056) & (c[:, 1] < 0), np.where(c[:, 0] > 0, 1, 2), np.where(c[:, 2] < 1.452 + .8 * np.maximum(0, c[:, 1] + .098), 3, 0)); far = (ch == 0) & (c[:, 1] > -.018) & (ax > .05); ch[far] = 3
+    ch = np.where((ax > .0762) & (c[:, 2] > 1.524) & (c[:, 2] < 1.588) & (c[:, 1] > -.056) & (c[:, 1] < 0), np.where(c[:, 0] > 0, 1, 2), np.where(c[:, 2] < 1.452 + .8 * np.maximum(0, c[:, 1] + .098), 3, 0)); far = (ch == 0) & (c[:, 1] > -.018) & (ax > .05); ch[far] = 3; ch[(ch == 3) & (c[:, 1] < -.030)] = 4; ch[(ch == 0) & (c[:, 2] < 1.5022) & (ax < .0285) & (c[:, 1] < -.09)] = 5
     Q = B[t]; a = np.arctan2(Q[..., 0], -(Q[..., 1] + .045)); m = np.arctan2(c[:, 0], -(c[:, 1] + .045))[:, None]; a = m + (a - m + np.pi) % (2 * np.pi) - np.pi; u = a * .080 + 1j * Q[..., 2]; e = (ch == 1) | (ch == 2); u[e] = (Q[..., 1] * np.where(c[:, 0] > 0, 1, -1)[:, None] + 1j * Q[..., 2])[e]
-    back = (np.abs(P[t][..., 0]) < .002) & (P[t][..., 1] > 0); key = np.stack([t.ravel(), np.repeat(ch, 3), (back * np.where(c[:, 0] > 0, 1, 2)[:, None]).ravel()], 1); ids = np.unique(key, axis=0, return_inverse=True)[1].reshape(-1, 3)
+    a = np.arctan2(Q[..., 0], Q[..., 1] + .045); w = ch == 3; u[w] = (-a * .080 + 1j * Q[..., 2])[w]                        # the nape is unrolled from behind, in one piece
+    key = np.stack([t.ravel(), np.repeat(ch, 3)], 1); ids = np.unique(key, axis=0, return_inverse=True)[1].reshape(-1, 3)
     X = np.zeros((len(t), 3), complex); e1, e2 = P[t[:, 1]] - P[t[:, 0]], P[t[:, 2]] - P[t[:, 0]]; l = np.maximum(np.linalg.norm(e1, axis=1), 1e-9); X[:, 1] = l; X[:, 2] = (e1 * e2).sum(1) / l + 1j * np.linalg.norm(np.cross(e1, e2), axis=1) / l
     F = bake._Flat(X, ids); z = np.zeros(F.n, complex); z[F.C.ravel()] = u.ravel() * S; z = F.run(z, 250); hi, lo = F.stretch(z); u = z[F.C]
-    for k in range(4): w = ch == k; u[w] = u[w] - u[w].real.mean() + k
-    print('face unwrap: stretch %.2f typical, %.2f for 95 %%, folded over %d of %d' % (np.median(hi), np.percentile(np.maximum(hi, 1 / np.maximum(np.abs(lo), .01)), 95), (lo < 0).sum(), len(t))); a = np.empty(u.size * 2); a[::2], a[1::2] = u.real.ravel(), u.imag.ravel(); [me.uv_layers.remove(q) for q in list(me.uv_layers)]; y = me.uv_layers.new(name='UV'); y.data.foreach_set('uv', a)
+    for k in range(6): w = ch == k; u[w] = u[w] - u[w].real.mean() + k
+    print('face unwrap: stretch %.2f typical, %.2f for 95 %%, folded over %d of %d' % (np.median(hi), np.percentile(np.maximum(hi, 1 / np.maximum(np.abs(lo), .01)), 95), (lo < 0).sum(), len(t))); lap(u); a = np.empty(u.size * 2); a[::2], a[1::2] = u.real.ravel(), u.imag.ravel(); [me.uv_layers.remove(q) for q in list(me.uv_layers)]; y = me.uv_layers.new(name='UV'); y.data.foreach_set('uv', a)
 def cap_paint(cut, p):
     """The under layer: dark, with streaks along the combed direction."""
     fl = cut.flow(p); d = p - cut.C; al = (d * fl).sum(1)[:, None]; k = vnoise((d - fl * al) * 1500 + fl * al * 120, 51) * .6 + vnoise((d - fl * al) * 600 + fl * al * 50, 53) * .4; return np.array(HAIR[0]) * (.5 + 1.5 * k)[:, None] + np.array(HAIR[1]) * (.25 * k)[:, None], .78 - .1 * k, k * 2.5e-4

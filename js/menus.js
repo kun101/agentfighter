@@ -188,7 +188,7 @@ class SelectScene extends MenuBase {
     Menu3.custom = { id: this, stage: this.bg, dim: this.fade ? .04 : .6, actors: L, cam: { plane: [x0, x0 + w, y0, y0 + h, eye + (REDUCED_MOTION ? 0 : Math.sin(t * .006) * .12), 1, h * (P ? 1.7 : 2.35)] } };
     // the picture stays open; only the edges that carry text are shaded
     if (P) { const g = ctx.createLinearGradient(0, 0, 0, H * .2); g.addColorStop(0, 'rgba(13,11,17,.8)'); g.addColorStop(1, 'rgba(13,11,17,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * .2); }
-    else { const e = col * W * 1.25, g = ctx.createLinearGradient(two ? W : 0, 0, two ? W - e : e, 0); g.addColorStop(0, 'rgba(13,11,17,.84)'); g.addColorStop(.6, 'rgba(13,11,17,.66)'); g.addColorStop(1, 'rgba(13,11,17,0)'); ctx.fillStyle = g; ctx.fillRect(two ? W - e : 0, 0, e, H); const y = H - 29 * u, f = ctx.createLinearGradient(0, y, 0, H); f.addColorStop(0, 'rgba(13,11,17,0)'); f.addColorStop(1, 'rgba(13,11,17,.7)'); ctx.fillStyle = f; ctx.fillRect(0, y, W, H - y); }
+    else { const e = col * W * 1.45, g = ctx.createLinearGradient(two ? W : 0, 0, two ? W - e : e, 0); g.addColorStop(0, 'rgba(13,11,17,.84)'); g.addColorStop(.6, 'rgba(13,11,17,.66)'); g.addColorStop(1, 'rgba(13,11,17,0)'); ctx.fillStyle = g; ctx.fillRect(two ? W - e : 0, 0, e, H); const y = H - 29 * u, f = ctx.createLinearGradient(0, y, 0, H); f.addColorStop(0, 'rgba(13,11,17,0)'); f.addColorStop(1, 'rgba(13,11,17,.7)'); ctx.fillStyle = f; ctx.fillRect(0, y, W, H - y); }
   }
 }
 
@@ -215,12 +215,12 @@ class VsScene extends MenuBase {
     const t = this.t, P = Render.portrait, a = this.p1, b = this.p2, shot = t < CUT[0] ? 0 : t < CUT[1] ? 1 : 2, t0 = shot ? CUT[shot - 1] : 0, k = clamp((t - t0) / (shot > 1 ? 90 : 44), 0, 1), calm = REDUCED_MOTION;
     posterBg(ctx, { stage: this.stage }); if (this.shot !== shot) { this.shot = shot; this.fresh = 2; }
     const pose = (d, i) => shot === i ? lerpPose(idlePose(t + i * 20, d), taunt(d), Math.sin(Math.PI * clamp((t - t0) / 50, 0, 1))) : idlePose(t + i * 20, d), split = P && shot === 2;
-    const gap = d => shot < 2 || P ? 3 : .7 + framing(d)[4] + Math.max(0, framing(d)[3] - 1) * .5, wide = gap(a) + gap(b), look = { yaw: shot < 2 ? 62 : 55, look: shot < 2 ? 60 : 52, expr: 'angry', z: 0, reset: !!this.fresh }; if (this.fresh) this.fresh--;
+    const gap = d => shot < 2 || P ? 3 : framing(d)[4] + .1 + framing(d)[3] * .6, wide = gap(a) + gap(b), look = { yaw: shot < 2 ? 62 : 55, look: shot < 2 ? 60 : 52, expr: 'angry', z: 0, reset: !!this.fresh }; if (this.fresh) this.fresh--;
     const S = Menu3.custom = { id: this, stage: this.stage, dim: .42, actors: [{ def: a, pose: pose(a, 0), x: -gap(a), face: 1, ...look }, { def: b, pose: pose(b, 1), x: gap(b), face: -1, ...look }] };
     if (split) { S.cam = this.close(0, [.42, .535], 1.16, k); S.half = { ...S, cam: this.close(1, [.42, .16], 1.16, k) }; }
     else if (shot < 2) S.cam = P ? this.close(shot, [.46, .15], 1.2, k) : this.close(shot, [.42, .15], 2.5, k);
     else { // both in one picture, wide enough for the two of them on any screen; it jolts as VS lands
-      const T = Math.min(2.55, Math.max(framing(a)[0], framing(b)[0])), h = Math.max(1.72, (wide + 1.5) * H / W) * (1 - .05 * k) * (1 - (calm ? 0 : .03) * Math.max(0, 1 - (t - t0) / 8)); S.cam = { p: [.1 - .2 * k, T + .1 * h - h / 2 - .1, h / 2 / Math.tan(13 * D2R)], t: [0, T + .1 * h - h / 2, 0], fov: 26, roll: -.02 };
+      const T = Math.min(2.55, Math.max(framing(a)[0], framing(b)[0])), h = Math.max(1.5, (wide + .7 * (framing(a)[3] + framing(b)[3])) * H / W) * (1 - .05 * k) * (1 - (calm ? 0 : .03) * Math.max(0, 1 - (t - t0) / 8)); S.cam = { p: [.1 - .2 * k, T + .1 * h - h / 2 - .1, h / 2 / Math.tan(13 * D2R)], t: [0, T + .1 * h - h / 2, 0], fov: 26, roll: -.02 };
     }
     const top = Render.insT || 0, y0 = H * .45, y1 = H * .55;
     if (split && Menu3.cut) { ctx.save(); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, y1); ctx.lineTo(0, y0); ctx.closePath(); ctx.clip(); ctx.drawImage(Menu3.cut, 0, 0, W, H); ctx.restore(); }

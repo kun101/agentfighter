@@ -124,7 +124,7 @@ function lamps() {
   for (const a of fightActors) if (a && a.ready) { const r = rigOf(a.sway), q = LAMP[a.id], c = r.uLampC.value, k = 1 + Math.min(1, a.glow || 0); if (a.fireP) { const t = tFrame / 60 % 3, i = t | 0; cv.copy(a.fireP); c.copy(FIRES[i]).lerp(FIRES[(i + 1) % 3], t - i).multiplyScalar(2.2 * k); } else if (q && a.bones[q[0]]) { cv.setFromMatrixPosition(a.bones[q[0]].matrixWorld); c.set(q[1]).multiplyScalar(q[2] * k); } else { c.setRGB(0, 0, 0); continue; } r.uLampP.value.copy(cv).applyMatrix4(cam.matrixWorldInverse); }
 }
 function present() {
-  fronts(); lamps(); contact(); blur(); vfx.flush(tFrame); const U = post.fin.uniforms; U.time.value = tFrame % 997; if (stage) { stage.time.value = tFrame; }
+  fronts(); lamps(); contact(); blur(); vfx.flush(tFrame); const U = post.fin.uniforms; U.time.value = tFrame % 997; U.sharp.value = G3.tier > 1 ? .3 : 0; if (stage) { stage.time.value = tFrame; }
   if (G3.tier > 0) { R.toneMapping = THREE.NoToneMapping; reflect(); post.render(scene, cam); } else { reflect(); R.toneMapping = THREE.CustomToneMapping; R.toneMappingExposure = 1; R.setRenderTarget(null); R.render(scene, cam); }
 }
 function actorFor(slot, def, opts) { let a = fightActors[slot]; if (!a || a.def !== def || a.lite !== (G3.tier < 2)) { if (a) a.dispose(); a = fightActors[slot] = new Actor3D(def, Object.assign({ lite: G3.tier < 2 }, opts)); a.lite = G3.tier < 2; scene.add(a.root); } return a; }

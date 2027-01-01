@@ -19,7 +19,7 @@ const Sound = (() => {
     n.master = G(.95, G(.5, clip)); n.strips = new Map();
     n.wet = G(.15, n.master); n.rin = G(1);
     n.sfxBus = G(1, n.master); n.sfxSend = G(1, n.rin);
-    n.musBus = G(1, n.master); n.hitM = G(1, n.musBus); n.voxM = G(1, n.hitM); n.musLP = F('lowpass', 18000, n.voxM); n.mus = G(1, n.musLP);
+    n.musBus = G(1, n.master); n.hitM = G(1, n.musBus); n.voxM = G(1, n.hitM); n.musLP = F('lowpass', 18000, n.voxM); n.mus = F('peaking', 210, F('highshelf', 900, n.musLP, 8), -5, .6); // less mud, more top: a phone speaker plays nothing under 400 Hz
     n.airBus = G(1, n.master); n.hitA = G(1, n.airBus); n.voxA = G(1, n.hitA); n.hush = G(1, n.voxA); n.air = G(1, n.hush); n.crowdLP = F('lowpass', 18000, n.hush); n.crowd = G(1, n.crowdLP);
     n.voxC = G(1, n.airBus); n.roarLP = F('lowpass', 18000, n.voxC); n.roar = G(1, n.roarLP); // a cheer belongs to the blow, so blows do not push it down
     // the announcer: rumble out, chest and presence up, levelled, with a little distortion for the air his recordings lack and one slap-back
@@ -54,7 +54,7 @@ const Sound = (() => {
     N.sfxBus.gain.value = N.sfxSend.gain.value = N.airBus.gain.value = N.voiceBus.gain.value = N.voiceSend.gain.value = s;
     N.musBus.gain.value = Settings.music * LEVEL.music;
   }
-  const LEVEL = { music: .47, murmur: .05, step: 1.6, wet: 3.3 }; // set from offline renders, see tests
+  const LEVEL = { music: .55, murmur: .05, step: 1.6, wet: 3.3 }; // set from offline renders, see tests
 
   // ---------- filling the bank ----------
   // A worker computes the sounds once, in about a second, and later the echo of each arena. Until a sound is there, play() uses the simple recipes below.
@@ -171,12 +171,12 @@ const Sound = (() => {
   function duck(sec, to) { if (ac) voxDuck(to == null ? -7 : 20 * Math.log10(Math.max(.01, to)), sec || .5); }
 
   // ---------- who sounds how ----------
-  // fist, foot, body: what the glove, the shoe and the body are made of [sound, level, rate]    step: shoes    w: pitch of a falling body
+  // fist, foot, body: what the glove, the shoe and the body are made of [sound, level, rate]    own: one more layer that belongs to this fighter's blows    step: shoes    w: pitch of a falling body
   const WHO = {
     claude: { rate: 1, fist: ['slap', .35, 1], foot: ['slap', .35, 1], body: ['cloth', .22, 1], step: 'stepHard', lp: 1400, w: 1 },
-    gpt: { rate: 1.02, fist: ['leather', .35, 1], foot: ['leather', .35, .85], body: ['cloth', .22, 1], step: 'stepHard', w: 1 },
+    gpt: { rate: 1.02, fist: ['leather', .35, 1], foot: ['leather', .35, .85], own: ['blockL', .7, .75], body: ['cloth', .22, 1], step: 'stepHard', w: 1 }, // a padded glove
     gemini: { rate: 1, fist: ['slap', .35, 1], foot: ['slap', .35, 1], body: ['slap', .3, 1], step: 'stepBare', w: 1.03 },
-    grok: { rate: .97, fist: ['slap', .35, 1], foot: ['leather', .35, .85], body: ['cloth', .22, 1], step: 'stepHard', w: .97 },
+    grok: { rate: .97, fist: ['slap', .35, 1], foot: ['leather', .35, .85], own: ['stepHard', .9, .6], body: ['cloth', .22, 1], step: 'stepHard', w: .97 }, // a boot with a hard sole
     deepseek: { rate: .84, fist: ['slap', .35, .65], foot: ['slap', .35, .65], body: ['slap', .45, .6], step: 'stepBare', srate: .68, sk: 1.8, w: .78 },
     muse: { rate: 1.08, fist: ['plush', .6, 1], foot: ['plush', .6, 1], body: ['plush', .8, 1], step: 'stepSoft', w: 1 },
   }, who = f => WHO[f.id] || WHO.claude, KICK = /kick|knee|sweep|short|hop|round|stomp/;
@@ -189,12 +189,12 @@ const Sound = (() => {
     const head = y != null && y < def.y - 140 * def.s, low = pow === 2 && mv.lv === 'low', core = some ? ['hitM', .6] : pow === 3 ? ['hitX', 1] : low ? ['hitM', .95] : pow === 2 ? ['hitH', .9] : (mv.hit || 8) >= 8 ? ['hitM', .7] : ['hitL', .5];
     const rate = A.rate * (low ? .84 : kick ? .9 : 1) * wob() * Math.pow(2, Math.min(def.combo || 0, 8) / 96), L = [], add = (n, v, r, o) => L.push([n, v, Object.assign({ rate: r, x, pri: 3 }, o)]);
     // the chest and the belly sound duller and deeper than the head
-    add(core[0], core[1] * (toy ? .7 : 1), rate * (head ? 1.03 : .95), toy ? { lp: 1800 } : head ? null : { lp: 4600 });
+    add(core[0], core[1] * (toy ? .7 : 1), rate * (head ? 1.03 : .95), toy ? { lp: 1800 } : head ? null : { lp: 6500 });
     if (mv.super && pow === 3 && !some) { add('drop', .35, 1); const e = ELEMENT[att.id]; if (e) add(e[0], e[1] * 1.2, e[2] * wob()); }
     if (mv.proj && att.id === 'gpt' && !mv.super) add('ram', .8, wob()); else if (!mv.proj) { const s = kick ? A.foot : A.fist; add(s[0], s[1] * (low ? 1.8 : 1.4), s[2] * rate / A.rate); }
     else if (!mv.super) { const e = att.id === 'grok' ? ELEMENT.claude : ELEMENT[att.id]; if (e) add(e[0], e[1], e[2] * wob()); }
     if (def.id === 'grok' && head) add('glass', .5, wob(), { as: 'b' }); else add(D.body[0], D.body[1] * (head ? 1 : 1.5), D.body[2] * wob(), { as: 'b' });
-    if (att.id === 'gemini' && !mv.proj) add('fire', .35 + .12 * (att.heat || 0), wob()); else if (att.id === 'deepseek' && mv.special) add('water', .6, wob());
+    if (att.id === 'gemini' && !mv.proj) add('fire', .35 + .12 * (att.heat || 0), wob()); else if (att.id === 'deepseek' && mv.special) add('water', .6, wob()); else if (A.own && !mv.proj) add(A.own[0], A.own[1], A.own[2] * wob(), { as: 'o' });
     for (const [n, v, o] of L.slice(0, 4)) shot(n, v, o);
     if (counter) shot('counter', .6, { x, pri: 3 }); else if (punish) shot('counter', .35, { rate: 1.25, x, pri: 3 });
     if (core[0] === 'hitX') hitDuck(-7, .3); else if (core[0] === 'hitH') hitDuck(-4, .15); else if (core[0] === 'hitM') hitDuck(-1.5, .07);
@@ -385,7 +385,7 @@ const Sound = (() => {
     while (i < n && Math.abs(d[i]) < pk * .1) i++;
     b.lead = Math.max(0, i / b.sampleRate - .004); b.norm = Math.min(3, dB(-11) / Math.sqrt(best / w || 1)); // loudest 50 ms at -11 dB
   }
-  const SAY = { round1: .68, round2: .82, youwin: .7, muse: .85, draw: .9, gameover: .9, cont: .9 }; // deep clips that come out too loud after the announcer's filters
+  const SAY = { round1: .64, round2: .82, youwin: .67, muse: .85, draw: .9, gameover: .9, cont: .9 }; // deep clips that come out too loud after the announcer's filters
   const withClip = (key, fn) => { const e = clip(key); if (e.b) fn(e.b); else e.p.then(b => { if (b && ac) fn(b); }); };
   // a shout on the strike, a cry on the hit. Pain always wins over the same fighter's own effort
   function grunt(id, kind, k, f, delay, slow) {
@@ -474,8 +474,8 @@ const Sound = (() => {
     const K = s.calm ? st === 0 || st === 8 : s.four ? st % 4 === 0 : [0, 6, 10].includes(st) || (hot && st === 3);
     if (K && !(brk && st)) { tone({ at: t, type: 'sine', f: 170, f2: 46, dur: .18, vol: .72, bus: M, ft: .1 }); noise({ at: t, dur: .014, vol: .4, f: 4200, bus: M }); }
     if ((st === 4 || st === 12 || fill) && !(brk && !fill)) { noise({ at: t, dur: .17, vol: fill ? .42 : .6, f: 2300, ft: 'bandpass', q: .6, bus: M }); tone({ at: t, type: 'triangle', f: 230, f2: 140, dur: .09, vol: .28, bus: M }); }
-    if (!s.calm && (s.four ? st % 4 === 2 : st % 2 === 0)) noise({ at: t, dur: st % 4 === 2 ? .09 : .035, vol: .24, f: 8000, ft: 'highpass', bus: M }); else if (hot) noise({ at: t, dur: .025, vol: .13, f: 9000, ft: 'highpass', bus: M });
-    if (st === 0 && bar % 8 === 4 && !s.calm) noise({ at: t, dur: 1.3, vol: .34, f: 5500, ft: 'highpass', bus: M });
+    if (!s.calm && (s.four ? st % 4 === 2 : st % 2 === 0)) noise({ at: t, dur: st % 4 === 2 ? .09 : .035, vol: .14, f: 8000, ft: 'highpass', bus: M }); else if (hot) noise({ at: t, dur: .025, vol: .075, f: 9000, ft: 'highpass', bus: M });
+    if (st === 0 && bar % 8 === 4 && !s.calm) noise({ at: t, dur: 1.3, vol: .22, f: 5500, ft: 'highpass', bus: M });
     // bass: driving eighths, octave jumps in the chorus
     if (st % 2 === 0 && !(brk && st % 8)) { const n = degNote(s, chord) - 24 + (hot && st % 8 === 6 ? 12 : 0); tone({ at: t, type: 'sawtooth', f: NOTE(n), dur: spb * (brk ? 7 : 1.7), vol: .24, lp: hot ? 2000 : 1400, lp2: 220, q: 3, bus: M }); tone({ at: t, type: 'sine', f: NOTE(n), dur: spb * 1.8, vol: .2, bus: M }); }
     // distorted power chords

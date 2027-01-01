@@ -42,7 +42,7 @@ export function groom(geo, rest, skel) {
     const spl = sm(.07, .0, v.y); if (spl > 0) { const fx = v.x - Math.sign(v.x) * .214, l = Math.hypot(fx, v.z) || 1; q.x += (fx / l * 1.4 - q.x) * spl; q.z += (v.z / l * 1.4 - q.z) * spl; q.y *= 1 - spl; } // the pile splays where it stands on the floor
     q.multiplyScalar(1 - a); D[i * 3] = q.x + ax; D[i * 3 + 1] = q.y + ay; D[i * 3 + 2] = q.z + az; flat(i);
     const r = v.z > .02 ? win(v.x, v.y) : 9; let len = sm(.84, .96, r) * (.84 + .22 * (1 - sm(1.02, 1.22, r))); const edge = .35 + .65 * sm(1.0, 1.3, r); D[i * 3] *= edge; D[i * 3 + 1] *= edge; D[i * 3 + 2] *= edge; // round the face the pile stands up like a soft collar, so the window keeps its size; none grows behind it
-    len *= 1 - .92 * sm(-.35, -.8, ny) * sm(.07, .03, v.y); len *= .55 + .45 * sm(.0, .05, v.y); L[i * 4 + 3] = len;
+    len *= 1 - .92 * sm(-.35, -.8, ny) * sm(.07, .03, v.y); len *= .55 + .45 * sm(.0, .07, v.y); L[i * 4 + 3] = len;
   }
   // comb it smooth: neighbours share their direction, in rounds
   const ix = geo.index.array, T = new Float32Array(n * 3); for (let r = 0; r < 10; r++) { T.fill(0); for (let i = 0; i < ix.length; i += 3) for (let e = 0; e < 3; e++) { const a = ix[i + e] * 3, b = ix[i + (e + 1) % 3] * 3; for (let k = 0; k < 3; k++) { T[a + k] += D[b + k]; T[b + k] += D[a + k]; } } for (let i = 0; i < n; i++) { const a = i * 3, l = Math.hypot(T[a], T[a + 1], T[a + 2]) || 1, k = Math.hypot(D[a], D[a + 1], D[a + 2]); D[a] = D[a] * .4 + T[a] / l * .6 * Math.max(k, .25); D[a + 1] = D[a + 1] * .4 + T[a + 1] / l * .6 * Math.max(k, .25); D[a + 2] = D[a + 2] * .4 + T[a + 2] / l * .6 * Math.max(k, .2); flat(i); } }
@@ -75,7 +75,7 @@ varying vec3 vCard;
 #endif
 uniform sampler2D uFur; uniform float uShell, uStep, uGlow, uRigK; uniform vec3 uTint, uRimC, uRimLc, uRimRc, uOwnL, uOwnR; uniform vec4 uFlash;
 float gS, gLock; vec3 gLay;
-vec3 furSh(float x){ return mix(vec3(.40, .285, .25), vec3(1.), smoothstep(0., 1., x)); } // light creeps through the pile, so a shadow on fur is warm and never black\n`;
+vec3 furSh(float x){ return mix(vec3(.30, .215, .19), vec3(1.), smoothstep(0., 1., x)); } // light creeps through the pile, so a shadow on fur is warm and never black\n`;
 const DIRECT = `void RE_Direct_Physical( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
   vec3 L = directLight.direction, V = geometryViewDir; float w = pow(saturate((dot(geometryNormal, L) + .38) / 1.38), 1.25);
   vec3 E = directLight.color * w * mix(vec3(1.14, .95, .86), vec3(1.), smoothstep(0., .55, w)); reflectedLight.directDiffuse += E * material.diffuseContribution * RECIPROCAL_PI;
@@ -85,7 +85,7 @@ const DIRECT = `void RE_Direct_Physical( const in IncidentLight directLight, con
 // s: which layer (UNDER = the solid base). sh: uniforms all layers of one fighter share
 export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, RIG, rig }) {
   const m = new THREE.MeshStandardMaterial({ color: src.color, roughness: 1, metalness: 0, vertexColors: true }); m.name = src.name; m.alphaToCoverage = s > UNDER;
-  const u = m.userData.u = { ...RIG, ...rig, ...sh, uRest: { value: rest }, uShell: { value: s }, uFurLen: { value: len }, uSway: sway, uFur: { value: furTex() }, uTint: { value: new THREE.Vector3(1.18, 1.27, 1.33) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uGlow: { value: 0 }, uRimC: { value: new THREE.Color(1, 1, 1) } };
+  const u = m.userData.u = { ...RIG, ...rig, ...sh, uRest: { value: rest }, uShell: { value: s }, uFurLen: { value: len }, uSway: sway, uFur: { value: furTex() }, uTint: { value: new THREE.Vector3(1.15, 1.21, 1.24) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uGlow: { value: 0 }, uRimC: { value: new THREE.Color(1, 1, 1) } };
   if (s > UNDER) m.defines = Object.assign(m.defines || {}, card ? { CARD: 1 } : { SHELL: 1 }); if (card) m.side = THREE.DoubleSide;
   m.onBeforeCompile = x => {
     Object.assign(x.uniforms, u); let v = VERT + x.vertexShader, f = x.fragmentShader;
@@ -96,7 +96,7 @@ export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, R
       #endif
       vec3 transformed = position + (normalize(normal) * hs + aPile.xyz * (.80 * pow(hs, 1.6))) * (fl * sc) + uSway * (hs * hs * fl * sc * .8);`, 'begin');
     v = put(v, '#include <skinning_vertex>', `#include <skinning_vertex>
-      { mat3 inv = inverse(mat3(modelMatrix)); vec3 dn = normalize(inv * vec3(0., -1., 0.)); transformed += dn * (hs * hs * fl * sc * .22); // tips hang towards the real ground, however he is turned
+      { mat3 inv = inverse(mat3(modelMatrix)); vec3 dn = normalize(inv * vec3(0., -1., 0.)); transformed += dn * (hs * hs * fl * sc * .12); // tips hang towards the real ground, however he is turned
         vec3 wp = (modelMatrix * vec4(transformed, 1.)).xyz; if (wp.y < .002) { transformed += inv * vec3(0., .002 - wp.y, 0.); }
         vArm = 1.; for (int i = 0; i < 6; i += 3) { float own = saturate(i == 0 ? aLimb * 3. : -aLimb * 3.); if (own > .99) continue; float d = min(capD(wp, uCap[i], uCap[i + 1].xyz), capD(wp, uCap[i + 1], uCap[i + 2].xyz)); vArm *= 1. - .5 * (1. - own) * smoothstep(.10, .0, d); } }`, 'skin'); // an arm in front of the belly darkens the fur under it
     if (card) v = put(v, '#include <project_vertex>', `#include <project_vertex>
@@ -109,8 +109,8 @@ export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, R
       // locks (22 mm) made of smaller locks (8 mm) made of hairs (2 mm); what is smaller than a pixel melts into its average
       vec4 lk = textureGrad(uFur, uv, du, dv); vec2 tc = lk.ba * 2. - 1.; float big = textureGrad(uFur, uv * .21 + .4, du * .21, dv * .21).g, far = smoothstep(.45, 1.1, max(length(du), length(dv)) * 128.);
       float k = .42 * uShell; vec2 o = tc * (k / (1. - k) / 13.); vec4 l2 = textureGrad(uFur, (uv - o) * 2.7 + .13, du * 2.7, dv * 2.7); vec2 t2 = l2.ba * 2. - 1.; float j = .36 * uShell; vec2 o2 = t2 * (j / (1. - j) / 35.1); // the hairs of a lock lean together towards its point
-      float R = mix(textureGrad(uFur, uv - o - o2, du, dv).r, .60, far), La = pow(lk.g, .6) * (1. - .5 * smoothstep(.45, 1., length(tc) / (1. - k))), Lb = pow(l2.g, .6) * (1. - .5 * smoothstep(.45, 1., length(t2) / (1. - j))), Lk = .36 * La + .64 * Lb;
-      float H = mix(.56, 1.03, Lk) * mix(.88, 1.06, big) * (.62 + .56 * R);
+      float R = mix(textureGrad(uFur, uv - o - o2, du, dv).r, .60, far), La = pow(lk.g, .6) * (1. - .5 * smoothstep(.45, 1., length(tc) / (1. - k))), Lb = pow(l2.g, .6) * (1. - .5 * smoothstep(.45, 1., length(t2) / (1. - j))), Lk = .42 * La + .58 * Lb;
+      float H = mix(.50, 1.04, Lk) * mix(.88, 1.06, big) * (.62 + .56 * R);
       #ifdef CARD
         float y = vCard.y, al = 0.; for (int i = 0; i < 5; i++) { float q = float(i), r1 = fract(vCard.z * (7.3 + q * 3.1)), r2 = fract(vCard.z * (13.7 + q * 5.3)), hh = .6 + .4 * r1, xi = ((q - 2.) * .40 + (r2 - .5) * .2) * (1. - .75 * y) + (r1 - .5) * .5 * y * y, wi = .12 * max(0., 1. - y / hh), aa = fwidth(vCard.x) * .7; al = max(al, smoothstep(-aa, aa, wi - abs(vCard.x - xi)) * min(1., wi / aa * 2.)); }
         al *= smoothstep(0., .25, y); if (al < .1) discard; diffuseColor.a = al; Lk = .40 + .3 * y; tc = t2 = vec2(0.); R = .6;
@@ -119,12 +119,12 @@ export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, R
         float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), sj = uShell + (ign - .5) * uStep, wd = uStep * .45 + fwidth(H) * .5, al = smoothstep(-wd, wd, H - sj); if (al < .08) discard; diffuseColor.a = al;
       #endif
       gS = uShell; gLock = Lk; float hr = R;
-      diffuseColor.rgb *= mix(vec3(.66, .60, .575), vec3(1.10, 1.075, 1.055), smoothstep(.25, .9, gS)) * mix(.90, 1.08, Lk) * (.80 + .32 * hr) * (.96 + .09 * big) * mix(.62, 1., vArm) * uTint;`, 'colour');
+      diffuseColor.rgb *= mix(vec3(.66, .60, .575), vec3(1.10, 1.075, 1.055), smoothstep(.25, .9, gS)) * mix(.85, 1.10, Lk) * (.80 + .32 * hr) * (.96 + .09 * big) * mix(.62, 1., vArm) * uTint;`, 'colour');
     f = put(f, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec2 tt = tc + t2 * .6; vec3 t3 = ax == 0 ? vec3(0., tt.y, tt.x) : ax == 1 ? vec3(tt.x, 0., tt.y) : vec3(tt.x, tt.y, 0.); gLay = normalize(vRv * (vLay + vRestN * .001)); normal = normalize(normal - normalize(vRv * (t3 + vRestN * .001)) * (length(tt) * .36 * smoothstep(.2, .8, gS)) + gLay * .08); }`, 'locks');
     f = put(f, '#include <aomap_fragment>', `#include <aomap_fragment>
       reflectedLight.indirectSpecular *= .5; reflectedLight.indirectDiffuse *= mix(.55, 1., vArm);
-      float nv = 1. - saturate(dot(normalize(vNormal), normalize(vViewPosition))); vec3 rimN = normalize(vNormal), rim = ((uRimLc + uOwnL) * saturate(dot(rimN, vec3(-.859, .420, -.280)) * 1.6 - .15) + (uRimRc + uOwnR) * saturate(dot(rimN, vec3(.859, .420, -.280)) * 1.6 - .15)) * smoothstep(.45, .95, nv) * (.20 + .20 * min(1., dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)) * 4.)) * .35 * uRigK * mix(.25, 1.05, smoothstep(.35, 1., gS)) * mix(.6, 1.05, gLock);
+      float nv = 1. - saturate(dot(normalize(vNormal), normalize(vViewPosition))); vec3 rimN = normalize(vNormal), rim = ((uRimLc + uOwnL) * saturate(dot(rimN, vec3(-.859, .420, -.280)) * 1.6 - .15) + (uRimRc + uOwnR) * saturate(dot(rimN, vec3(.859, .420, -.280)) * 1.6 - .15)) * smoothstep(.45, .95, nv) * (.20 + .20 * min(1., dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)) * 4.)) * .35 * uRigK * mix(.25, 1.05, smoothstep(.35, 1., gS)) * mix(.6, 1.05, gLock) * smoothstep(.6, 1., vArm);
       #ifdef CARD
         rim *= .45;
       #endif`, 'rim');

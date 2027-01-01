@@ -19,7 +19,7 @@ const UI = (() => {
   const root = typeof document !== 'undefined' && document.getElementById ? document.getElementById('ui') : null;
   if (!root) return { mount() {}, clear() {}, update() {}, toast() {}, heads() {}, live: false, $: () => null, $$: () => [] };
   let scene = null, sel = null;
-  const CROP = { claude: .74, gpt: .47, gemini: .66, grok: .54, deepseek: .72, muse: .78 };
+  const CROP = { claude: .74, gpt: .54, gemini: .7, grok: .63, deepseek: .72, muse: .78 };
   const headTop = im => { if (im._top == null) { const N = im.width, d = im.getContext('2d').getImageData(0, 0, N, N >> 1).data; let y = 0; for (; y < N >> 1; y++) { let n = 0; for (let i = 0; i < N; i += 2) n += d[(y * N + i) * 4 + 3] > 128; if (n > 2) break; } im._top = y; } return im._top; };
   const toasts = document.getElementById('toasts');
   const items = () => [...root.querySelectorAll('[data-a]')].filter(e => !e.disabled && e.offsetParent !== null);

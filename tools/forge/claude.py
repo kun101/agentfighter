@@ -3,7 +3,7 @@ One function per garment; each gets the shared kit K (body, joints J, materials 
 from core import *
 from core import _mesh, _unit, _arr
 from types import SimpleNamespace
-from scipy.ndimage import map_coordinates
+from scipy.ndimage import map_coordinates, uniform_filter
 from scipy.interpolate import PchipInterpolator
 
 # ---------------------------------------------------------------- helpers for cloth made on a grid: P is (rows, cols, 3), so every vertex keeps its (u, v)
@@ -49,7 +49,7 @@ def part_texel(o, n, out, inn):
 def grey(t): return np.repeat(np.asarray(t, float).reshape(-1, 1), 3, 1)
 
 # ---------------------------------------------------------------- the shared kit
-CREAM, ORANGE = '#D3C3A4', '#D9561D'
+CREAM, ORANGE = '#DACBAF', '#D9561D'
 def start():
     """Body, joints, materials, bones. A shoto build: athletic, slightly longer legs than the sculpt, broad shoulders."""
     reset(); J = dict(J_MALE); body = load_body('male'); brawn(body, .016, .012, .008); F = finger_joints(body, J)
@@ -63,7 +63,7 @@ def start():
     cz = [1.36, 1.1, .84, .58, .34]; capes = [dict(name=n, parent='chest', pts=[(x * (1 + (sp - 1) * (i / 4)), .115 + .035 * i, z) for i, z in enumerate(cz)]) for n, x, sp in (('capeL', .13, 1.9), ('capeC', 0, 1), ('capeR', -.13, 1.9))]
     tail = dict(name='scarf', parent='chest', pts=[(.05, .1, 1.44), (.08, .2, 1.36), (.1, .28, 1.22), (.12, .33, 1.05), (.13, .36, .9)]); front = dict(name='knot', parent='chest', pts=[(.055, -.16, 1.37), (.065, -.18, 1.26), (.07, -.185, 1.13)]); tas = dict(name='tassel', parent='hips', pts=[(.12, -.135, .965), (.135, -.15, .87), (.14, -.15, .76)])
     rig = build_rig(J, fingers=F, chains=capes + [tail, front, tas] + eye_bones({'eyeL': (.050, -.168, 1.6), 'eyeR': (-.050, -.168, 1.6)})); auto_weights(body, rig, lambda b: not b.startswith(('cape', 'scarf', 'knot', 'tassel', 'eye')))
-    return SimpleNamespace(J=J, body=body, M=M, rig=rig, capes=capes, tail=tail, front=front, tas=tas)
+    return SimpleNamespace(J=J, body=body, M=M, rig=rig, capes=capes, tail=tail, front=front, tas=tas, trims=[])
 
 # ---------------------------------------------------------------- legs, torso, hands, wraps, waist
 def pants(K):
@@ -112,19 +112,48 @@ def mantle(K):
     G = lambda d, v: V(P[int(v * 119), int(np.argmin(abs((a[int(v * 119)] - math.radians(d) + math.pi) % (2 * math.pi) - math.pi)))]); L = []
     for m in (lambda d: d, lambda d: 180 - d):
         q = 0 if m(0) == 0 else .02; L += [([G(m(-20), .26), G(m(-52), .36 + q), G(m(-84), .40 + q)], .013, .009), ([G(m(-14), .36), G(m(-44), .50), G(m(-70), .57 + q)], .014, .009), ([G(m(-8), .30), G(m(-16), .50), G(m(-22 - 100 * q), .72)], .012, .009), ([G(m(6), .34), G(m(10), .55), G(m(8), .76)], .013, .010), ([G(m(24), .30), G(m(40), .48), G(m(62), .58)], .015, .009), ([G(m(-34), .22), G(m(-58), .25), G(m(-80), .27)], .009, .006)]
-    P = press(P, grid_normals(P, True), L); N = grid_normals(P, True); o, n = thick('mantle', P, True, .007); set_weights(o, nm, np.tile(W.reshape(n, -1).clip(0), (2, 1))); S = Surf(gridded('tmp', P, True), 480, 120, True); bpy.data.objects.remove(bpy.data.objects['tmp'])
-    V_ = np.repeat(np.linspace(0, 1, 120), 480); C = grey(.95 + .10 * hum(P, 9)); bind = ratio(hexc(ORANGE), hexc(CREAM)); C = np.where(V_[:, None] > .955, bind * C, C); inn = np.where(V_[:, None] > .955, bind * .8, .62); tint(o, M['main'], np.concatenate([C, inn])); o['tris'] = 5000; part_texel(o, n, 2.2, .35)
-    at = lambda v, k=181, l=.0036: [S.at(i / (k - 1), v, l) for i in range(k)]
-    trims(o, S, at(.966), at(.765), 34, (.932, .815), M)
-    for u in (0, .5): topstitch(o, [S.at(u, v, .0036) for v in np.linspace(.10, .74, 40)], M['thread'], .005, 2)   # shoulder seams
-    wrinkle(o, .0009, .03); return [o]
-def trims(o, S, hemline, line_, teeth, v, M, u0=0., u1=1.):
-    """The embroidered border: bound hem with two thread rows, satin triangles between a twisted cord and the hem, a small diamond over every gap."""
-    tape(o, hemline, M['satin'], .020, .0016, dark=.45); stitch(o, hemline, M['thread'], -.0066, lift=.0016); stitch(o, hemline, M['thread'], .0066, lift=.0016)
-    pipe(o, line_, M['satin'], .0032, .011); w = (u1 - u0) * .40 / teeth
-    for q in range(teeth):
-        u = u0 + (u1 - u0) * (q + .5) / teeth; a, b, c = S.at(u - w, v[0], .004), S.at(u + w, v[0], .004), S.at(u, v[1], .004); rim = [a.lerp(b, t) for t in np.linspace(0, 1, 9)[:-1]] + [b.lerp(c, t) for t in np.linspace(0, 1, 9)[:-1]] + [c.lerp(a, t) for t in np.linspace(0, 1, 9)]
-        pad = S.tri('pad', (u - w, v[0]), (u + w, v[0]), (u, v[1]), .0042, 12); paint(pad, M['satin']); extra(o, pad); contact(o, rim, .0030, .45, .002); embroider(o, rim, M['satin'], 0 if q % 2 else 180, pitch=.0034, h=.0013, tone=1.06); pipe(o, rim, M['satin'], .0015)
+    P = press(P, grid_normals(P, True), L); N = grid_normals(P, True); o, n = thick('mantle', P, True, .007); set_weights(o, nm, np.tile(W.reshape(n, -1).clip(0), (2, 1)))
+    V_ = np.repeat(np.linspace(0, 1, 120), 480); C = grey(.95 + .10 * hum(P, 9)); tint(o, M['main'], np.concatenate([C, np.where(V_[:, None] > .955, ratio(hexc(ORANGE), hexc(CREAM)) * .8, .70)])); o['tris'] = 5000; part_texel(o, n, 2.2, .35)
+    K.trims.append(dict(part='mantle', P=P, N=N, closed=True, hem=.021, cord=.765, teeth=34, v=(.925, .812), span=(0, 1), seams=[(0, .08, .74), (.5, .08, .74)])); wrinkle(o, .0009, .03); return [o]
+
+# ---------------------------------------------------------------- embroidery, hems and thread: painted at full atlas sharpness by bake.POST, in the cloth's own (u, v)
+def embroidery(K):
+    sat, gold, cream, dark = [np.array(hexc(h)) for h in (ORANGE, '#E8B65C', '#EADFC8', '#5B4A33')]
+    def post(C, Nm, O, pos, part, px, names):
+        H = np.zeros(part.shape); ix = lambda a, k, ax: np.roll(a, k, ax); ok = part >= 0
+        gc = (ix(pos, -1, 1) - ix(pos, 1, 1)) * ((ix(part, -1, 1) == part) & (ix(part, 1, 1) == part))[..., None]; gr = (ix(pos, 1, 0) - ix(pos, -1, 0)) * ((ix(part, -1, 0) == part) & (ix(part, 1, 0) == part))[..., None]; out = np.cross(gc, gr); out /= np.maximum(np.linalg.norm(out, axis=2, keepdims=True), 1e-12)   # which way the cloth faces
+        for t in K.trims:
+            m = ok & np.isin(part, [i for i, n in enumerate(names) if n == t['part']])
+            if not m.any(): print('!! no texels for', t['part']); continue
+            P, N, cl = t['P'], t['N'], t['closed']; R_, C_ = P.shape[:2]; Q = np.concatenate([P[:, -1:], P, P[:, :1]], 1) if cl else P; Pu = np.gradient(Q, axis=1); Pu = (Pu[:, 1:-1] if cl else Pu).reshape(-1, 3); Pv = np.gradient(P, axis=0).reshape(-1, 3)
+            X = pos[m]; k = cKDTree(P.reshape(-1, 3)).query(X)[1]; d = X - P.reshape(-1, 3)[k]; a, b = Pu[k], Pv[k]; aa, ab, bb, da, db = [(x * y).sum(1) for x, y in ((a, a), (a, b), (b, b), (d, a), (d, b))]; D = np.maximum(aa * bb - ab * ab, 1e-16); nu, nv = C_ if cl else C_ - 1, R_ - 1
+            u = (k % C_ + np.clip((bb * da - ab * db) / D, -2, 2)) / nu; v = (k // C_ + np.clip((aa * db - ab * da) / D, -2, 2)) / nv; mu, mv = np.sqrt(aa) * nu, np.sqrt(bb) * nv; Lu = np.linalg.norm(np.diff(P, axis=1), axis=2).sum(1).mean(); Lv = np.linalg.norm(np.diff(P, axis=0), axis=2).sum(0).mean()
+            fo = np.zeros(part.shape); fo[m] = np.sign((out[m] * N.reshape(-1, 3)[k]).sum(1)); fo = uniform_filter(fo, 5); face = fo[m] > 0; p = np.maximum(px[m], .0006); c, rg, h = C[m].copy(), O[..., 1][m].copy(), np.zeros(len(X)); lum = c.max(1); sh = np.clip(lum / max(np.median(lum[face]), 1e-3), .35, 1.15)
+            def put(al, col, rough=None, up=0., keep=1.):
+                nonlocal c, rg, h; al = np.clip(al, 0, 1) * face; c = c * (1 - al[:, None]) + (np.asarray(col) * (1 + (sh - 1) * keep)[:, None]) * al[:, None]; h = h + up * al
+                if rough is not None: rg = rg * (1 - al) + rough * al
+            def dim(al, k): nonlocal c; c = c * (1 - np.clip(al, 0, 1) * face * (1 - k))[:, None]
+            edge = lambda d: .5 - d / p                                         # coverage of a shape from its signed distance (negative inside)
+            line_ = lambda d, w: edge(abs(d) - w)
+            def dash(d, s, n, tone=cream, L=.66, w=.0011): f = abs(s * n % 1 - .5) * 2; ln = np.clip((L - f) * 4, 0, 1); dim(line_(d, w + .0009) * .8, .62); put(line_(d, w) * ln, tone, .5, .0007)
+            def groove(d, w=.0011): dim(line_(d, w + .002) * .5, .7); dim(line_(d, w), .42); h[:] -= .0011 * np.exp(-(d / (w * 1.3)) ** 2) * face
+            nU, nV = int(Lu / .0100), int(Lv / .0100); e = (1 - v) * mv
+            if t.get('teeth'):
+                (u0, u1), (v0, v1), T = t['span'], t['v'], t['teeth']; z = (u - u0) / (u1 - u0) * T; q = np.floor(z); x = (z - q - .5) * (u1 - u0) / T * mu; y = (v0 - v) * mv; hh = (v0 - v1) * mv; wb = .41 * (u1 - u0) / T * mu; sd = np.maximum(-y, (abs(x) * hh + (y - hh) * wb) / np.hypot(hh, wb)); sd = np.where((z > 0) & (z < T), sd, 1.)
+                dim(edge(sd - .0030), .58); th = .5 + .5 * np.cos(2 * math.pi * (y * np.where(q % 2 == 0, 1, .8) + x * np.where(q % 2 == 0, .35, -.35)) / .0034); fine = np.clip((.0022 - p) / .001, 0, 1); inner = np.clip(1 + sd / .010, 0, 1)
+                put(edge(sd), sat * (.90 + .16 * th * fine)[:, None] * (1 - .22 * (1 - inner))[:, None], .46 + .10 * (1 - th) * fine, .0011); h = h + .0005 * th * fine * np.clip(edge(sd), 0, 1) * face; put(line_(sd + .0011, .0011), sat * 1.18, .5, .0005); put(line_(sd - .0012, .0008) * .9, gold, .42, .0006)
+                w2 = (abs(abs(x) - .5 * (u1 - u0) / T * mu) + abs(y - hh * .84)) / 1.414; w2 = np.where((z > .2) & (z < T - .2), w2, 1.); dim(edge(w2 - .0062), .66); put(edge(w2 - .0044), gold, .42, .0009)                          # a gold lozenge over every gap
+                s = (v - t['cord']) * mv; on = (z > -.02 * T) & (z < T * 1.02); s = np.where(on, s, 1.); dim(line_(s, .0056), .60); tw = .5 + .5 * np.cos(2 * math.pi * (u * nU * .9 + s / .008)); put(line_(s, .0034), sat * (.80 + .32 * tw)[:, None], .5, .0019); put(line_(abs(s) - .0078, .0008) * .8, gold, .42, .0004)
+            if t.get('hem'):
+                w = t['hem']; dim(edge(e - w - .0022), .55); put(edge(e - w), sat * (.97 + .06 * np.cos(u * nU * 2 * math.pi))[:, None], .52, .0015); dash(e - .0052, u, nU, gold); dash(e - w + .0042, u, nU, gold)
+            if t.get('sides'):
+                for s in (u * mu, (1 - u) * mu): w = t['sides']; dim(edge(s - w - .0020), .55); put(edge(s - w), sat, .52, .0014); dash(s - w + .0042, v, nV, gold)
+            if t.get('rim'): s = v * mv; dash(s - .016, u, nU, w=.0013); dim(line_(s - .030, .0088), .60); put(line_(s - .030, .0068), sat * (.96 + .08 * np.cos(u * nU * 2 * math.pi))[:, None], .5, .0016); dash(s - .030 + .0045, u, nU, gold); dash(s - .030 - .0045, u, nU, gold); groove(s - .046); dash(s - .052, u, nU, w=.0013)
+            for us, a0, a1 in t.get('seams', ()):
+                s = (((u - us + .5) % 1) - .5) * mu; s = np.where((v > a0) & (v < a1), s, 1.); groove(s); dash(s - .0062, v, nV, w=.0013); dash(s + .0062, v, nV, w=.0013)
+            C[m] = c; r = O[..., 1]; r[m] = rg; O[..., 1] = r; H[m] = h
+        return C, O, H
+    return post
 
 # ---------------------------------------------------------------- cloak: box pleats out of a yoke, worn hem
 def cloak(K, pants):
@@ -137,12 +166,10 @@ def cloak(K, pants):
     for x, d, w in ((.09, .011, .006), (.23, .007, .004), (.38, .012, .007), (.57, .006, .004), (.71, .010, .005), (.90, .008, .005)): hem_ = hem_ + d * np.exp(-abs((U - x) / w) ** 1.4)
     P[..., 2] += hem_ * e; N = grid_normals(P); flip = N[..., 1].mean() < 0
     if flip: P, N, U = P[:, ::-1], grid_normals(P[:, ::-1]), U[:, ::-1]
-    S = Surf(gridded('tmp', P), C2, R2); bpy.data.objects.remove(bpy.data.objects['tmp']); o, n = thick('cloak', P, False, .007); ch = [([f"{c['name']}{i}" for i in range(4)], c['pts']) for c in K.capes]; multi_chain(o, ch, (['chest'], np.ones((len(o.data.vertices), 1))), lambda c: float(smoothstep(1.36, 1.24, c.z)))
-    dust = smoothstep(.62, .32, P[..., 2]) * (.45 + .6 * np.clip(.5 + hum(P, 11), 0, 1)); C = (.95 + .10 * hum(P, 8))[..., None] * (1 - .45 * dust[..., None] * (1 - ratio(hexc('#8F7C5E'), hexc(CREAM)))); bind = ratio(hexc(ORANGE), hexc(CREAM)); edge = ((V_ > .975) | (U < .022) | (U > .978))[..., None]; C = np.where(edge, bind * C, C)
-    tint(o, M['main'], np.concatenate([C.reshape(-1, 3), (C * np.where(edge, .85, .66)).reshape(-1, 3)])); o['tris'] = 4400; part_texel(o, n, 1.5, .4); o['uvsize'] = 1
-    l = .0036; row = lambda v, k=90: [S.at(x, v, l) for x in np.linspace(.03, .97, k)]; trims(o, S, [S.at(x, .981, l) for x in np.linspace(.004, .996, 110)], row(.848), 13, (.952, .872), M, .05, .95)
-    for u, sg in ((.014, 1), (.986, -1)): side = [S.at(u, v, l) for v in np.linspace(.03, .965, 120)]; tape(o, side, M['satin'], .012, .0014, dark=.5); stitch(o, side, M['thread'], .0036 * sg, lift=.0014)
-    for q in range(1, 5): topstitch(o, [S.at(q / 5, v, l) for v in np.linspace(.03, .30, 50)], M['thread'], .004, 1)                                        # pleats are sewn down at the top
+    o, n = thick('cloak', P, False, .007); ch = [([f"{c['name']}{i}" for i in range(4)], c['pts']) for c in K.capes]; multi_chain(o, ch, (['chest'], np.ones((len(o.data.vertices), 1))), lambda c: float(smoothstep(1.36, 1.24, c.z)))
+    dust = smoothstep(.62, .32, P[..., 2]) * (.45 + .6 * np.clip(.5 + hum(P, 11), 0, 1)); C = (.95 + .10 * hum(P, 8))[..., None] * (1 - .45 * dust[..., None] * (1 - ratio(hexc('#8F7C5E'), hexc(CREAM)))); bind = ratio(hexc(ORANGE), hexc(CREAM)); edge = ((V_ > .975) | (U < .022) | (U > .978))[..., None]; 
+    tint(o, M['main'], np.concatenate([C.reshape(-1, 3), (np.where(edge, bind * C * .85, C * .74)).reshape(-1, 3)])); o['tris'] = 4400; part_texel(o, n, 1.5, .4); o['uvsize'] = 1
+    K.trims.append(dict(part='cloak', P=P, N=N, closed=False, hem=.020, sides=.0135, cord=.848, teeth=13, v=(.946, .870), span=(.05, .95), seams=[(q / 5, .02, .30) for q in range(1, 5)]))   # pleats are sewn down at the top
     wrinkle(o, .0010, .035); return [o]
 
 # ---------------------------------------------------------------- hood: a deep cowl with weight, and the carved dark mask inside it
@@ -160,9 +187,9 @@ def hood(K):
     G = lambda a, v: V(P[min(R2 - 1, int(v * (R2 - 1))), (int(round(a / 360 * C2)) if P[0, 1, 2] > P[0, 0, 2] else -int(round(a / 360 * C2))) % C2]); L = []
     for sd in (0, 1):                                                          # his left, then his right, a little different
         m = (lambda a: a) if sd == 0 else (lambda a: 180 - a); j = .012 * sd
-        L += [([G(m(-62), .17 + j), G(m(-30), .15 + j), G(m(8), .155), G(m(42), .17), G(m(66), .19)], .012, .0085), ([G(m(-64), .30), G(m(-34), .27 - j), G(m(0), .265), G(m(34), .29), G(m(60), .34 + j)], .015, .0115), ([G(m(-60), .43 + j), G(m(-30), .40), G(m(2), .395), G(m(30), .43), G(m(50), .50)], .017, .0115),
-              ([G(m(-52), .57), G(m(-22), .53 + j), G(m(8), .54), G(m(32), .60)], .018, .010), ([G(m(78), .36), G(m(50), .44), G(m(28), .54), G(m(14), .66)], .015, .0085), ([G(m(-16), .24), G(m(6), .33), G(m(22), .41 - j)], .012, .007),
-              ([G(m(-40), .22), G(m(-52), .34), G(m(-56), .46)], .009, .006), ([G(m(-48), .24 + j), G(m(-60), .36), G(m(-66), .52)], .008, .0055), ([G(m(-36), .50), G(m(-50), .62), G(m(-64), .74)], .010, .0065), ([G(m(70), .62), G(m(30), .72), G(m(-10), .70)], .014, .008)]
+        L += [([G(m(-60), .18 + j), G(m(-34), .165), G(m(-4), .18), G(m(30), .23), G(m(52), .30 + j)], .015, .0085), ([G(m(-64), .27), G(m(-40), .29 - j), G(m(-12), .35), G(m(14), .45), G(m(30), .57 + j)], .020, .0125), ([G(m(-66), .37 + j), G(m(-48), .44), G(m(-26), .55), G(m(-8), .68)], .019, .0110),
+              ([G(m(84), .22), G(m(62), .30), G(m(44), .42), G(m(38), .56)], .017, .0080), ([G(m(-30), .24), G(m(-16), .29), G(m(2), .37 - j)], .010, .0060), ([G(m(66), .44), G(m(40), .52), G(m(16), .62), G(m(4), .74)], .018, .0080),
+              ([G(m(-44), .20), G(m(-54), .32), G(m(-57), .44)], .010, .0060), ([G(m(-50), .24 + j), G(m(-62), .36), G(m(-67), .50)], .009, .0050), ([G(m(-38), .52), G(m(-52), .62), G(m(-64), .74)], .012, .0065)]
     L += [([G(192, .56), G(228, .63), G(268, .66), G(310, .62), G(346, .56)], .015, .010), ([G(198, .44), G(232, .50), G(272, .53), G(306, .51), G(338, .45)], .013, .010), ([G(112, .66), G(150, .74), G(200, .78)], .013, .007)]   # sagging swags at the nape
     V_ = np.repeat(np.linspace(0, 1, R2), C2).reshape(R2, C2); N = grid_normals(P, True); k = smoothstep(.06, .30, V_); P = P + N * (k * (.010 * hum(P, 6.5, 1, 3.) + .005 * hum(P, 13, 2, 7.)))[..., None]; P = press(P, grid_normals(P, True), L); N = grid_normals(P, True); P = P + N * (.0018 * hum(P, 30) * smoothstep(.05, .2, V_))[..., None]
     o, n = thick('hood', P, True, .009, -1.)
@@ -170,12 +197,10 @@ def hood(K):
         copy_weights(body, q, 0); nm, W = weights_of(q); k = np.array([float(smoothstep(1.42, 1.5, c[2])) for c in co(q)])[:, None]
         if 'head' not in nm: nm = nm + ['head']; W = np.hstack([W, np.zeros((len(W), 1))])
         W = W * (1 - k); W[:, nm.index('head')] += k[:, 0]; return set_weights(q, nm, W)
-    hw(o); S = Surf(gridded('tmp', P, True), C2, R2, True); bpy.data.objects.remove(bpy.data.objects['tmp'])
+    hw(o)
     C = grey(.95 + .10 * hum(P, 10)); cream = hexc(CREAM); d = np.repeat(np.linspace(0, .5, R2), C2)[:, None]; deep = smoothstep(.016, .07, d); lin = np.where(d < .012, ratio(hexc(ORANGE), cream) * .8, ratio(hexc('#2A2130'), cream) * (1 - deep) + ratio(hexc('#15121B'), cream) * deep)   # dark lining: the face is a shape in the dark
     tint(o, M['main'], np.concatenate([C, lin])); o['tris'] = 5600; part_texel(o, n, 3., .6)
-    l = .0004; ring_ = lambda v: [S.at(i / 240, v, l) for i in range(241)]; hem_ = ring_(.050); stitch(o, ring_(.022), M['cream2'], 0, size=(.007, .0024, .0012)); tape(o, hem_, M['satin'], .013, .0016, dark=.5); stitch(o, ring_(.078), M['cream2'], 0, size=(.007, .0024, .0012)); seam(o, ring_(.070), .0010)
-    top = C2 // 4 if abs(P[0, C2 // 4, 2] - P[0, :, 2].max()) < .004 else int(np.argmax(P[0, :, 2])); mid = [V(P[j, top]) for j in range(6, R2 - 2, 3)]; topstitch(o, mid, M['cream2'], .0060, 1, size=(.007, .0024, .0012)); stitch(o, mid, M['cream2'], -.0060, size=(.007, .0024, .0012), lift=.0008)     # centre seam, brow to crown
-    nape = [V(P[j, (top + C2 // 2) % C2]) for j in range(R2 - 3, R2 // 2, -3)]; topstitch(o, nape, M['cream2'], .0060, 1, size=(.007, .0024, .0012)); wrinkle(o, .0008, .022)
+    top = int(np.argmax(P[0, :, 2])); K.trims.append(dict(part='hood', P=P, N=N, closed=True, rim=1, seams=[(top / C2, .10, .985), ((top / C2 + .5) % 1, .45, .985)])); wrinkle(o, .0008, .022)   # hem, stripe and the seam from brow to nape
     # the rim: a padded roll of orange cloth, whip-stitched on
     q = P[0]; nr = _unit(q - q.mean(0)); q = q - nr * .0045; B = np.array([0, -1., 0]); rp = regrid(q[None].repeat(2, 0), 2, 88, True, 1)[0]; rim, _ = loft('rim', rp, _unit(rp - rp.mean(0)), .0075, .0115, 6, True); big = regrid(q[None].repeat(2, 0), 2, 900, True)[0]; hi, t = loft('rim_hi', big, _unit(big - big.mean(0)), .0075, .0115, 24, True, lambda s, f, u: (.0007 * abs(np.cos(s * math.pi / .019 + f * .35 + 1.4 * np.sin(s * 31))) ** .5 + .0002 * np.sin(f * 24), .78 + .24 * abs(np.cos(s * math.pi / .019 + f * .35 + 1.4 * np.sin(s * 31))) ** .5))
     tint(hi, M['satin'], grey(t)); paint(rim, M['satin']); hw(rim); rim['texel'] = 1.6
@@ -281,7 +306,7 @@ def scarf(K, over):
 def build(out, prev=None):
     K = start(); legs = pants(K); body_ = limbs(K); cape = cloak(K, legs[0]); shawl = mantle(K); belt = waist(K, legs[0])
     parts = legs + body_ + belt + shawl + cape + scarf(K, shawl[0]) + hood(K) + mask(K) + halo(K)
-    hide_under(body_[0], [legs[0], shawl[0], belt[0]], .06); budget(parts, 43500); bake_ao(parts, 40, .3)
+    hide_under(body_[0], [legs[0], shawl[0], belt[0]], .06); budget(parts, 43500); bake.POST = embroidery(K); bake_ao(parts, 40, .3)
     if prev: preview(prev, prev_views, res=(620, 900), samples=16)
     return finish(parts, K.rig, out)
 prev_views = ((28, 1.0, 4.2, None), (36, 1.58, 1.75, None), (-35, 1.3, 2.4, None), (165, 1.0, 4.2, None))

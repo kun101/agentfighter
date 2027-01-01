@@ -117,7 +117,7 @@ def groom(cut, solid):
         return p + d * (float(smoothstep(0, .30, v)) * (.0012 + .50 * float(cut.height(p[None])[0])) - .0012 * (1 - float(smoothstep(0, .12, v))))
     cp = face_out(weld(ring_sheet('cap', 44, 15, cap), .0006)); top = lambda P: cut.top(P); ov = cut.over; X = lambda P: np.asarray(P)[:, 0]
     # long hair on top: under layer, main sweep, and a loose layer on it that breaks the shapes up
-    for lay, gap, hk, wd, lk, ln, tile in (('under', .0165, .62, (.014, .018), .85, 4, 'dense'), ('sweep', .0116, .90, (.010, .0145), 1.05, 7, 'clumpA'), ('loose', .0150, 1.06, (.0040, .0080), 1., 6, 'clumpB')):
+    for lay, gap, hk, wd, lk, ln, tile in (('under', .0178, .62, (.0155, .0195), .85, 4, 'dense'), ('sweep', .0132, .90, (.0112, .0160), 1.05, 7, 'clumpA'), ('loose', .0168, 1.06, (.0040, .0080), 1., 6, 'clumpB')):
         for p in cut.roots(lambda P: np.full(len(P), gap), lambda P: (top(P) > .55) & (ov(P) > 4)):
             d = p - C; fr = float(smoothstep(.03, -.07, d[1])); H = float(cut.height(p[None])[0]); left = p[0] > cut.part; L = (.056 + .034 * fr) * (.62 if left else 1) * lk * J(); H = max(H, .007 if left else .011 + .010 * fr)
             P, N = cut.spine(p, L, H * hk * J(.13), ln, (.10, .74, 1, .82, .40 if lay != 'loose' else r.uniform(.45, 1.0)), math.radians(r.gauss(0, 5 if lay != 'loose' else 11)))

@@ -124,7 +124,7 @@ def fire_head(parts, paint_glow):
     h = .10 + .20 * back + .22 * up + .45 * ss(-.135, -.170, VZ); b = .10 + .55 * back + .35 * up + .4 * ss(-.12, -.16, VZ); dd = np.maximum(ss(.0, .014, mo) * fr, ss(.25, .95, sock * fr)).ravel()
     from core import _mesh as _mesh_
     def piece(name, mask): f = F[mask]; u, i = np.unique(f, return_inverse=True); return _mesh_(name, P[u], i.reshape(-1, 4)), u
-    o, u = piece('face', ~hf); W0 = lambda P: head_weights(P); put(o, FM, h.ravel()[u], hue.ravel()[u], b.ravel()[u]); set_weights(o, *W0(P[u])); decimate(o, 3700 / (len(o.data.polygons) * 2))
+    o, u = piece('face', ~hf); W0 = lambda P: head_weights(P); put(o, FM, h.ravel()[u], hue.ravel()[u], b.ravel()[u]); set_weights(o, *W0(P[u])); decimate(o, 3200 / (len(o.data.polygons) * 2))
     C = lambda c: np.array(hexc(c)); ramp = lambda t, K: np.stack([np.interp(t, [k for k, _ in K], [C(c)[i] for _, c in K]) for i in range(3)], 1)
     o, u = piece('pit', hf); zl = VZ.ravel()[u]; furnace = np.exp(-((zl + .100) / .014) ** 2 - (X.ravel()[u] / .040) ** 2) * ss(.3, .9, dd[u]); col = ramp(np.clip(dd[u] + .10 * st.ravel()[u], 0, 1), [(0, '#FF8A1F'), (.12, '#FF5A14'), (.35, '#C22A10'), (.7, '#6A100C'), (1, '#3C080A')]) + furnace[:, None] * C('#FF6A1E') * .8; paint_glow(o, GM, col); set_weights(o, *W0(P[u])); decimate(o, 1100 / (len(o.data.polygons) * 2)); parts.append(o)
     kd = cKDTree(P[:, [0, 2]] + (P[:, 1:2] > -.03) * 9)
@@ -140,7 +140,7 @@ def fire_head(parts, paint_glow):
         o = from_data('eye', vs, fs)
         if normals(o)[:, 1].mean() > 0: o.data.flip_normals()
         paint_glow(o, GM, np.array(cs)); rigid(o, 'eyeL0' if s > 0 else 'eyeR0'); parts.append(o)
-    def tongue(Q, r, hu, h0=.10, dh=.12, n=17, sg=8, flat=(1, .48), bone='head', prof=(.75, 1., .86, .52, .20, .0), b0=.35, name='mane', mat=MM):
+    def tongue(Q, r, hu, h0=.10, dh=.12, n=14, sg=7, flat=(1, .48), bone='head', prof=(.75, 1., .86, .52, .20, .0), b0=.35, name='mane', mat=MM):
         sp = spline(Q, n); tt = np.linspace(0, 1, n); o = tube(name, sp, [max(.0006, q * r) for q in np.interp(tt, [0, .14, .34, .62, .86, 1], prof)], sg, flat=flat); t = np.append(np.repeat(tt, sg), []); t = t[:len(o.data.vertices)]; p = co(o); w = fb(p, 16, 2); nr_ = normals(o); set_co(o, p + nr_ * (w * r * .30 * np.sin(np.pi * np.clip(t * 1.1, 0, 1)))[:, None]); rigid(o, bone); put(o, mat, h0 + (1 - h0) * t, hu - dh * t + w * .03, b0 + (1 - b0) * t); return sp
     U, Bk = V((0, 0, 1)), V((0, 1, 0)); rd = random.Random(11)
     # brows: two hard blades of fire that crash down to the middle and flick out past the temples. They ride on their own bones
@@ -162,7 +162,7 @@ def fire_head(parts, paint_glow):
         for i in range(m):
             k = min(i // seg, n - 1); f = i / seg - k; a0 = lo + (ed[k] + (ed[k + 1] - ed[k]) * f) * (hi2 - lo); w = (ed[k + 1] - ed[k]) * (hi2 - lo); pk = (f / ph[k] if f < ph[k] else (1 - f) / (1 - ph[k])); ht = hi_(a0) * (.30 + .70 * am[k] * pk ** 1.35); fade = 1 if arc is None else min(1, min(i, m - 1 - i) / seg + .02); ht *= fade
             for j in range(rows + 1):
-                v = j / rows; c = a0 + w * ((ph[k] - f) * .55 * v ** 1.5 + skew * (v ** 2 - .35 * v) * (1 if k % 2 else .4)); t = V((c * 5, v * 2, seed)); q = r0(a0) + flare(a0) * (v ** 1.6) - .014 * root * (1 - v) ** 4 + .008 * noise.noise(t); z = z0(a0) + ht * v + .022 * noise.noise(V((math.cos(a0) * 2.6, math.sin(a0) * 2.6, seed * 3.))) * (1 - v) * root; vs.append((math.sin(c) * q, y0 - math.cos(c) * q * 1.04 + .10 * ht * v * v, z)); H.append(h0 + (1 - h0) * v ** 1.1); G.append((lambda e: hue(a0) * (1 - e) + root_hue * e)(max(0, 1 - v * 2.6) * root) - .10 * v + .04 * noise.noise(t * 2))
+                v = j / rows; c = a0 + w * ((ph[k] - f) * .55 * v ** 1.5 + skew * (v ** 2 - .35 * v) * (1 if k % 2 else .4)); t = V((c * 5, v * 2, seed)); q = r0(a0) + flare(a0) * (v ** 1.6) - .014 * root * (1 - v) ** 4 + .008 * noise.noise(t); z = z0(a0) + ht * v + .022 * noise.noise(V((math.cos(a0) * 2.6, math.sin(a0) * 2.6, seed * 3.))) * (1 - v) * root; vs.append((math.sin(c) * q, y0 - math.cos(c) * q * 1.04 + .10 * ht * v * v, z)); H.append(h0 + (1 - h0) * v ** 1.1); G.append((lambda e: hue(a0) * (1 - e) + (root_hue + round(hue(a0) - root_hue)) * e)(max(0, 1 - v * 2.6) * root) - .10 * v + .04 * noise.noise(t * 2))
         R_ = rows + 1
         for i in range(m if arc is None else m - 1):
             for j in range(rows): p, q = i * R_ + j, ((i + 1) % m) * R_ + j; fs.append((p, q, q + 1, p + 1))
@@ -174,8 +174,8 @@ def fire_head(parts, paint_glow):
     veil('mane', 9, lambda a: HC.z - .035 - .03 * bk(a), lambda a: .128, lambda a: .25 + .10 * bk(a), lambda a: .035, lambda a: -.02 - .34 * math.sin((a - .95) / 4.38 * math.pi), arc=(.95, 5.33), seed=5, rows=8)
     veil('mane', 8, lambda a: HC.z - .115 - .02 * bk(a), lambda a: .108, lambda a: .20 + .08 * bk(a), lambda a: .055, lambda a: .10 - .30 * math.sin((a - 1.15) / 3.98 * math.pi), arc=(1.15, 5.13), seed=8)
     # under the mask: a ruff of licks, low in front so the snarl stays free, high at the jaw line; below it the fire collar that eats the neck
-    veil('beard', 15, lambda a: 1.487 + .012 * bk(a), lambda a: .084, lambda a: .050 + .085 * side(a) ** 1.5 + .05 * bk(a), lambda a: .030 + .018 * side(a), lambda a: .16 - .14 * bk(a) + .05 * math.sin(a * 5), seed=13, h0=.15, y0=-.014, root=.3)
-    veil('collar', 17, lambda a: 1.440 + .036 * bk(a), lambda a: .071 + .012 * bk(a), lambda a: .072 + .02 * bk(a), lambda a: .028, lambda a: .10 + .10 * math.sin(a * 3 + 1), seg=6, rows=7, seed=21, h0=.12, bone='neck', y0=-.008, root=0)
+    veil('beard', 21, lambda a: 1.478 + .012 * bk(a), lambda a: .062, lambda a: .050 + .085 * side(a) ** 1.5 + .05 * bk(a), lambda a: .054 + .020 * side(a), lambda a: .16 - .14 * bk(a) + .05 * math.sin(a * 5), seed=13, h0=.15, y0=-.014, root=.3, seg=6, rows=7)
+    veil('collar', 17, lambda a: 1.415 + .034 * bk(a), lambda a: .050 + .010 * bk(a), lambda a: .125 + .02 * bk(a), lambda a: .064, lambda a: .10 + .10 * math.sin(a * 3 + 1), seg=6, rows=7, seed=21, h0=.12, bone='neck', y0=-.008, root=0)
 def mouth_edge(ax):
     """Upper and lower edge of the snarl at distance ax from the middle, heights from the middle of the head: a jagged grin with raised corners."""
     k = np.clip(ax / .066, 0, 1); zig = lambda f, p: abs(((ax * f + p) % 1) * 2 - 1); op = 1 - k ** 3; top = -.083 + .026 * k ** 1.6 + .006 * op * (zig(58, .2) - .5); bot = -.083 + .026 * k ** 1.6 - .046 * op + .007 * op * (zig(72, .6) - .5) * 1.2; return np.where(ax > .066, -9, top), np.where(ax > .066, 9, bot)
@@ -243,7 +243,7 @@ def build(out, prev=None):
     def spec(a): t = (a / (2 * math.pi) * 8) % 8; i = int(t); f = t - i; return rb[i].lerp(rb[(i + 1) % 8], f)
     # ---- the body: sculpted on the fine mesh, which stays behind as the source of the maps; the game mesh is cut down from it
     hi = load_body('male', 2); hi.name = 'hi_skin'; grow(hi); behead(hi); sculpt(hi, J); skin_paint(hi, J, M['skin']); delete_faces(hi, lambda c, n, f: c.z > .915 or c.z < .22 or (abs(c.x) > .30 and c.z > .6)); mod(hi, 'TRIANGULATE')
-    skin = dup(hi, 'skin'); decimate(skin, 13500 / len(skin.data.polygons)); copy_weights(body, skin, 1); skin['hi'] = hi.name; skin['tris'] = 14000; skin['texel'] = 1.7; hi.hide_render = True; hi.hide_set(True); P = np.empty(len(skin.data.polygons) * 3); skin.data.polygons.foreach_get('center', P); P = P.reshape(-1, 3); at = skin.data.attributes.new('texel', 'FLOAT', 'FACE'); at.data.foreach_set('value', np.where(P[:, 2] < .03, .2, np.where(P[:, 2] < .25, .5, np.where((P[:, 1] > .05) & (P[:, 2] > .9), .8, 1.))).astype(np.float32)); parts.append(skin); bs = bvh_of(skin); bake.POST = skin_post(veins(hi, J), J)
+    skin = dup(hi, 'skin'); decimate(skin, 12000 / len(skin.data.polygons)); copy_weights(body, skin, 1); skin['hi'] = hi.name; skin['tris'] = 12000; skin['texel'] = 1.7; hi.hide_render = True; hi.hide_set(True); P = np.empty(len(skin.data.polygons) * 3); skin.data.polygons.foreach_get('center', P); P = P.reshape(-1, 3); at = skin.data.attributes.new('texel', 'FLOAT', 'FACE'); at.data.foreach_set('value', np.where(P[:, 2] < .03, .2, np.where(P[:, 2] < .25, .5, np.where((P[:, 1] > .05) & (P[:, 2] > .9), .8, 1.))).astype(np.float32)); parts.append(skin); bs = bvh_of(skin); bake.POST = skin_post(veins(hi, J), J)
     # ---- the star, set flat into the chest
     R0, N, SC = .088, 48, V((0, 0, 1.285)); vs, fs = [], []; rings = 8
     def rad(a): c, s = abs(math.cos(a)), abs(math.sin(a)); return R0 * (1 + .22 * s ** 6) / (c ** .60 + s ** .60) ** (1 / .60)
@@ -289,7 +289,7 @@ def build(out, prev=None):
     def paint_glow(o, mat, c): paint(o, mat); a = np.ones((len(o.data.vertices), 4)); a[:, :3] = np.clip(c, 0, 2) / 2.2; o.data.color_attributes['Col'].data.foreach_set('color', a.ravel())     # the game shows glow at 2.2 times its painted colour
     fire_head(parts, paint_glow); FIRE_ = ('face', 'pit', 'eye', 'mane', 'brow', 'trail', 'fang', 'beard', 'collar', 'star')
     for n in FIRE_: print('fire', n, sum(len(p.data.polygons) * (2 if len(p.data.polygons[0].vertices) == 4 else 1) for p in parts if p.name.split('.')[0] == n), end=' ')
-    for p in parts: p['tris'] = p.get('tris') or {'pants': 9500, 'belt': 900, 'end': 600, 'pipe': 400}.get(p.name.split('.')[0], 0)
+    for p in parts: p['tris'] = p.get('tris') or {'pants': 7000, 'belt': 700, 'end': 500, 'pipe': 260, 'knot': 440, 'band': 320, 'e': 170, 'srim': 300}.get(p.name.split('.')[0], 0)
     budget([p for p in parts if p.name.split('.')[0] not in FIRE_], 28000); print('biggest', sorted(((len(p.data.polygons), p.name) for p in parts), reverse=True)[:16]); bake_ao(parts, 40, .3, skip=('glow', 'flame', 'void', 'star', 'spk'))
     if prev: preview(prev, ((28, 1.0, 4.2, None), (-35, 1.3, 2.4, None), (165, 1.0, 4.2, None)), res=(620, 900), samples=8)
     return finish(parts, rig, out)
