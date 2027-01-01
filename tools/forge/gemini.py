@@ -5,7 +5,7 @@ from core import *
 import types, importlib, gemi_pose as RP
 from mathutils.geometry import delaunay_2d_cdt
 from scipy.ndimage import gaussian_filter
-MODULES = ('head', 'torso', 'arms', 'legs'); SHARE = dict(head=15000, torso=7200, arms=12700, legs=15600)                 # triangles each module may use in the game
+MODULES = ('head', 'torso', 'arms', 'legs'); SHARE = dict(head=15000, torso=7200, arms=13300, legs=15400)                 # triangles each module may use in the game
 # ---------------------------------------------------------------- colours, sampled from the picture
 HEX = dict(blue='#2F4A8E', violet='#7C62BC', dark='#372C60', abs='#232E48', under='#1A1E27', silver='#C4D2DE', steel='#7D8796', gun='#3A414E', star='#9DEEFB', pink='#E9B6F2', strip='#5FE3FF', navy='#2C3552', rust='#6A4A30', belt='#24262B', strap='#22242B',
     pouch='#3C2B39', boot='#2B2C33', sole='#3A3B40', skin='#CD9F86', lip='#AE665C', hair='#191A1F', hairblue='#2E7BD6', hairviolet='#8C5CE0', iris='#81ACCD', irishot='#8FE4FF', lid='#3A2434', rib0='#4FC3F2', rib1='#A88BEA')

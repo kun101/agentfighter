@@ -21,8 +21,8 @@ function ribbons() { // four torn bands of water round a fist
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('k', new THREE.Float32BufferAttribute(K, 2)); g.setIndex(I); return g;
 }
 export function seek(a) {
-  const J = a.seek = { k: 1, t: 0, glow: [], steam: [], fist: [], next: 0, wat: 0, y: {}, n: 0, lite: !!a.opts.lite };
-  for (const o of a.meshes) { const m = o.material; if (/_glow/.test(m.name || '') && m.color) J.glow.push([m, m.color.clone()]); if (/_hide/.test(m.name || '')) fold(m); if (/^petal/.test(m.name || '') && m.userData.u && m.userData.u.uRimM) m.userData.u.uRimM = { value: .05 }; } // the coloured edge light of the arena does not reach into his mouth
+  const J = a.seek = { k: 1, t: 0, glow: [], steam: [], fist: [], next: 0, wat: 0, y: {}, n: 0, lie: { value: 0 }, tw: {}, lite: !!a.opts.lite };
+  for (const o of a.meshes) { const m = o.material; if (/_glow/.test(m.name || '') && m.color) J.glow.push([m, m.color.clone()]); if (/_hide/.test(m.name || '')) fold(m); if (/^guard_/.test(m.name || '')) { drape(m, J.lie); J.guard = o; } if (/^petal/.test(m.name || '') && m.userData.u && m.userData.u.uRimM) { m.userData.u.uRimM = { value: .05 }; throat(m); } } // the coloured edge light of the arena does not reach into his mouth
   const S = window.SKIN && window.SKIN[a.def.skin], tint = J.tint = new THREE.Color('#35E6F0'); if (S && S.fn) { const h = {}; tint.getHSL(h, THREE.SRGBColorSpace); const r = S.fn(h.h * 360, h.s, h.l, a.id); tint.setHSL(((r[0] % 360) + 360) % 360 / 360, Math.min(1, Math.max(0, r[1])), Math.min(.85, Math.max(.4, r[2])), THREE.SRGBColorSpace); }
   const c = a.bones.chest; if (!c) return; J.chest = c; J.at = c.worldToLocal(a.body.localToWorld(new V3(...PIPE))); J.to = c.worldToLocal(a.body.localToWorld(new V3(...PIPE).add(new V3(...UP).multiplyScalar(.1))));
   for (let i = 0; i < (J.lite ? 5 : 11); i++) { const m = new THREE.SpriteMaterial({ map: cloud(), transparent: true, depthWrite: false, opacity: 0, color: '#BFD3DA' }), q = new THREE.Sprite(m); q.visible = false; q.raycast = () => {}; a.root.add(q); a.mats.push(m); J.steam.push({ q, l: 9, v: new V3(), s: 1, r: 0, p: 1 }); }
@@ -34,7 +34,16 @@ export function seek(a) {
 // Such normals are leaned back towards the camera, so the fold is lit like the skin round it
 function fold(m) {
   const f = m.onBeforeCompile, k = m.customProgramCacheKey, A = 'vec3 normal = normalize( vNormal );', C = THREE.ShaderChunk.normal_fragment_begin; if (!C.includes(A)) return;
-  m.onBeforeCompile = (s, r) => { f.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', C.replace(A, A + ' { vec3 eye = normalize(vViewPosition); normal = normalize(normal - 1.9 * min(0., dot(normal, eye) + .12) * eye); }')); }; m.customProgramCacheKey = () => k.call(m) + 'fold';
+  m.onBeforeCompile = (s, r) => { f.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', C.replace(A, A + ' { vec3 eye = normalize(vViewPosition); float away = dot(normal, eye); normal = normalize(normal + smoothstep(.02, -.30, away) * (.95 - away) * eye); }')); }; m.customProgramCacheKey = () => k.call(m) + 'fold';
+}
+// The mouth gets darker from the lips to the throat, the wet shine too, and ends in a deep brown red, not in black
+function throat(m) {
+  const f = m.onBeforeCompile, k = m.customProgramCacheKey, A = '#include <opaque_fragment>'; m.onBeforeCompile = (s, r) => { f.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('pow(nv, 3.5) * uGlow', 'pow(nv, 3.5) * uGlow * .07').replace(A, 'outgoingLight = outgoingLight * mix(.22, 1., smoothstep(.14, .37, vRest.z)) + vec3(.011, .0045, .0055);\n' + A); }; m.customProgramCacheKey = () => k.call(m) + 'throat';
+}
+// The leather over the hips stands off like a skirt while he is on his feet; lying down and in the air its lower half sinks onto the thigh (distance from the line hip - knee in the rest pose, metres)
+function drape(m, lie) {
+  const f = m.onBeforeCompile, k = m.customProgramCacheKey, A = 'vec3 transformed = vec3(position);'; m.onBeforeCompile = (s, r) => { f.call(m, s, r); s.uniforms.uLie = lie; s.vertexShader = 'uniform float uLie;\n' + s.vertexShader.replace(A, A + ` { float sx = sign(vRest.x); vec3 H = vec3(.125 * sx, .565, .010), u = normalize(vec3(.045 * sx, -.249, -.005)), q = vRest - H; vec3 d = q - u * dot(q, u); float l = length(d), g = uLie * smoothstep(.625, .50, vRest.y), R = mix(.136, .152, smoothstep(.48, .60, vRest.y));
+      if (l > R) transformed += inverse(mat3(uRest)) * (d / l * (R + (l - R) * .18 - l) * g); }`); }; m.customProgramCacheKey = () => k.call(m) + 'drape';
 }
 const drop = (J, x, y, z, a, b, c) => { const i = J.n = (J.n + 1) % NP, p = J.pp, q = J.pv; p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z; q[i * 3] = a; q[i * 3 + 1] = b; q[i * 3 + 2] = c; };
 // f: the fighter in a fight (only read), or nothing in the menus
@@ -44,6 +53,11 @@ export function seekStep(a, f, c, tier) {
   const want = (ko ? .05 : .92 + .75 * up) * (hit && !ko ? .3 + .7 * (Math.sin(J.t * 1.7) * Math.sin(J.t * .6 + 1) > -.1) : 1); J.k += (want - J.k) * (c.reset ? 1 : 1 - Math.pow(.84, dt)); for (const [q, base] of J.glow) q.color.copy(base).multiplyScalar(J.k * br);
   // the tail lies in a bow to one side, as in the picture, and swings slowly; straight again for a strike
   const bow = c.strike || ko || f && f.state !== 'stand' && f.state !== undefined ? 0 : 1; J.bow = (J.bow == null || c.reset ? bow : J.bow + (bow - J.bow) * (1 - Math.pow(.90, dt))); if (J.bow > .01) for (let i = 0; i < 4; i++) { const b = a.bones['tail' + i]; if (!b) break; QP.identity(); for (let o = b.parent; o && o !== a.root; o = o.parent) QP.premultiply(o.quaternion); b.quaternion.premultiply(QT.copy(QP).invert().multiply(QY.setFromAxisAngle(YUP, J.bow * (TAILBOW[i] + (calm ? 0 : .05 * Math.sin(J.t * .03 - i * .7))))).multiply(QP)); }
+  // lying and in the air the upper arm is often turned about its own length by more than the skin of the shoulder can take: part of that turn moves down into the elbow, under the gauntlet. The hand stays where it is
+  const fs = f && f.state, lie = fs === 'juggle' || fs === 'down' || fs === 'splat' || ko ? 1 : 0; J.lie.value += (lie - J.lie.value) * (c.reset ? 1 : 1 - Math.pow(.86, dt));
+  if (J.guard) J.guard.castShadow = J.lie.value < .05; // its shadow is drawn from the standing shape
+  if (J.lie.value > .01) for (const s of ['L', 'R']) { const u = a.bones['uarm' + s], e = a.bones['farm' + s], h = a.bones['elb' + s], R = a.R; if (!u || !e || !R.chest) continue; QP.identity(); for (let o = u; o && o !== a.bones.chest; o = o.parent) QP.premultiply(o.quaternion); QT.copy(R.chest.q).invert().multiply(R['uarm' + s].q).invert().multiply(QP); v.copy(e.position).normalize(); let t = 2 * Math.atan2(v.x * QT.x + v.y * QT.y + v.z * QT.z, QT.w); t = Math.atan2(Math.sin(t), Math.cos(t)); const p = J.tw[s]; if (p != null && Math.abs(t - p) > Math.PI) { t += t < p ? 6.2832 : -6.2832; if (Math.abs(t) > 4.2) t -= Math.sign(t) * 6.2832; } J.tw[s] = t;
+    const k = -Math.sign(t) * Math.max(0, Math.abs(t) - 1) * .85 * J.lie.value; if (!k) continue; u.quaternion.multiply(QT.setFromAxisAngle(v, k)); e.quaternion.premultiply(QT.setFromAxisAngle(v, -k)); if (h) h.quaternion.premultiply(QT.setFromAxisAngle(v, -k * .5)); } else J.tw = {};
   // after the sweep he faces the camera: there the shout closes early to half its width
   const jw = a.bones.jaw, half = m && f.state === 'attack' && m.anim === 'sweep' && f.mt > m.su + m.ac ? .45 : 1; J.jaw = c.reset || J.jaw == null ? half : J.jaw + (half - J.jaw) * (1 - Math.pow(.82, dt)); if (jw && J.jaw < .99) jw.quaternion.slerp(a.R.jaw.lq, 1 - J.jaw);
   if (!J.chest) return; const K = a.root.matrixWorld.getMaxScaleOnAxis() || 1, show = a.root.visible !== false && !low;

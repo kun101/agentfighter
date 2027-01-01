@@ -3,7 +3,7 @@ from gemini import *
 from gemi_arms import band, key
 TAIL = dict(tailA=[(.022, -.185, .965), (.040, -.215, .87), (.046, -.220, .76), (.044, -.215, .65), (.040, -.21, .55)], finB=[(-.022, -.185, .965), (-.085, -.225, .905), (-.165, -.235, .865), (-.245, -.230, .835), (-.315, -.22, .785)])
 def chains(J): return [dict(name=n, parent='hips', pts=p) for n, p in TAIL.items()]             # bones tailA0..3 (hangs down) and finB0..3 (flies to his right, stiffer): springs
-def cavity(o, k=110.):
+def cavity(o, k=150.):
     """Deep folds are dark at the bottom and rubbed pale on the crest: how far each point lies above or below its smoothed surroundings goes into the colour."""
     P = co(o); e = np.empty(len(o.data.edges) * 2, int); o.data.edges.foreach_get('vertices', e); e = e.reshape(-1, 2); g = np.bincount(e.ravel(), minlength=len(P))[:, None] + 1; S = P.copy()
     for _ in range(26): T = S.copy(); np.add.at(T, e[:, 0], S[e[:, 1]]); np.add.at(T, e[:, 1], S[e[:, 0]]); S = T / g
@@ -59,13 +59,13 @@ def parts(x):
         def ride(o, tb=tb):                                                     # the hip plates lie on the thigh: they follow it half way, as one stiff piece
             for q in (o, bpy.data.objects.get(o.get('hi', ''))):
                 if q: rigid(q, 'hips'); q.vertex_groups['hips'].add(range(len(q.data.vertices)), .16 if s < 0 else .88, 'REPLACE'); q.vertex_groups.new(name=tb).add(range(len(q.data.vertices)), .84 if s < 0 else .12, 'REPLACE')
-        so = 46 if s > 0 else 0; h = lambda l: [((u - so) * s, z) for u, z in l]; T2 = Flare(T, .044, .955, .15)
-        PL(T2, h([(38, .950), (128, .950), (136, .822), (112, .788), (86, .794), (66, .822), (54, .842), (44, .900)]), col=neb, th=.009, lift=.030, back=True, bone='hips', edge=.3, name='tasset')
-        ride(P[-1]); add(rim(T2, h([(40, .948), (126, .948), (133, .824), (111, .791), (86, .797), (67, .824), (56, .844), (46, .899)]), .0052, .0050, M['iris'], 'hips', lift=.0385)); ride(P[-1]); PL(T2, h([(66, .946), (126, .946), (128, .902), (88, .896), (80, .890), (72, .898)]), col=vio, th=.006, lift=.0385, bone='hips', name='tassetp'); ride(P[-1]); PL(T2, h([(90, .890), (128, .896), (130, .846), (112, .826), (98, .832), (86, .858)]), col=vio, th=.006, lift=.0385, bone='hips', name='tassetp'); ride(P[-1]); add(bolt(T2, (54 - so) * s, .934, .007, M['steel'], 'hips', lift=.044)); ride(P[-1])
+        so = 46 if s > 0 else 0; E1 = 110 if s > 0 else 126; h = lambda l: [((u - so) * s, z) for u, z in l]; T2 = Flare(T, .044, .955, .15)
+        PL(T2, h([(38, .950), (E1, .950), (E1 + 5, .836), (E1 - 10, .792), (86, .794), (66, .822), (54, .842), (44, .900)]), col=neb, th=.009, lift=.030, back=True, bone='hips', edge=.3, name='tasset')
+        ride(P[-1]); add(rim(T2, h([(40, .948), (E1 - 2, .948), (E1 + 3, .837), (E1 - 11, .795), (86, .797), (67, .824), (56, .844), (46, .899)]), .0052, .0050, M['iris'], 'hips', lift=.0385)); ride(P[-1]); PL(T2, h([(66, .946), (E1 - 6, .946), (E1 - 3, .902), (88, .896), (80, .890), (72, .898)]), col=vio, th=.006, lift=.0385, bone='hips', name='tassetp'); ride(P[-1]); PL(T2, h([(84, .888), (E1 - 3, .895), (E1 - 2, .846), (E1 - 14, .824), (92, .830), (80, .856)]), col=vio, th=.006, lift=.0385, bone='hips', name='tassetp'); ride(P[-1]); add(bolt(T2, (54 - so) * s, .934, .007, M['steel'], 'hips', lift=.044)); ride(P[-1])
         if s < 0: PL(T2, h([(30, .948), (41, .948), (43, .905), (36, .898), (28, .905)]), mat=M['steel'], col='gun', th=.006, lift=.022, back=True, bone='hips', edge=.5, name='clip')
         # thigh strap, buckle, pouch or holster
         sv = STRAP(s); add(band(th, lambda u: sv(u) - .022, lambda u: sv(u) + .022, [.041, .0455, .041], M['leather'], tb, 'strap', .006, 'strap', 300, 44, 5))
-        bu = 81 if s > 0 else 2; bv = lambda u, v: (bu + 68 + u, float(sv(bu + 68)) + v + .00052 * u); BK = lambda l, **k: PL(th, [bv(*q) for q in l], mat=M['steel'], bone=tb, name='buckle', **k)     # side-release buckle: steel frame, two slots the strap runs through, the bar between them
+        bu = 81 if s > 0 else -15; bv = lambda u, v: (bu + 68 + u, float(sv(bu + 68)) + v + .00052 * u); BK = lambda l, **k: PL(th, [bv(*q) for q in l], mat=M['steel'], bone=tb, name='buckle', **k)     # side-release buckle: steel frame, two slots the strap runs through, the bar between them
         BK([(-15, -.031), (15, -.031), (17, -.026), (17, .026), (15, .031), (-15, .031), (-17, .026), (-17, -.026)], col='steel', th=.007, lift=.0475, bev=.0022, edge=.6); [BK([(q - 4.2, -.022), (q + 4.2, -.022), (q + 4.2, .022), (q - 4.2, .022)], col='#14161C', th=.0012, lift=.0542, bev=.0008, edge=0) for q in (-9, 9)]; BK([(-3.4, -.024), (3.4, -.024), (3.4, .024), (-3.4, .024)], col='silver', th=.0045, lift=.0542, bev=.0015, edge=.4)
         if s > 0:                                                              # cargo pouch on the outside front of the thigh: plum leather box, black piping, flap with a strap and a stud
             pc, pz = 94, .226; pq = lambda l: [(pc + u, pz + v) for u, v in l]; PP = lambda l, **k: PL(th, pq(l), mat=M['leather'], bone=tb, name='pouch', **k)
@@ -73,7 +73,7 @@ def parts(x):
             PP([(-32, -.066), (32, -.066), (32, -.006), (15, .006), (-15, .006), (-32, -.006)], col='#46303B', th=.008, lift=.081, bev=.003, edge=.25, rim='#9A7F8C'); add(rim(th, pq([(-30, -.062), (30, -.062), (30, -.008), (14, .003), (-14, .003), (-30, -.008)]), .0024, .0022, M['leather'], tb, '#1B1519', lift=.0885, name='piping')); PP([(-7, -.040), (7, -.040), (7, .026), (-7, .026)], col='#2A1C23', th=.005, lift=.088, bev=.0018, edge=.3, rim='#9A7F8C'); add(bolt(th, pc, pz + .014, .0062, M['steel'], tb, 'silver', lift=.0945))
         else: PL(th, [(-10, .060), (18, .060), (20, .085), (16, .235), (-16, .235), (-14, .085)], mat=M['leather'], col='strap', th=.022, lift=.041, bev=.006, bone=tb, edge=.3, back=True, name='holster'); PL(th, [(-7, .070), (13, .070), (11, .110), (-7, .110)], mat=M['steel'], col='gun', th=.008, lift=.061, bev=.003, bone=tb, edge=.6, name='holster')
         # knee: soft wraps, a gun-metal frame and the faceted cap in it
-        k = x.at('knee', s); add(sleeve(sh, -.050, .066, [.012, .019, .012], M['leather'], sb, 'strap', 28, 8, .004, 'wrap', tris=300)); kp = Flat(k + V((.005 * s, -.082, .004)), (1, 0, 0), (0, -.08, 1)); ot = [(a_ * 1.10, b_ * 1.10) for a_, b_ in ((0, .094), (.046, .067), (.061, -.008), (.047, -.055), (.006, -.092), (-.006, -.092), (-.047, -.055), (-.061, -.008), (-.046, .067))]; bow = lambda u, v: -8.5 * u * u - 2.2 * v * v
+        k = x.at('knee', s); add(sleeve(sh, -.012, .066, [.006, .016, .012], M['leather'], sb, 'strap', 28, 8, .004, 'wrap', tris=300)); kp = Flat(k + V((.005 * s, -.082, .004)), (1, 0, 0), (0, -.08, 1)); ot = [(a_ * 1.10, b_ * 1.10) for a_, b_ in ((0, .094), (.046, .067), (.061, -.008), (.047, -.055), (.006, -.092), (-.006, -.092), (-.047, -.055), (-.061, -.008), (-.046, .067))]; bow = lambda u, v: -8.5 * u * u - 2.2 * v * v
         PL(kp, ot, mat=M['steel'], col='gun', th=.012, lift=.0, bev=.004, back=True, bone=sb, edge=.2, name='knee', lstep=.03, shape=bow); kr = Flat(kp.o, kp.x, kp.y, lambda u, v: bow(u, v)); add(rim(kr, [(a_ * .955, b_ * .955) for a_, b_ in ot], .0044, .0058, M['iris'], sb, lift=.011))
         def gem(u, v): u = abs(u); return max(min(.040 - .30 * abs(v), .040 - 1.02 * max(0, u - .020) - .34 * abs(v)), .001) + bow(u, v)
         def facet(p, n, k=k):
@@ -126,7 +126,7 @@ class Heel(On):
 class Flare(On):
     """The trunk, opening out below height z0 like a skirt: for the hip plates."""
     def __init__(s, on, out, z0, k): s.q = on; s.o_, s.z0, s.kk = out, z0, k; s.k = on.k
-    def p(s, u, v): w = max(v, s.z0 - .03); return s.q.a + s.q.d * (v - s.q.z0) + s.q.dir(u) * (s.q.r(u, w) + .004 + s.o_ * max(0, (s.z0 - v) / s.kk) ** .8)
+    def p(s, u, v): w = max(v, s.z0 - .03); return s.q.a + s.q.d * (v - s.q.z0) + s.q.dir(u) * (s.q.r(u, w) + .004 + s.o_ * max(0, (s.z0 - v) / s.kk) ** .8 + .016 * float(smoothstep(28, 62, u)) * float(smoothstep(.955, .90, v)))
     def out(s, u, v): return s.q.out(u, v)
 class Top(On):
     """A foot seen from above and in front: u across, v along from the ankle to the toes."""

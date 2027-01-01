@@ -53,11 +53,11 @@ export function gemi(a) {
   G.v = { uT: a.time, uK: { value: 0 }, uTwin: { value: new THREE.Matrix4() }, uA: c.uA, uB: c.uB }; const m0 = ghost(G.v, 1), m1 = ghost(G.v), src = a.meshes.filter(o => !/aura|glow|glass/.test(o.material.name)); a.mats.push(m0, m1); G.twin = [];
   for (const [m, r] of [[m0, 1], [m1, 2]]) for (const o of src) { const q = new THREE.SkinnedMesh(o.geometry, m); q.bind(o.skeleton, o.bindMatrix); q.position.copy(o.position); q.quaternion.copy(o.quaternion); q.scale.copy(o.scale); q.frustumCulled = false; q.castShadow = q.receiveShadow = false; q.visible = false; q.renderOrder = r; o.parent.add(q); G.twin.push(q); }
   // the stage's edge light is added on top of every colour; a gold one turns black hair and blue lacquer yellow. His own copy is cooler, and weaker on the hair
-  G.rim = []; for (const o of a.meshes) { const n = o.material.name, u = o.material.userData.u; if (!u || !u.uRimLc) continue; const h = /hair|flesh/.test(n), r = { h, l: u.uRimLc = { value: new THREE.Color() }, r: u.uRimRc = { value: new THREE.Color() } }; if (u.uRimM) u.uRimM = { value: h ? (/hair/.test(n) ? .34 : .36) : (/pants/.test(n) ? .08 : .8) * u.uRimM.value }; G.rim.push(r); }
+  G.rim = []; for (const o of a.meshes) { const n = o.material.name, u = o.material.userData.u; if (!u || !u.uRimLc) continue; const h = /hair|flesh/.test(n), r = { h, l: u.uRimLc = { value: new THREE.Color() }, r: u.uRimRc = { value: new THREE.Color() } }; if (u.uRimM) u.uRimM = { value: h ? (/hair/.test(n) ? .34 : .36) : (/pants/.test(n) ? .12 : /gear/.test(n) ? .3 : .8) * u.uRimM.value }; G.rim.push(r); }
   for (let i = 0; i < 5; i++) for (const j of [1, 2]) { const b = a.bones['f' + i + j + 'L']; if (b) b.position.multiplyScalar(1.35); } // long steel fingers: LONG in tools/forge/gemi_arms.py
   a.gemi = G;
 }
-const TURN = -1.4, FIST = -.8, Q1 = new THREE.Quaternion(), p0 = new V3(), M1 = new THREE.Matrix4();
+const TURN = -.9, FIST = -.8, Q1 = new THREE.Quaternion(), p0 = new V3(), M1 = new THREE.Matrix4();
 // f: the fighter in a fight (only read), or nothing in the menus and on the winner's screen, where the twin always stands by him
 export function gemiStep(a, f, c, K) {
   const G = a.gemi, S = f && f.state, m = f && f.move, sp = S === 'attack' && m && /super|qcf|qcb|dp/.test(m.id || m.kind || ''), show = !f ? 1 : S === 'intro' ? 1 : S === 'win' || S === 'superlock' ? 1 : f.heat >= 3 ? .42 : sp ? .5 : 0, dt = Math.min(4, c.cdt == null ? c.dt || 1 : c.cdt), q = c.reset && !f ? 0 : 1 - Math.pow(show > G.k ? .90 : .86, dt);

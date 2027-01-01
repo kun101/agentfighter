@@ -20,7 +20,7 @@ def trousers(K):
     for s in (1, -1):
         for t0, a0, t1, a1, bow, w, d in ((.10, 150, .86, 62, 10, .020, .0095), (.20, 172, .97, 112, 8, .019, .0090), (.02, 78, .74, 12, -6, .021, .0080), (.06, 20, .84, -38, 0, .021, .0085), (.10, -60, .90, -98, 0, .021, .0085), (.28, 205, .92, 236, 0, .020, .0085),
                                           (.80, 168, .93, 48, 14, .0150, .0100), (.90, 30, .97, -70, 0, .0150, .0095), (.93, 150, 1.01, 40, 10, .0130, .0085), (.84, 250, .97, 196, 0, .0150, .0090)):
-            j = rn.uniform(-7, 7); p = run(s, t0 + rn.uniform(-.02, .02), a0 + j, t1, a1 + j, bow); len(p) > 5 and L.append((p, w, d))
+            j = rn.uniform(-7, 7); p = run(s, t0 + rn.uniform(-.02, .02), a0 + j, t1, a1 + j, bow); len(p) > 5 and L.append((p, w, d * (1.5 if t0 >= .8 else 1.3)))
     fine = []
     for s in (1, -1):
         for i in range(12): t0 = rn.uniform(.10, .60); a0 = rn.uniform(-90, 270); p = run(s, t0, a0, t0 + rn.uniform(.25, .42), a0 - rn.uniform(10, 45)); len(p) > 5 and fine.append((p, rn.uniform(.006, .010), rn.uniform(.0014, .0024)))
@@ -29,13 +29,13 @@ def trousers(K):
     for e in [e for e in edges(o) if e[0][2] < .5]: lip(o, e, sum((V(p) for p in e), V()) / len(e), .80, (0, 0, .018))
     creases(o, fine, .008, .002, .6, hi=True, seed=9, wobble=.2)
     c, hl = worn_cloth(o, M['dark'], C['trous'] * .88, C['trousw'] * .80, 31, deep=.0030, amount=.8); P = co(o); x, y, z = P.T; fr = smoothstep(.03, -.05, y); knee = np.exp(-((z - .56) / .09) ** 2) * fr; up = np.exp(-((z - .76) / .10) ** 2) * fr
-    b1 = np.clip(fb(P * (1, 1, .7), 9, 3, 8) * .9 + .15, 0, 1); b2 = np.clip(.5 + .8 * fb(P, 42, 3, 12), 0, 1); c = mixa(c, C['brown'] * .95, np.clip((.22 + .95 * knee + .45 * up) * b1 * b2 * 1.25, 0, .72))                                  # worn through to brown on the knee and the thigh
-    sc = np.clip(fb(np.stack([x * 34 + z * 12, z * 10, y * 34], -1), 1, 3, 4) - .62, 0, 1) * (.25 + knee + .8 * up); c = mixa(c, C['brownl'] * .9, np.clip(1.5 * sc, 0, .6)); sp = np.clip(fb(P, 90, 2, 14) - .9, 0, 1) * (.3 + knee + up); c = mixa(c, C['trousw'] * 1.25, np.clip(sp, 0, .5)); du = smoothstep(.60, .46, z) * np.clip(.4 + .7 * fb(P, 14, 3, 6), 0, 1); c = mixa(c, 'dirt', .35 * du); setcol(o, M['dark'], c)
+    b1 = np.clip(fb(P * (1, 1, .7), 9, 3, 8) * .9 + .15, 0, 1); b2 = np.clip(.5 + .8 * fb(P, 42, 3, 12), 0, 1); c = mixa(c, C['brown'] * .95, np.clip((.22 + .95 * knee + .45 * up) * b1 * b2 * 1.45, 0, .80))                                  # worn through to brown on the knee and the thigh
+    sc = np.clip(fb(np.stack([x * 34 + z * 12, z * 10, y * 34], -1), 1, 3, 4) - .62, 0, 1) * (.25 + knee + .8 * up); c = mixa(c, C['brownl'] * .9, np.clip(1.1 * sc, 0, .32)); sp = np.clip(fb(P, 90, 2, 14) - .9, 0, 1) * (.3 + knee + up); c = mixa(c, C['trousw'] * 1.25, np.clip(sp, 0, .5)); du = smoothstep(.60, .46, z) * np.clip(.4 + .7 * fb(P, 14, 3, 6), 0, 1); c = mixa(c, 'dirt', .35 * du); setcol(o, M['dark'], c)
     for s in (1, -1):
         for w in ('outseam', 'inseam'):
             try: q = [p for p in seamline(o, J, w, s) if .44 < p[2] < .95]; seam(o, q); topstitch(o, q, M['rope'], .004, 1, tone=.5) if w == 'outseam' else None
             except Exception as e: print('seam', w, e)
-    wrinkle(o, .0002, .007); o['tris'] = 4600; o['texel'] = .95; return [o]
+    wrinkle(o, .0002, .007); o['tris'] = 6400; o['texel'] = .95; return [o]
 # ---------------------------------------------------------------- lower leg
 LEN = .385
 def leggings(K):
