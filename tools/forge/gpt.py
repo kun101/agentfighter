@@ -100,6 +100,6 @@ def build(out, prev=None):
     def dec(nm, dims, x, z, m, col=(1, 1, 1)): o = box(nm, (dims[0], .0016, dims[1]), (c.x + x, fy, c.z + z), bev=.0006, seg=1); rigid(o, 'badge0'); paint(o, M[m], color=col); parts.append(o)
     dec('bar', (.084, .022), 0, .044, 'strap'); dec('photo', (.034, .040), -.018, .006, 'navy', (1.4, 1.4, 1.4)); [dec('tx', (w, .005), .016 + w / 2 - .012, z, 'pant') for w, z in ((.030, .018), (.022, .006), (.026, -.006))]; [dec('code', (.0022 + .0016 * (i % 3), .018), -.030 + .0068 * i, -.038, 'frame') for i in range(10)]
     o = sphere('ph', .0085, (c.x - .018, fy - .001, c.z + .012), 16, 10, (1, .3, 1)); rigid(o, 'badge0'); paint(o, M['knit'], color=(2, 2, 2)); parts.append(o)
-    budget(parts, 66000); bake_ao(parts, 40, .28, skip=('glow',))
+    budget(parts, 42000); bake_ao(parts, 40, .28, skip=('glow',))
     if prev: preview(prev, ((28, 1.0, 4.2, None), (-22, 1.56, 1.25, None), (155, 1.0, 4.2, None)), res=(620, 900), samples=8)
     return finish(parts, rig, out)

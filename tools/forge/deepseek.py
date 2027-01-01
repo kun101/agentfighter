@@ -85,6 +85,6 @@ def build(out, prev=None):
         a, b = V(J['elbow']), V(J['wrist']); d = (b - a).normalized(); d.x *= s
         for k0, k1, r0, r1, m in ((.70, .98, .056, .062, 'glove'), (.52, .72, .060, .060, 'band'), (.60, .64, .064, .064, 'gi')):
             c0, c1 = a.lerp(b, k0), a.lerp(b, k1); c0.x *= s; c1.x *= s; o = tube('cuff', [c0.lerp(c1, t) for t in np.linspace(0, 1, 9)], [r0 * .95] + list(np.linspace(r0, r1, 7)) + [r1 * .95], 28); displace(o, lambda p, n: .002 * fbm(p, 40)); rigid(o, 'farm.' + 'LR'[s < 0]); paint(o, M[m]); parts.append(o)
-    budget(parts, 64000); bake_ao(parts, 40, .3, skip=('glow', 'tooth', 'rope', 'paper'))
+    budget(parts, 42000); bake_ao(parts, 40, .3, skip=('glow', 'tooth', 'rope', 'paper'))
     if prev: preview(prev, ((28, 1.0, 4.4, None), (-35, 1.3, 2.4, None), (150, 1.0, 4.6, None)), res=(620, 900), samples=8)
     return finish(parts, rig, out)

@@ -131,7 +131,7 @@ def build(out, prev=None):
     for i in range(26): a = i * 2.4; r = .015 * math.sqrt(i / 26); q = T[1] + V((math.cos(a) * r, math.sin(a) * r, -.012)); o = tube('th', [q, q + V((math.cos(a) * r * .5, math.sin(a) * r * .5, -.05)), q + V((math.cos(a) * r * .9, math.sin(a) * r * .9, -.105 - .01 * (i % 3)))], [.0028, .0032, .002], 5); rigid(o, 'tassel1'); paint(o, M['accent']); beads.append(o)
 
     parts += [pants, suit, gloves, boots, so, face, sa] + sh + eyes + halo + sc + beads
-    hide_under(suit, [p for p in parts if p.name.startswith(('mantle', 'pants', 'sash'))], .06); budget(parts, 62000)
+    hide_under(suit, [p for p in parts if p.name.startswith(('mantle', 'pants', 'sash'))], .06); budget(parts, 42000)
     bake_ao(parts, 40, .3, skip=('void',)); 
     if prev: preview(prev, prev_views, res=(620, 900), samples=20)
     return finish(parts, rig, out)

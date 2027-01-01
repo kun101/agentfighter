@@ -7,6 +7,7 @@ DS = [.18, .27, .350, .402, .430, .434, .412, .376, .344, .322, .314, .318, .318
 CY = [.0, .0, .0, -.008, -.018, -.026, -.026, -.018, -.008, .0, .0, .0, .0, .0, .0, .0, .0, .0, .0]                 # the belly leads, so the side view is round too
 FZ, FW, FH = 1.236, .326, .246                                            # face window: centre height, half width, half height
 def build(out, prev=None):
+    import core; core.NOBAKE = True                                       # plush is drawn as real fur shells, not from baked maps
     reset(); J0 = dict(J_MALE); body = load_body('male')
     J = dict(J0, hips=(0, .01, .44), spine=(0, .01, .60), chest=(0, .0, .78), neck=(0, .0, .98), head=(0, .0, 1.06), top=(0, .0, 1.58), clav=(.14, .0, .93), shoulder=(.325, .0, .865), elbow=(.525, .0, .695), wrist=(.685, -.020, .550), hand=(.745, -.028, .490), hip=(.20, .0, .40), knee=(.210, -.012, .235), ankle=(.214, .03, .085), ball=(.216, -.07, .03), toe=(.217, -.13, .03))
     _, F = hands_to(body, J0, J, 1.2, .018, .011)

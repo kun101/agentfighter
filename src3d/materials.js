@@ -16,6 +16,14 @@ export async function loadDetail() {
   const d = await data('detail'); white = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); white.needsUpdate = true;
   await Promise.all(Object.keys(d).map(async k => { TEX[k] = await texture(d[k], 'image/jpeg', { repeat: true, aniso: 2 }); }));
 }
+// a skin as a 32 x 32 x 32 colour table: every colour in the maps goes through the same rewrite as painted parts do
+const LUTS = new Map();
+export function skinLut(key, fn) {
+  if (LUTS.has(key)) return LUTS.get(key); const n = 32, a = new Uint8Array(n * n * n * 4), k = new THREE.Color(), h = {};
+  for (let b = 0, i = 0; b < n; b++) for (let g = 0; g < n; g++) for (let r = 0; r < n; r++, i += 4) { k.setRGB(r / 31, g / 31, b / 31); k.getHSL(h, THREE.LinearSRGBColorSpace); const q = fn(h.h * 360, h.s, h.l); k.setHSL(((q[0] % 360) + 360) % 360 / 360, clamp01(q[1]), Math.min(.96, clamp01(q[2])), THREE.LinearSRGBColorSpace); a[i] = k.r * 255; a[i + 1] = k.g * 255; a[i + 2] = k.b * 255; a[i + 3] = 255; }
+  const t = new THREE.Data3DTexture(a, n, n, n); t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true; LUTS.set(key, t); return t;
+}
+const clamp01 = x => Math.max(0, Math.min(1, x));
 export function surfOf(name) { return name.split('_').pop().replace(/\.\d+$/, ''); }
 export function slotOf(name) { return name.split('_')[0]; }
 
@@ -24,6 +32,9 @@ const HEAD_F = `varying vec3 vRest; varying vec3 vRestN; uniform sampler2D uDet;
 float tri(vec3 p, vec3 w){ return texture2D(uDet, p.zy, 1.2).b * w.x + texture2D(uDet, p.xz, 1.2).b * w.y + texture2D(uDet, p.xy, 1.2).b * w.z; }
 vec3 triW(){ vec3 w = pow(abs(vRestN), vec3(5.)); return w / (w.x + w.y + w.z); }
 float gDet;
+#ifdef RELUT
+uniform mediump sampler3D uLut;
+#endif
 #ifdef SHELL
 uniform float uShell;
 #endif
@@ -75,13 +86,15 @@ export function makeMaterial(src, rest, opts = {}) {
   const name = src.name, sf = SURF[surfOf(name)] || SURF.canvas; if (sf.flame) return flame(src, rest, opts);
   if (sf.glow) { const m = new THREE.MeshBasicMaterial({ vertexColors: true, color: src.color.clone().multiplyScalar(opts.glow || 2.2) }); m.name = name; m.toneMapped = false; m.userData.glow = true; return m; }
   if (sf.flat) { const m = new THREE.MeshBasicMaterial({ color: 0x010102 }); m.name = name; return m; }
-  const phys = sf.coat && !opts.lite, M = phys ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
-  const m = new M({ color: src.color, roughness: src.roughness, metalness: src.metalness, vertexColors: true, envMapIntensity: 1 });
+  const tx = opts.maps, phys = sf.coat && !opts.lite, M = phys ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
+  const m = new M({ color: src.color, roughness: src.roughness, metalness: src.metalness, vertexColors: !tx, envMapIntensity: 1 });
+  if (tx) { m.map = tx.c; m.normalMap = tx.n; m.aoMap = m.roughnessMap = m.metalnessMap = tx.o; m.aoMapIntensity = 1.15; m.roughness = m.metalness = 1; m.normalScale.set(opts.bump || 1.2, -(opts.bump || 1.2)); }
   if (phys) { m.clearcoat = sf.coat; m.clearcoatRoughness = surfOf(name) === 'skin' ? .28 : .06; }
   const lit = sf.holo || /^(petal|halo|star)/.test(name); // parts that carry their own colour into dark arenas
   if (lit) { m.emissive.set(0xffffff); m.emissiveIntensity = /^star/.test(name) ? .85 : sf.holo ? .22 : .5; }
   m.name = name;
   const u = m.userData.u = { uRest: { value: rest }, uDet: { value: TEX[sf.tex] || white }, uDetK: { value: new THREE.Vector4(sf.k || 1, (sf.bump || 0) * .0011, sf.tint || 0, sf.rk || .12) }, uFuzz: { value: new THREE.Vector3(sf.fuzz || 0, sf.fuzz || 0, sf.fuzz || 0) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uGlow: { value: 0 }, uRimC: { value: new THREE.Color(1, 1, 1) } };
+  if (tx) { u.uDetK.value.y *= .45; u.uDetK.value.z *= .35; u.uDetK.value.w *= .5; if (opts.lut) { u.uLut = { value: opts.lut }; m.defines = Object.assign(m.defines || {}, { RELUT: 1 }); } } // the maps hold the detail; the tiling layer only adds grain up close
   if (opts.shell != null) { u.uShell = { value: opts.shell }; u.uFurLen = { value: opts.furLen }; u.uSway = opts.sway; u.uFace = { value: new THREE.Vector3(...(opts.face || [0, 0, .01])) }; m.defines = Object.assign(m.defines || {}, { SHELL: 1 }); m.alphaToCoverage = true; }
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
@@ -92,6 +105,9 @@ export function makeMaterial(src, rest, opts = {}) {
       #endif`);
     s.fragmentShader = HEAD_F + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
+        #ifdef RELUT
+          { vec3 q = pow(clamp(diffuseColor.rgb, 0., 1.), vec3(1. / 2.2)); q = texture(uLut, q * (31. / 32.) + .5 / 32.).rgb; diffuseColor.rgb = pow(q, vec3(2.2)); }
+        #endif
         vec3 dw = triW(); gDet = tri(vRest * uDetK.x, dw) - .5; diffuseColor.rgb *= 1. + gDet * uDetK.z * 1.6;
         #ifdef SHELL
           vec3 fp = vRest * 62.; float strand = tri(fp * .11, dw) * .0; 
@@ -102,7 +118,11 @@ export function makeMaterial(src, rest, opts = {}) {
         #endif
         #ifdef USE_HOLO
         #endif`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(roughness - gDet * uDetK.w * 1.4, .04, 1.);`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness;
+        #ifdef USE_ROUGHNESSMAP
+          roughnessFactor *= texture2D(roughnessMap, vRoughnessMapUv).g;
+        #endif
+        roughnessFactor = clamp(roughnessFactor - gDet * uDetK.w * 1.4, .04, 1.);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         #ifndef SHELL
         { float h = gDet * uDetK.y * 2.; vec2 dh = vec2(dFdx(h), dFdy(h)); vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); vec3 R1 = cross(sy, normal), R2 = cross(normal, sx); float det = dot(sx, R1); float fade = clamp(1.4 - length(fwidth(vRest)) * uDetK.x * 46., 0., 1.);
@@ -113,6 +133,6 @@ export function makeMaterial(src, rest, opts = {}) {
         #include <opaque_fragment>`);
     if (lit) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= diffuseColor.rgb;');
   };
-  m.customProgramCacheKey = () => 'f' + (opts.shell != null ? 's' : '') + (lit ? 'h' : '') + (phys ? 'p' : '');
+  m.customProgramCacheKey = () => 'f' + (opts.shell != null ? 's' : '') + (lit ? 'h' : '') + (phys ? 'p' : '') + (tx ? 'm' : '') + (tx && opts.lut ? 'l' : '');
   return m;
 }

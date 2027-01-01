@@ -1,6 +1,6 @@
 """Character forge: turns a CC0 anatomical sculpt into a rigged, clothed, game-ready fighter.
 Blender conventions: Z up, the figure faces -Y, its left side is +X. Units are metres."""
-import bpy, bmesh, glob, math, os, sys, heapq, random
+import bpy, bake, bmesh, glob, math, os, sys, heapq, random
 import numpy as np
 from mathutils import Vector, Matrix, Euler, noise
 from mathutils.bvhtree import BVHTree
@@ -341,6 +341,7 @@ def paint(o, mat, fn=None, color=(1, 1, 1)):
 
 def bake_ao(parts, samples=48, dist=.35, strength=1., floor=.18, skip=()):
     """Hemisphere ray-cast ambient occlusion against the whole character, multiplied into vertex colour."""
+    if baking(): skip = tuple(skip) + tuple({o.name.split('.')[0] for o in parts if not bake.raw(o)})  # baked parts get their occlusion from the maps
     V_, F_ = [], []
     surf = lambda o: o.data.materials[0].name.split('_')[-1]
     for o in parts:
@@ -368,6 +369,7 @@ def bake_ao(parts, samples=48, dist=.35, strength=1., floor=.18, skip=()):
 # ---------------------------------------------------------------- output
 def link_color(m):
     """Vertex colour times base colour; the exporter only writes colour when a material reads it."""
+    if m.get('mapped'): return
     nt = m.node_tree; b = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED')
     if b.inputs['Base Color'].links: b.inputs['Base Color'].links[0].from_node.inputs[6].default_value = b.inputs['Base Color'].default_value; return # linked by an earlier preview: keep its tint current
     if not b.inputs['Base Color'].links:
@@ -391,20 +393,25 @@ def outward(o):
 
 def finish(parts, rig, out):
     """Joins parts by material, binds them and writes a GLB."""
-    groups = {}
+    groups = {}; maps = []
     print('turned outward', sum(outward(o) for o in parts))
+    if baking(): [outward(bpy.data.objects[o['hi']]) for o in parts if o.get('hi')]; maps = bake.atlas(parts, out); mapped = {o.data.materials[0].name for o in maps}
+    else: mapped = set()
     for o in parts:
         if not o.data.color_attributes.get('Col'): raise Exception('unpainted ' + o.name)
-        for uv in list(o.data.uv_layers): o.data.uv_layers.remove(uv)
+        if o.data.materials[0].name not in mapped:
+            for uv in list(o.data.uv_layers): o.data.uv_layers.remove(uv)
         groups.setdefault(o.data.materials[0].name, []).append(o)
     meshes = []; tris = 0
     for n, g in groups.items():
         o = join(n, g) if len(g) > 1 else g[0]; o.name = n; o.data.name = n
         mod(o, 'TRIANGULATE'); tris += len(o.data.polygons)
-        for a in [a.name for a in o.data.attributes if not a.is_internal and not a.is_required and a.name != 'Col']:
+        for a in [a.name for a in o.data.attributes if not a.is_internal and not a.is_required and a.name not in ('Col', 'UV')]:
             if o.data.attributes.get(a): o.data.attributes.remove(o.data.attributes[a])
-        o.data.color_attributes.active_color = o.data.color_attributes['Col']; o.data.color_attributes.render_color_index = 0
+        if n in mapped: o.data.color_attributes.remove(o.data.color_attributes['Col'])
+        else: o.data.color_attributes.active_color = o.data.color_attributes['Col']; o.data.color_attributes.render_color_index = 0
         m = o.modifiers.new('arm', 'ARMATURE'); m.object = rig; o.parent = rig; meshes.append(o)
+        if n in mapped: continue
         # colours are stored 0..1: move any headroom above 1 into the material colour
         at = o.data.color_attributes['Col']; a = np.empty(len(o.data.vertices) * 4); at.data.foreach_get('color', a); a = a.reshape(-1, 4); top = np.maximum(a[:, :3].max(0), 1); a[:, :3] /= top; at.data.foreach_set('color', a.ravel())
         nt = o.data.materials[0].node_tree; bc = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED').inputs['Base Color']; bc.default_value = (*(min(1, bc.default_value[i] * top[i]) for i in range(3)), 1)
@@ -413,11 +420,16 @@ def finish(parts, rig, out):
     active(rig)
     for o in meshes: o.select_set(True)
     bpy.ops.wm.save_as_mainfile(filepath=out.replace('.glb', '.blend'))
-    bpy.ops.export_scene.gltf(filepath=out, use_selection=True, export_apply=False, export_animations=False, export_skins=True, export_all_influences=False, export_yup=True, export_tangents=False, export_texcoords=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_def_bones=False, export_rest_position_armature=True, export_morph=False)
+    bpy.ops.export_scene.gltf(filepath=out, use_selection=True, export_apply=False, export_animations=False, export_skins=True, export_all_influences=False, export_yup=True, export_tangents=False, export_texcoords=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_def_bones=False, export_rest_position_armature=True, export_morph=False)
+    if PREVIEW: (bake.show([o for o in meshes if o.data.materials[0].name in mapped], out) if maps else None); _preview(*PREVIEW[0], **PREVIEW[1])
     print('OUT', out, 'tris', tris, 'verts', sum(len(o.data.vertices) for o in meshes), 'bones', len(rig.data.bones), 'meshes', len(meshes), os.path.getsize(out) // 1024, 'KB')
     return meshes
 
-def preview(out, views=((20, 1.0, 3.9, None),), res=(700, 1000), samples=24, bg=(.05, .05, .07)):
+PREVIEW = None; NOBAKE = False
+def preview(out, *a, **k):
+    """Asks finish() for studio pictures: they are taken last, with the real maps on."""
+    global PREVIEW; PREVIEW = ((out, *a), k)
+def _preview(out, views=((20, 1.0, 3.9, None),), res=(700, 1000), samples=24, bg=(.05, .05, .07)):
     """Studio render for checking a model. views: (yaw degrees, aim height, distance, label)"""
     sc = bpy.context.scene
     if bpy.data.objects.get('body'): bpy.data.objects['body'].hide_render = True
@@ -582,9 +594,13 @@ def weights_like(src, o, smooth=0):
         for _, j, d in kd.find_n(V(c), 4): out[i] += W[j] / (d + 1e-4)
     return set_weights(o, names, out, smooth=smooth)
 
+def baking(): return bake.ON and not NOBAKE
 def budget(parts, tris):
     """Spends a triangle budget across the parts, sparing the small ones."""
     for o in parts: mod(o, 'TRIANGULATE')
+    if baking():                                                        # keep the full-detail twin of every part: its surface is baked into the maps
+        for o in parts:
+            if not bake.raw(o): q = dup(o, 'hi_' + o.name); q.hide_render = True; q.hide_set(True); o['hi'] = q.name
     n = {o: len(o.data.polygons) for o in parts}; fixed = sum(c for c in n.values() if c < 900); big = sum(c for c in n.values() if c >= 900); r = min(1, max(.1, (tris - fixed) / max(1, big)))
     for o in parts:
         if n[o] >= 900 and r < .98: decimate(o, max(r, 500 / n[o]))

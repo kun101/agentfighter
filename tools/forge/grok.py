@@ -74,6 +74,6 @@ def build(out, prev=None):
         xform(e, ef); rigid(e, 'eyeL0' if s > 0 else 'eyeR0'); paint(e, M['glow']); parts.append(e)
     rt = (Matrix.Rotation(.50, 4, 'Y') @ Matrix.Rotation(.30, 4, 'X')).to_3x3(); pts = [C + rt @ V((math.cos(a) * .30, math.sin(a) * .30, 0)) for a in np.linspace(0, 2 * math.pi, 97)]; o = tube('orbit', pts, .0052, 8, False); rigid(o, 'head'); paint(o, M['ring']); parts.append(o)
     o = sphere('moon', .021, pts[14], 20, 14); rigid(o, 'head'); paint(o, M['glow']); parts.append(o)
-    budget(parts, 64000); bake_ao(parts, 40, .3, skip=('glow', 'spk'))
+    budget(parts, 42000); bake_ao(parts, 40, .3, skip=('glow', 'spk'))
     if prev: preview(prev, ((28, 1.0, 4.2, None), (-35, 1.3, 2.4, None), (165, 1.0, 4.2, None)), res=(620, 900), samples=8)
     return finish(parts, rig, out)

@@ -2,13 +2,19 @@
 // uncoils into strikes, the hips follow, feet stay planted, and cloth, tails and hair hang off spring chains.
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { gltf } from './assets.js';
-import { makeMaterial, slotOf, surfOf, SURF, FIRE, flameCard } from './materials.js';
+import { data, gltf, texture } from './assets.js';
+import { makeMaterial, skinLut, slotOf, surfOf, SURF, FIRE, flameCard } from './materials.js';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, D = Math.PI / 180, clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1);
 const MODELS = new Map(), INFO = new WeakMap();
-export function model(id) { if (!MODELS.has(id)) MODELS.set(id, { p: gltf(id).then(g => { prepare(g); MODELS.get(id).g = g; return g; }).catch(e => { MODELS.delete(id); throw e; }) }); return MODELS.get(id).p; }
+// the baked surface of a fighter: base colour, tangent normal, and occlusion / roughness / metal. Half size on weak devices
+async function skinMaps(id) {
+  await data(id); const d = window.A3D[id + '_tex']; if (!d) return null; const o = { maxW: quality.texW || 0, aniso: 4, up: false }, w = 'image/webp';
+  const [c, n, r] = await Promise.all([texture(d.c, w, { ...o, srgb: true }), texture(d.n, w, o), texture(d.o, w, o)]); return { c, n, o: r };
+}
+export const quality = { texW: 0 };
+export function model(id) { if (!MODELS.has(id)) MODELS.set(id, { p: Promise.all([gltf(id), skinMaps(id)]).then(([g, maps]) => { g.maps = maps; prepare(g); MODELS.get(id).g = g; return g; }).catch(e => { MODELS.delete(id); throw e; }) }); return MODELS.get(id).p; }
 export function modelReady(id) { const m = MODELS.get(id); return m && m.g; }
 function prepare(g) {
   g.scene.updateMatrixWorld(true); let rest;
@@ -21,6 +27,7 @@ function frame(out, d, n, m = new THREE.Matrix4()) { const y = d.clone().normali
 export const BUILD = {
   claude: { k: 1.02, chest: 50, hands: 'open' }, gpt: { k: 1.02, chest: 38, hands: 'fist', look: 44 }, gemini: { k: 1.2, chest: 62, hands: 'fist', look: 34 }, grok: { k: 1.04, chest: 46, hands: 'fist', look: 30 }, deepseek: { k: 1.08, chest: 40, out: .62, hands: 'fist', look: 52 }, muse: { k: 1.12, chest: 26, hands: 'fist', stiff: 1, stub: 1, fur: .040, face: [0, 1.239, .01], lean: .7, look: 24 },
 };
+const RAWS = /^(glow|flame|void|crystal|holo|fur|plush)$/;
 const KEYS = ['lean', 'head', 'fa0', 'fa1', 'ba0', 'ba1', 'fl0', 'fl1', 'bl0', 'bl1', 'dy', 'dx', 'hf', 'hb', 'zf', 'zb', 'grip'];
 
 export class Actor3D {
@@ -36,8 +43,8 @@ export class Actor3D {
     sc.traverse(o => { if (o.isBone) this.bones[o.name.replace(/[.\s]/g, '')] = o; if (o.isSkinnedMesh) this.meshes.push(o); });
     const extra = []; let hot = 0;
     for (const o of this.meshes) {
-      const info = INFO.get(o.geometry), src = Object.assign({}, info.src, { color: info.src.color.clone() }), rest = info.rest; this.recolor(o, src);
-      const fire = surfOf(src.name) === 'flame'; o.material = makeMaterial(src, rest, { lite, time: this.time, sway: this.sway, fire: fire && this.firePal() }); o.castShadow = !fire; if (fire) hot = 1; o.receiveShadow = !lite; o.frustumCulled = false; this.mats.push(o.material);
+      const info = INFO.get(o.geometry), src = Object.assign({}, info.src, { color: info.src.color.clone() }), rest = info.rest, maps = g.maps && o.geometry.attributes.uv && !RAWS.test(surfOf(src.name)) ? g.maps : null; let lut = null; if (maps) lut = this.lutFor(src.name); else this.recolor(o, src);
+      const fire = surfOf(src.name) === 'flame'; o.material = makeMaterial(src, rest, { lite, time: this.time, sway: this.sway, fire: fire && this.firePal(), maps, lut }); if (maps && this.def.skin === 'gold' && slotOf(src.name) !== 'face' && !/glass/.test(surfOf(src.name))) { o.material.metalnessMap = null; o.material.metalness = .85; }; o.castShadow = !fire; if (fire) hot = 1; o.receiveShadow = !lite; o.frustumCulled = false; this.mats.push(o.material);
       if (SURF[surfOf(src.name)] && SURF[surfOf(src.name)].fur) {
         const n = this.opts.shells || (lite ? 7 : 16), len = this.b.fur || .026;
         for (let i = 1; i <= n; i++) { const q = new THREE.SkinnedMesh(o.geometry, makeMaterial(src, rest, { lite, shell: i / n, furLen: len, face: this.b.face, sway: this.sway })); q.bind(o.skeleton, o.bindMatrix); q.frustumCulled = false; q.castShadow = false; q.receiveShadow = false; this.mats.push(q.material); extra.push([o.parent, q]); }
@@ -66,6 +73,7 @@ export class Actor3D {
     const S = window.SKIN && window.SKIN[this.def.skin]; if (!S || !S.fn) return FIRE;
     return FIRE.map(x => { const h = {}; new THREE.Color(x).getHSL(h, THREE.SRGBColorSpace); const r = S.fn(h.h * 360, h.s, h.l, this.id); return new THREE.Color().setHSL(((r[0] % 360) + 360) % 360 / 360, clamp(r[1], 0, 1), clamp(r[2], .2, .8), THREE.SRGBColorSpace); });
   }
+  lutFor(nm) { const sk = this.def.skin, fn = window.SKIN && window.SKIN[sk] && window.SKIN[sk].fn; if (!fn || slotOf(nm) === 'face' && sk === 'remix') return null; return skinLut(sk + this.id, (h, s, l) => fn(h, s, l, this.id)); }
   // a skin rewrites the finished colours (material x painted vertex colour) once, on load
   recolor(o, src) {
     const sk = this.def.skin, fn = window.SKIN && window.SKIN[sk] && window.SKIN[sk].fn; if (!fn) return;
