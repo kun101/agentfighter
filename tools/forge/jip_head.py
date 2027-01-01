@@ -8,7 +8,7 @@ EC = np.array((.0330, -.1196, 1.5345)); EB = 1.21; ER = .01620                  
 # every row pushes a soft ball of the sculpt, both sides alike: centre, reach, push, in mm (x outward)
 FACE = [((0, -140, 1434), (34, 26, 13), (0, 0, 3.0)), ((0, -155, 1466), (26, 16, 10), (0, 0, 1.4)), ((56, -100, 1513), (14, 18, 9), (2.8, -2.6, 1.0)), ((48, -99, 1480), (17, 25, 14), (-2.9, 1.3, 0)), ((62, -60, 1452), (16, 28, 16), (-4.2, 0, 0)), ((40, -96, 1438), (14, 22, 10), (-4.0, 0, .8)),   # cheekbone, hollow cheek, jaw corner, jaw line
     ((10, -142, 1434), (11, 14, 10), (-2.4, -2.2, -1.2)), ((16, -148, 1497), (8, 10, 8), (-4.8, 0, .7)), ((0, -166, 1501), (7, 10, 7), (0, -1.0, 1.4)), ((9, -158, 1498), (6, 8, 7), (-1.4, 0, .3)), ((8, -150, 1520), (6, 12, 16), (-1.5, 0, 0)),             # chin, nose wings, tip, bridge
-    ((8, -158, 1472.5), (13, 9, 4.5), (0, 1.9, -1.2)), ((0, -156, 1461), (15, 9, 5), (0, 1.7, 1.4)), ((0, -148, 1449), (14, 10, 4), (0, 1.2, 0)), ((26, -140, 1467), (6, 8, 5), (-1.2, .2, .5)),                 # lips, the crease under them, corners
+    ((8, -158, 1472.5), (13, 9, 4.5), (0, 1.9, -1.2)), ((0, -156, 1461), (15, 9, 5), (0, 1.7, 1.4)), ((0, -148, 1449), (14, 10, 4), (0, 1.2, 0)), ((26, -140, 1467), (6, 8, 4.5), (-1.3, .5, 1.1)),                 # lips, the crease under them, corners
     ((30, -136, 1552), (18, 12, 6), (0, -.8, -1.0)), ((46, -124, 1541), (9, 12, 6), (0, -.5, .4)), ((32, -134, 1543.5), (17, 9, 4.2), (0, -1.3, -7.6)), ((33, -133, 1527.0), (16, 8, 3.4), (0, -.2, 2.3))]                                                                                                 # brow bone, outer corner of the eye
 def warp(P):
     P = np.asarray(P, float).reshape(-1, 3); s = np.where(P[:, 0] > 0, 1., -1.); q = P.copy(); q[:, 0] = np.abs(q[:, 0]); d = q - EC; r = np.linalg.norm(d, axis=1); m = q + d * (EB - 1) * np.exp(-(r / .0230) ** 4)[:, None]
@@ -106,7 +106,7 @@ class Skin_:
         zone((.84, .70, .66), .20 * soft(q, (.052, -.10, 1.484), (.016, .03, .011))); zone((.84, .72, .70), .32 * soft(q, (.013, -.145, 1.520), (.006, .02, .018))); zone((.80, .66, .64), .35 * soft(q, (0, -.147, 1.4505), (.014, .012, .0035)))
         zone((.26, .18, .19), .90 * soft(q, (.037, -.133, 1.5455), (.019, .02, .0066)) * (.6 + .4 * smoothstep(.020, .040, q[:, 0]))); zone((.40, .29, .30), .75 * soft(q, (.051, -.122, 1.541), (.010, .02, .0075))); zone((.52, .38, .38), .55 * soft(q, (.036, -.134, 1.5255), (.015, .02, .0035)))
         # lips
-        n = .5 * fog(p, 350, 2, 4) + .5 * fog(p, 120, 2, 9); zc = z - .0006 * left * smoothstep(.015, .03, q[:, 0]); top = np.interp(x, [0, 1.8, 5.8, 12.3, 18.5, 22.3, 23.7], [1475.4, 1475.7, 1477.0, 1474.8, 1471., 1468.3, 1467.6]) / 1e3; bot = np.interp(x, [0, 7, 12.3, 17.5, 22.3, 23.7], [1456.6, 1457.1, 1459.0, 1462.4, 1466.2, 1467.1]) / 1e3; e = .0005 + n * .0005
+        n = .5 * fog(p, 350, 2, 4) + .5 * fog(p, 120, 2, 9); zc = z - .0006 * left * smoothstep(.015, .03, q[:, 0]) - .0006 * smoothstep(.015, .024, q[:, 0]); top = np.interp(x, [0, 1.8, 5.8, 12.3, 18.5, 22.3, 23.7], [1475.4, 1475.7, 1477.0, 1474.8, 1471., 1468.3, 1467.6]) / 1e3; bot = np.interp(x, [0, 7, 12.3, 17.5, 22.3, 23.7], [1456.6, 1457.1, 1459.0, 1462.4, 1466.2, 1467.1]) / 1e3; e = .0005 + n * .0005
         lip = smoothstep(-e, e + .0005, top - zc) * smoothstep(-e, e + .0005, zc - bot) * smoothstep(-.126, -.134, y) * (x < 24.2); low = zc < 1.4668; zone((.70, .31, .32), .84 * lip); zone((1.13, 1.12, 1.12), lip * low); seam = np.exp(-((zc - 1.4668) / .0010) ** 2) * smoothstep(-.126, -.134, y) * smoothstep(.0255, .0225, q[:, 0]); zone((.34, .18, .18), .85 * seam)
         nos = smoothstep(.0085, .002, np.linalg.norm((q - np.array((.0078, -.152, 1.4945))) * np.array((1, .6, 1.5)), axis=1)); zone((.42, .26, .25), .9 * nos)
         # liner: a dark line on the upper lid that ends in a wing, a thin one below
@@ -234,8 +234,8 @@ def parts(x):
         for v in vv: W.extend([hang(t, v)] * 3)
     tone = lambda: rr.uniform(.45, .98)
     for k in range(34): t = (k + .5) / 34 * .95; lock(t, rr.uniform(.90, 1.0) + (.10 if t < .1 else 0), rr.uniform(.020, .026), rr.uniform(.0020, .0035), 14, tone(), rr.uniform(-.015, .015), roof=.16, lay='base')
-    for k in range(40): t = ((k + rr.random()) / 40) ** 1.15 * .93; lock(t, rr.uniform(.92, 1.06) + (.08 if t < .12 else 0), rr.uniform(.012, .018), rr.uniform(.0060, .0095), 15, tone() if k % 5 else .13, rr.uniform(-.03, .03), roof=.22, tip=.45, lay='mid', wave=.010)
-    for k in range(34): t = rr.random() ** 1.25 * .90; lock(t, rr.uniform(.96, 1.14), rr.uniform(.006, .010), rr.uniform(.0095, .0140), 15, tone() if k % 5 else .12, rr.uniform(-.05, .05), roof=.24, tip=.55, lay='top', wave=.016)
+    for k in range(40): t = ((k + rr.random()) / 40) ** 1.15 * .93; lock(t, rr.uniform(.92, 1.06) + (.08 if t < .12 else 0), rr.uniform(.012, .018), rr.uniform(.0060, .0095), 15, tone() if k % 4 else .11, rr.uniform(-.03, .03), roof=.22, tip=.45, lay='mid', wave=.010)
+    for k in range(34): t = rr.random() ** 1.25 * .90; lock(t, rr.uniform(.96, 1.14), rr.uniform(.006, .010), rr.uniform(.0095, .0140), 15, tone() if k % 5 else .11, rr.uniform(-.05, .05), roof=.24, tip=.55, lay='top', wave=.016)
     for k in range(22): t = rr.random() ** 1.3 * .88; lock(t, rr.uniform(1.0, 1.2), rr.uniform(.0022, .004), rr.uniform(.0120, .0175), 12, tone(), rr.uniform(-.08, .08), roof=.1, tip=.8, lay='loose', wave=.02)
     lock(.0, 1.17, .014, .004, 14, .8); lock(.02, 1.10, .012, .007, 14, .6, .02)
     sk = bvh_of(skin)

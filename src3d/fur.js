@@ -103,6 +103,7 @@ export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, R
         hs = mix(.5, .92 + .0100 * cz / max(fl, .01) * aCard.w, aCard.y); vCard = vec3(aCard.xy, aCard.w);
       #endif
       vec3 transformed = position + (normalize(normal) * hs + aPile.xyz * (1.0 * pow(hs, 1.5))) * (fl * sc) + uSway * (hs * hs * fl * sc * .8);`, 'begin');
+    v = put(v, '#include <defaultnormal_vertex>', 'if (!(dot(objectNormal, objectNormal) > .0025)) objectNormal = normal; // bones turned against each other can cancel a normal out: that left a black star on the chest in the hug\n#include <defaultnormal_vertex>', 'lost normal');
     v = put(v, '#include <skinning_vertex>', `#include <skinning_vertex>
       { mat3 inv = inverse(mat3(modelMatrix)); vec3 dn = normalize(inv * vec3(0., -1., 0.)); transformed += dn * (hs * hs * fl * sc * .07); // tips hang towards the real ground, however he is turned
         transformed += inv * (uJelly * smoothstep(.98, .62, vRest.y) * smoothstep(.10, .34, vRest.y) * (1. - .7 * saturate(abs(aLimb.x)))); // the stuffing goes on swinging when the body has stopped
@@ -149,7 +150,7 @@ export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, R
         rim *= .8;
       #endif`, 'rim');
     f = put(f, '#include <opaque_fragment>', `outgoingLight += rim + reflectedLight.indirectDiffuse * (pow(nv, 2.2) * .55 * smoothstep(.42, 1., gS) * vArm); outgoingLight += uRimC * pow(nv, 3.5) * uGlow; outgoingLight = mix(outgoingLight, uFlash.rgb * 1.15 * mix(.6, 1.05, gS), uFlash.w * (.15 + .85 * nv * nv));
-      if (!(dot(outgoingLight, vec3(1.)) > .001)) { if (uShell > .5) discard; outgoingLight = diffuseColor.rgb * .2; } // a hair without a direction in a sharp fold must not leave a black dot
+      if (!(dot(outgoingLight, vec3(1.)) > .001)) outgoingLight = diffuseColor.rgb * .9; // a hair without a direction in a sharp fold must not leave a black dot
       #include <opaque_fragment>`, 'out');
     x.vertexShader = v; x.fragmentShader = f;
   };

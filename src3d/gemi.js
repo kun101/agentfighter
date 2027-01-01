@@ -53,7 +53,7 @@ export function gemi(a) {
   G.v = { uT: a.time, uK: { value: 0 }, uTwin: { value: new THREE.Matrix4() }, uA: c.uA, uB: c.uB }; const m0 = ghost(G.v, 1), m1 = ghost(G.v), src = a.meshes.filter(o => !/aura|glow|glass/.test(o.material.name)); a.mats.push(m0, m1); G.twin = [];
   for (const [m, r] of [[m0, 1], [m1, 2]]) for (const o of src) { const q = new THREE.SkinnedMesh(o.geometry, m); q.bind(o.skeleton, o.bindMatrix); q.position.copy(o.position); q.quaternion.copy(o.quaternion); q.scale.copy(o.scale); q.frustumCulled = false; q.castShadow = q.receiveShadow = false; q.visible = false; q.renderOrder = r; o.parent.add(q); G.twin.push(q); }
   // the stage's edge light is added on top of every colour; a gold one turns black hair and blue lacquer yellow. His own copy is cooler, and weaker on the hair
-  G.rim = []; for (const o of a.meshes) { const n = o.material.name, u = o.material.userData.u; if (!u || !u.uRimLc) continue; const h = /hair|flesh/.test(n), r = { h, l: u.uRimLc = { value: new THREE.Color() }, r: u.uRimRc = { value: new THREE.Color() } }; if (u.uRimM) u.uRimM = { value: h ? (/hair/.test(n) ? .34 : .36) : .8 * u.uRimM.value }; G.rim.push(r); }
+  G.rim = []; for (const o of a.meshes) { const n = o.material.name, u = o.material.userData.u; if (!u || !u.uRimLc) continue; const h = /hair|flesh/.test(n), r = { h, l: u.uRimLc = { value: new THREE.Color() }, r: u.uRimRc = { value: new THREE.Color() } }; if (u.uRimM) u.uRimM = { value: h ? (/hair/.test(n) ? .34 : .36) : (/pants/.test(n) ? .28 : .8) * u.uRimM.value }; G.rim.push(r); }
   a.gemi = G;
 }
 const TURN = 1.15, Q1 = new THREE.Quaternion(), p0 = new V3(), M1 = new THREE.Matrix4();

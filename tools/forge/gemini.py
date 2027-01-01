@@ -22,7 +22,7 @@ def materials():
     S['trim_metal'] = dict(r('trim_metal'), scan=None, noise=[(30, 0, .05, .08)], wear=.4, dip=.5); S['accent_metal'] = dict(r('accent_metal'), scan=None, noise=[(30, 0, .05, .08), (6, 0, .08, .08)], wear=.3, dip=.45, scratch=.10)
     S['pants_leather'] = dict(r('pants_leather'), scan=None, noise=[(50, 0, .07, .10), (8, 0, .12, .12)], wear=1., dirt=.35); S['gear_leather'] = dict(r('gear_leather'), scan=None, noise=[(40, 0, .06, .08)], wear=.7, dirt=.3)
     for k in ('belt_canvas', 'dark_rubber'): S[k] = dict(r(k), scan=None, noise=[(40, 0, .06, .07)])                       # grain and weave come from the game's own tiles: the maps only hold shapes
-    S['face_glass'] = dict(noise=[], dip=0); S['face_flesh'] = dict(noise=[(60, .02, .04, .06), (7, 0, .05, .06)], dip=.10); S['face_hair'] = dict(noise=[(40, 0, .10, .1)], dip=.2)
+    S['face_glass'] = dict(noise=[], dip=0); S['face_flesh'] = dict(noise=[(60, .02, .04, .06), (7, 0, .05, .06)], dip=.10); S['face_hair'] = dict(noise=[], dip=.25)
     bake.RAW = tuple({*bake.RAW, 'aura'}); return M                          # aura: see-through ribbons, shaded in src3d/gemi.js, never baked
 # ---------------------------------------------------------------- surfaces that armour is laid on. at(u, v) -> point and normal; k = metres per unit of u and of v
 class On:

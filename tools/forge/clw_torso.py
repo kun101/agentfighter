@@ -66,7 +66,7 @@ def vest(K):
     o, (nm, W), F = bodyshell(K, keep, lambda c: .0125, 'vest', 2); nm, W = move(nm, W, ('thigh', 'shin'), 'hips', 1.); nm, W = move(nm, W, ('farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4'), 'chest', 1.); nm, W = move(nm, W, ('uarm',), 'chest', 1.); nm, W = move(nm, W, ('clav',), 'chest', .7); nm, W = move(nm, W, ('spine', 'chest'), 'hips', smoothstep(1.065, 1.0, F[:, 2])); set_weights(o, nm, W, smooth=2)
     smooth_mod(o, .5, 34); push_out(o, body, .010)
     for s in (1, -1): trim(o, AP * (s, 1, 1), -AN * (s, 1, 1), .17)
-    under = lambda z: np.interp(z, [1.150, 1.180, 1.205, 1.235, 1.270], [.240, .214, .198, .188, .184]); delete_faces(o, lambda q, m, f: not (1.15 < q.z < 1.270 and abs(q.x) > float(under(q.z)))); rim_(o, lambda c: abs(c.x) > .13 and 1.14 < c.z < 1.30)      # the low end of the armhole: his flank stays, the underside of the arm goes
+    under = lambda z: np.interp(z, [1.150, 1.175, 1.200, 1.235, 1.270], [.250, .222, .209, .198, .189]); delete_faces(o, lambda q, m, f: not (1.15 < q.z < 1.270 and abs(q.x) > float(under(q.z)))); rim_(o, lambda c: abs(c.x) > .13 and 1.14 < c.z < 1.30)      # the low end of the armhole: his flank stays, the underside of the arm goes
     trim(o, (0, 0, .985), (0, 0, 1)); cr = []
     for a, b in (((-.105, 1.32), (-.075, 1.13)), ((-.125, 1.26), (-.095, 1.10)), ((-.04, 1.17), (.045, 1.115)), ((-.06, 1.135), (.03, 1.10)), ((-.02, 1.30), (.03, 1.20)), ((.11, 1.20), (.10, 1.10))): cr.append((lay(o, [a, ((a[0] + b[0]) / 2 + .008, (a[1] + b[1]) / 2), b]), .010, .006))
     for a, b in (((-.10, 1.32), (-.03, 1.18)), ((.10, 1.33), (.02, 1.17)), ((-.12, 1.16), (-.02, 1.12)), ((.12, 1.14), (.03, 1.12)), ((0, 1.36), (.01, 1.22))): cr.append((lay(o, [a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + .01), b], 'back'), .012, .006))
@@ -84,7 +84,7 @@ def vest(K):
 def undershirt(K):
     """Dark shirt in the armpits: nobody looks between vest and sleeve when he lifts an arm."""
     a, b = V(K.J['shoulder']), V(K.J['elbow'])
-    def keep(c, n, f): x = abs(c.x); t = (V((x, c.y, c.z)) - a).dot(b - a) / (b - a).length_squared; return x > .105 and 1.10 < c.z < 1.40 and t < .42 and not (x > .24 and c.z < 1.15)
+    def keep(c, n, f): x = abs(c.x); t = (V((x, c.y, c.z)) - a).dot(b - a) / (b - a).length_squared; d = (V((x, c.y, c.z)) - a - (b - a) * t).length; return x > .105 and 1.08 < c.z < 1.40 and not (t > .45 and d < .066) and x < .30
     o, (nm, W), F = bodyshell(K, keep, lambda c: .0040, 'undershirt', 1); nm, W = move(nm, W, ('farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4'), 'chest', 1.); set_weights(o, nm, W, smooth=2); P = co(o); setcol(o, K.M['dark'], mixa(C['trous'] * .55, C['trous'] * .95, np.clip(.4 + .5 * fb(P, 30, 3, 3), 0, 1))); o['tris'] = 620; o['texel'] = .5; o['nocull'] = 1; return o
 def lapels(K, o):
     """The two broad bands that cross on his chest, folded double and stitched along both edges."""

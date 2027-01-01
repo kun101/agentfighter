@@ -34,7 +34,7 @@ TRACE = [
  ([(1390,137),(1360,130),(1320,145),(1285,172),(1255,193),(1240,201),(1225,198)], 26, 15, V_), ([(1390,138),(1355,135),(1320,155),(1290,185),(1262,208),(1250,218),(1235,223)], 24, 13, V_), ([(1388,137),(1350,138),(1315,158),(1295,173),(1278,182),(1261,182)], 19, 22, B_),
  ([(1389,139),(1355,142),(1325,163),(1305,187),(1290,200),(1273,203)], 19, 20, B_), ([(1330,165),(1300,188),(1280,208),(1265,228),(1258,238),(1245,245)], 17, 8, V_), ([(1320,185),(1295,208),(1280,228),(1272,250),(1268,264),(1260,270)], 16, 6, V_),
  ([(1310,205),(1298,225),(1288,248),(1284,270),(1282,285),(1273,292)], 15, 4, B_), ([(1312,215),(1301,240),(1297,262),(1296,285),(1297,300)], 13, 3, B_), ([(1385,140),(1345,154),(1318,180),(1304,210),(1300,235),(1304,255),(1316,269)], 16, 12, CY),
- ([(1370,145),(1335,162),(1308,188),(1295,215),(1289,238),(1292,256),(1298,268)], 15, 8, B_), ([(1390,140),(1370,145),(1345,163),(1320,188),(1300,197)], 17, 15, B_), ([(1391,140),(1372,148),(1355,172),(1342,197),(1328,212),(1316,225)], 14, 13, B_),
+ ([(1370,145),(1335,162),(1308,188),(1295,215),(1289,238),(1292,256),(1298,268)], 15, 8, B_), ([(1390,140),(1370,145),(1345,163),(1320,188),(1300,197)], 17, 15, CY), ([(1391,140),(1372,148),(1355,172),(1342,197),(1328,212),(1316,225)], 14, 13, B_),
  ([(1392,141),(1376,151),(1364,176),(1352,199),(1338,210)], 19, 12, 'hair'), ([(1392,141),(1380,154),(1370,180),(1361,203),(1349,217)], 15, 10, 'hair'), ([(1393,142),(1387,158),(1381,180),(1378,205),(1370,225),(1361,240),(1350,252)], 14, 15, B_), ([(1392,142),(1383,158),(1375,182),(1369,206),(1360,224),(1347,236)], 12, 11, V_),
  ([(1394,142),(1396,160),(1394,185),(1388,207),(1374,224),(1360,239)], 14, 15, V_), ([(1394,143),(1399,160),(1400,185),(1397,202),(1387,215)], 9, 12, V_), ([(1396,143),(1403,170),(1404,195),(1398,210),(1390,218)], 2.6, 9, 'hair'),
  ([(1394,140),(1405,160),(1412,180),(1413,200),(1410,213)], 12, 12, B_), ([(1394,138),(1410,155),(1420,185),(1423,215),(1420,240),(1416,258),(1413,270)], 15, 12, B_), ([(1394,138),(1415,150),(1428,180),(1432,215),(1428,240),(1421,255),(1423,272)], 17, 14, P_),
@@ -91,11 +91,11 @@ def parts(x):
                     if fine: a = math.pi * 2 * j / ring; u = math.cos(a); v = math.sin(a); v = (abs(v) ** .8) * (1 if v > 0 else -.55)
                     else: u, v = ((-1, 0), (0, .96), (1, 0), (0, -.55))[j]
                     f_ = (u + 1) / 2; k = f_ * K; i0 = int(min(k, K - 1)); fr = k - i0; s0, s1, s2 = (stq[q][i0] * (1 - fr) + stq[q][i0 + 1] * fr for q in range(3)); gr = 0.
-                    if fine and v > 0: gr = -.13 * (1 - abs(math.sin(f_ * math.pi * 3.5 + part[0] * 3 + t * part[1] * 4))) ** 3 - .05 * s0
+                    if fine and v > 0: gr = -.07 * (1 - abs(math.sin(f_ * math.pi * 3.5 + part[0] * 3 + t * part[1] * 4))) ** 3 - .02 * s0
                     vs.append(p + S * (u * h) + N_ * ((v + gr - .25 * u * u) * h * flat * 2))
                     if fine:
-                        m = float(smoothstep(.52 + late + .26 * (s1 - .5), .92 + late * .5, t)); c0 = mixc('#121318', '#33353F', .6 * max(0, s0 - .5) + .06 * shine); c1 = mixc(tc, '#B4BEFF', .30 * max(0, s2 - .55) * 2 * float(smoothstep(.5, .9, t)) + .45 * float(smoothstep(.80, 1., abs(u))) * float(smoothstep(.45, .8, t))); c1 = mixc(c1, '#14161F', .45 * max(0, .5 - s0) * 2)
-                        k_ = mixc(c0, c1, m * (.92 if tip != 'hair' else .12)); r_ = p - HC; el_ = math.degrees(math.atan2(r_.z, math.hypot(r_.x, r_.y))); sh = (math.exp(-((el_ - 50 - 5 * (s1 - .5)) / 5.) ** 2) + .18 * math.exp(-((el_ - 66) / 4) ** 2)) * (.34 + .36 * s0) * float(smoothstep(.02, .10, t)) * (1 - .6 * m) * (.62 if late > .15 else 1); k_ = mixc(k_, '#8F98BE', min(.75, sh)) if v > 0 else tuple(q * .55 for q in k_); cs.append((*k_, 1))
+                        m = float(smoothstep(.52 + late + .26 * (s1 - .5), .92 + late * .5, t)); c0 = mixc('#0D0E13', '#23252F', .6 * max(0, s0 - .5) + .06 * shine); c1 = mixc(tc, '#B4BEFF', .30 * max(0, s2 - .55) * 2 * float(smoothstep(.5, .9, t)) + .45 * float(smoothstep(.80, 1., abs(u))) * float(smoothstep(.45, .8, t))); c1 = mixc(c1, '#14161F', .45 * max(0, .5 - s0) * 2)
+                        k_ = mixc(c0, c1, m * (.92 if tip != 'hair' else .12)); r_ = p - HC; el_ = math.degrees(math.atan2(r_.z, math.hypot(r_.x, r_.y))); sh = math.exp(-((el_ - 51 - 4 * (s1 - .5)) / 3.8) ** 2) * (.38 + .34 * s0) * float(smoothstep(.02, .10, t)) * (1 - .6 * m); k_ = mixc(k_, '#8F98BE', min(.75, sh)) if v > 0 else tuple(q * .55 for q in k_); cs.append((*k_, 1))
                     else: cs.append((1, 1, 1, 1))
             fs += [(base + i * ring + j, base + i * ring + (j + 1) % ring, base + (i + 1) * ring + (j + 1) % ring, base + (i + 1) * ring + j) for i in range(ns) for j in range(ring)] + [tuple(base + j for j in range(ring))[::-1], tuple(base + ns * ring + j for j in range(ring))]
     def place(px, lift):
@@ -114,7 +114,7 @@ def parts(x):
     RP_eye = Mi @ RP.ray(0, 0)[0]
     for i_, (px, w, lift, tip) in enumerate(TRACE):
         if px[-1][0] < 1262 or px[-1][0] > 1444 or px[-1][1] < 90: m_ = np.array(px[len(px) // 2], float); px = [tuple(np.array(q_, float) + (np.array(q_, float) - m_) * .30 * max(0, (j_ / (len(px) - 1) - .5) * 2) ** 1.5) for j_, q_ in enumerate(px)]          # the outer locks sweep out further: no round helmet                                              # every drawn lock: one body and slimmer ones beside it that part from it towards the tip
-        q = np.array(px, float); d = np.gradient(q, axis=0); pr = np.stack([-d[:, 1], d[:, 0]], 1) / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6); tt = np.linspace(0, 1, len(q))[:, None]; fr = .20 if 1290 < px[-1][0] < 1395 and px[-1][1] > 190 else 0.; sh = .9 if 1340 < px[len(px) // 2][0] < 1400 and px[-1][1] > 190 else .3
+        q = np.array(px, float); d = np.gradient(q, axis=0); pr = np.stack([-d[:, 1], d[:, 0]], 1) / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6); tt = np.linspace(0, 1, len(q))[:, None]; fr = .05 if 1290 < px[-1][0] < 1395 and px[-1][1] > 190 else 0.; sh = .9 if 1340 < px[len(px) // 2][0] < 1400 and px[-1][1] > 190 else .3
         lock(place(px, lift / 1e3 + .002), w * (.00074 if w > 13 else .00080), tip, shine=sh, late=fr)
         if min(q_[1] for q_ in px) < 113:                                       # what stands up on the crown goes on behind and before the drawn lock, so he has no crest from the side
             b_ = place(px, lift / 1e3 + .002)

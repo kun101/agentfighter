@@ -6,7 +6,7 @@ import gemi_pose as RP
 from scipy.ndimage import gaussian_filter, map_coordinates
 REF = os.environ.get('GEMI_REF', '/home/user/work3d/tkref/gemi/ref_full.png')
 #            detail, tint, blur (pixels: larger keeps more of the drawn light), mirrored too
-HOW = dict(face=(.45, .28, 30, 1), arm=(.75, .25, 20, 1), fingers=(.5, .25, 20, 0), locks=(.35, .16, 12, 0), pants=(.95, .55, 34, 1), belt=(.6, .2, 14, 0), tail=(.5, .2, 14, 0), knot=(.6, .2, 14, 0), suit=(.5, .2, 20, 1), neck=(.4, .1, 20, 1), collar=(.6, .4, 22, 1))
+HOW = dict(face=(.45, .28, 30, 1), arm=(.75, .25, 20, 1), fingers=(.5, .25, 20, 0), locks=(.06, .0, 12, 0), pants=(.95, .55, 34, 1), belt=(.6, .2, 14, 0), tail=(.5, .2, 14, 0), knot=(.6, .2, 14, 0), suit=(.5, .2, 20, 1), neck=(.4, .1, 20, 1), collar=(.6, .4, 22, 1))
 OFF = ('eye', 'lid', 'lash', 'brow', 'cap', 'socket', 'seam')
 def painter(parts, x):
     from PIL import Image
