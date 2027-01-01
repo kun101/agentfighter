@@ -42,6 +42,7 @@ def painter(parts, x):
             if nm in ('face', 'arm', 'fingers'): red = R[:, 0] / np.maximum(R[:, 2], .004); vis = vis * smoothstep(1.25, 1.7, red) * smoothstep(.035, .075, L)                                  # only skin lands on skin: no hair, no eyes, no glove
             if nm == 'pants': vis = vis * smoothstep(.16, .09, L) * smoothstep(3.6, 2.2, R[:, 2] / np.maximum(R[:, 0], .003))          # no lit floor, no ribbon seen between the legs
             if nm == 'pants': vis = vis * np.maximum(smoothstep(.125, .165, abs(p[:, 0])), smoothstep(.94, .965, p[:, 2])); k_ = (smoothstep(.150, .090, abs(p[:, 0])) * smoothstep(.95, .91, p[:, 2]))[:, None] * .8; C[Y, X] = C[Y, X] * (1 - k_) + np.array((.022, .029, .058)) * k_      # the seat stretches most: plain cloth there
+            if nm == 'pants': SE = np.zeros(part.shape, np.float32); SE[Y, X] = smoothstep(.135, .075, abs(p[:, 0])) * smoothstep(.97, .93, p[:, 2]); Image.fromarray((gaussian_filter(SE, 2) * 255).astype(np.uint8)).save('/home/user/work3d/out/gemini_seat.png')       # gemi/pack.sh takes the shade of the closed legs out there
             if nm == 'face': vis = vis * smoothstep(1.0, 1.35, np.hypot((abs(p[:, 0]) - .0385) / .024, (p[:, 2] - 1.6045) / .013)); vis = vis * smoothstep(1.470, 1.485, p[:, 2])
             tint = R / L[:, None]; w0 = vis.copy()
             if mir:

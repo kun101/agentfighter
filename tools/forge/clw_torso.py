@@ -81,6 +81,11 @@ def vest(K):
         E = min((e for e in edges(o)), key=lambda e: (sum(e, V()) / len(e) - V(AP * (s, 1, 1))).length); cc = sum((V(p) for p in E), V()) / len(E); l = shift(o, E, .0135, tuple(AP * (-.2 * s, 1, .97))); tape(o, l, M['rust'], .030, .0046, 0, dark=.5, color=tuple(C['rust'] * .80)); lip(o, E, cc, .80, (-.02 * s, 0, -.004))
     sl = [(float(np.interp(z, [1.0, 1.2, 1.33], [.050, .058, .075])), z) for z in np.linspace(1.0, 1.36, 20)]; l = line(o, lay(o, sl)); pipe(o, l, M['hide'], .0018); g = line(o, lay(o, [(.035, 1.0), (.045, 1.1), (.040, 1.19)], 'left')); seam(o, g); topstitch(o, g, M['hide'], .004, 2)
     o['tris'] = 3000; o['texel'] = 1.15; o['nocull'] = 1; return o
+def undershirt(K):
+    """Dark shirt in the armpits: nobody looks between vest and sleeve when he lifts an arm."""
+    a, b = V(K.J['shoulder']), V(K.J['elbow'])
+    def keep(c, n, f): x = abs(c.x); t = (V((x, c.y, c.z)) - a).dot(b - a) / (b - a).length_squared; return x > .105 and 1.10 < c.z < 1.40 and t < .42 and not (x > .24 and c.z < 1.15)
+    o, (nm, W), F = bodyshell(K, keep, lambda c: .0040, 'undershirt', 1); nm, W = move(nm, W, ('farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4'), 'chest', 1.); set_weights(o, nm, W, smooth=2); P = co(o); setcol(o, K.M['dark'], mixa(C['trous'] * .55, C['trous'] * .95, np.clip(.4 + .5 * fb(P, 30, 3, 3), 0, 1))); o['tris'] = 620; o['texel'] = .5; o['nocull'] = 1; return o
 def lapels(K, o):
     """The two broad bands that cross on his chest, folded double and stitched along both edges."""
     fr = Ray(bvh_of(o), 'front'); out = []
@@ -150,4 +155,4 @@ def steel(K):
     S = Shell((.158, .004, 1.349), (.80, 0, -.60), .090, .085, .006, 62, -1, .9); out.append(armour('spauld', S, 2 * 62 * D2R * .08, .088, M['bronze'], 'clav.R', bronzeplate(50, [(-.045, .05, .6, 1)], .006, C['bronze'] * .8), (5, 9), None, .005, texel=1.4)); S = Shell((.230, .006, 1.265), (.46, 0, -.88), .125, .079, .004, 42, -1, 1.)
     out.append(armour('spauld', S, 2 * 42 * D2R * .078, .125, M['bronze'], 'uarm.R', bronzeplate(51, (), .006, C['bronze'] * .7), (6, 6), None, .005, lambda v: np.interp(v, [0, .7, 1], [1, 1, .86]), texel=1.3)); return out
 def parts(K):
-    v = vest(K); s = sleeves(K); K.over = [bvh_of(v), bvh_of(s)]; K.sleeve = s; lp = lapels(K, v); out = [v, s] + lp; out += strapring(K, [v] + lp); out += [armstrap(K, s, 1, .66), armstrap(K, s, -1, .56)]; return out
+    v = vest(K); s = sleeves(K); K.over = [bvh_of(v), bvh_of(s)]; K.sleeve = s; lp = lapels(K, v); out = [v, s, undershirt(K)] + lp; out += strapring(K, [v] + lp); out += [armstrap(K, s, 1, .66), armstrap(K, s, -1, .56)]; return out

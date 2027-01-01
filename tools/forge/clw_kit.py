@@ -96,7 +96,7 @@ def pleats(x, sharp=.7): return abs(np.sin(pi * x)) ** sharp                   #
 def torn_mask(P, S, L, edge, seed=0, freq=26., amp=.07, holes=0., hz=.1):
     """Which faces of a hanging grid are torn away: below a ragged edge at distance `edge` from the top (array per column or number), long teeth plus small frays, and holes near the edge."""
     U = metric(P)[1]; x = U - U.mean(1, keepdims=True); q = np.stack([x * freq, np.zeros_like(x), np.zeros_like(x) + seed * 3.7], -1); a = fb(q, 1., 2, seed); tooth = np.abs(((x * freq * .55 + .35 * a + seed * .37) % 1) * 2 - 1) ** 1.3; e = edge - amp * (.75 * tooth + .35 * (a + .6) * .5) - .010 * abs(fb(q * 6, 1., 2, seed + 9)); M = S > e
-    if holes: h = fb(np.stack([x * 24, S * 15, x * 0 + seed], -1), 1., 2, seed + 4); M |= (h > 1.15 - holes) & (S > edge - amp - hz) & (S < e - .012)
+    if holes: h = fb(np.stack([x * 24, S * 15, x * 0 + seed], -1), 1., 2, seed + 4); M |= (h > 1.15 - holes) & (S > edge - amp - hz) & (S < e - .024)
     return (M[:-1, :-1] & M[1:, 1:]) | (M[1:, :-1] & M[:-1, 1:])
 def rigid_all(b, *os): [rigid(o, b) for o in os]; return list(os)
 def blend(o, a, b, k):

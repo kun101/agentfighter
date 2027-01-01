@@ -56,8 +56,8 @@
       U({ lean: -6, head: -10, fa: [90, 133], ba: [100, 123], fl: [50, -8], bl: [-42, -16], dx: 2, hf: .35, hb: .4 })],
     sweep: [
       U({ lean: 60, head: -44, fa: [-16, 65], ba: [-6, 54], fl: [98, -34], bl: [-98, 32], zf: .3, zb: .3, twist: -24, tl: -50, hb: -1.1 }),
-      U({ lean: 66, head: -50, fa: [26, 71], ba: [16, 60], fl: [98, -34], bl: [-98, 32], zf: .3, zb: .3, twist: 200, turn: 0, spinAt: .3, spinEnd: 360, tl: -98, dx: 4, lk: -30, hb: -1.1 }),
-      U({ lean: 62, head: -48, fa: [26, 69], ba: [16, 56], fl: [98, -34], bl: [-98, 32], zf: .3, zb: .3, twist: 200, tl: -90, dx: 2, lk: -30, hb: -1.1 })],
+      U({ lean: 66, head: -50, fa: [26, 71], ba: [16, 60], fl: [98, -34], bl: [-98, 32], zf: .3, zb: .3, twist: 200, turn: 0, spinAt: .3, spinEnd: 360, tl: -98, dx: 7, lk: -30, hb: -1.1 }),
+      U({ lean: 62, head: -48, fa: [26, 69], ba: [16, 56], fl: [98, -34], bl: [-98, 32], zf: .3, zb: .3, twist: 200, tl: -90, dx: 5, lk: -30, hb: -1.1 })],
     roundhouse: [
       U({ lean: 26, head: -16, fa: [70, 100], ba: [-30, 8], fl: [76, -20], bl: [-76, 8], twist: -28, yc: -14, tl: 24, hb: -1 }),
       U({ lean: 44, head: -30, fa: [60, 70], ba: [44, 80], fl: [78, -12], bl: [-72, -6], twist: 208, turn: 0, spinAt: .12, spinEnd: 360, tl: -18, dx: 34, lk: -24, hb: .6 }),

@@ -30,8 +30,8 @@ def parts(x):
         # hip plates: silver frame, two painted windows, one bolt
         def ride(o, tb=tb):                                                     # the hip plates lie on the thigh: they follow it half way, as one stiff piece
             for q in (o, bpy.data.objects.get(o.get('hi', ''))):
-                if q: rigid(q, 'hips'); q.vertex_groups['hips'].add(range(len(q.data.vertices)), .16, 'REPLACE'); q.vertex_groups.new(name=tb).add(range(len(q.data.vertices)), .84, 'REPLACE')
-        so = 24 if s > 0 else 0; h = lambda l: [((u - so) * s, z) for u, z in l]; T2 = Flare(T, .034, .955, .15)
+                if q: rigid(q, 'hips'); q.vertex_groups['hips'].add(range(len(q.data.vertices)), .16 if s < 0 else .62, 'REPLACE'); q.vertex_groups.new(name=tb).add(range(len(q.data.vertices)), .84 if s < 0 else .38, 'REPLACE')
+        so = 46 if s > 0 else 0; h = lambda l: [((u - so) * s, z) for u, z in l]; T2 = Flare(T, .034, .955, .15)
         PL(T2, h([(38, .950), (128, .950), (136, .822), (112, .788), (86, .794), (66, .822), (54, .842), (44, .900)]), mat=M['steel'], col='#8E99A8', th=.009, lift=.030, back=True, bone='hips', edge=.3, name='tasset')
         ride(P[-1]); PL(T2, h([(66, .946), (126, .946), (128, .902), (88, .896), (80, .890), (72, .898)]), col=vio, th=.006, lift=.0385, bone='hips', name='tassetp'); ride(P[-1]); PL(T2, h([(90, .890), (128, .896), (130, .846), (112, .826), (98, .832), (86, .858)]), col=vio, th=.006, lift=.0385, bone='hips', name='tassetp'); ride(P[-1]); add(bolt(T2, (54 - so) * s, .934, .007, M['steel'], 'hips', lift=.044)); ride(P[-1])
         if s < 0: PL(T2, h([(30, .948), (41, .948), (43, .905), (36, .898), (28, .905)]), mat=M['steel'], col='gun', th=.006, lift=.022, back=True, bone='hips', edge=.5, name='clip')

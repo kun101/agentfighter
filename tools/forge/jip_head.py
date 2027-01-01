@@ -9,7 +9,7 @@ EC = np.array((.0330, -.1196, 1.5345)); EB = 1.21; ER = .01620                  
 FACE = [((0, -140, 1434), (34, 26, 13), (0, 0, 3.0)), ((0, -155, 1466), (26, 16, 10), (0, 0, 1.4)), ((56, -100, 1513), (14, 18, 9), (2.8, -2.6, 1.0)), ((48, -99, 1480), (17, 25, 14), (-2.9, 1.3, 0)), ((62, -60, 1452), (16, 28, 16), (-4.2, 0, 0)), ((40, -96, 1438), (14, 22, 10), (-4.0, 0, .8)),   # cheekbone, hollow cheek, jaw corner, jaw line
     ((10, -142, 1434), (11, 14, 10), (-2.4, -2.2, -1.2)), ((16, -148, 1497), (8, 10, 8), (-4.8, 0, .7)), ((0, -166, 1501), (7, 10, 7), (0, -1.0, 1.4)), ((9, -158, 1498), (6, 8, 7), (-1.4, 0, .3)), ((8, -150, 1520), (6, 12, 16), (-1.5, 0, 0)),             # chin, nose wings, tip, bridge
     ((8, -158, 1472.5), (13, 9, 4.5), (0, 1.9, -1.2)), ((0, -156, 1461), (15, 9, 5), (0, 1.7, 1.4)), ((0, -148, 1449), (14, 10, 4), (0, 1.2, 0)), ((26, -140, 1467), (6, 8, 5), (-1.2, .2, .5)),                 # lips, the crease under them, corners
-    ((30, -136, 1552), (18, 12, 6), (0, -.8, -1.0)), ((46, -124, 1541), (9, 12, 6), (0, -.5, .4)), ((32, -134, 1543.5), (17, 9, 4.2), (0, -.3, -7.6)), ((33, -133, 1527.0), (16, 8, 3.4), (0, 0, 2.2))]                                                                                                 # brow bone, outer corner of the eye
+    ((30, -136, 1552), (18, 12, 6), (0, -.8, -1.0)), ((46, -124, 1541), (9, 12, 6), (0, -.5, .4)), ((32, -134, 1543.5), (17, 9, 4.2), (0, -1.3, -7.6)), ((33, -133, 1527.0), (16, 8, 3.4), (0, -.2, 2.3))]                                                                                                 # brow bone, outer corner of the eye
 def warp(P):
     P = np.asarray(P, float).reshape(-1, 3); s = np.where(P[:, 0] > 0, 1., -1.); q = P.copy(); q[:, 0] = np.abs(q[:, 0]); d = q - EC; r = np.linalg.norm(d, axis=1); m = q + d * (EB - 1) * np.exp(-(r / .0230) ** 4)[:, None]
     m[:, 2] += (.0024 * smoothstep(.022, .050, q[:, 0]) - .0008 * smoothstep(.026, .014, q[:, 0])) * np.exp(-(r / .024) ** 4)
@@ -50,7 +50,7 @@ def solid2(o):
     """Shows an open sheet from both sides: the game draws front faces only."""
     b = bmesh.new(); b.from_mesh(o.data); g = bmesh.ops.duplicate(b, geom=b.faces[:] + b.edges[:] + b.verts[:])['geom']; f = [x for x in g if isinstance(x, bmesh.types.BMFace)]; bmesh.ops.reverse_faces(b, faces=f); b.to_mesh(o.data); b.free(); o.data.update(); return o
 # ---------------------------------------------------------------- the scalp: u = degrees round the skull (0 front, 90 her left), v = degrees up
-SC = np.array((0, -.045, 1.555)); EDGE = np.array([(-180, -42), (-90, -24), (-60, 4), (-30, 27), (0, 31), (12, 30), (25, 26), (38, 20), (50, 13), (60, 4), (67, -6), (73, -19), (80, -20), (86, -6), (100, -6), (112, -20), (125, -34), (180, -42)], float)
+SC = np.array((0, -.045, 1.555)); EDGE = np.array([(-180, -42), (-90, -24), (-60, 4), (-30, 27), (0, 31), (12, 30), (25, 26), (38, 20), (50, 13), (60, 4), (67, -6), (73, -19), (80, -19), (86, -12), (100, -12), (112, -20), (125, -34), (180, -42)], float)
 class Scalp(On):
     def __init__(s, b): s.b = b; s.k = (.085 * D2R, .095 * D2R); s.e = .003
     def out(s, u, v): u, v = u * D2R, v * D2R; return V((math.sin(u) * math.cos(v), -math.cos(u) * math.cos(v), math.sin(v)))
@@ -84,11 +84,11 @@ def chains(x):
 HAIRC = [hexc('#0C0D0F'), hexc('#4E5758'), hexc('#8FA39D')]
 def silver(p, v):
     """How silver a hair is, 0 root .. 1: along its length, later behind the head, never on the combed-back side."""
-    return smoothstep(.16, .84, v) ** 1.25 * (.10 + .90 * np.maximum(smoothstep(.03, -.075, p[:, 1]), .8 * smoothstep(-.030, -.085, p[:, 0]) * smoothstep(.055, .0, p[:, 1]))) * smoothstep(.030, .012, p[:, 0])
+    return smoothstep(.22, .90, v) ** 1.2 * (.10 + .90 * np.maximum(smoothstep(.03, -.075, p[:, 1]), .8 * smoothstep(-.030, -.085, p[:, 0]) * smoothstep(.055, .0, p[:, 1]))) * smoothstep(.030, .012, p[:, 0])
 def hair_paint(p, c, r, px):
     """Black at the parting, bright silver at the tips, in one even run; a few locks stay dark."""
-    v, sd = c[:, 1], c[:, 2]; W1 = np.ones(3); a, r2, h = strand_paint(c.copy(), W1, W1, W1); a = a / np.maximum(a.mean(), .2); k = np.clip(.22 + .78 * a, .45, 1.35); g = silver(p, v) * (1 - .72 * smoothstep(.17, .10, sd)); g = g[:, None]
-    lo, hi = np.array(hexc('#131618')), np.array(hexc('#C9D2D6')) * 1.08; return np.clip((lo * (1 - g) + hi * g) * k, 0, .95), np.clip(r2 - .12, .3, .8), h
+    v, sd = c[:, 1], c[:, 2]; W1 = np.ones(3); a, r2, h = strand_paint(c.copy(), W1, W1, W1); a = a / np.maximum(a.mean(), .2); k = np.clip(.52 + .48 * a, .62, 1.22); g = silver(p, v) * (1 - .72 * smoothstep(.17, .10, sd)); g = g[:, None]
+    lo, hi = np.array(hexc('#0C0E10')), np.array(hexc('#C9D2D6')) * 1.08; return np.clip((lo * (1 - g) + hi * g) * k, 0, .95), np.clip(r2 - .12, .3, .8), h
 def under_paint(p, c, r, px): v = c[:, 1]; n = vnoise(p * np.array((60, 900, 45)), 5) * .6 + vnoise(p * np.array((60, 2200, 60)), 7) * .4; g = (.55 * silver(p, v) * (1 - .8 * smoothstep(.60, .84, v)))[:, None]; return (np.array(hexc('#121416')) * (1 - g) + np.array(hexc('#AEBAB5')) * g) * (.65 + .7 * n)[:, None], .50 - .1 * n, n * 1.5e-4
 def lambda_crown(p, c, r, px): n = vnoise(p * np.array((60, 1000, 60)), 5) * .6 + vnoise(p * np.array((60, 2400, 60)), 7) * .4; return c * (.5 + 1.1 * n)[:, None], .48 - .1 * n, n * 2e-4
 def braid_paint(p, c, r, px): n = vnoise(p * np.array((1100, 1100, 300)), 3); return c * (.62 + .75 * n)[:, None], .58 - .12 * n, n * 1.5e-4
@@ -207,7 +207,7 @@ ROWS = [[(16, 36), (40, 60), (80, 72), (115, 66)], [(28, 30), (48, 48), (80, 58)
 def parts(x):
     M = x.M; M['ball'] = material('face_eye', (1, 1, 1), .07); bake.RAW = tuple({*bake.RAW, 'eye'}); P = []; skin, HB, skull = skin_part(x); P.append(skin); sc = Scalp(skull); eyes, lids = eye_parts(x, HB); P += eyes; PAINT['skin'] = Skin_(brow_lines(HB), lids); PAINT['eye'] = eye_paint
     # seams of the android: forehead, cheek to ear on her left, a short one on her right cheek
-    fr = Ray(HB, 'front'); [groove(fr, [(a / 1e3, b / 1e3) for a, b in l], .0014, .0007, '#1A1210', k=.95) for l in ([(22, 1601), (23, 1597), (32, 1587), (28, 1574), (30, 1561)], [(35, 1512), (36, 1508.5), (39, 1508), (52, 1512), (54, 1517), (64, 1527), (70, 1533)], [(-49, 1504), (-51.5, 1508), (-55, 1511)])]
+    fr = Ray(HB, 'front'); [groove(fr, [(a + (c - a) * i / 40, b + (d - b) * i / 40) for (a, b), (c, d) in zip(np.array(l) / 1e3, np.array(l)[1:] / 1e3) for i in range(41)], .0012, .0007, '#1A1210', k=.95) for l in ([(22, 1601), (23, 1597), (32, 1587), (28, 1574), (30, 1561)], [(35, 1512), (36, 1508.5), (39, 1508), (52, 1512), (54, 1517), (64, 1527), (70, 1533)], [(-49, 1504), (-51.5, 1508), (-55, 1511)])]
     g = np.linspace(-.022, .022, 11); o = from_data('plug', warp([(a, np.interp(abs(a), (0, .010, .015, .022), (-.1535, -.1525, -.150, -.144)) + y, z) for z, y in ((1.4700, .0045), (1.4668, .0030), (1.4630, .0045)) for a in g]), [(j * 11 + i, j * 11 + i + 1, (j + 1) * 11 + i + 1, (j + 1) * 11 + i) for j in range(2) for i in range(10)]); normals(o)[:, 1].mean() > 0 and o.data.flip_normals(); rigid(o, 'head'); paint(o, M['skin'], color=(.10, .045, .045)); P.append(o)
     # ---- cornrows and the strips of light between them
     for i, l in enumerate(ROWS):

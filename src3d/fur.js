@@ -99,7 +99,7 @@ export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, R
       float hs = uShell, cz = 1.;
       { float j = abs(aLimb.x); fl *= 1. - .35 * smoothstep(.02, .25, j) * smoothstep(.95, .6, j); } // thinner in the fold between arm and body
       #ifdef CARD
-        cz = clamp(-modelViewMatrix[3].z / projectionMatrix[1][1] * 1.5 - 1., 1., 2.4); // from afar the loose hairs are drawn larger, or they would melt away
+        cz = clamp(-modelViewMatrix[3].z / projectionMatrix[1][1] * 1.1 - .5, 1., 1.5); // from afar the loose hairs are drawn larger, or they would melt away
         hs = mix(.5, .92 + .0100 * cz / max(fl, .01) * aCard.w, aCard.y); vCard = vec3(aCard.xy, aCard.w);
       #endif
       vec3 transformed = position + (normalize(normal) * hs + aPile.xyz * (1.0 * pow(hs, 1.5))) * (fl * sc) + uSway * (hs * hs * fl * sc * .8);`, 'begin');
