@@ -50,10 +50,10 @@ Six fighters, one fighting-game archetype each, with their own body, stance, per
 |---|---|---|
 | **Clawdius**: The Thoughtful Spark | Shoto / all-rounder | hooded mystic with an orange asterisk halo, glowing eyes in a dark hood, orange scarf, cream cloak, gold bead belt; open-palm karate, glowing document blasts |
 | **Jipity**: The Know-It-All | Zoner / keep-away | fuzzy yellow plush triangle in round glasses and a bow tie, black limbs, white fists, yellow sneakers; long pokes, token streams, teleport |
-| **Gemi**: The Twin Star | Rushdown / speedster | rainbow four-point star head with glowing eyes, white and gold gi, scarf and tabards; fast taekwondo kicks |
+| **Gemi**: The Twin Star | Rushdown / speedster | head of multicoloured fire, a rainbow star burning on the chest, white war vest, spiked pauldrons and gauntlets; fast taekwondo kicks |
 | **Grokium**: The Unfiltered | Brawler / mixups | street ninja with a glossy black ball head and orbit ring, white scarf, striped pants, high-tops; haymakers, big boot, overhead knee |
 | **SeekDeep**: The Leviathan | Grappler / big body | blue whale karateka in a torn gi, purple belt and red gloves; heavy karate, whale spirit blast, Deep Dive Slam |
-| **Musie**: The Cuddly Colossus | Unorthodox / big body | pink plush sumo champion with bear ears, a star headband, rope belt and bell; paw bops and bum attacks |
+| **Musie**: The Cuddly Colossus | Unorthodox / big body | one huge blush-pink plush with a smooth oval face, bead eyes, mitten paws and a violet belt; paw bops and bum attacks |
 
 ## Modes
 

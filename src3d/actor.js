@@ -19,7 +19,7 @@ function frame(out, d, n, m = new THREE.Matrix4()) { const y = d.clone().normali
 
 // how each fighter carries itself in 3D: chest = how far the chest opens to the camera, fist/palm hands, arm twist, scale over the sculpt
 export const BUILD = {
-  claude: { k: 1.02, chest: 50, hands: 'open' }, gpt: { k: 1.0, chest: 20, hands: 'fist', stiff: 1, fur: .024, face: [0, 1.39, .25], lean: .45, look: 20 }, gemini: { k: 1.2, chest: 62, hands: 'fist', look: 34 }, grok: { k: 1.04, chest: 46, hands: 'fist', look: 30 }, deepseek: { k: 1.08, chest: 40, hands: 'fist', look: 52 }, muse: { k: 1.12, chest: 26, hands: 'fist', stiff: 1, fur: .034, face: [0, 1.36, .22], lean: .7, look: 24 },
+  claude: { k: 1.02, chest: 50, hands: 'open' }, gpt: { k: 1.0, chest: 20, hands: 'fist', stiff: 1, fur: .024, face: [0, 1.39, .25], lean: .45, look: 20 }, gemini: { k: 1.2, chest: 62, hands: 'fist', look: 34 }, grok: { k: 1.04, chest: 46, hands: 'fist', look: 30 }, deepseek: { k: 1.08, chest: 40, hands: 'fist', look: 52 }, muse: { k: 1.12, chest: 26, hands: 'fist', stiff: 1, fur: .040, face: [0, 1.239, .01], lean: .7, look: 24 },
 };
 const KEYS = ['lean', 'head', 'fa0', 'fa1', 'ba0', 'ba1', 'fl0', 'fl1', 'bl0', 'bl1', 'dy', 'dx', 'hx', 'grip'];
 
@@ -78,7 +78,7 @@ export class Actor3D {
       out[i * 3] = q.r * ao; out[i * 3 + 1] = q.g * ao; out[i * 3 + 2] = q.b * ao;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(out, 3)); src.color.setRGB(1, 1, 1);
-    if (sk === 'gold' && !/fur|glow|glass|plush/.test(surfOf(nm))) { src.metalness = Math.max(src.metalness, .85); src.roughness = Math.min(src.roughness, .34); }
+    if (sk === 'gold' && slotOf(nm) !== 'face' && !/fur|glow|glass|plush/.test(surfOf(nm))) { src.metalness = Math.max(src.metalness, .85); src.roughness = Math.min(src.roughness, .34); }
     if (sk === 'ink') src.roughness = Math.max(src.roughness, .6);
   }
   hit(dir, power) { this.joltV.x += dir * power; this.joltV.y += (Math.random() - .5) * power; this.joltV.z += (Math.random() - .5) * power * .6; }

@@ -25,7 +25,7 @@ def build(out, prev=None):
     H = face_out(weld(ring_sheet('head', 136, 70, hull), .0004)); bh = bvh_of(H); jaw = lambda p: 1.625 + .022 * math.cos(p.x * 11) - .12 * max(0, p.y + .05) - C.z
     def hc(p, n):
         q = p - C; j = jaw(p); c = BL.lerp(PALE, float(smoothstep(.004, -.008, q.z - j)) * float(smoothstep(.14, .05, q.y)))
-        m = math.exp(-((q.z - j) / .006) ** 2) * (1 if q.y < .05 else 0); c = c * (1 - .82 * m); c = c.lerp(V((.01, .015, .05)), .0)
+        m = math.exp(-((q.z - j) / (.006 + .015 * float(smoothstep(-.10, -.20, q.y)))) ** 4) * (1 if q.y < .05 else 0); c = c * (1 - .97 * m); c = c.lerp(V((.01, .015, .05)), .0)
         if q.z < j and q.y < .1: c = c * (.72 + .28 * abs(math.sin(math.atan2(q.z, q.x) * 17)) ** .5)
         sc = math.exp(-(((q.x - .05) * .8 + (q.z - .12) * .6) / .004) ** 2) * (1 if .05 < q.z < .17 and q.x > -.03 else 0) if q.y < 0 else 0; c = c.lerp(PALE, .5 * sc); return rel(c * (1 + .1 * fbm(p, 7) + (.25 if fbm(p, 24) > .55 and q.z > j + .05 else 0)))
     def hw(o, k=0): copy_weights(body, o, 0); nm, W = weights_of(o); nm = nm if 'head' in nm else nm + ['head']; W = W if W.shape[1] == len(nm) else np.hstack([W, np.zeros((len(W), 1))]); W[:] = 0; W[:, nm.index('head')] = 1; return set_weights(o, nm, W)
@@ -33,7 +33,7 @@ def build(out, prev=None):
     for i in range(18):                                                 # a saw of teeth along the jaw, bared at the front
         x = (i - 8.5) * .0245; lo = i % 2; z = 1.625 + .022 * math.cos(x * 11) + .010; q, nn = front(bh, x, z, 0)
         for _ in range(3): z = C.z + jaw(q); q, nn = front(bh, x, z, 0)
-        L0 = (.030 if lo else .040) * (1.25 if i in (5, 12) else 1); dz = V((0, 0, 1 if lo else -1)); o = tube('tooth', [q - dz * .010 + nn * .002, q + dz * L0 * .5 + nn * .010, q + dz * L0 + nn * .006], [.0105, .0085, .0008], 8); hw(o); paint(o, M['tooth']); parts.append(o)
+        L0 = (.030 if lo else .042) * (1.3 if i in (4, 6, 11, 13) else 1); dz = V((0, 0, 1 if lo else -1)); o = tube('tooth', [q - dz * .020 + nn * .001, q - dz * .004 + nn * .006, q + dz * (L0 - .020) + nn * .006], [.0175, .0145, .0008], 10); hw(o); paint(o, M['tooth']); parts.append(o)
     nk = ring_sheet('neck', 48, 14, lambda a, v: V((math.cos(a) * (.125 + .05 * (1 - v)), .01 + math.sin(a) * (.12 + .035 * (1 - v)), 1.37 + .15 * v))); copy_weights(body, nk, 2); paint(nk, M['hide'], lambda p, n: rel(BL.lerp(PALE, float(smoothstep(.2, .8, -n.y))))); parts.append(nk)
     def fin(name, c, L, hh, th, sweep, ax, up, side, bone):
         vs, fs, cols, rows = [], [], 20, 16; c, ax, up, side = V(c), V(ax), V(up), V(side)
@@ -41,7 +41,7 @@ def build(out, prev=None):
     f = fin('dorsal', C + V((0, .05, .238)), .20, .19, .020, .13, (0, 1, 0), (0, 0, 1), (1, 0, 0), 'head'); paint(f, M['hide'], lambda p, n: rel(BL * .8)); parts.append(f)
     for s in (1, -1):                                                   # eyes under a heavy scowling ridge
         ec = V((s * .180, -.215, 1.665)); h = bh.find_nearest(ec); p0, n0 = h[0], h[1]; n0 = n0 if n0.dot(p0 - C) > 0 else -n0
-        so = sphere('sock', .041, p0 - n0 * .010, 24, 16); rigid(so, 'head'); paint(so, M['hide'], lambda p, n: (.12, .12, .2)); parts.append(so)
+        so = sphere('sock', .046, p0 - n0 * .030, 24, 16); rigid(so, 'head'); paint(so, M['hide'], lambda p, n: (.12, .12, .2)); parts.append(so)
         e = sphere('eye', .0305, p0 - n0 * .002, 28, 20); ir = (p0 + V((s * -.3, -1.6, 1.1)) - p0).normalized(); ir = (n0 + V((-s * .05, -.28, -.03))).normalized(); q0 = p0 - n0 * .002; rigid(e, 'eyeL0' if s > 0 else 'eyeR0'); paint(e, M['eye'], lambda p, n: (lambda d: (.004, .004, .01) if d > .93 else tuple(V(hexc('#59D8FF')) * (1.1 - .6 * (d - .74) / .19)) if d > .74 else (.01, .02, .06) if d > .71 else (.88, .9, .95))((p - q0).normalized().dot(ir))); parts.append(e)
         t0 = n0.cross(V((0, 0, 1))).normalized() * (1 if s > 0 else -1); t0 = t0 if t0.x * s > 0 else -t0; br = tube('brow', [p0 + n0 * .006 - t0 * .074 + V((0, 0, -.010)), p0 + n0 * .022 - t0 * .024 + V((0, 0, .022)), p0 + n0 * .014 + t0 * .030 + V((0, 0, .044)), p0 + t0 * .072 + V((0, 0, .048))], [.013, .026, .022, .009], 12); rigid(br, 'browL0' if s > 0 else 'browR0'); paint(br, M['hide'], lambda p, n: rel(BL * .42)); parts.append(br)
     # tail with flukes
@@ -66,6 +66,6 @@ def build(out, prev=None):
         a, b = V(J['elbow']), V(J['wrist']); d = (b - a).normalized(); d.x *= s
         for k0, k1, r0, r1, m in ((.70, .98, .056, .062, 'glove'), (.52, .72, .060, .060, 'band'), (.60, .64, .064, .064, 'gi')):
             c0, c1 = a.lerp(b, k0), a.lerp(b, k1); c0.x *= s; c1.x *= s; o = tube('cuff', [c0.lerp(c1, t) for t in np.linspace(0, 1, 9)], [r0 * .95] + list(np.linspace(r0, r1, 7)) + [r1 * .95], 28); displace(o, lambda p, n: .002 * fbm(p, 40)); rigid(o, 'farm.' + 'LR'[s < 0]); paint(o, M[m]); parts.append(o)
-    budget(parts, 64000); bake_ao(parts, 40, .3, skip=('glow',))
+    budget(parts, 64000); bake_ao(parts, 40, .3, skip=('glow', 'tooth'))
     if prev: preview(prev, ((28, 1.0, 4.4, None), (-35, 1.3, 2.4, None), (150, 1.0, 4.6, None)), res=(620, 900), samples=16)
     return finish(parts, rig, out)

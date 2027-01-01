@@ -547,7 +547,7 @@ defChar({
 });
 
 // ========================= GEMI =========================
-// Archetype: RUSHDOWN SPEEDSTER (fast kicks, dash-in pressure). A rainbow star-headed mystic martial artist:
+// Archetype: RUSHDOWN SPEEDSTER (fast kicks, dash-in pressure). A powerhouse with a head of multicoloured fire and a star on his chest:
 // glowing slanted eyes, white & gold gi with a trailing scarf, purple gloves, baggy purple pants, white tabards.
 const GEM = { gi: '#F3F0FA', giShade: '#D9D2EA', gold: '#F2B92E', goldDk: '#B9801A', purple: '#5B3DB4', glove: '#6B4FCB', pants: '#2E2152', wrap: '#ECE8F5', shoe: '#231B3A', sash: '#1D1730', tab: '#7A45D8' };
 const GEM_RAINBOW = ['#FF3344', '#FF8A1E', '#FFD92E', '#3BD16F', '#22B8F0', '#3A6BFF', '#8A4DFF'];
@@ -634,12 +634,9 @@ defChar({
     gemFlap(ctx, f * 2 * s, f * 20 * s, -4 * s, { x: f * (54 * s + sw * 0.6), y: 40 * s }, 32 * s, GEM.tab, GEM.gold);
   },
   drawChest(ctx, s, h, ws) {
-    // gold-trimmed crossed lapels over a dark under-layer
-    ctx.fillStyle = GEM.pants;
-    ctx.beginPath(); ctx.moveTo(ws * 0.08, -h - 4); ctx.lineTo(ws * 0.42, -h - 4); ctx.lineTo(ws * 0.08, -h * 0.55); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = GEM.gold; ctx.lineWidth = 5 * s; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(ws * 0.42, -h - 4); ctx.lineTo(-ws * 0.1, -h * 0.1); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(ws * 0.06, -h - 4); ctx.lineTo(ws * 0.1, -h * 0.55); ctx.stroke();
+    // open war vest: dark suit, gold piping, and the star burning on the chest
+    ctx.fillStyle = '#2B1D63'; ctx.beginPath(); ctx.moveTo(-ws * .12, -h - 4); ctx.lineTo(ws * .46, -h - 4); ctx.lineTo(ws * .5, -h * .55); ctx.lineTo(ws * .2, -h * .06); ctx.lineTo(-ws * .22, -h * .55); ctx.closePath(); ctx.fill(); ctx.strokeStyle = GEM.gold; ctx.lineWidth = 4 * s; ctx.stroke();
+    ctx.save(); ctx.translate(ws * .14, -h * .64); const q = h * .30; gemStarPath(ctx, q * 1.2, q, q * 1.2, q, .24); ctx.lineWidth = 4 * s; ctx.strokeStyle = GEM.gold; ctx.stroke(); ctx.fillStyle = gemRainbow(ctx, q); ctx.fill(); ctx.restore();
   },
   drawUpper(ctx, rig, t) {
     const s = rig.s, sw = Math.sin(t * 0.14) * 2 * s;
@@ -671,56 +668,22 @@ defChar({
   },
   bars: { power: 2, speed: 5, range: 3, defense: 2 },
   stage: 'observatory', music: 'gemini',
-  blurb: 'A rainbow star-headed mystic who never stops moving. Fastest walk in the game, long whip-fast kicks, and a dash kick that closes any gap. Fragile, but you have to catch her first.',
+  blurb: 'A living blaze with a star burning on his chest. Fastest walk in the game, long whip-fast kicks, and a dash kick that closes any gap. Light on health, if you can ever catch him.',
   intro: "I can see you, hear you AND read you. Let's begin.",
   wins: ['I did four other things during that fight. Still won!', 'Twin stars, one outcome. Multimodal victory!', "I'm still learning. You, apparently, are not."],
   ending: 'Gemi livestreams the trophy ceremony to every screen on Earth at once, auto-translated into 140 languages, and somehow also writes, produces and releases a song about it.',
   drawHead(ctx, R, expr, t) {
-    for (let i = 0; i < 2; i++) {
-      const a = t * 0.06 + i * Math.PI;
-      if (Math.sin(a) < 0) sparkle(ctx, Math.cos(a) * R * 1.5, Math.sin(a) * R * 0.35 - R * 1.0, R * .16, i ? '#FFD92E' : '#B98CFF');
-    }
-    ctx.save();
-    ctx.rotate(Math.sin(t * 0.05) * 0.04);
-    const T = R * 1.5, Rt = R * 1.5, B = R * 0.95, Lf = R * 1.45, k = 0.26;
-    // soft glow halo, dark outline, then the rainbow star
-    gemStarPath(ctx, T, Rt, B, Lf, k);
-    ctx.lineJoin = 'round'; ctx.save(); ctx.shadowColor = 'rgba(255,255,255,0.9)'; ctx.shadowBlur = R * 0.35; ctx.lineWidth = R * 0.1; ctx.strokeStyle = 'rgba(255,245,255,0.9)'; ctx.stroke(); ctx.restore();
-    ctx.lineWidth = R * 0.06; ctx.strokeStyle = OUT; ctx.stroke();
-    ctx.fillStyle = gemRainbow(ctx, R); ctx.fill();
-    ctx.save(); gemStarPath(ctx, T, Rt, B, Lf, k); ctx.clip();
-    const glow = ctx.createRadialGradient(-R * 0.3, -R * 0.35, 1, -R * 0.2, -R * 0.2, R * 0.9);
-    glow.addColorStop(0, 'rgba(255,255,255,0.28)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = glow; ctx.fillRect(-R * 2, -R * 2, R * 4, R * 4);
-    // shadowed "face" where the glowing eyes sit
-    const face = ctx.createRadialGradient(R * 0.3, R * 0.2, 1, R * 0.3, R * 0.2, R * 0.75);
-    face.addColorStop(0, 'rgba(40,10,90,0.55)'); face.addColorStop(1, 'rgba(40,10,90,0)');
-    ctx.fillStyle = face; ctx.fillRect(-R * 2, -R * 2, R * 4, R * 4);
-    ctx.restore();
-    ctx.lineWidth = R * 0.05; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; gemStarPath(ctx, T * 0.96, Rt * 0.96, B * 0.96, Lf * 0.96, k); ctx.stroke();
-    ctx.restore();
-    // glowing slanted almond eyes
-    const blink = expr === 'normal' && (t % 200) < 7, fierce = expr === 'angry' || expr === 'strain';
-    ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#FFFFFF'; ctx.lineCap = 'round';
-    [[R * 0.0, 1], [R * 0.56, -1]].forEach(([ex, side]) => {
-      const ey = R * 0.16, w = R * 0.25, hgt = R * (fierce ? 0.08 : 0.12);
-      ctx.save(); ctx.translate(ex, ey);
-      if (expr === 'ko') { ctx.lineWidth = R * 0.06; ctx.beginPath(); ctx.moveTo(-w * 0.6, -w * 0.6); ctx.lineTo(w * 0.6, w * 0.6); ctx.moveTo(w * 0.6, -w * 0.6); ctx.lineTo(-w * 0.6, w * 0.6); ctx.stroke(); }
-      else if (expr === 'hurt') { ctx.lineWidth = R * 0.06; ctx.beginPath(); ctx.moveTo(-w * 0.6 * side, -w * 0.5); ctx.lineTo(w * 0.5 * side, 0); ctx.lineTo(-w * 0.6 * side, w * 0.5); ctx.stroke(); }
-      else if (expr === 'happy') { ctx.lineWidth = R * 0.06; ctx.beginPath(); ctx.arc(0, w * 0.3, w * 0.6, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
-      else if (blink) { ctx.lineWidth = R * 0.05; ctx.beginPath(); ctx.moveTo(-w * 0.7, 0); ctx.lineTo(w * 0.7, 0); ctx.stroke(); }
-      else {
-        // inner corner dips toward the centre for a determined look
-        ctx.rotate(side * 0.32);
-        ctx.shadowColor = '#E6D2FF'; ctx.shadowBlur = R * 0.25;
-        ctx.beginPath(); ctx.moveTo(-w, 0); ctx.quadraticCurveTo(0, -hgt * 2.2, w, 0); ctx.quadraticCurveTo(0, hgt * 1.4, -w, 0); ctx.fill();
-      }
-      ctx.restore();
-    });
-    for (let i = 0; i < 2; i++) {
-      const a = t * 0.06 + i * Math.PI;
-      if (Math.sin(a) >= 0) sparkle(ctx, Math.cos(a) * R * 1.5, Math.sin(a) * R * 0.35 - R * 1.0, R * .18, i ? '#FFFFFF' : '#FFD92E');
-    }
+    // a head of multicoloured fire: three layers of licking tongues, then a glare cut out of the blaze
+    const tongues = [[-1.0, .1, 1.0, .34], [-.72, -.25, 1.5, .4], [-.38, -.5, 1.9, .42], [0, -.6, 2.25, .46], [.36, -.5, 1.8, .4], [.68, -.2, 1.35, .36], [.9, .15, .8, .28]];
+    const path = k => { ctx.beginPath(); ctx.ellipse(0, R * .08, R * .92 * k, R * 1.0 * k, 0, 0, 7); for (const [x, y, h, w] of tongues) { const f = Math.sin(t * .17 + x * 7) * .12, L = h * k * (1 + Math.sin(t * .23 + x * 11) * .08), bx = x * R * .8 * k, by = y * R * .5; ctx.moveTo(bx - w * R * k, by); ctx.quadraticCurveTo(bx - w * R * 1.1 * k, by - L * R * .5, bx + (f - .45 * h * .5) * R, by - L * R); ctx.quadraticCurveTo(bx + w * R * .6 * k, by - L * R * .45, bx + w * R * k, by); ctx.closePath(); } };
+    const g = (a, sh) => { const q = ctx.createLinearGradient(0, R * 1.0, -R * .3, -R * 2.3); ['#FFD21E', '#FF7A14', '#FF2D46', '#FF2F9E', '#B43CFF', '#5A4DFF', '#1FB4FF', '#2FDC74'].forEach((c, i) => q.addColorStop(clamp(i / 7 + sh, 0, 1), c)); return q; };
+    ctx.save(); path(1); ctx.lineWidth = R * .14; ctx.lineJoin = 'round'; ctx.strokeStyle = OUT; ctx.stroke(); ctx.fillStyle = g(1, 0); ctx.fill('nonzero'); path(.72); ctx.globalAlpha = .55; ctx.fillStyle = g(1, .12); ctx.fill(); ctx.globalAlpha = .5; ctx.fillStyle = '#FFE9A0'; ctx.beginPath(); ctx.ellipse(R * .15, R * .45, R * .5, R * .42, 0, 0, 7); ctx.fill(); ctx.restore();
+    const blink = expr === 'normal' && (t % 200) < 7; ctx.fillStyle = '#0B0710'; ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(R * .30, R * .34); ctx.lineTo(-R * .16, R * .26); ctx.lineTo(-R * .46, -R * .34); ctx.lineTo(R * .02, -R * .12); ctx.lineTo(R * .30, R * .06); ctx.lineTo(R * .54, -R * .12); ctx.lineTo(R * .92, -R * .30); ctx.lineTo(R * .74, R * .26); ctx.closePath(); ctx.fill();
+    for (const d of [-1, 1]) { ctx.save(); ctx.translate(R * (.30 + d * .25), R * .08); ctx.scale(d, 1);
+      if (expr === 'ko') { ctx.strokeStyle = '#fff'; ctx.lineWidth = R * .07; ctx.beginPath(); ctx.moveTo(-R * .1, -R * .1); ctx.lineTo(R * .12, R * .1); ctx.moveTo(R * .12, -R * .1); ctx.lineTo(-R * .1, R * .1); ctx.stroke(); }
+      else { ctx.fillStyle = '#fff'; ctx.shadowColor = '#FFF'; ctx.shadowBlur = R * .3; const h = blink ? .15 : expr === 'hurt' ? .4 : 1; ctx.beginPath(); ctx.moveTo(-R * .17, R * .12); ctx.lineTo(R * .24, -R * .22 * h); ctx.lineTo(R * .17, R * .10 * h); ctx.closePath(); ctx.fill(); } ctx.restore(); }
+    ctx.fillStyle = '#0B0710'; ctx.beginPath(); [[-.06, .52], [.08, .62], [.18, .54], [.30, .64], [.42, .54], [.52, .62], [.66, .50], [.56, .80], [.44, .72], [.30, .86], [.16, .72], [.04, .80]].forEach(([x, y]) => ctx.lineTo(x * R, y * R)); ctx.closePath(); ctx.fill();
   },
   specials: {
     qcf: { name: 'Twin Spark', kind: 'proj', proj: 'twin', speed: [5.5, 7.5], dmg: 48, hits: 1, y: -122, pose: 'fireball', twin: true },
@@ -1236,23 +1199,13 @@ function furEllipse(ctx, cx, cy, rx, ry, col, n, jag) {
   ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.fillStyle = col; ctx.fill();
 }
-const MU = { fur: '#F79CB6', deep: '#D9688E', cream: '#FFF0E0', band: '#6A3BE0', bandDk: '#4320A8', rope: '#FFF6E4', gold: '#FFC93A' };
-function museEar(ctx, x, y, r, back) {
-  furEllipse(ctx, x, y, r, r, back ? MU.deep : MU.fur, 18, 0.09);
-  ctx.fillStyle = back ? '#B34870' : MU.cream; ctx.beginPath(); ctx.ellipse(x + r * .06, y + r * .1, r * .56, r * .56, 0, 0, 7); ctx.fill();
-}
-function museBand(ctx, R, rx) {
-  // champion's headband, wrapped over the brow
-  cel(ctx, c => { c.beginPath(); c.moveTo(-rx + R * .1, -R * .72); c.quadraticCurveTo(R * .1, -R * 1.02, rx + R * .1, -R * .66); c.lineTo(rx + R * .13, -R * .38); c.quadraticCurveTo(R * .1, -R * .72, -rx + R * .06, -R * .42); c.closePath(); }, MU.band, { k: R * .08, lw: 4 });
-  ctx.fillStyle = MU.gold; ctx.strokeStyle = OUT; ctx.lineWidth = 3; circle(ctx, R * .22, -R * .74, R * .19); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = MU.band; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = R * (i % 2 ? .055 : .13); ctx.lineTo(R * .22 + Math.cos(a) * q, -R * .74 + Math.sin(a) * q); } ctx.fill();
-}
+const MU = { fur: '#EFC8BB', deep: '#C98F80', cream: '#FCE8DF', band: '#6A3BE0', bandDk: '#4320A8', rope: '#FFF6E4', gold: '#FFC93A' };
 defChar({
-  id: 'muse', name: 'MUSIE', title: 'The Cuddly Colossus', color: '#FF8FB1', color2: '#6A3BE0',
+  id: 'muse', name: 'MUSIE', title: 'The Cuddly Colossus', color: '#FFA99B', color2: '#6A3BE0',
   style: 'plush', archetype: 'UNORTHODOX · BIG BODY', turnSuper: true,
-  colors: { shirt: MU.fur, pants: MU.fur, shin: MU.fur, sleeve: MU.fur, arm: MU.fur, glove: MU.cream, shoe: MU.cream, belt: null, neck: MU.fur },
+  colors: { shirt: MU.fur, pants: MU.fur, shin: MU.fur, sleeve: MU.fur, arm: MU.fur, glove: MU.fur, shoe: MU.fur, belt: null, neck: MU.fur },
   scale: 1.04, headR: 33, torsoShape: 'blob', torsoLen: 1.45, chestW: 104, hipW: 104,
-  hood: { y: 0.98, rx: 0.4, ry: 0.4 }, shadeDark: 'rgba(168,40,96,0.34)',
+  hood: { y: 0.98, rx: 0.4, ry: 0.4 }, shadeDark: 'rgba(150,80,66,0.30)',
   legLen: 0.34, legW: 2.4, armLen: 0.66, armW: 1.75, handSize: 1.22, footSize: 1.5, backShade: -0.1,
   headSink: 0.92, noNeck: true, shoulderDrop: 0.5, shoulderSpread: 9.5, hipSpread: 3.6,
   bodyW: 1.28, hurtH: 0.92, reachP: 1.0, reachK: 0.95,
@@ -1268,74 +1221,31 @@ defChar({
     win: P({ lean: -6, head: -10, fa: [165, 172], ba: [150, 170], fl: [14, 0], bl: [-14, 0] }),
   },
   drawHead(ctx, R, expr, t, opts) {
-    // in-game the fur hood is part of the body silhouette; standalone heads (portraits) draw their own hood
-    const port = opts && opts.portrait;
-    if (port) { museEar(ctx, -R * .78, -R * .86, R * .42, true); museEar(ctx, R * .92, -R * .86, R * .42); furEllipse(ctx, R * 0.1, R * 0.15, R * 1.25, R * 1.2, MU.fur, 40, 0.05); }
-    museBand(ctx, R, port ? R * 1.12 : R * 1.16);
-    const fx = R * 0.2, fy = R * 0.16;
-    ctx.beginPath(); ctx.ellipse(fx, fy, R * 0.84, R * 0.62, 0, 0, Math.PI * 2);
-    ctx.lineWidth = 4; ctx.strokeStyle = OUT; ctx.stroke(); ctx.fillStyle = MU.cream; ctx.fill();
-    ctx.save(); ctx.clip(); ctx.fillStyle = 'rgba(214,120,110,.3)'; ctx.beginPath(); ctx.ellipse(fx - R * .16, fy - R * .5, R * .95, R * .3, .05, 0, 7); ctx.fill(); ctx.restore();
-    // rosy cheeks
-    ctx.fillStyle = '#FF9BAE';
-    for (const q of [-.54, .56]) { ctx.beginPath(); ctx.ellipse(fx + R * q, fy + R * .22, R * .15, R * .1, 0, 0, 7); ctx.fill(); }
-    const ey = fy - R * 0.03, exs = [fx - R * 0.29, fx + R * 0.31], mad = expr === 'angry' || expr === 'strain', INK = '#2A1030';
-    const blink = expr === 'normal' && (t % 200) < 7;
-    ctx.strokeStyle = INK; ctx.fillStyle = INK; ctx.lineCap = ctx.lineJoin = 'round'; ctx.lineWidth = R * 0.09;
-    exs.forEach((ex, i) => {
-      ctx.beginPath();
-      if (expr === 'ko') { const r = R * 0.12; ctx.moveTo(ex - r, ey - r); ctx.lineTo(ex + r, ey + r); ctx.moveTo(ex + r, ey - r); ctx.lineTo(ex - r, ey + r); ctx.stroke(); }
-      else if (expr === 'hurt') { const r = R * 0.13, d = i ? -1 : 1; ctx.moveTo(ex - r * d, ey - r); ctx.lineTo(ex + r * d, ey); ctx.lineTo(ex - r * d, ey + r); ctx.stroke(); }
-      else if (expr === 'happy') { ctx.arc(ex, ey + R * 0.07, R * 0.14, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
-      else if (blink) { ctx.moveTo(ex - R * 0.12, ey); ctx.lineTo(ex + R * 0.12, ey); ctx.stroke(); }
-      else {
-        ctx.ellipse(ex, ey, R * .145, R * .19, 0, 0, 7); ctx.fill();
-        ctx.fillStyle = MU.band; ctx.beginPath(); ctx.ellipse(ex, ey + R * .07, R * .095, R * .08, 0, 0, 7); ctx.fill();
-        ctx.fillStyle = '#fff'; circle(ctx, ex + R * .05, ey - R * .08, R * .058); ctx.fill(); circle(ctx, ex - R * .05, ey + R * .07, R * .028); ctx.fill(); ctx.fillStyle = INK;
-        const b = mad ? .09 : -.03, d = i ? -1 : 1; ctx.lineWidth = R * (mad ? .11 : .07); ctx.beginPath(); ctx.moveTo(ex - R * .17 * d, ey - R * (.27 + b)); ctx.lineTo(ex + R * .15 * d, ey - R * (.27 - b)); ctx.stroke(); ctx.lineWidth = R * .09;
-      }
-    });
-    const mx = fx + R * .02, my = fy + R * .3; ctx.lineWidth = R * 0.065; ctx.beginPath();
-    if (expr === 'hurt' || expr === 'ko') { ctx.ellipse(mx, my, R * 0.09, R * 0.1, 0, 0, 7); ctx.fill(); }
-    else if (mad) { ctx.moveTo(mx - R * .15, my + R * .05); ctx.quadraticCurveTo(mx, my - R * .07, mx + R * .15, my + R * .03); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.lineWidth = R * .035; ctx.beginPath(); ctx.moveTo(mx + R * .04, my - R * .02); ctx.lineTo(mx + R * .09, my + R * .1); ctx.lineTo(mx + R * .13, my); ctx.fill(); ctx.stroke(); }
-    else if (expr === 'happy') { ctx.arc(mx, my - R * .06, R * .16, 0, Math.PI); ctx.closePath(); ctx.fillStyle = '#C22F55'; ctx.fill(); ctx.stroke(); }
-    else { ctx.arc(mx - R * .075, my - R * .05, R * .075, 0, Math.PI); ctx.stroke(); ctx.beginPath(); ctx.arc(mx + R * .075, my - R * .05, R * .075, 0, Math.PI); ctx.stroke(); }
-  },
-  drawBack(ctx, rig, t) {
-    // ears and the headband's trailing ends sit behind the hood
-    const s = rig.s, R = rig.L.hr, f = rig.face;
-    ctx.save(); ctx.translate(rig.headC.x, rig.headC.y); ctx.rotate(rig.headAng); ctx.scale(f, 1);
-    for (const [k, len, ph] of [[1, 62, 0], [0, 48, 1.4]]) {
-      const w1 = Math.sin(t * .11 + ph) * 8 * s, w2 = Math.sin(t * .11 + ph - 1) * 13 * s, y = -R * .52;
-      cel(ctx, c => { c.beginPath(); c.moveTo(-R * .9, y - 7 * s); c.quadraticCurveTo(-R * 1.1 - len * .5 * s, y - 14 * s + w1 + k * 12 * s, -R * .9 - len * s, y + w2 + k * 20 * s); c.lineTo(-R * .9 - len * .86 * s, y + 15 * s + w2 + k * 20 * s); c.quadraticCurveTo(-R * 1.1 - len * .4 * s, y + 4 * s + w1 + k * 12 * s, -R * .9, y + 8 * s); c.closePath(); }, k ? MU.band : MU.bandDk, { k: 4 * s, lw: 4 });
-    }
-    museEar(ctx, -R * .72, -R * .98, R * .42, true); museEar(ctx, R * .94, -R * .92, R * .42);
-    ctx.restore();
+    // a smooth oval face let into the fur; standalone heads (portraits) draw their own hood
+    if (opts && opts.portrait) furEllipse(ctx, R * .1, R * .12, R * 1.28, R * 1.3, MU.fur, 46, .04);
+    const fx = R * .2, fy = R * .10, INK = '#140C0E', mad = expr === 'angry' || expr === 'strain', blink = expr === 'normal' && (t % 200) < 7;
+    ctx.beginPath(); ctx.ellipse(fx, fy, R * .92, R * .70, 0, 0, 7); ctx.lineWidth = 3; ctx.strokeStyle = MU.deep; ctx.stroke(); ctx.fillStyle = MU.cream; ctx.fill();
+    for (const q of [-.55, .55]) { const g = ctx.createRadialGradient(fx + R * q, fy + R * .24, 0, fx + R * q, fy + R * .24, R * .26); g.addColorStop(0, 'rgba(240,130,130,.6)'); g.addColorStop(1, 'rgba(240,130,130,0)'); ctx.fillStyle = g; ctx.fillRect(fx + R * (q - .3), fy - R * .1, R * .6, R * .6); }
+    ctx.strokeStyle = ctx.fillStyle = INK; ctx.lineCap = ctx.lineJoin = 'round'; ctx.lineWidth = R * .08; const ey = fy - R * .02;
+    [-.48, .48].forEach((q, i) => { const ex = fx + R * q, d = i ? -1 : 1, r = R * .12; ctx.beginPath();
+      if (expr === 'ko') { ctx.moveTo(ex - r, ey - r); ctx.lineTo(ex + r, ey + r); ctx.moveTo(ex + r, ey - r); ctx.lineTo(ex - r, ey + r); ctx.stroke(); }
+      else if (expr === 'hurt') { ctx.moveTo(ex - r * d, ey - r); ctx.lineTo(ex + r * d, ey); ctx.lineTo(ex - r * d, ey + r); ctx.stroke(); }
+      else if (expr === 'happy') { ctx.arc(ex, ey + R * .07, R * .13, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
+      else if (blink) { ctx.moveTo(ex - r, ey); ctx.lineTo(ex + r, ey); ctx.stroke(); }
+      else { ctx.ellipse(ex, ey, R * .115, R * (mad ? .085 : .125), 0, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; circle(ctx, ex + R * .03, ey - R * .045, R * .032); ctx.fill(); ctx.fillStyle = INK; } });
+    ctx.lineWidth = R * .05; ctx.beginPath(); const my = fy + R * .22;
+    if (expr === 'hurt' || expr === 'ko') { ctx.ellipse(fx, my + R * .08, R * .07, R * .08, 0, 0, 7); ctx.fill(); } else if (expr === 'happy') { ctx.arc(fx, my, R * .15, 0, Math.PI); ctx.closePath(); ctx.fillStyle = '#B9444F'; ctx.fill(); ctx.stroke(); } else { ctx.arc(fx, my - R * .06, R * .15, Math.PI * .2, Math.PI * .8); ctx.stroke(); }
   },
   drawUpper(ctx, rig, t) {
-    // ceremonial belt: violet cloth, twisted white rope, folded paper streamers and a gold bell
-    const s = rig.s, h = rig.L.torso, rx = 52 * s, y = -h * .02;
-    ctx.rotate(rig.torsoAng); ctx.scale(rig.face, 1);
-    const sw = Math.sin(t * .09) * 2.5 * s;
-    cel(ctx, c => { c.beginPath(); c.moveTo(-rx * .92, y - 11 * s); c.quadraticCurveTo(2 * s, y + 7 * s, rx * .99, y - 13 * s); c.lineTo(rx * .84, y + 9 * s); c.quadraticCurveTo(2 * s, y + 27 * s, -rx * .74, y + 10 * s); c.closePath(); }, MU.band, { k: 5 * s, lw: 4.5 });
-    ctx.lineJoin = 'round';
-    for (const [x, d] of [[-24, 4], [6, 9], [34, 3]]) { ctx.fillStyle = '#fff'; ctx.strokeStyle = OUT; ctx.lineWidth = 2.6; ctx.beginPath(); const X = x * s, Y = y + d * s; ctx.moveTo(X, Y); ctx.lineTo(X + 10 * s, Y); ctx.lineTo(X + 7 * s + sw, Y + 9 * s); ctx.lineTo(X + 13 * s + sw, Y + 9 * s); ctx.lineTo(X + 4 * s + sw * 1.6, Y + 25 * s); ctx.lineTo(X + 5 * s + sw, Y + 13 * s); ctx.lineTo(X - 1 * s + sw, Y + 13 * s); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-    const rope = c => { c.beginPath(); c.moveTo(-rx * .96, y - 14 * s); c.quadraticCurveTo(2 * s, y + 10 * s, rx * 1.02, y - 16 * s); };
-    ctx.lineCap = 'round'; rope(ctx); ctx.lineWidth = 15 * s; ctx.strokeStyle = OUT; ctx.stroke(); rope(ctx); ctx.lineWidth = 10 * s; ctx.strokeStyle = MU.rope; ctx.stroke();
-    ctx.strokeStyle = '#C9A57E'; ctx.lineWidth = 2; for (let i = 0; i <= 12; i++) { const k = i / 12, x = lerp(-rx * .92, rx * .97, k), yy = y - 15 * s + 4 * k * (1 - k) * 12.5 * s; ctx.beginPath(); ctx.moveTo(x - 3 * s, yy - 4 * s); ctx.quadraticCurveTo(x + 2 * s, yy, x + 3 * s, yy + 4.5 * s); ctx.stroke(); }
-    ctx.fillStyle = MU.gold; ctx.strokeStyle = OUT; ctx.lineWidth = 3.5; circle(ctx, 8 * s, y + 3 * s, 8 * s); ctx.fill(); ctx.stroke(); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(2 * s, y + 4 * s); ctx.lineTo(14 * s, y + 4 * s); ctx.moveTo(8 * s, y + 5 * s); ctx.lineTo(8 * s, y + 9 * s); ctx.stroke();
-  },
-  drawFront(ctx, rig) {
-    // fluffy pompom tail on the backside
-    const s = rig.s, h = rig.L.torso, rx = (104 * s) / 2;
-    ctx.save(); ctx.rotate(rig.torsoAng); ctx.scale(rig.face, 1);
-    furEllipse(ctx, -rx * 1.0, -h * 0.26, 12 * s, 11 * s, MU.cream, 14, 0.12);
-    ctx.restore();
+    // violet fighter's belt with a star medal
+    const s = rig.s, h = rig.L.torso, rx = 52 * s, y = -h * .02, sw = Math.sin(t * .09) * 2.5 * s; ctx.rotate(rig.torsoAng); ctx.scale(rig.face, 1); ctx.lineJoin = 'round';
+    for (const d of [-6, 8]) cel(ctx, c => { c.beginPath(); c.moveTo((8 + d - 5) * s, y); c.lineTo((8 + d + 5) * s, y); c.lineTo((8 + d * 1.6 + 6) * s + sw, y + 30 * s); c.lineTo((8 + d * 1.6 - 6) * s + sw, y + 28 * s); c.closePath(); }, MU.bandDk, { k: 2 * s });
+    cel(ctx, c => { c.beginPath(); c.moveTo(-rx * .96, y - 16 * s); c.quadraticCurveTo(2 * s, y + 4 * s, rx * 1.0, y - 17 * s); c.lineTo(rx * .97, y - 3 * s); c.quadraticCurveTo(2 * s, y + 18 * s, -rx * .92, y - 2 * s); c.closePath(); }, MU.band, { k: 3 * s });
+    ctx.fillStyle = MU.gold; ctx.strokeStyle = OUT; ctx.lineWidth = 3; circle(ctx, 8 * s, y + 1 * s, 9 * s); ctx.fill(); ctx.stroke(); ctx.fillStyle = MU.band; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = (i % 2 ? 2.6 : 6) * s; ctx.lineTo(8 * s + Math.cos(a) * q, y + s + Math.sin(a) * q); } ctx.closePath(); ctx.fill();
   },
   drawChest(ctx, s, h, ws) {
-    // cream belly and short fur strokes
-    ctx.fillStyle = MU.cream; ctx.beginPath(); for (let i = 0; i <= 30; i++) { const a = i / 30 * Math.PI * 2, q = i % 2 ? 1.06 : 1; ctx.lineTo(ws * .14 + Math.cos(a) * ws * .3 * q, -h * .27 + Math.sin(a) * h * .3 * q); } ctx.fill();
-    ctx.strokeStyle = 'rgba(190,70,110,0.5)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    // short fur strokes
+    ctx.strokeStyle = 'rgba(170,110,95,0.5)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
     for (let i = 0; i < 9; i++) {
       const x = -ws * 0.32 + (i % 3) * ws * 0.3 + (i * 7 % 5), y = -h * (0.25 + Math.floor(i / 3) * 0.22);
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 3 * s, y + 6 * s); ctx.stroke();
