@@ -601,9 +601,12 @@ def budget(parts, tris):
     if baking():                                                        # keep the full-detail twin of every part: its surface is baked into the maps
         for o in parts:
             if not bake.raw(o): q = dup(o, 'hi_' + o.name); q.hide_render = True; q.hide_set(True); o['hi'] = q.name
-    n = {o: len(o.data.polygons) for o in parts}; fixed = sum(c for c in n.values() if c < 900); big = sum(c for c in n.values() if c >= 900); r = min(1, max(.1, (tris - fixed) / max(1, big)))
+    n = {o: len(o.data.polygons) for o in parts}; own = {o: int(o['tris']) for o in parts if o.get('tris')}              # o['tris']: this part's own target, outside the shared ratio
+    fixed = sum(c for o, c in n.items() if c < 900 and o not in own) + sum(own.values()); big = sum(c for o, c in n.items() if c >= 900 and o not in own); r = min(1, max(.1, (tris - fixed) / max(1, big)))
     for o in parts:
-        if n[o] >= 900 and r < .98: decimate(o, max(r, 500 / n[o]))
+        if o in own:
+            if n[o] > own[o]: decimate(o, own[o] / n[o])
+        elif n[o] >= 900 and r < .98: decimate(o, max(r, 500 / n[o]))
     print('tris', sum(n.values()), '->', sum(len(o.data.polygons) for o in parts))
 
 # ---------------------------------------------------------------- shared pieces for the non-human builds

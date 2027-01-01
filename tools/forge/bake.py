@@ -60,13 +60,18 @@ def mode(k):
     for m in bpy.data.materials:
         if m.name.startswith('HI_'): n = m.node_tree; n.links.new(n.nodes[k].outputs[0], next(x for x in n.nodes if x.type == 'OUTPUT_MATERIAL').inputs[0])
 
+POST = None   # optional post(C, N, O, pos, part, px, names) -> (C, O, H): numpy painting at full atlas sharpness. C linear colour, O rough/metal in [..., 1:3], pos rest position, part index into the baked parts (-1 outside), px metres per texel, H height in metres or None
 def unwrap(objs):
+    keep = [o for o in objs if o.get('uvkeep') and o.data.uv_layers]; kept = {}
+    for o in keep: u = np.empty(len(o.data.loops) * 2); o.data.uv_layers.active.data.foreach_get('uv', u); kept[o] = u
     for q in bpy.context.view_layer.objects: q.select_set(False)
     for o in objs:
         while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
         o.data.uv_layers.new(name='UV'); o.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=math.radians(70), island_margin=.002, area_weight=.6, correct_aspect=True, scale_to_bounds=False); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(70), island_margin=.002, area_weight=.6, correct_aspect=True, scale_to_bounds=False); bpy.ops.object.mode_set(mode='OBJECT')
+    for o, u in kept.items(): o.data.uv_layers[0].data.foreach_set('uv', u)   # o['uvkeep']: hand-made UVs survive, only moved and scaled
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
     for o in objs:                                                             # o['texel']: more atlas for what the eye goes to (faces), less for what it skips
         k = math.sqrt(o.get('texel', 1.)); u = np.empty(len(o.data.loops) * 2); o.data.uv_layers[0].data.foreach_get('uv', u); o.data.uv_layers[0].data.foreach_set('uv', u * k)
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method='FRACTION', margin=.0022); bpy.ops.object.mode_set(mode='OBJECT')
@@ -81,39 +86,54 @@ def atlas(parts, out):
         for q in bpy.context.view_layer.objects: q.select_set(False)
         for o in a: o.select_set(True)
         bpy.context.view_layer.objects.active = a[0]; bpy.ops.object.join(); a[0].name = name; return a[0]
-    lows, highs, flat = [], [], []
+    lows, highs, flat = [[], []], [[], []], []                                 # [normal, tight]: o['tight'] = 1 bakes with a close cage (faces, hands), so lips and fingers don't pick up each other
     for i, o in enumerate(P):                                                  # every part is baked on its own spot, so layers never pick up each other's detail
         h = bpy.data.objects.get(o.get('hi', '')) or o; l, h2, f = solo(o), solo(h), solo(o); off = np.array([4. * (i % 12), 4. * (i // 12), 0])
-        for q, k in ((l, 0), (h2, 1)):
+        g = 1 if o.get('tight') else 0
+        for q, k in ((l, 1), (h2, 1)):
             c = np.empty(len(q.data.vertices) * 3); q.data.vertices.foreach_get('co', c); c = c.reshape(-1, 3)
             if k: a = q.data.attributes.new('rest', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', c.ravel())
             q.data.vertices.foreach_set('co', (c + off).ravel()); q.data.update()
-        hm = hi_material(o.data.materials[0]); h2.data.materials.clear(); h2.data.materials.append(hm); lows.append(l); highs.append(h2); flat.append(f)
-    lo, hi, fl = join(lows, 'LOW'), join(highs, 'HIGH'), join(flat, 'FLAT'); print('bake', len(P), 'parts', len(lo.data.polygons), 'low', len(hi.data.polygons), 'high tris', round(time.time() - t0, 1), 's, unwrap', round(tu, 1))
+        hm = hi_material(o.data.materials[0]); h2.data.materials.clear(); h2.data.materials.append(hm); lows[g].append(l); highs[g].append(h2); flat.append(f)
+    pairs = [(join(lows[g], 'LOW%d' % g), join(highs[g], 'HIGH%d' % g), (.012, .03) if g == 0 else (.0025, .006)) for g in (0, 1) if lows[g]]; fl = join(flat, 'FLAT'); made = [x for p in pairs for x in p[:2]] + [fl]; lo = pairs[0][0]; hi = pairs[0][1]; print('bake', len(P), 'parts', sum(len(p[0].data.polygons) for p in pairs), 'low', sum(len(p[1].data.polygons) for p in pairs), 'high tris', round(time.time() - t0, 1), 's, unwrap', round(tu, 1))
     sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.use_denoising = False; sc.render.bake.margin = 6
-    hid = {o: o.hide_render for o in bpy.data.objects if o not in (lo, hi, fl)}
+    hid = {o: o.hide_render for o in bpy.data.objects if o not in made}
     for o in bpy.data.objects: o.hide_render = True
     def img(name): i = bpy.data.images.new(name, SIZE, SIZE, alpha=False, float_buffer=True); i.colorspace_settings.name = 'Non-Color'; return i
-    def target(ob, im):
-        m = bpy.data.materials.new('BK'); m.use_nodes = True; n = m.node_tree.nodes.new('ShaderNodeTexImage'); n.image = im; m.node_tree.nodes.active = n; ob.data.materials.clear(); ob.data.materials.append(m)
+    def target(ob, im, where=0):
+        m = bpy.data.materials.new('BK'); m.use_nodes = True
+        if where is None or where == 0:                                        # emits its own place in the world
+            g = m.node_tree.nodes.new('ShaderNodeNewGeometry'); e = m.node_tree.nodes.new('ShaderNodeEmission'); m.node_tree.links.new(g.outputs['Position'], e.inputs[0]); m.node_tree.links.new(e.outputs[0], next(x for x in m.node_tree.nodes if x.type == 'OUTPUT_MATERIAL').inputs[0])
+        n = m.node_tree.nodes.new('ShaderNodeTexImage'); n.image = im; m.node_tree.nodes.active = n; ob.data.materials.clear(); ob.data.materials.append(m)
         ix = np.zeros(len(ob.data.polygons), dtype=int); ob.data.polygons.foreach_set('material_index', ix)
-    def run(kind, sh, ob, smp, cast=True):
-        im = img('bk' + kind + str(sh)); target(ob, im)
+    def run(kind, sh, smp, cast=True):
+        """One map. cast: from the full-detail twins onto the game mesh; otherwise straight from the game mesh itself."""
+        im = img('bk' + kind + str(sh)); first = True
         if sh: mode(sh)
-        for q in bpy.context.view_layer.objects: q.select_set(False)
-        ob.hide_render = False; hi.hide_render = not cast; (hi.select_set(True) if cast else None); ob.select_set(True); bpy.context.view_layer.objects.active = ob; sc.cycles.samples = smp
-        kw = dict(use_selected_to_active=True, cage_extrusion=.012, max_ray_distance=.03) if cast else {}
-        bpy.ops.object.bake(type=kind, use_clear=True, margin=6, **kw); a = np.empty(SIZE * SIZE * 4, dtype=np.float32); im.pixels.foreach_get(a); ob.hide_render = True; bpy.data.images.remove(im); return a.reshape(SIZE, SIZE, 4)[::-1, :, :3]
-    C = run('EMIT', 'E_C', lo, 1); O = run('EMIT', 'E_O', lo, 1); N_ = run('NORMAL', 'E_N', lo, 4)
+        for lo, hi, (ex, far) in (pairs if cast or kind == 'EMIT' else [(fl, None, (0, 0))]):
+            target(lo, im, None if cast or kind != 'EMIT' else sh)
+            for q in bpy.context.view_layer.objects: q.select_set(False)
+            if cast: hi.hide_render = False; hi.select_set(True)
+            lo.hide_render = False; lo.select_set(True); bpy.context.view_layer.objects.active = lo; sc.cycles.samples = smp
+            bpy.ops.object.bake(type=kind, use_clear=first, margin=6, **(dict(use_selected_to_active=True, cage_extrusion=ex, max_ray_distance=far) if cast else {})); first = False; lo.hide_render = True
+            if hi: hi.hide_render = True
+        a = np.empty(SIZE * SIZE * 4, dtype=np.float32); im.pixels.foreach_get(a); bpy.data.images.remove(im); return a.reshape(SIZE, SIZE, 4)[::-1, :, :3].copy()
+    C = run('EMIT', 'E_C', 1); O = run('EMIT', 'E_O', 1); N_ = run('NORMAL', 'E_N', 4)
+    if POST:                                                                   # where on the body each texel sits, for painting
+        W = run('EMIT', None, 1, False); idx = np.round(W / 4).astype(int); part = np.where(W[:, :, 2] > -1, idx[:, :, 0] + 12 * idx[:, :, 1], -1); pos = W - np.stack([4. * idx[:, :, 0], 4. * idx[:, :, 1], 0 * W[:, :, 2]], 2); ins = np.abs(W).sum(2) > 1e-6; part[~ins | (np.abs(pos[:, :, :2]).max(2) > 1.4) | (part >= len(P))] = -1
+        du, dv = np.linalg.norm(np.roll(pos, -1, 1) - pos, axis=2), np.linalg.norm(np.roll(pos, -1, 0) - pos, axis=2); px = np.clip(np.minimum(du, dv), 1e-5, .01); px = np.where(part >= 0, px, 1)
+        C, O, H = POST(C, N_, O, pos, part, px, [p.name.split('.')[0] for p in P])
+        if H is not None:
+            gx, gy = (np.roll(H, -1, 1) - np.roll(H, 1, 1)) / (2 * px), (np.roll(H, 1, 0) - np.roll(H, -1, 0)) / (2 * px); n = N_ * 2 - 1; n[:, :, 0] -= gx; n[:, :, 1] -= gy; N_ = np.where((part >= 0)[:, :, None], n / np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-6) * .5 + .5, N_)
     for o in parts:
         if raw(o) and surf(o.data.materials[0]) not in ('flame', 'glow'): o.hide_render = False
-    A = run('AO', None, fl, AOS, False)[:, :, 0]
+    fl.hide_render = False; A = run('AO', None, AOS, False)[:, :, 0]
     from PIL import ImageFilter
     A = np.asarray(Image.fromarray((np.clip(A, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.GaussianBlur(1.2)), dtype=np.float32) / 255
     srgb = lambda x: np.where(x <= .0031308, x * 12.92, 1.055 * np.maximum(x, 0) ** (1 / 2.4) - .055)
     stem = out.replace('.glb', ''); q8 = lambda x: (np.clip(x, 0, 1) * 255 + .5).astype(np.uint8)
     Image.fromarray(q8(srgb(np.clip(C, 0, 1)))).save(stem + '_c.png'); Image.fromarray(q8(N_)).save(stem + '_n.png'); Image.fromarray(q8(np.stack([A, O[:, :, 1], O[:, :, 2]], 2))).save(stem + '_o.png')
-    for o in (lo, hi, fl): bpy.data.objects.remove(o)
+    for o in made: bpy.data.objects.remove(o)
     for o, h in hid.items(): o.hide_render = h
     for o in P:                                                                # the maps carry the colour now
         b = next(n for n in o.data.materials[0].node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); [o.data.materials[0].node_tree.links.remove(l) for l in list(b.inputs['Base Color'].links)]; b.inputs['Base Color'].default_value = (1, 1, 1, 1); o.data.materials[0]['mapped'] = 1
