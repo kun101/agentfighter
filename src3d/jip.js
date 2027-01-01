@@ -18,7 +18,7 @@ const HAIR0 = `float jW = smoothstep(.056, .036, vRest.x), jC = mix(vRest.x, vRe
   outgoingLight += sp * jW * (.010 + diffuseColor.rgb * .46) - outgoingRim * .55; }
 #include <opaque_fragment>`, JN = 'float jh(float x) { return fract(sin(x * 127.1) * 43758.5453); } float jn(float x) { float i = floor(x), f = fract(x); return mix(jh(i), jh(i + 1.), f * f * (3. - 2. * f)); }\n';
 // the locks are flat strips: shaded by the round of the head instead of each strip for itself, they read as one body of hair
-function round(g, M) { const P = g.attributes.position, N = g.attributes.normal; if (g.userData.round || !P || !N) return; g.userData.round = 1; for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i).applyMatrix4(M); if (p.x > .045) continue; n.fromBufferAttribute(N, i); e.set(p.x, p.y < 1.555 ? (p.y - 1.555) * .25 : p.y - 1.555, p.z - .045).normalize(); if (e.dot(n) < 0) e.negate(); n.lerp(e, .72).normalize(); N.setXYZ(i, n.x, n.y, n.z); } N.needsUpdate = true; }
+function round(g, M) { const P = g.attributes.position, N = g.attributes.normal; if (g.userData.round || !P || !N) return; g.userData.round = 1; for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i).applyMatrix4(M); if (p.x > .045) continue; n.fromBufferAttribute(N, i); e.set(p.x, p.y < 1.555 ? (p.y - 1.555) * .25 : p.y - 1.555, p.z - .045).normalize(); if (e.dot(n) < 0) e.negate(); n.lerp(e, .55).normalize(); N.setXYZ(i, n.x, n.y, n.z); } N.needsUpdate = true; }
 export function jip(a) {
   const J = a.jip = { k: 1, t: 0, glow: [], halo: [] };
   for (const o of a.meshes) { const m = o.material, s = m.name || '';

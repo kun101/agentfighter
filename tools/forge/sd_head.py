@@ -26,7 +26,7 @@ def build(x):
     o = sphere('tongue', 1, (0, Y0 + .32 * HL, AZ - .034), 14, 8, (.058, .100, .014)); rigid(o, 'jaw'); paint(o, M['mouth'], lambda p, n: [.8 + .3 * fbm(p, 30)] * 3); out.append(o)
     # --- eyes: glowing balls, a bright ring round the pupil, heavy lids
     for s in (1, -1):
-        m = lambda v: V((v[0] * s, v[1], v[2])); c, f, r = m(EYE), m(EF), m(EU); u = V((0, 0, 1)); vs, cols = [], []; R_ = [0, .18, .24, .34, .44, .52, .64, .78, .95, 1.25]; C_ = ['#BFFBFF', '#7FF6FF', '#0B7F92', '#0A6C80', '#E6FFFF', '#25D8E8', '#12AFC4', '#0C7A90', '#064050', '#02161E']; seg = 16
+        m = lambda v: V((v[0] * s, v[1], v[2])); c, f, r = m(EYE), m(EF), m(EU); u = V((0, 0, 1)); vs, cols = [], []; R_ = [0, .13, .22, .32, .44, .55, .68, .82, .98, 1.25]; C_ = ['#E8FFFF', '#9DF6FF', '#16A9BE', '#22D3E6', '#35E6F0', '#14B2C6', '#0A7488', '#053F4D', '#021B25', '#01121A']; seg = 16
         for a, col in zip(R_, C_):
             for i in range(1 if a == 0 else seg): b = 2 * math.pi * i / seg; vs.append(c + (f * math.cos(a) + (r * math.cos(b) + u * math.sin(b)) * math.sin(a)) * ER); k = .75 if math.sin(b) > .55 and a > .5 else 1; cols.append([q * k for q in hexc(col)])
         F = [(0, 1 + i, 1 + (i + 1) % seg) for i in range(seg)] + [(1 + j * seg + i, 1 + (j + 1) * seg + i, 1 + (j + 1) * seg + (i + 1) % seg, 1 + j * seg + (i + 1) % seg) for j in range(len(R_) - 2) for i in range(seg)]; o = A._turn(from_data('eye', vs, F), f); tint(o, M['glow'], np.array(cols)); rigid(o, 'eyeL0' if s > 0 else 'eyeR0'); out.append(o)

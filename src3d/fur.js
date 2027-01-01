@@ -96,10 +96,11 @@ export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, R
   m.onBeforeCompile = x => {
     Object.assign(x.uniforms, u); let v = VERT + x.vertexShader, f = x.fragmentShader;
     v = put(v, '#include <begin_vertex>', `vRest = (uRest * vec4(position, 1.)).xyz; vRestN = normalize(normal); vLay = aPile.xyz; float sc = 1. / length(uRest[0].xyz), fl = uFurLen * aPile.w; vRv = normalMatrix * mat3(skinMatrix);
-      float hs = uShell;
+      float hs = uShell, cz = 1.;
       { float j = abs(aLimb.x); fl *= 1. - .35 * smoothstep(.02, .25, j) * smoothstep(.95, .6, j); } // thinner in the fold between arm and body
       #ifdef CARD
-        hs = mix(.5, .92 + .0100 / max(fl, .01) * aCard.w, aCard.y); vCard = vec3(aCard.xy, aCard.w);
+        cz = clamp(-modelViewMatrix[3].z / projectionMatrix[1][1] * 1.5 - 1., 1., 2.4); // from afar the loose hairs are drawn larger, or they would melt away
+        hs = mix(.5, .92 + .0100 * cz / max(fl, .01) * aCard.w, aCard.y); vCard = vec3(aCard.xy, aCard.w);
       #endif
       vec3 transformed = position + (normalize(normal) * hs + aPile.xyz * (1.0 * pow(hs, 1.5))) * (fl * sc) + uSway * (hs * hs * fl * sc * .8);`, 'begin');
     v = put(v, '#include <skinning_vertex>', `#include <skinning_vertex>
@@ -108,7 +109,7 @@ export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, R
         vec3 wp = (modelMatrix * vec4(transformed, 1.)).xyz; if (wp.y < .002) { transformed += inv * vec3(0., .002 - wp.y, 0.); }
         vMix = vec4(1., aLimb.yz, abs(aLimb.x)); for (int i = 0; i < 6; i += 3) { float own = saturate(i == 0 ? aLimb.x * 3. : -aLimb.x * 3.); if (own > .99) continue; float d = min(capD(wp, uCap[i], uCap[i + 1].xyz), capD(wp, uCap[i + 1], uCap[i + 2].xyz)); vMix.x *= 1. - .40 * (1. - own) * (1. - own) * smoothstep(.15, -.01, d); } }`, 'skin'); // an arm in front of the belly darkens the fur under it
     if (card) v = put(v, '#include <project_vertex>', `#include <project_vertex>
-      { vec3 hd = vRv * (normalize(normal) + aPile.xyz * .9), vd = normalize(mvPosition.xyz); float nv = abs(dot(normalize(transformedNormal), vd)), fade = (1. - smoothstep(.28, .45, nv)) * smoothstep(-.55, -.15, normalize(mat3(modelMatrix) * objectNormal).y); mvPosition.xyz += normalize(cross(hd, vd)) * (aCard.x * aCard.z * .0080 * length(mat3(modelMatrix)[1]) / length(uRest[0].xyz) * fade); gl_Position = fade > .02 ? projectionMatrix * mvPosition : vec4(2., 2., 2., 1.); }`, 'card');
+      { vec3 hd = vRv * (normalize(normal) + aPile.xyz * .9), vd = normalize(mvPosition.xyz); float nv = abs(dot(normalize(transformedNormal), vd)), fade = (1. - smoothstep(.28, .45, nv)) * smoothstep(-.55, -.15, normalize(mat3(modelMatrix) * objectNormal).y); mvPosition.xyz += normalize(cross(hd, vd)) * (aCard.x * aCard.z * .0080 * cz * length(mat3(modelMatrix)[1]) / length(uRest[0].xyz) * fade); gl_Position = fade > .02 ? projectionMatrix * mvPosition : vec4(2., 2., 2., 1.); }`, 'card');
     v = put(v, '#include <shadowmap_vertex>', `#ifdef USE_SHADOWMAP
       worldPosition.xyz += mat3(modelMatrix) * normalize(objectNormal) * ((1.1 - hs) * fl * sc);
     #endif
@@ -123,7 +124,7 @@ export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, R
       vec4 lk = textureGrad(uFur, uv, du, dv); vec2 tc = lk.ba * 2. - 1.; float big = vMix.z, worn = vMix.y, px = max(length(du), length(dv)) * 128., far = smoothstep(.45, 1.1, px), calm = 1. - .4 * smoothstep(1.3, 2.6, px);
       float k = .42 * uShell; vec2 o = tc * (k / (1. - k) / 13.); vec4 l2 = textureGrad(uFur, (uv - o) * 2.7 + .13, du * 2.7, dv * 2.7); vec2 t2 = l2.ba * 2. - 1.; float j = .36 * uShell; vec2 o2 = t2 * (j / (1. - j) / 35.1); // the hairs of a lock lean together towards its point
       vec2 ly = ax == 0 ? vLay.zy : ax == 1 ? vLay.xz : vLay.xy, su = uv * .7 + .41, sx = du * .7, sy = dv * .7; ly = ly / max(length(ly), .02) + tc * .45; ly *= .0078; float S = 0.; for (int i = -3; i < 3; i++) S += textureGrad(uFur, su + ly * (float(i) + .5), sx, sy).r; S = S / 6. - .33; /* .33: the mean of the hair height */ // fine strands: the grain drawn out along the lay of the pile
-      float R = mix(textureGrad(uFur, uv - o - o2, du, dv).r - .14 + S * .6, .27 + S * 1.45 * (1. - smoothstep(2.0, 4.6, px)), far), eg = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition))), La = pow(lk.g, .6) * (1. - .5 * smoothstep(.45, 1., length(tc) / (1. - k))), Lb = pow(l2.g, .6) * (1. - .5 * smoothstep(.45, 1., length(t2) / (1. - j))), Lk = mix(.5, .42 * La + .58 * Lb, calm);
+      float R = mix(textureGrad(uFur, uv - o - o2, du, dv).r - .14 + S * .6, .27 + S * 1.45 * (1. - smoothstep(2.6, 6.5, px)), far), eg = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition))), La = pow(lk.g, .6) * (1. - .5 * smoothstep(.45, 1., length(tc) / (1. - k))), Lb = pow(l2.g, .6) * (1. - .5 * smoothstep(.45, 1., length(t2) / (1. - j))), Lk = mix(.5, .42 * La + .58 * Lb, calm);
       R = mix(R, textureGrad(uFur, uv - o * .5, du * .3, dv * .3).r - .04, max(smoothstep(.55, .9, eg) * .8, .8 * smoothstep(1.14, 1.0, win(vRest.xy)) * step(.02, vRest.z))); // seen from the side: single hairs, not strands
       float H = mix(.85, 1., Lk) * mix(.95, 1.02, big) * (.56 + .68 * R) * (1. - .10 * worn * (.4 + La));
       if (vRest.z > .02) H *= mix(smoothstep(.83, .97, win(vRest.xy)), 1., smoothstep(.05, .02, vRest.z)); // the collar round the face is cut hair by hair, not facet by facet
@@ -138,7 +139,7 @@ export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, R
         float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), sj = uShell + (ign - .5) * uStep, wd = uStep * .45 + fwidth(H) * .5, al = smoothstep(-wd, wd, H - sj); al = mix(al, smoothstep(1.06, .50, sj + (.46 - R) * .85), smoothstep(.62, .95, eg) * .85); if (al < .08 + uCut) discard; diffuseColor.a = al;
       #endif
       gS = mix(uShell, min(1., H * .93), mix(.5, .92, far)); gLock = Lk; float hr = R;
-      diffuseColor.rgb *= mix(vec3(.66, .60, .575), vec3(1.10, 1.075, 1.055), smoothstep(.25, .9, gS)) * mix(.97, 1.025, Lk) * (.80 + .33 * hr) * (.98 + .04 * big) * mix(.62, 1., vArm) * (1. - .07 * seam) * (1. + .55 * smoothstep(-.15, -.7, vRestN.y) * smoothstep(.06, .01, vRest.y)) * mix(vec3(1.), vec3(.935, .915, .90), worn * (.35 + .65 * (1. - Lk))) * mix(vec3(1.), vec3(1.05, 1.0, .925), smoothstep(1.3, 2.4, px)) * uTint;`, 'colour');
+      diffuseColor.rgb *= mix(vec3(.66, .60, .575), vec3(1.10, 1.075, 1.055), smoothstep(.25, .9, gS)) * mix(.97, 1.025, Lk) * (.80 + .33 * hr) * mix(.98 + .04 * big, .91 + .18 * big, smoothstep(1.2, 2.4, px)) * mix(.62, 1., vArm) * (1. - .07 * seam) * (1. + .55 * smoothstep(-.15, -.7, vRestN.y) * smoothstep(.06, .01, vRest.y)) * mix(vec3(1.), vec3(.935, .915, .90), worn * (.35 + .65 * (1. - Lk))) * mix(vec3(1.), vec3(1.04, 1.04, .985), smoothstep(1.3, 2.4, px)) * uTint;`, 'colour');
     f = put(f, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec2 tt = tc + t2 * .6; vec3 t3 = ax == 0 ? vec3(0., tt.y, tt.x) : ax == 1 ? vec3(tt.x, 0., tt.y) : vec3(tt.x, tt.y, 0.); gLay = normalize(vRv * (vLay + vRestN * .001)); normal = normalize(normal - normalize(vRv * (t3 + vRestN * .001)) * (length(tt) * .055 * calm * smoothstep(.2, .8, gS)) + gLay * .08); }`, 'locks');
     f = put(f, '#include <aomap_fragment>', `#include <aomap_fragment>
@@ -148,6 +149,7 @@ export function furMaterial(src, rest, { s = UNDER, card, len = .04, sway, sh, R
         rim *= .8;
       #endif`, 'rim');
     f = put(f, '#include <opaque_fragment>', `outgoingLight += rim + reflectedLight.indirectDiffuse * (pow(nv, 2.2) * .55 * smoothstep(.42, 1., gS) * vArm); outgoingLight += uRimC * pow(nv, 3.5) * uGlow; outgoingLight = mix(outgoingLight, uFlash.rgb * 1.15 * mix(.6, 1.05, gS), uFlash.w * (.15 + .85 * nv * nv));
+      if (!(dot(outgoingLight, vec3(1.)) > .001)) { if (uShell > .5) discard; outgoingLight = diffuseColor.rgb * .2; } // a hair without a direction in a sharp fold must not leave a black dot
       #include <opaque_fragment>`, 'out');
     x.vertexShader = v; x.fragmentShader = f;
   };

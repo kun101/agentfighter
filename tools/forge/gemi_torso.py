@@ -3,7 +3,7 @@ from gemini import *
 RIBBON = dict(auraA=[(.120, .105, 1.170), (.26, .20, 1.12), (.42, .27, 1.05), (.59, .31, 1.05), (.76, .33, 1.09), (.93, .33, 1.10), (1.10, .32, 1.05)], auraB=[(.110, .110, 1.120), (.22, .20, .98), (.36, .27, .86), (.52, .31, .78), (.69, .33, .75), (.85, .33, .70), (.99, .32, .60)])
 def chains(J): return [dict(name=n, parent='chest', pts=p) for n, p in RIBBON.items()]          # bones auraA0..5 and auraB0..5: springs, root behind his left ribs
 def parts(x):
-    M, T, F, B = x.M, x.trunk, x.front, x.back; P = []; add = P.append; PL = lambda u, o, **k: add(plate(u, o, k.pop('mat', M['paint']), k.pop('bone', 'chest'), **{**(dict(grow=.0032, sink=.012, edge=.45, rim='#5E78C4', bev=.0028) if u is T and 'mat' not in k else {}), **k}))
+    M, T, F, B = x.M, x.trunk, x.front, x.back; P = []; add = P.append; PL = lambda u, o, **k: add(plate(u, o, k.pop('mat', M['paint']), k.pop('bone', 'chest'), **{**(dict(grow=.0032, sink=.012, edge=.45, rim='#5E78C4', bev=.0022) if u is T and 'mat' not in k else {}), **k}))
     # ---- undersuit
     o = shell(x.body, lambda c, n, f: .935 < c.z < 1.46 and abs(c.x) < .235 and (abs(c.x) < .185 or x.armness(c) < .5), lambda c: .004, 'suit', 2); q = no_arms(copy_weights(x.body, o), 'chest'); c, n = x.NECK; trim(o, c, -n)
     for s in (1, -1): c, n = x.ARMHOLE; c, n = V((c.x * s, c.y, c.z)) + V((n.x * s, n.y, n.z)) * .008, V((-n.x * s, -n.y, -n.z)); trim(o, c, n)
@@ -15,15 +15,15 @@ def parts(x):
     # ---- both sides alike: outlines in (degrees round the trunk, height)
     for s in (1, -1):
         m = lambda l: [(u * s, z) for u, z in l]; L = 'LR'[s < 0]; neb = nebula('#243A74', '#40418C', .6, 9, s); vio = nebula('#6E56A8', '#313C78', .55, 12, 3 + s)
-        PL(T, m([(2.5, 1.222), (22, 1.204), (24, 1.224), (56, 1.302), (52, 1.362), (37, 1.376), (20, 1.362), (9, 1.338), (2.5, 1.322)]), col=neb, th=.013, lift=.006, bev=.004, step=.008, shape=lambda u, v: .007 * math.exp(-((abs(u) - 28) / 22) ** 2 - ((v - 1.285) / .045) ** 2), name='pec')
-        PL(T, m([(57, 1.298), (63, 1.246), (46, 1.192), (24, 1.201), (25.5, 1.221)]), col=vio, th=.013, lift=.006, bev=.004, shape=lambda u, v: .004 * max(0, 1 - abs(v - 1.222 - (abs(u) - 40) * .0017) / .02), name='pec')
+        PL(T, m([(2.5, 1.222), (22, 1.204), (24, 1.224), (56, 1.302), (52, 1.362), (37, 1.376), (20, 1.362), (9, 1.338), (2.5, 1.322)]), col=neb, th=.013, lift=.006, bev=.0024, step=.008, shape=lambda u, v: .007 * math.exp(-((abs(u) - 28) / 22) ** 2 - ((v - 1.285) / .045) ** 2), name='pec')
+        PL(T, m([(57, 1.298), (63, 1.246), (46, 1.192), (24, 1.201), (25.5, 1.221)]), col=vio, th=.013, lift=.006, bev=.0024, shape=lambda u, v: .004 * max(0, 1 - abs(v - 1.222 - (abs(u) - 40) * .0017) / .02), name='pec')
         PL(T, m([(18, 1.197), (35, 1.188), (31, 1.165), (11.5, 1.171)]), col=nebula('blue', hexc('#3F5A88'), .9, 20), th=.008, bone='chest', name='block')
         PL(T, m([(35, 1.184), (60, 1.222), (67, 1.238), (75, 1.212), (64, 1.180), (45, 1.147)]), col=vio, th=.010, name='rib')
         PL(T, m([(45.5, 1.143), (63, 1.176), (73, 1.166), (66, 1.118), (54, 1.116)]), col=vio, th=.010, bone='spine', name='rib')
         PL(T, m([(70, 1.236), (77, 1.212), (74, 1.176), (96, 1.180), (98, 1.240)]), col=neb, th=.009, name='rib'); PL(T, m([(75, 1.170), (70, 1.140), (104, 1.142), (106, 1.174)]), col=vio, th=.009, bone='spine', name='rib')
         PL(T, m([(43, .955), (46, 1.030), (51, 1.064), (62, 1.086), (104, 1.100), (108, .955)]), col=vio, th=.009, bone='spine', name='waist')
         for i, (l, bn) in enumerate(((((2, 1.150), (14, 1.166), (31, 1.157), (26, 1.121), (2, 1.103)), 'spine'), (((2, 1.096), (19, 1.115), (28, 1.105), (26, 1.070), (2, 1.048)), 'spine'), (((2, 1.041), (19, 1.061), (27, 1.050), (25, .965), (2, .960)), 'hips'))):
-            PL(T, m(l), col=nebula('abs', None, 0, 16, i), th=.010, lift=.004, bev=.0035, bone=bn, edge=.25, name='abs')
+            PL(T, m(l), col=nebula('abs', None, 0, 16, i), th=.010, lift=.004, bev=.0022, bone=bn, edge=.25, name='abs')
             if i: add(bolt(T, 22 * s, l[1][1] - .012, .0035, M['glow'], bn, 'strip', lift=.014, name='screw'))
         for a, b in (((45, 1.126), (37, 1.097)), ((37, 1.097), (29, .965))): pass
         PL(T, m([(41.5, 1.128), (46, 1.128), (39, 1.097), (32, .965), (28, .965), (34.5, 1.096)]), mat=M['glow'], col='strip', th=.006, lift=.003, bev=.001, edge=0, bone='spine', name='strip')
@@ -40,7 +40,7 @@ def parts(x):
     # silver V under the collar
     PL(T, [(-38, 1.390), (-18, 1.376), (-7, 1.348), (0, 1.338), (7, 1.348), (18, 1.376), (38, 1.390), (36, 1.404), (16, 1.394), (5, 1.366), (0, 1.360), (-5, 1.366), (-16, 1.394), (-36, 1.404)], mat=M['paint'], col='#AAB4C2', th=.012, lift=.008, bev=.003, edge=0, name='vee')
     # the star in its dark socket
-    PL(T, [(u / T.k[0], 1.285 + v) for u, v in star4(.084, n=5)], col='under', th=.016, lift=.006, bev=.004, edge=.5, name='socket', shape=lambda u, v: .004); add(star(T, 0, 1.285, .068, M['star'], 'chest', lift=.026, h=.012))
+    PL(T, [(u / T.k[0], 1.285 + v) for u, v in star4(.084, n=5)], col='under', th=.016, lift=.006, bev=.0024, edge=.5, name='socket', shape=lambda u, v: .004); add(star(T, 0, 1.285, .068, M['star'], 'chest', lift=.026, h=.012))
     PL(T, [(61, 1.203), (64, 1.199), (71.5, 1.221), (68.5, 1.225)], mat=M['glow'], col='strip', th=.004, lift=.012, bev=.001, edge=0, name='strip')
     # ---- ribbons: colour tells the shader where it is, along = (r - .25) / .4, across = (b - .8) / .2
     for n, c in x.chains.items():

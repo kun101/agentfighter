@@ -69,7 +69,7 @@ def field(P, full=False):
     zm, g, t = bite(P); dz = P[:, 2] - zm; dep = -hd; near = np.exp(-(np.maximum(0, dep) / .03) ** 2) * ss(.97, .84, t) * (t < 1)
     b = b - (.0060 * bell(dz - np.maximum(g, 0) - .012, .010) + .0048 * bell(dz + np.maximum(g, 0) + .012, .011)) * near + .0075 * bell(dz - .1 * g, .0040) * near * ss(.36, .46, t)   # rolled lips, and a sharp crease where they are shut
     G = np.where(g > 0, g + .016 * ss(.020, .045, dep) * ss(.44, .30, t), g); cav = np.maximum(np.abs(dz) - G, dep - .11); b = smax(b, -np.where(t > .5, .1, cav), .004)
-    u, v, w = eyeq(P); b = smin(b, np.linalg.norm(half(P) - EYE, axis=1) - ER - .0050, .010); v = v - .16 * u; sk = (np.sqrt((u / .0270) ** 2 + (v / np.where(v > 0, .0135, .0160)) ** 2 + (w / .055) ** 2) - 1) * .012; b = smax(b, -sk, .004)
+    u, v, w = eyeq(P); b = smin(b, np.linalg.norm(half(P) - EYE, axis=1) - ER - .0050, .010); v = v - .16 * u; sk = (np.sqrt((u / .0270) ** 2 + (v / np.where(v > 0, .0140, .0150)) ** 2 + (w / .055) ** 2) - 1) * .012; b = smax(b, -sk, .004)
     q = half(P) - (0, Y0 + .37 * HL, AZ + .135); bh = (np.sqrt((q[:, 0] / .0165) ** 2 + (q[:, 1] / .028) ** 2 + (q[:, 2] / .040) ** 2) - 1) * .016; return smax(b, -bh, .006)                # eye holes, blowhole
 def mesh(h=.0045):
     """The fused skin: fine blocks only where a coarse look says the surface runs."""
@@ -81,5 +81,5 @@ def mesh(h=.0045):
     full = np.concatenate([full[:0:-1], full], 0); P, F = net(full, np.array((-(len(full) // 2) * h, lo[1], lo[2])), h); print('skin', len(P), 'points from', len(q), 'samples'); return P, F
 def settle():
     """Puts the eyeball where a third of it looks out of the face."""
-    s = np.linspace(-.08, .08, 600); d = skull(EYE + s[:, None] * EF); k = s[np.argmax(d > -.0175)]; EYE[:] = EYE + EF * k; print('eye', EYE.round(4), 'moved', round(float(k), 4))
+    s = np.linspace(-.08, .08, 600); d = skull(EYE + s[:, None] * EF); k = s[np.argmax(d > -.0250)]; EYE[:] = EYE + EF * k; print('eye', EYE.round(4), 'moved', round(float(k), 4))
 settle()

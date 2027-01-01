@@ -20,15 +20,23 @@ def trousers(K):
             pts = []
             for k in np.linspace(0, 1, 11): c = th.lerp(kn, t0 + (t1 - t0) * k); a = (a0 + (a1 - a0) * k) * D2R; dr = V((s * math.cos(a), -math.sin(a), 0)); h = sk.ray_cast(c + dr * .22, -dr, .22); h[0] is not None and pts.append(h[0])
             if len(pts) > 5: L.append((pts, w, d))
-    creases(o, L, .012, .009, seed=3); folds(o, J, 'crotch knee', 'gi', body=body, k=.6, at=.55); untangle(o, body); P = co(o)
+    fine = []                                                                  # thin sharp pull lines between the big folds, only in the maps
+    for s in (1, -1):
+        th, kn = K.at('hip', s), K.at('knee', s)
+        for i in range(34):
+            t0 = rn.uniform(.18, .92); a0 = rn.uniform(-90, 270); ln = rn.uniform(.10, .30) * (1.2 - .5 * t0); da = rn.choice((-1, 1)) * rn.uniform(45, 110) * (1 if t0 > .6 else .55); pts = []
+            for k in np.linspace(0, 1, 11): c = th.lerp(kn, min(t0 + ln * k, 1.04)); a = (a0 + da * k ** 1.2) * D2R; dr = V((s * math.cos(a), -math.sin(a), 0)); h = sk.ray_cast(c + dr * .22, -dr, .22); h[0] is not None and pts.append(h[0])
+            if len(pts) > 5: fine.append((pts, rn.uniform(.0034, .0060), rn.uniform(.0022, .0042)))
+    L = [(p, w * .80, d * 1.05) for p, w, d in L]; creases(o, L, .012, .009, .75, seed=3); folds(o, J, 'crotch knee', 'gi', body=body, k=.6, at=.55); untangle(o, body); P = co(o)
     ax = np.c_[np.sign(P[:, 0]) * np.interp(P[:, 2], [.085, .47], [.17, .138]), np.interp(P[:, 2], [.085, .47], [.052, -.002])]; d = P[:, :2] - ax; r = np.linalg.norm(d, axis=1); k = smoothstep(.535, .495, P[:, 2]); a = np.arctan2(d[:, 1], d[:, 0]); q, n = skin_of(body).near(np.c_[ax + d * .6, P[:, 2]]); tr = np.linalg.norm(q[:, :2] - ax, axis=1) + .0085 + .0025 * abs(np.sin(a * 9 + 1.5 * np.sin(a * 3))) ** .8; P[:, :2] = ax + d * (1 + k * (tr / np.maximum(r, .01) - 1))[:, None]; set_co(o, P); soothe(o, k * .4, 3); push_out(o, body, .005)
     for e in [e for e in edges(o) if e[0][2] < .5]: lip(o, e, sum((V(p) for p in e), V()) / len(e), .80, (0, 0, .018))
-    c, hl = worn_cloth(o, M['dark'], 'trous', 'trousw', 31, amount=.9); P = co(o); x, y, z = P.T; knee = np.exp(-((z - .54) / .10) ** 2) * smoothstep(-.01, -.07, y); sc = np.clip(fb(P * (1, 1, 2.4), 26, 4, 8) - .1, 0, 1) * (.35 + .8 * knee); c = mixa(c, C['brown'] * .9, np.clip(.45 * sc, 0, .4)); sl = np.clip(fb(np.stack([x * 30 + z * 60, z * 9, y * 20], -1), 1, 2, 4) - .85, 0, 1) * knee; c = mixa(c, C['trousw'] * 1.3, np.clip(1.4 * sl, 0, .55)); du = smoothstep(.62, .46, z) * np.clip(.4 + .7 * fb(P, 14, 3, 6), 0, 1); c = mixa(c, 'dirt', .45 * du); setcol(o, M['dark'], c)
+    creases(o, fine, .005, .003, .9, hi=True, seed=9, wobble=.5)
+    c, hl = worn_cloth(o, M['dark'], 'trous', 'trousw', 31, deep=.0016, amount=1.); P = co(o); x, y, z = P.T; knee = np.exp(-((z - .54) / .10) ** 2) * smoothstep(-.01, -.07, y); sc = np.clip(fb(P * (1, 1, 2.4), 26, 4, 8) - .1, 0, 1) * (.35 + .8 * knee); c = mixa(c, C['brown'] * .9, np.clip(.45 * sc, 0, .4)); sl = np.clip(fb(np.stack([x * 30 + z * 60, z * 9, y * 20], -1), 1, 2, 4) - .85, 0, 1) * knee; c = mixa(c, C['trousw'] * 1.3, np.clip(1.4 * sl, 0, .55)); du = smoothstep(.62, .46, z) * np.clip(.4 + .7 * fb(P, 14, 3, 6), 0, 1); c = mixa(c, 'dirt', .45 * du); setcol(o, M['dark'], c)
     for s in (1, -1):
         for w in ('outseam', 'inseam'):
             try: q = [p for p in seamline(o, J, w, s) if .44 < p[2] < .95]; seam(o, q); topstitch(o, q, M['rope'], .004, 1, tone=.5) if w == 'outseam' else None
             except Exception as e: print('seam', w, e)
-    wrinkle(o, .0010, .020); o['tris'] = 4600; o['texel'] = .95; return [o]
+    wrinkle(o, .0006, .011); o['tris'] = 4600; o['texel'] = .95; return [o]
 # ---------------------------------------------------------------- lower leg
 LEN = .385
 def leggings(K):

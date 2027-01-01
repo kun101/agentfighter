@@ -66,13 +66,13 @@ def panel(K, B, name, a0, a1, L, flare, chs, seed, folds_=5., amp=.016, dz=1.004
     if len(chs) > 1: multi_chain(o, [(names(c), CH[c]) for c in chs], (['hips'], np.ones((len(o.data.vertices), 1))), lambda c: float(smoothstep(1.0, .93, c.z)))
     else: chain_weights(o, names(chs[0]), CH[chs[0]], 'hips')
     if name in ('skirtl', 'skirtr'):                                           # it lies on the thigh: partly carried along, so the leg never comes through
-        q = co(o); s_ = 1 if name == 'skirtl' else -1; a = .55 * np.exp(-((q[:, 0] * s_ - .15) / .12) ** 2) * smoothstep(.99, .88, q[:, 2]) * (1 - .35 * smoothstep(.62, .45, q[:, 2])); nm, W = weights_of(o); t = 'thigh.' + 'LR'[s_ < 0]
+        q = co(o); s_ = 1 if name == 'skirtl' else -1; a = (.55 if s_ > 0 else .28) * np.exp(-((q[:, 0] * s_ - .15) / .12) ** 2) * smoothstep(.99, .88, q[:, 2]) * (1 - .35 * smoothstep(.62, .45, q[:, 2])); nm, W = weights_of(o); t = 'thigh.' + 'LR'[s_ < 0]
         if t not in nm: nm = nm + [t]; W = np.c_[W, 0 * a]
         W = W * (1 - a)[:, None]; W[:, nm.index(t)] += a; set_weights(o, nm, W)
     return o
 def skirts(K, B):
-    out = []; out.append(panel(K, B, 'skirtl', (21, 50), (112, 104), [.085, .21, .42, .62, .66, .58], [.03, .12, .28, .44, .46, .40], ['skirtL', 'skirtM'], 3, 3.7, .024, 1.006, .0085, 15, [.03, .05, .09, .15, .17, .15], .40, 1500, 280, 300, 'coatl'))
-    out.append(panel(K, B, 'skirtr', (-25, -52), (-112, -106), [.085, .15, .27, .46, .56, .54], [.03, .08, .17, .30, .33, .30], ['skirtR', 'skirtN'], 11, 3.2, .022, 1.006, .0085, 15, [.03, .04, .07, .12, .15, .15], .40, 1200, 260, 280, 'coatl')); out.append(panel(K, B, 'skirtb', (98, 103), (182, 176), [.60, .66, .55, .62], [.20, .19, .17, .17], ['skirtM', 'skirtB', 'skirtC'], 17, 4., .020, 1.003, .0045, 17, .17, .48, 1200, 270, 260, 'coat', .8)); out.append(panel(K, B, 'skirtc', (178, 184), (262, 257), [.60, .50, .64, .56], [.17, .17, .17, .17], ['skirtB', 'skirtC', 'skirtN'], 23, 4., .020, 1.003, .0060, 17, .17, .48, 1200, 270, 260, 'coat', .8))
+    out = []; out.append(panel(K, B, 'skirtl', (23, 54), (112, 104), [.085, .20, .40, .62, .66, .58], [.03, .10, .25, .42, .45, .40], ['skirtL', 'skirtM'], 3, 4.4, .032, 1.006, .0085, 15, [.03, .05, .09, .15, .17, .15], .40, 1500, 280, 300, 'coatl'))
+    out.append(panel(K, B, 'skirtr', (-32, -66), (-114, -108), [.080, .13, .24, .42, .56, .54], [.02, .05, .12, .22, .26, .24], ['skirtR', 'skirtN'], 11, 4.6, .034, 1.006, .0085, 15, [.03, .04, .07, .12, .15, .15], .40, 1200, 260, 280, 'coatl')); out.append(panel(K, B, 'skirtb', (98, 103), (182, 176), [.60, .66, .55, .62], [.20, .19, .17, .17], ['skirtM', 'skirtB', 'skirtC'], 17, 4., .020, 1.003, .0045, 17, .17, .48, 1200, 270, 260, 'coat', .8)); out.append(panel(K, B, 'skirtc', (178, 184), (262, 257), [.60, .50, .64, .56], [.17, .17, .17, .17], ['skirtB', 'skirtC', 'skirtN'], 23, 4., .020, 1.003, .0060, 17, .17, .48, 1200, 270, 260, 'coat', .8))
     out.append(panel(K, B, 'frontcloth', (-24, -20.5), (17.5, 20.5), [.405, .445, .42, .40], [.020, .028, .028, .020], ['skirtF'], 31, 2.3, .021, 1.004, .0125, 22, .11, .22, 1000, 280, 220, 'rust', .70, .013)); return out
 def flaps(K, B):
     """Short charcoal leather flaps with a stitched border, one over each thigh."""

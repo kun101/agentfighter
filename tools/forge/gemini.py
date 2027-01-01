@@ -109,7 +109,7 @@ def plate(on, outline, mat, bone, col='blue', th=.007, lift=.003, bev=.003, step
         if (P[t0[1]] - P[t0[0]]).cross(P[t0[2]] - P[t0[0]]).dot(on.at(u, v)[1]) < 0: o.data.flip_normals()
         return o, W
     o, W = mesh(step, name, True); o.data.set_sharp_from_angle(angle=28 * D2R); c = C[col] if isinstance(col, str) else col; paint(o, mat, c if callable(c) else None, (1, 1, 1) if callable(c) else c)
-    if edge: at = o.data.color_attributes['Col']; a = np.empty(len(W) * 4); at.data.foreach_get('color', a); a = a.reshape(-1, 4); w = np.array(W)[:, None] * edge; a[:, :3] = a[:, :3] * (1 - w) + np.array(C[rim] if isinstance(rim, str) else rim) * w; at.data.foreach_set('color', a.ravel())
+    if edge: at = o.data.color_attributes['Col']; a = np.empty(len(W) * 4); at.data.foreach_get('color', a); a = a.reshape(-1, 4); w = np.array(W)[:, None] * edge * (.35 if mat.name.startswith('main') else .6); a[:, :3] = a[:, :3] * (1 - w) + np.array(C[rim] if isinstance(rim, str) else rim) * w; at.data.foreach_set('color', a.ravel())
     at = o.data.attributes.new('rimw', 'FLOAT', 'POINT'); at.data.foreach_set('value', np.array(W, float))                     # where the cut edge runs: gemi_paint.py chips the paint off there
     if tris or bake.raw(o): o['tris'] = int(tris or len(o.data.polygons) * 2); return rigid(o, bone)
     q = mesh(max(lstep, step), name, False)[0]; paint(q, mat); return pair(rigid(q, bone), rigid(o, bone))

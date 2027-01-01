@@ -90,7 +90,7 @@ STYLES.taekwondo = {
     hitGut: S_({ lean: 33, head: 14, fa: [30, 88], ba: [20, 84], hf: .4, hb: .4, fl: [40, 6], bl: [-22, -46], dx: -18, hr: 34 }),
     // ---- rituals
     taunt: S_({ lean: -12, head: 10, fa: [44, 112], ba: [-14, 96], fl: [104, -14], wl: .3, bl: [-2, -8], kl: 24, pr: -30 }),
-    win: S_({ lean: -4, head: 2, fa: [62, 154], ba: [-44, 72], fl: [54, 4], bl: [-34, -50], yc: 16, hr: 18 }),                                          // low and wide, metal hand open, fist at the hip, his twin behind him
+    win: S_({ lean: -4, head: 2, fa: [62, 154], ba: [-44, 72], fl: [54, 4], bl: [-34, -50], yc: 6, yh: -30, hr: 18 }),                                          // low and wide, metal hand open, fist at the hip, his twin behind him
     lose: S_({ lean: 26, head: 16, fa: [46, 70], ba: [4, 2], fl: [84, -4], bl: [2, -90], hr: 34, go: .4 }),                                        // down on one knee, forearm on the other
     winA: S_({ lean: -30, head: 24, bl: [128, 130], fl: [-4, -8], fa: [50, 110], ba: [-50, -20], yh: 50, yc: 20, vr: 70, kr: 40, pl: 110 }),
     winB: S_({ lean: -10, head: 8, bl: [100, -40], fl: [2, -8], fa: [40, 110], ba: [-30, 60], yh: 30, pl: 60 }),
