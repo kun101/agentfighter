@@ -78,7 +78,7 @@ defChar({
   ending: 'Gemi livestreams the trophy ceremony to every screen on Earth at once, auto-translated into 140 languages, and somehow also writes, produces and releases a song about it.',
   specials: {
     qcf: { name: 'Twin Spark', kind: 'proj', proj: 'twin', speed: [5.5, 7.5], dmg: 48, hits: 1, y: -122, pose: 'fireball', twin: true },
-    dp: { name: 'Nano Banana Rise', kind: 'rise', dmg: [92, 112], vy: [-13, -16], vx: [2.5, 3.5], hits: [1, 2], fx: '#FFE432' },
+    dp: { name: 'Nano Banana Rise', kind: 'rise', dmg: [92, 112], vy: [-13, -16], vx: [2.5, 3.5], hits: [1, 2], fx: '#7FD8FF' },
     qcb: { name: 'Flash Thinking', kind: 'flash', dmg: [80, 95], vx: [9, 12], dur: [14, 16] },
     super: { name: 'Deep Think Starfall', kind: 'rain', dmg: 300, fx: '#B98CFF' },
   },
