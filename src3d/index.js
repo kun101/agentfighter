@@ -48,8 +48,8 @@ G3.ready = id => !!modelReady(id); G3.has = id => !G3.only || G3.only.includes(i
 
 function setStage(k) {
   if (stageKey === k) return; if (stage) stage.dispose(); stageKey = k; stage = new Stage3D(k); scene.add(stage.g); const L = stage.look;
-  if (!envs.has(k)) envs.set(k, pm.fromScene(envScene(k), .03).texture); scene.environment = envs.get(k); scene.environmentIntensity = L.env;
-  for (const [l, q] of [[key, L.key], [rim, L.rim], [rim2, L.rim2]]) { l.color.set(q[0]); l.intensity = q[1]; l.userData.o = new THREE.Vector3(q[2], q[3], q[4]); }
+  if (!envs.has(k)) envs.set(k, pm.fromScene(envScene(k), .03).texture); scene.environment = envs.get(k); scene.environmentIntensity = L.env * 1.5;
+  for (const [l, q] of [[key, L.key], [rim, L.rim], [rim2, L.rim2]]) { l.color.set(q[0]); l.intensity = q[1] * (l === key ? 1.45 : 1.1); l.userData.o = new THREE.Vector3(q[2], q[3], q[4]); }
   const c = new THREE.Color(L.sky[1]).multiplyScalar(.25); scene.background = c; const fu = floor.material.userData.u; fu.uGloss.value = L.gloss; fu.uFade.value.copy(c); floor.material.map = null; floor.material.color.set(L.floor); floor.material.roughness = 1 - L.gloss * .6; floor.material.needsUpdate = true; fu.uBaked.value = 0; floor.scale.set(60, 1, 60); floor.position.set(8, 0, -24); stage.g.position.x = 0;
   post.fin.uniforms.grade.value.fromArray(L.grade); vfx.clear(); const s = stage;
   s.p.then(() => { if (stage !== s || !s.ready) return; if (s.ground) { fu.uGmap.value = s.ground.map; fu.uGproj.value.copy(s.ground.proj); fu.uGgain.value = s.ground.gain; fu.uBaked.value = 1; } });

@@ -56,6 +56,14 @@ def flush():
     BOX.clear()
 def lathe(layer, prof, loc, m, seg=28):
     n = len(prof); c = V(loc); o = ring_sheet('l', seg, n, lambda a, v: c + V((math.cos(a) * prof[int(round(v * (n - 1)))][0], math.sin(a) * prof[int(round(v * (n - 1)))][0], prof[int(round(v * (n - 1)))][1]))); return add(layer, setm(face_out(o), m))
+_torus = torus
+def torus(name, R, r, loc=(0, 0, 0), seg=48, ring=12, rot=(0, 0, 0)): return _torus(name, R, r, loc, rot, seg, ring)
+def room(name, col, k, cell=.9):
+    """Lit interior behind glass: blocky shapes, shadows and a brighter ceiling instead of a flat glow."""
+    if ('room', name) in MATS: return MATS['room', name]
+    m, t, b = nt(name); g = t.nodes.new('ShaderNodeNewGeometry'); v = t.nodes.new('ShaderNodeTexVoronoi'); v.distance = 'CHEBYCHEV'; v.inputs['Scale'].default_value = 1 / cell * 2.2; mp = t.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1, .05, .7); t.links.new(g.outputs['Position'], mp.inputs['Vector']); t.links.new(mp.outputs[0], v.inputs['Vector'])
+    n = t.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = .55 / cell; t.links.new(g.outputs['Position'], n.inputs['Vector']); bw = t.nodes.new('ShaderNodeRGBToBW'); t.links.new(v.outputs['Color'], bw.inputs[0]); a = t.nodes.new('ShaderNodeMath'); a.operation = 'MULTIPLY'; r1 = t.nodes.new('ShaderNodeMapRange'); r1.inputs['From Min'].default_value = .25; r1.inputs['From Max'].default_value = .8; r1.inputs['To Min'].default_value = .12; r1.inputs['To Max'].default_value = 1.1; r2 = t.nodes.new('ShaderNodeMapRange'); r2.inputs['From Min'].default_value = .35; r2.inputs['From Max'].default_value = .65; r2.inputs['To Min'].default_value = .25; r2.inputs['To Max'].default_value = 1.3
+    t.links.new(bw.outputs[0], r1.inputs['Value']); t.links.new(n.outputs[0], r2.inputs['Value']); t.links.new(r1.outputs[0], a.inputs[0]); t.links.new(r2.outputs[0], a.inputs[1]); c = t.nodes.new('ShaderNodeMath'); c.operation = 'MULTIPLY'; c.inputs[1].default_value = k; t.links.new(a.outputs[0], c.inputs[0]); t.links.new(c.outputs[0], b.inputs['Emission Strength']); b.inputs['Emission Color'].default_value = (*hexc(col), 1); b.inputs['Base Color'].default_value = (.01, .01, .015, 1); b.inputs['Roughness'].default_value = .12; MATS['room', name] = m; return m
 def text(layer, s, loc, size, m, rot=(math.pi / 2, 0, 0), depth=.02, align='CENTER', font=None):
     c = bpy.data.curves.new('t', 'FONT'); c.body = s; c.size = size; c.extrude = depth; c.align_x = align; c.align_y = 'CENTER'; c.bevel_depth = 0
     for f in ('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'):
@@ -100,10 +108,10 @@ def lamp(loc, e, col='#ffffff', size=.5, kind='POINT', to=None, sx=None, blur=No
     o = link(bpy.data.objects.new('l', d)); o.location = loc
     if to is not None: o.rotation_euler = (V(to) - V(loc)).to_track_quat('-Z', 'Y').to_euler()
     return o
-def sky(hdri=None, k=1., rz=0., col='#000000', vis=None, tint=None):
+def sky(hdri=None, k=1., rz=0., col='#000000', vis=None, tint=None, rx=0.):
     w = bpy.data.worlds.new('w'); bpy.context.scene.world = w; w.cycles_visibility.glossy = True; w.use_nodes = True; t = w.node_tree; b = t.nodes['Background']; b.inputs[1].default_value = k
     if hdri:
-        e = t.nodes.new('ShaderNodeTexEnvironment'); e.image = bpy.data.images.load(f'{PH}/{hdri}/{hdri}.hdr'); c = t.nodes.new('ShaderNodeTexCoord'); mp = t.nodes.new('ShaderNodeMapping'); mp.inputs['Rotation'].default_value = (0, 0, rz); t.links.new(c.outputs['Generated'], mp.inputs['Vector']); t.links.new(mp.outputs[0], e.inputs['Vector']); 
+        e = t.nodes.new('ShaderNodeTexEnvironment'); e.image = bpy.data.images.load(f'{PH}/{hdri}/{hdri}.hdr'); c = t.nodes.new('ShaderNodeTexCoord'); mp = t.nodes.new('ShaderNodeMapping'); mp.inputs['Rotation'].default_value = (rx, 0, rz); t.links.new(c.outputs['Generated'], mp.inputs['Vector']); t.links.new(mp.outputs[0], e.inputs['Vector']); 
         if tint: q2 = t.nodes.new('ShaderNodeMix'); q2.data_type = 'RGBA'; q2.blend_type = 'MULTIPLY'; q2.inputs[0].default_value = 1; q2.inputs[7].default_value = (*tint, 1); q2.clamp_result = False; t.links.new(e.outputs[0], q2.inputs[6]); t.links.new(q2.outputs[2], b.inputs[0])
         else: t.links.new(e.outputs[0], b.inputs[0])
     else: b.inputs[0].default_value = (*hexc(col), 1)
@@ -121,7 +129,7 @@ def books(layer, x0, x1, z, y, depth, hmax, pal, lean=.07):
         if R.random() < .5 and not t:
             for k in (.18, .8): qb(layer, (w * .965, .004, .012), (x + w / 2, y - d, z + h * k), gl)
         x += w
-def render_layers(key, out, order, spp=40, expo=-1., width=2400, q=78, gq=82, post=None):
+def render_layers(key, out, order, spp=40, expo=-1., width=2400, q=78, gq=82, post=None, floor_lum=88.):
     """order: {layer name: metres behind the fight}, back to front; 'ground' gets its own low, wide strip without reflections (the game adds live ones)."""
     flush(); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 6; sc.cycles.diffuse_bounces = 3; sc.cycles.glossy_bounces = 3; sc.cycles.transparent_max_bounces = 12; sc.cycles.sample_clamp_indirect = 4; sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = False; sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = .03
     sc.view_settings.view_transform = 'Standard'; sc.view_settings.exposure = expo; sc.render.use_persistent_data = True
@@ -132,12 +140,14 @@ def render_layers(key, out, order, spp=40, expo=-1., width=2400, q=78, gq=82, po
         gr = n == 'ground'; lo, hi = (Y0, .0) if gr else (Y0, Y1); w = int(width * (1.1 if gr else 1)); h = int(w * (hi - lo) / (2 * HX)); sc.render.resolution_x = w; sc.render.resolution_y = h; cam.data.shift_y = (lo + hi) / 2 / (2 * HX); first = n == next(iter(order)); sc.render.film_transparent = not first
         for l, obs in LAY.items():
             for o in obs:
-                if not o.get('noren'): o.visible_camera = l == n; o.visible_glossy = not gr or l == n
+                o.is_holdout = l == 'ground' and not gr; o.visible_camera = l == n or (l == 'ground' and not first); o.visible_glossy = not gr or l == n
         sc.world.cycles_visibility.glossy = not gr
         for o in bpy.data.objects:
             if o.type == 'LIGHT': o.visible_glossy = not gr
         sc.cycles.samples = spp; sc.cycles.use_denoising = True; im_.file_format = 'PNG'; im_.color_mode = 'RGBA'; f = f'{out}/{key}_{n}.png'; sc.render.filepath = f; bpy.ops.render.render(write_still=True); im = Image.open(f).convert('RGBA'); a = np.asarray(im).astype(float)
         if not first: a = dilate(a)
+        if gr:                                                          # expose the floor so fighters and shadows always read on it
+            k = np.clip(floor_lum / max(8., np.percentile(a[:, :, :3].max(2), 55)), .7, 3.2); a[..., :3] = 255 * (1 - np.exp(-a[..., :3] * k / 255 * 1.25)) / (1 - math.exp(-1.25 * max(1, k))) if k > 1 else a[..., :3] * k
         if post and n in post: a[..., :3] = post[n](a[..., :3])
         cut = not first and not gr; img = Image.fromarray(np.clip(a if cut else a[..., :3], 0, 255).astype('uint8')); b = io.BytesIO(); img.save(b, 'WEBP', quality=gq if gr else q, method=6, alpha_quality=60, exact=True); mid, half = (lo + hi) / 2, (hi - lo) / 2
         # clip = P * (x, y, z, 1) in game axes: z_game = -Y, depth = DIST - z
