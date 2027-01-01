@@ -7,10 +7,11 @@ import { data, hasData } from './assets.js';
 import { Stage3D, LOOK, envScene } from './stage.js';
 import { Post } from './post.js';
 import { VFX } from './vfx.js';
+import { Shots } from './shots.js';
 
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), DIST = 9.2, EYE = 1.42;
 const G3 = { ok: false, tier: 2, px: 1 }; window.G3 = G3;
-let R, canvas, post, scene, cam, key, rim, rim2, fill, vfx, stage, stageKey, envs = new Map(), pm, floor, shadow, refl, detail, fightActors = [], fightScene = null, tFrame = 0, menu = null;
+let R, canvas, post, scene, cam, key, rim, rim2, fill, vfx, thrown, stage, stageKey, envs = new Map(), pm, floor, shadow, refl, detail, fightActors = [], fightScene = null, tFrame = 0, menu = null;
 
 G3.init = function (cv, lite) {
   canvas = cv; if (/[?&]3d=0/.test(location.search)) return false;
@@ -21,7 +22,7 @@ G3.init = function (cv, lite) {
   pm = new THREE.PMREMGenerator(R); scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(30, 1, .1, 200); // never parented: three strips mirroring from a camera it updates itself
   key = new THREE.DirectionalLight(0xffffff, 3); key.castShadow = true; key.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048); Object.assign(key.shadow.camera, { left: -4.6, right: 4.6, top: 4.2, bottom: -2.2, near: 1, far: 22 }); key.shadow.bias = -.0004; key.shadow.normalBias = .02; key.shadow.radius = 4; scene.add(key, key.target);
   rim = new THREE.DirectionalLight(0xffffff, 4); rim2 = new THREE.DirectionalLight(0xffffff, 3); scene.add(rim, rim.target, rim2, rim2.target);
-  vfx = new VFX(scene); post = new Post(R); G3.tier = lite ? 1 : 2;
+  vfx = new VFX(scene); thrown = new Shots(scene); post = new Post(R); G3.tier = lite ? 1 : 2;
   floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), floorMat()); floor.receiveShadow = true; floor.renderOrder = -5; scene.add(floor);
   detail = loadDetail().catch(e => console.error('[3D] detail', e)); G3.ok = true; return true;
 };
@@ -81,7 +82,7 @@ function dropActors(n = 0) { for (let i = n; i < fightActors.length; i++) if (fi
 // ---------- fight ----------
 const shot = { k: 0, p: new THREE.Vector3(), t: new THREE.Vector3(), f: 30, r: 0 };
 G3.fight = function (g, view) { // view: { W, H, GROUND, zoom, fx, sx, sy }
-  if (G3.lost) return; const { W, H, GROUND: GR } = view, first = fightScene !== g; if (first) { fightScene = g; menu = null; dropActors(); g._f3 = g.frame; g._fx = new Set(); shot.k = 0; }
+  if (G3.lost) return; const { W, H, GROUND: GR } = view, first = fightScene !== g; if (first) { fightScene = g; menu = null; dropActors(); thrown.clear(); g._f3 = g.frame; g._fx = new Set(); shot.k = 0; }
   setStage(g.stageId in LOOK ? g.stageId : 'library'); stage.g.visible = true; floor.visible = true; stage.g.position.x = floor.position.x = floor.material.userData.u.uGoff.value = 8;
   const df = clamp(g.frame - g._f3, 0, 4); g._f3 = g.frame; tFrame += Math.max(df, g.freeze > 0 ? 1 : 0); const Xw = x => x / 100, Yw = y => (GR - y) / 100;
   const ay = GR + 34, z = view.zoom, lx = x => view.fx + (x - view.fx) / z - view.sx / z, ly = y => ay + (y - ay) / z - view.sy / z;
@@ -123,21 +124,23 @@ function cine(g, view, df) {
 }
 // where a world point lands on the overlay, for speech bubbles and numbers while a dramatic camera runs
 G3.project = function (x, y, view) { const v = new THREE.Vector3(x / 100, (view.GROUND - y) / 100, 0).project(cam); return [(v.x * .5 + .5) * view.W, (.5 - v.y * .5) * view.H]; };
+const SOLID = { puff: 1, whale: 1, tsunami: 1, saturn: 1 }; let lastHit = -99; // multi-hit moves would otherwise pile flash on flash until nothing is visible
 function effects(g, Xw, Yw, df, view) {
   const lite = G3.tier < 2; for (const p of g.parts) { if (p._3) continue; p._3 = 1; const x = Xw(p.x || 0), y = Yw(p.y || 0);
-    if (p.type === 'burst') vfx.hit(x, y, p.dir || (Math.cos(p.rot || 0) > 0 ? 1 : -1), clamp(Math.round((p.size - 24) / 19), 1, 3), p.col || '#ffb060');
-    else if (p.type === 'dust') vfx.dust(x, lite ? 1 : 2, .9); else if (p.type === 'flash') vfx.burst(x, y, p.col, lite ? 20 : 60, .13); else if (p.type === 'shock') { vfx.dust(x, 8, 1.5); vfx.burst(x, .2, p.col, 24, .1); }
+    if (p.type === 'burst') vfx.hit(x, y, p.dir || (Math.cos(p.rot || 0) > 0 ? 1 : -1), Math.min(clamp(Math.round((p.size - 24) / 19), 1, 3), tFrame - lastHit < 9 ? 1 : 3), p.col || '#ffb060'), lastHit = tFrame;
+    else if (p.type === 'dust') vfx.dust(x, lite ? 1 : 2, .9); else if (p.type === 'flash') { const k = clamp((p.size || 60) / 160, .3, 1); vfx.burst(x, y, p.col, (lite ? 20 : 60) * k, .13 * (.45 + .55 * k), k); } else if (p.type === 'shock') { vfx.dust(x, 8, 1.5); vfx.burst(x, .2, p.col, 24, .1); }
     else if (p.type === 'ring' && p.size > 50) vfx.add('ring', x, y, .2, { s: p.size / 120, grow: p.size / 900, life: p.life, c: vfx.col(p.col, 2), a: .8 });
     else if (p.type === 'pillar') { for (let i = 0; i < 26; i++) vfx.add('spark', x + (Math.random() - .5) * .7, Math.random() * .4, .1, { vx: .01 * (Math.random() - .5), vy: .06 + Math.random() * .12, d: .97, s: .05, st: 2, tr: 1, life: 24, c: vfx.col(p.col, 4) }); vfx.light(x, 1, 1, p.col, 30); }
     else if (p.type === 'flame' || p.type === 'dot' || p.type === 'spark') { if (lite && Math.random() < .5) continue; vfx.add(p.type === 'flame' ? 'glow' : 'spark', x, y, .15, { vx: (p.vx || 0) / 100, vy: -(p.vy || 0) / 100, s: (p.size || 3) / (p.type === 'flame' ? 40 : 75), st: p.type === 'spark' ? 1.5 : 0, tr: p.type === 'spark', life: p.life, c: vfx.col(p.col || '#fff', p.type === 'flame' ? 1.6 : 3) }); } }
-  for (const p of g.projs) if (p.active && !p.beam) { const x = Xw(p.x), y = Yw(p.y), c = p.col || (p.owner && p.owner.def.color) || '#fff'; if (df) { vfx.add('glow', x, y, .05, { s: p.w / 42, life: 3, c: vfx.col(c, .9) }); if (!lite) vfx.add('spark', x - p.dir * p.w / 220, y + (Math.random() - .5) * p.h / 110, .1, { vx: -p.vx / 400, vy: (Math.random() - .5) * .02, s: .03, st: 1.4, tr: 1, life: 14, c: vfx.col(c, 3) }); const l = vfx.lights[p.owner && p.owner.side ? 1 : 0]; if (l.v < 9) { l.p.position.set(x, y, .9); l.p.color.set(c); l.v = 9; } } }
+  thrown.step(g, Xw, Yw, vfx, df);
+  for (const p of g.projs) if (p.active && !p.beam) { const x = Xw(p.x), y = Yw(p.y), c = p.col || (p.owner && p.owner.def.color) || '#fff'; if (df) { if (!SOLID[p.type]) vfx.add('glow', x, y, -.25, { s: Math.min(p.w / 46, 1.3), life: 3, c: vfx.col(c, .55) }); if (!lite) vfx.add('spark', x - p.dir * p.w / 220, y + (Math.random() - .5) * p.h / 110, .1, { vx: -p.vx / 400, vy: (Math.random() - .5) * .02, s: .03, st: 1.4, tr: 1, life: 14, c: vfx.col(c, 3) }); const l = vfx.lights[p.owner && p.owner.side ? 1 : 0]; const lv = SOLID[p.type] ? 4 : 8; if (l.v < lv) { l.p.position.set(x, y, 1.1); l.p.color.set(c); l.v = lv; } } }
   for (const f of g.fighters) if (f.hp > 0 && f.alpha > .5) { if ((g.freeze > 0 && g.freezeBy === f)) vfx.charge(Xw(f.x), Yw(f.y) + 1.1, f.def.specials.super.fx || f.def.color, 1.5); else if (f.oc && df && tFrame % 3 < 1) vfx.add('spark', Xw(f.x) + (Math.random() - .5) * .6, .2 + Math.random() * 1.4, (Math.random() - .5) * .5, { vx: 0, vy: .03, s: .022, st: 2, tr: 1, life: 24, c: vfx.col('#FF6A2E', 4) }); }
 }
 
 // ---------- menus: one or two fighters posed on their home stage ----------
 // o: { stage, actors: [{ def, pose, x, y, z, yaw, face, expr, slot }], cam: { p:[], t:[], fov, roll }, dt }
 G3.scene = function (o) {
-  if (G3.lost) return; const nw = menu !== o.id; menu = o.id; if (fightScene) { fightScene = null; dropActors(); } setStage(o.stage in LOOK ? o.stage : 'library'); stage.g.position.x = floor.position.x = floor.material.userData.u.uGoff.value = 0; const df = o.dt == null ? 1 : o.dt; tFrame += df; stage.dim.value += ((o.dim == null ? .55 : o.dim) - stage.dim.value) * (nw ? 1 : .15); floor.material.userData.u.uDim.value = lerp(.3, 1, stage.dim.value);
+  if (G3.lost) return; const nw = menu !== o.id; menu = o.id; if (fightScene) { fightScene = null; dropActors(); thrown.clear(); } setStage(o.stage in LOOK ? o.stage : 'library'); stage.g.position.x = floor.position.x = floor.material.userData.u.uGoff.value = 0; const df = o.dt == null ? 1 : o.dt; tFrame += df; stage.dim.value += ((o.dim == null ? .55 : o.dim) - stage.dim.value) * (nw ? 1 : .15); floor.material.userData.u.uDim.value = lerp(.3, 1, stage.dim.value);
   o.actors.forEach((q, i) => { const a = actorFor(i, q.def); if (!a.ready) return; a.update(q.pose, { dt: df, speed: q.speed || .2, face: q.face || 1, x: q.x || 0, y: q.y || 0, z: q.z || 0, scale: q.def.scale * 1.08, grounded: true, strike: false, expr: q.expr || 'normal', blink: tFrame % 230 < 7, t: tFrame, yaw: q.yaw == null ? 22 : q.yaw, yawK: .9, look: q.look == null ? 30 : q.look, reset: q.reset, glow: q.glow || 0, glowC: q.glowC }); }); dropActors(o.actors.length);
   vfx.step(df); vfx.weather(stage.look.parts, stage.look.pc, 0, G3.tier < 2); lights(0); const c = o.cam; if (c.plane) planeCam(...c.plane); else lookCam(new THREE.Vector3(...c.p), new THREE.Vector3(...c.t), c.fov || 32, c.roll || 0); if (c.shift) { cam.setViewOffset(G3.w, G3.h, c.shift[0] * G3.w, c.shift[1] * G3.h, G3.w, G3.h); cam.updateProjectionMatrix(); cam.clearViewOffset(); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
   const sm = post.fin.uniforms.smear.value; sm.z *= .8; if (sm.z < .004) sm.z = 0; present();

@@ -446,7 +446,6 @@ class FightScene {
     if (G3.cine > 0) return;
     ctx.save(); ctx.translate(v.sx, v.sy); ctx.translate(this.fx, ay); ctx.scale(this.zoom, this.zoom); ctx.translate(-this.fx - this.camX, -ay);
     for (const p of this.parts) if (p.type === 'swoosh' || p.type === 'cut') drawPart(ctx, p);
-    for (const p of this.projs) p.draw(ctx, this);
     for (const p of this.parts) if (p.type === 'num' || p.type === 'text') drawPart(ctx, p);
     if (this.tr.hitbox) this.drawBoxes(ctx);
     ctx.restore();
