@@ -55,7 +55,7 @@ const KITS = {
     moves: {
       q1: mv_('Next Token', 'straight', 8, 2, 16, 'high', 22, 7, -1, 'hi', { light: 1, cancel: 1, push: 6 }), q2: mv_('Stop Sequence', 'rushpunch', 15, 3, 23, 'mid', 56, 0, -9, [20, -150, 110, 44], WALL),
       q3: mv_('Top Spin', 'roundhouse', 16, 4, 24, 'mid', 50, 0, -11, 'big', SPIN), q4: mv_('Autocomplete', 'jab', 9, 2, 17, 'high', 22, 6, -3, 'hi', { light: 1, cancel: 1 }), q5: mv_('Full Response', 'cupper', 18, 4, 27, 'mid', 48, 0, -14, 'up', { kd: 1, launch: [1.9, -11.5] }),
-      w1: mv_('Long Context', 'hkick', 14, 3, 21, 'mid', 44, 5, -8, [20, -130, 118, 36], { push: 9 }), w2: mv_('Rate Limit', 'straight', 16, 3, 22, 'mid', 50, 0, -10, 'md', WALL),
+      w1: mv_('Long Context', 'hkickB', 14, 3, 21, 'mid', 44, 5, -8, [20, -130, 118, 36], { push: 9 }), w2: mv_('Rate Limit', 'straight', 16, 3, 22, 'mid', 50, 0, -10, 'md', WALL),
       e1: mv_('Push Notification', 'rushpunch', 14, 3, 22, 'mid', 50, 0, -9, 'md', KD), r1: mv_('Terms Changed', 'sweep', 18, 3, 25, 'low', 36, 3, -14, 'lo', { crouch: 1 }),
       sig: mv_('Generate', 'think', 8, 50, 8, 'none', 0, 0, 0, null, { gen: 1, step: 0 }),
     },
@@ -63,10 +63,10 @@ const KITS = {
   gemini: {
     chain: { sLP: { lk: 'q1', lp: 'q4' }, q1: { hp: 'q2', lk: 'q3' }, q4: { lk: 'q5' }, q5: { hp: 'q6' }, sLK: { hp: 'w1' }, w1: { hk: 'w2' }, fLK: { hp: 'e1' }, cLP: { hk: 'r1' } },
     moves: {
-      q1: mv_('Ember', 'lkick', 9, 2, 17, 'mid', 26, 7, -3, 'lk', { light: 1, cancel: 1 }), q2: mv_('Flashover', 'rushpunch', 14, 3, 22, 'mid', 60, 0, -11, 'md', WALL), q3: mv_('Undertow', 'sweep', 17, 3, 24, 'low', 34, 3, -14, 'lo', { crouch: 1 }),
-      q4: mv_('Spark', 'straight', 8, 2, 16, 'high', 22, 7, -1, 'hi', { light: 1, cancel: 1 }), q5: mv_('Cinder', 'lkick', 10, 2, 18, 'mid', 26, 6, -5, 'lk', { light: 1, cancel: 1 }), q6: mv_('Backdraft', 'cupper', 16, 4, 27, 'mid', 50, 0, -14, 'up', { kd: 1, launch: [1.9, -11.5] }),
+      q1: mv_('Ember', 'lkickM', 9, 2, 17, 'mid', 26, 7, -3, 'lk', { light: 1, cancel: 1 }), q2: mv_('Flashover', 'rushpunch', 14, 3, 22, 'mid', 60, 0, -11, 'md', WALL), q3: mv_('Undertow', 'sweep', 17, 3, 24, 'low', 34, 3, -14, 'lo', { crouch: 1 }),
+      q4: mv_('Spark', 'straight', 8, 2, 16, 'high', 22, 7, -1, 'hi', { light: 1, cancel: 1 }), q5: mv_('Cinder', 'lkickM', 10, 2, 18, 'mid', 26, 6, -5, 'lk', { light: 1, cancel: 1 }), q6: mv_('Backdraft', 'cupper', 16, 4, 27, 'mid', 50, 0, -14, 'up', { kd: 1, launch: [1.9, -11.5] }),
       w1: mv_('One-Two Blaze', 'straight', 12, 3, 19, 'mid', 46, 6, -7, 'md', { cancel: 1 }), w2: mv_('Comet Kick', 'roundhouse', 15, 4, 24, 'mid', 54, 0, -11, 'big', SPIN),
-      e1: mv_('Burning Palm', 'rushpunch', 13, 3, 21, 'mid', 52, 0, -10, 'md', KD), r1: mv_('Wildfire Sweep', 'hkick', 17, 3, 25, 'mid', 48, 0, -12, 'lk', KD),
+      e1: mv_('Burning Palm', 'rushpunch', 13, 3, 21, 'mid', 52, 0, -10, 'md', KD), r1: mv_('Wildfire Sweep', 'hkickM', 17, 3, 25, 'mid', 48, 0, -12, 'lk', KD),
       sig: mv_('Flare', 'superPose', 17, 4, 26, 'mid', 56, 5, -9, [-30, -200, 150, 190], { flare: 1, step: 0, hit: 15 }),
     },
   },

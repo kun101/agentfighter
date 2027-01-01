@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { data, gltf, texture } from './assets.js';
-import { makeMaterial, skinLut, slotOf, surfOf, SURF, FIRE, flameCard } from './materials.js';
+import { makeMaterial, skinLut, slotOf, surfOf, SURF, FIRE, flameCard, RIG, rigOf } from './materials.js';
+import { groom, coat } from './fur.js';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, D = Math.PI / 180, clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1);
@@ -26,7 +27,7 @@ function frame(out, d, n, m = new THREE.Matrix4()) { const y = d.clone().normali
 // how each fighter carries itself in 3D: chest = how far the chest opens to the camera, fist/palm hands, arm twist, scale over the sculpt
 // look / lookA = where the head points at rest / while striking (90 = at the foe), spot = finds the foe again first in a spin, knee = how much of a foot's pivot the knee follows, flat = soles never leave the floor, react = how far a blow moves him
 export const BUILD = {
-  claude: { k: 1.02, chest: 50, hands: 'open', spot: 1, lookA: 60 }, gpt: { k: 1.02, chest: 38, hands: 'fist', look: 44, lookA: 64, spot: 1 }, gemini: { k: 1.2, chest: 62, hands: 'fist', look: 50, lookA: 62, spot: 1, react: .85 }, grok: { k: 1.04, chest: 46, hands: 'fist', look: 30 }, deepseek: { k: 1.08, chest: 40, out: .62, hands: 'fist', look: 52, lookA: 58, spot: 1, knee: 1, flat: 1, react: .7 }, muse: { k: 1.12, chest: 26, hands: 'fist', stiff: 1, stub: 1, react: 1.25, fur: .040, face: [0, 1.239, .01], lean: .7, look: 24 },
+  claude: { k: 1.02, chest: 50, hands: 'open', spot: 1, lookA: 60 }, gpt: { k: 1.02, chest: 38, hands: 'fist', look: 44, lookA: 64, spot: 1 }, gemini: { k: 1.2, chest: 62, hands: 'fist', look: 50, lookA: 62, spot: 1, react: .85 }, grok: { k: 1.04, chest: 46, hands: 'fist', look: 30 }, deepseek: { k: 1.08, chest: 40, out: .62, hands: 'fist', look: 52, lookA: 58, spot: 1, knee: 1, flat: 1, react: .7, thick: .24, lid: 62, lidYaw: 36 }, muse: { k: 1.12, chest: 26, hands: 'fist', stiff: 1, stub: 1, react: 1.25, fur: .040, lean: .7, look: 24 },
 };
 const RAWS = /^(glow|flame|void|crystal|holo|fur|plush)$/;
 const KEYS = ['lean', 'head', 'fa0', 'fa1', 'ba0', 'ba1', 'fl0', 'fl1', 'bl0', 'bl1', 'dy', 'dx', 'hf', 'hb', 'zf', 'zb', 'grip', 'rot', 'tw', 'fit', 'yh', 'yc', 'yw', 'sd', 'ro', 'lk', 'tip', 'rl', 'tl', 'hl', 'hr', 'pl', 'pr', 'ul', 'ur', 'wl', 'wr', 'vl', 'vr', 'kl', 'kr', 'go', 'pf', 'pb', 'jn'];
@@ -49,12 +50,9 @@ export class Actor3D {
     sc.traverse(o => { if (o.isBone) this.bones[o.name.replace(/[.\s]/g, '')] = o; if (o.isSkinnedMesh) this.meshes.push(o); });
     const extra = []; let hot = 0;
     for (const o of this.meshes) {
-      const info = INFO.get(o.geometry), src = Object.assign({}, info.src, { color: info.src.color.clone() }), rest = info.rest, maps = g.maps && o.geometry.attributes.uv && !RAWS.test(surfOf(src.name)) ? g.maps : null; let lut = null; if (maps) lut = this.lutFor(src.name); else this.recolor(o, src);
+      const info = INFO.get(o.geometry), src = Object.assign({}, info.src, { color: info.src.color.clone() }), rest = info.rest, maps = g.maps && o.geometry.attributes.uv && !RAWS.test(surfOf(src.name)) ? g.maps : null; let lut = null; const fur = (SURF[surfOf(src.name)] || {}).fur; if (fur) groom(o.geometry, rest, o.skeleton); if (maps) lut = this.lutFor(src.name); else this.recolor(o, src);
       const fire = surfOf(src.name) === 'flame'; o.material = makeMaterial(src, rest, { lite, time: this.time, sway: this.sway, fire: fire && this.firePal(), maps, lut }); if (maps && this.def.skin === 'gold' && slotOf(src.name) !== 'face' && !/glass/.test(surfOf(src.name))) { o.material.metalnessMap = null; o.material.metalness = .85; }; o.castShadow = !fire; if (fire) hot = 1; o.receiveShadow = !lite; o.frustumCulled = false; this.mats.push(o.material);
-      if (SURF[surfOf(src.name)] && SURF[surfOf(src.name)].fur) {
-        const n = this.opts.shells || (lite ? 7 : 16), len = this.b.fur || .026;
-        for (let i = 1; i <= n; i++) { const q = new THREE.SkinnedMesh(o.geometry, makeMaterial(src, rest, { lite, shell: i / n, furLen: len, face: this.b.face, sway: this.sway })); q.bind(o.skeleton, o.bindMatrix); q.frustumCulled = false; q.castShadow = false; q.receiveShadow = false; this.mats.push(q.material); extra.push([o.parent, q]); }
-      }
+      if (fur) { this.fur = coat(this, o, src, rest, { lite, shells: this.opts.shells, len: this.b.fur || .026, sway: this.sway, RIG, rig: rigOf(this.sway) }); this.mats.push(o.material); for (const q of this.fur.layers) { this.mats.push(q.material); extra.push([o.parent, q]); } }
     }
     for (const [p, q] of extra) { p.add(q); this.meshes.push(q); }
     // rest pose in character space (facing +Z, left = +X)
@@ -270,7 +268,7 @@ export class Actor3D {
     for (const side of ['L', 'R']) { const t = this.bones['toe' + side], r = Rb['toe' + side]; if (!t) continue; if (heels[side]) t.quaternion.copy(W['foot' + side].q).invert().multiply(W['foot' + side].R.clone().multiply(new Q4().setFromAxisAngle(X, -heels[side])).multiply(r.q)); else t.quaternion.copy(r.lq); } // the toes stay flat under a lifted heel
     // --- place
     this.body.scale.set(c.face * K * sqh, K * sqy, K * sqh); this.sc.position.copy(Rb.hips.p).negate(); this.pivot(rs, hy); this.root.position.set(c.x + (s.dx || 0) * .01 * c.face, c.y, c.z || 0);
-    this.expr(c.expr, c.blink); this.springs(c, K); if (this.fire) this.burn();
+    this.expr(c.expr, c.blink); this.springs(c, K); if (this.fire) this.burn(); if (this.fur) this.fur.step(c.key == null || window.G3 && G3.cine > 0, K);
     const fl = c.flash || 0; if (fl !== this.flash || c.glow !== this.glow) { this.flash = fl; this.glow = c.glow || 0; for (const m of this.mats) { const u = m.userData.u; if (u) { u.uFlash.value.w = fl; u.uGlow.value = this.glow; if (c.glowC) u.uRimC.value.set(c.glowC); } } }
     this.root.visible = c.alpha == null || c.alpha > .4;
   }

@@ -39,13 +39,13 @@ function sfxBankCore() {
       else { const x = r() * 2 - 1; l += F * b; const hh = x - l - q * b; b += F * hh; out[t0 + i] += .33 * g * e * nf * (o.b === 'b' ? b * q : o.b === 'h' ? hh : l); }
     }
   }
-  // mix the layers, saturate them together, remove the offset, set the peak and fade the last 20 ms
+  // mix the layers, saturate them together, remove the offset, set the peak and let the last third die away (a sound cut off short sounds like a faulty tape)
   function bake(sec, layers, o, seed) {
     o = o || {}; const r = rng(seed * 2654435761), x = new Float32Array(Math.ceil(sec * R)); for (const L of layers(r)) layer(x, r, L);
     const dr = o.drive || 1.6; let pk = 0, y1 = 0, x1 = 0;
     for (let i = 0; i < x.length; i++) { const t = Math.tanh(x[i] * dr); y1 = t - x1 + .9965 * y1; x1 = t; x[i] = y1; const a = Math.abs(y1); if (a > pk) pk = a; }
-    const k = (o.peak || .9) / pk, fo = Math.min(x.length, .02 * R);
-    for (let i = 0; i < x.length; i++) x[i] *= k * Math.min(1, (x.length - i) / fo);
+    const k = (o.peak || .9) / pk, n = x.length, fo = Math.min(n, (o.fade || sec * .33) * R);
+    for (let i = 0; i < n; i++) x[i] *= n - i < fo ? k * Math.pow(Math.sin(Math.PI / 2 * (n - i) / fo), 2) : k;
     return x;
   }
 
@@ -118,13 +118,13 @@ function sfxBankCore() {
       { k: 'n', b: 'b', f: 1900, q: .7, d: .05, g: 1.2 }
     ], { drive: 1.8, peak: .7 }],
     ko: [2.4, r => [
-      { k: 'n', b: 'h', f: 1800, d: .008, g: 1.8 }, { k: 'n', b: 'b', f: 1000, q: .6, d: .05, g: 3.2 }, { k: 'n', b: 'b', f: 280, q: .7, d: .16, g: 3 }, { k: 's', f: 140, f2: 30, ft: .7, d: .55, g: 1.25 },
-      { k: 's', f: 280, f2: 60, ft: .5, d: .3, g: .45 }, { k: 'c', n: 30, span: .3, at: .01, f: 1600, g: 2 }, { k: 'n', f: 1600, f2: 120, d: .7, g: .8, at: .03 }
+      { k: 'n', b: 'h', f: 1800, d: .008, g: 1.8 }, { k: 'n', b: 'b', f: 1000, q: .6, d: .05, g: 3.2 }, { k: 'n', b: 'b', f: 280, q: .7, d: .16, g: 3 }, { k: 's', f: 140, f2: 30, ft: .7, d: .5, g: .9 },
+      { k: 's', f: 280, f2: 60, ft: .5, d: .3, g: .6 }, { k: 'c', n: 30, span: .3, at: .01, f: 1600, g: 2 }, { k: 'n', f: 1600, f2: 120, d: .7, g: .8, at: .03 }
     ], { drive: 2.6 }],
     riser: [.8, r => [
       { k: 'n', b: 'b', f: 300, f2: 5200, up: 1, a: .72, sh: 2.2, d: .03, q: 1.4, g: 1.1 }, { k: 's', f: 55, f2: 220, up: 1, a: .72, sh: 1.5, d: .03, g: .35 },
       { k: 's', f: 55.7, f2: 224, up: 1, a: .72, sh: 1.5, d: .03, g: .35 }
-    ], { drive: 1.8, peak: .55 }],
+    ], { drive: 1.8, peak: .55, fade: .02 }],
     drop: [1.5, r => [
       { k: 'n', b: 'h', f: 2200, d: .006, g: 1.2 }, { k: 's', f: 110, f2: 34, ft: .5, d: .45, g: 1.3 }, { k: 's', f: 220, f2: 70, ft: .3, d: .2, g: .5 }, { k: 'n', f: 900, f2: 160, d: .4, g: .9 }
     ], { drive: 2.4, peak: .85 }],
@@ -174,6 +174,18 @@ function sfxBankCore() {
   // the last second is folded over the first, so it loops without a seam
   function loop(x) { const n = x.length - R, y = x.slice(0, n); for (let i = 0; i < R; i++) { const k = i / R; y[i] = x[i] * Math.sqrt(k) + x[n + i] * Math.sqrt(1 - k); } return y; }
 
+  // the echo of a room, left and right: three bands of noise that die away at their own speed, after five reflections from the walls
+  function room(rt, sr, seed) {
+    const r = rng(seed * 2654435761), L = Math.floor(sr * Math.max(...rt) * .8), k1 = 1 - Math.exp(-2 * Math.PI * 400 / sr), k2 = 1 - Math.exp(-2 * Math.PI * 3000 / sr), dec = rt.map(v => Math.exp(-6.9 / (v * sr))), pre = Math.floor(sr * .012);
+    return [0, 1].map(c => {
+      const d = new Float32Array(L); let lo = 0, hi = 0, e0 = 1, e1 = 1, e2 = 1;
+      for (let i = pre; i < L; i++) { const x = r() * 2 - 1; lo += k1 * (x - lo); hi += k2 * (x - hi); d[i] = (lo * 2.6 * e0 + (hi - lo) * e1 + (x - hi) * .5 * e2) * .5; e0 *= dec[0]; e1 *= dec[1]; e2 *= dec[2]; }
+      for (let i = 0; i < 5; i++) { const p = Math.floor(sr * (.009 + i * .0095 + r() * .006 * (c ? 1 : -.5))); if (p < L) d[p] += (.5 - i * .0875) * (i % 2 ? -1 : 1) * 2; }
+      for (let i = 0, n = Math.floor(L * .1); i < n; i++) d[L - 1 - i] *= i / n;
+      return d;
+    });
+  }
+
   // what gets baked, most needed first. Long or rare sounds have two takes, the rest four; a weak phone gets one and two
   const ORDER = [...new Set(['hitL', 'hitM', 'hitH', 'hitX', 'blockL', 'blockH', 'whL', 'whH', 'whK', 'fall', 'wall', 'ko', ...Object.keys(S)])], RARE = { hitX: 1, wall: 1, ko: 1, drop: 1, riser: 1, counter: 1 };
   const jobs = lite => ORDER.flatMap(n => Array.from({ length: (RARE[n] ? 2 : 4) / (lite ? 2 : 1) }, (_, v) => [n, v]));
@@ -184,7 +196,7 @@ function sfxBankCore() {
     ooh: c => crowd(1.6, 44, { lo: .62, hi: 1, rise: .1, len: 1.2, lp: 1600 }, c.filter(q => /2$/.test(q.kind) && q.id !== 'muse' && q.id !== 'gemini').map(q => q.d), 2),
     murmur: c => loop(crowd(6, 160, { lo: .5, hi: .85, rise: 5.2, len: .7, lp: 900 }, c.map(q => q.d), 3)),
   };
-  return { R, rng, layer, bake, S, crowd, ORDER, jobs, make, CROWD };
+  return { R, rng, layer, bake, S, crowd, ORDER, jobs, make, CROWD, room };
 }
 const SfxBank = sfxBankCore();
 if (typeof module !== 'undefined') module.exports = SfxBank;

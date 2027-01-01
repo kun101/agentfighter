@@ -48,7 +48,7 @@ def build(out, prev=None):
             t1 = ((el - sh).normalized() + (wr - el).normalized()).normalized(); f1 = float(smoothstep(-.08, .08, (q - el).dot(t1))); f2 = float(smoothstep(-.05, .05, (q - wr).dot((ha - wr).normalized()))); W[i] *= 1 - ar; W[i, ix['uarm.' + L]] += ar * (1 - f1); W[i, ix['farm.' + L]] += ar * f1 * (1 - f2); W[i, ix['hand.' + L]] += ar * f1 * f2
         lg = float(smoothstep(.34, .17, z)) * float(smoothstep(.0, .09, abs(x))) * (1 - ar)
         if lg > 0: g1 = float(smoothstep(.27, .17, z)); g2 = float(smoothstep(.15, .05, z)); W[i] *= 1 - lg; W[i, ix['thigh.' + L]] += lg * (1 - g1); W[i, ix['shin.' + L]] += lg * g1 * (1 - g2); W[i, ix['foot.' + L]] += lg * g1 * g2
-    set_weights(b, nm, W, smooth=5); paint(b, M['fur'], fc); parts.append(b)
+    set_weights(b, nm, W, smooth=5); paint(b, M['fur'], fc); parts.append(b); b['tris'] = 13000                       # every fur shell draws this mesh again: 13k strays under 1 mm from the 35k one
     # the smooth face, with cheeks blushed into the surface
     n, rg = 72, 26; vs = []; SK, BL, ED = V(hexc('#F9E0D6')), V(hexc('#EE8F8C')), V(hexc('#E8B9AA'))
     for r in range(rg + 1):

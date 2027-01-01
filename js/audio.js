@@ -9,13 +9,14 @@ const Sound = (() => {
   const now = () => ac.currentTime + skew, live = () => !!ac && (offline || ac.state === 'running'), dB = v => Math.pow(10, v / 20);
 
   function graph(c) {
-    const n = { act: [], when: {}, take: {}, said: {}, eff: {}, fell: new WeakMap(), vox: { db: 0, end: 0 }, hit: { db: 0, end: 0 }, bed: [], stage: null, cheered: { t: -9, k: 0 }, speak: null };
+    const n = { act: [], when: {}, take: {}, said: {}, eff: {}, cry: {}, fell: new WeakMap(), vox: { db: 0, end: 0 }, hit: { db: 0, end: 0 }, bed: [], stage: null, cheered: { t: -9, k: 0 }, speak: null };
     const G = (v, to) => { const g = c.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
     const F = (type, f, to, gain, q) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; if (gain != null) b.gain.value = gain; if (q) b.Q.value = q; b.connect(to); return b; };
     const shape = (fn, to, len) => { const s = c.createWaveShaper(), u = new Float32Array(len); for (let i = 0; i < len; i++) u[i] = fn(i / (len - 1) * 2 - 1); s.curve = u; s.connect(to); return s; };
     // clean up to .7, then bends smoothly and can never pass .98
     const clip = shape(v => { const x = v * 2, a = Math.abs(x); return a < .7 ? x : Math.sign(x) * (.7 + .28 * Math.tanh((a - .7) / .28)); }, c.destination, 2049); // no oversampling: its filter rings past the ceiling (measured 1.07)
-    n.master = G(.95, G(.5, clip));
+    const P = (v, to) => { if (!c.createStereoPanner) return G(1, to); const p = c.createStereoPanner(); p.pan.value = v; p.connect(to); return p; };
+    n.master = G(.95, G(.5, clip)); n.strips = new Map();
     n.wet = G(.15, n.master); n.rin = G(1);
     n.sfxBus = G(1, n.master); n.sfxSend = G(1, n.rin);
     n.musBus = G(1, n.master); n.hitM = G(1, n.musBus); n.voxM = G(1, n.hitM); n.musLP = F('lowpass', 18000, n.voxM); n.mus = G(1, n.musLP);
@@ -27,8 +28,10 @@ const Sound = (() => {
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 4; comp.knee.value = 8; comp.attack.value = .004; comp.release.value = .18; comp.connect(trim);
     const pres = F('peaking', 2800, comp, 3, .8); pres.connect(F('bandpass', 3500, shape(x => Math.tanh(4 * x), F('highpass', 6000, G(.12, n.voiceBus)), 257), null, .7));
     n.say = F('highpass', 80, F('lowshelf', 180, pres, 4));
-    n.echo = c.createDelay(1); const fb = G(.34, n.echo); n.echo.connect(fb); n.echo.connect(G(.3, n.mus));
-    n.dist = shape(x => Math.tanh(x * 3.2), F('lowpass', 2600, G(.5, n.mus)), 257);
+    n.echo = c.createDelay(1); const fb = G(.34, n.echo); n.echo.connect(fb); n.echo.connect(G(.34, P(.5, n.mus)));
+    // the music is wide: two guitars, the two voices of the lead and the arpeggio against its echo sit left and right. The middle stays free for the blows
+    n.musL = P(-.45, n.mus); n.musR = P(.45, n.mus);
+    n.gtr = [-.75, .75].map(v => F('highpass', 110, shape(x => Math.tanh(x * 3.2), F('peaking', 1900, F('lowpass', 4200, G(.34, P(v, n.mus))), 6, .8), 257)));
     return n;
   }
   function init() {
@@ -38,8 +41,8 @@ const Sound = (() => {
     if (!AC) return;
     try {
       ac = new AC({ latencyHint: 'interactive' });
-      const len = ac.sampleRate * 2, d = (noiseBuf = ac.createBuffer(1, len, ac.sampleRate)).getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const len = ac.sampleRate * 2; noiseBuf = ac.createBuffer(2, len, ac.sampleRate);
+      for (let k = 0; k < 2; k++) { const d = noiseBuf.getChannelData(k); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; }
       N = graph(ac); room('menu'); applyVolume();
       if (ac.state !== 'running') ac.resume().catch(() => {});
       if (pendingSong) { const s = pendingSong; pendingSong = null; playMusic(s); }
@@ -51,23 +54,24 @@ const Sound = (() => {
     N.sfxBus.gain.value = N.sfxSend.gain.value = N.airBus.gain.value = N.voiceBus.gain.value = N.voiceSend.gain.value = s;
     N.musBus.gain.value = Settings.music * LEVEL.music;
   }
-  const LEVEL = { music: .47, murmur: .05, step: 1.25, wet: 1.8 }; // set from offline renders, see tests
+  const LEVEL = { music: .47, murmur: .05, step: 1.6, wet: 3.3 }; // set from offline renders, see tests
 
   // ---------- filling the bank ----------
-  // A worker computes the sounds once, in about a second. Until one is there, play() uses the simple recipes below.
+  // A worker computes the sounds once, in about a second, and later the echo of each arena. Until a sound is there, play() uses the simple recipes below.
+  let helper = null;
   function store(n, x) { const b = ac.createBuffer(1, x.length, SfxBank.R); b.getChannelData(0).set(x); (bank[n] = bank[n] || []).push(b); }
   function fillBank() {
     if (typeof SfxBank === 'undefined') return;
-    const lite = typeof Render !== 'undefined' && !!Render.lite, jobs = SfxBank.jobs(lite); let got = 0, w = null;
+    const lite = typeof Render !== 'undefined' && !!Render.lite, jobs = SfxBank.jobs(lite); let got = 0, w = null, done = false;
     // no worker here: one sound at a time, and never during a fight
-    const slowly = () => { if (w) { w.terminate(); w = null; } const next = () => { if (Game.scene instanceof FightScene) { setTimeout(next, 400); return; } const q = jobs[got]; if (q) { got++; store(q[0], SfxBank.make(q[0], q[1])); setTimeout(next, 30); } else crowdClips().then(c => { const ks = Object.keys(SfxBank.CROWD), one = () => { if (Game.scene instanceof FightScene) { setTimeout(one, 400); return; } const k = ks.shift(); if (k) { store(k, SfxBank.CROWD[k](c)); setTimeout(one, 60); } }; if (c.length) one(); }); }; next(); };
+    const slowly = () => { if (w) { w.terminate(); w = helper = null; } const next = () => { if (Game.scene instanceof FightScene) { setTimeout(next, 400); return; } const q = jobs[got]; if (q) { got++; store(q[0], SfxBank.make(q[0], q[1])); setTimeout(next, 30); } else crowdClips().then(c => { const ks = Object.keys(SfxBank.CROWD), one = () => { if (Game.scene instanceof FightScene) { setTimeout(one, 400); return; } const k = ks.shift(); if (k) { store(k, SfxBank.CROWD[k](c)); setTimeout(one, 60); } }; if (c.length) one(); }); }; next(); };
     try {
-      const url = URL.createObjectURL(new Blob(['const B = (' + sfxBankCore + ')(); onmessage = e => { const m = e.data; if (m.jobs) { for (const [n, v] of m.jobs) { const x = B.make(n, v); postMessage({ n, x }, [x.buffer]); } postMessage({ end: 1 }); } else { for (const n in B.CROWD) { const x = B.CROWD[n](m.clips); postMessage({ n, x }, [x.buffer]); } postMessage({ end: 2 }); } };'], { type: 'text/javascript' }));
-      w = new Worker(url); w.onerror = e => { if (e.preventDefault) e.preventDefault(); if (w) slowly(); };
+      const url = URL.createObjectURL(new Blob(['const B = (' + sfxBankCore + ')(); onmessage = e => { const m = e.data; if (m.room) { const c = B.room(m.rt, m.sr, 5); postMessage({ room: m.room, c }, c.map(x => x.buffer)); } else if (m.jobs) { for (const [n, v] of m.jobs) { const x = B.make(n, v); postMessage({ n, x }, [x.buffer]); } postMessage({ end: 1 }); } else { for (const n in B.CROWD) { const x = B.CROWD[n](m.clips); postMessage({ n, x }, [x.buffer]); } postMessage({ end: 2 }); } };'], { type: 'text/javascript' }));
+      w = new Worker(url); helper = w; w.onerror = e => { if (e.preventDefault) e.preventDefault(); helper = null; if (w && !done) slowly(); };
       w.onmessage = e => {
-        const m = e.data; if (m.n) { store(m.n, m.x); got++; }
-        if (m.end === 1) { URL.revokeObjectURL(url); crowdClips().then(c => { if (!w) return; if (c.length) w.postMessage({ clips: c }); else w.terminate(); }); }
-        if (m.end === 2) { w.terminate(); w = null; }
+        const m = e.data; if (m.n) { store(m.n, m.x); got++; } if (m.room && m.room === N.room) echo(m.room, m.c);
+        if (m.end === 1) { URL.revokeObjectURL(url); crowdClips().then(c => { if (!w) return; if (c.length) w.postMessage({ clips: c }); else done = true; }); }
+        if (m.end === 2) done = true;
       };
       w.postMessage({ jobs });
     } catch (e) { slowly(); }
@@ -121,10 +125,16 @@ const Sound = (() => {
   // ---------- one sound from the bank ----------
   // o: rate    x place in the arena, or pan -1..1    at delay    from start inside the sound    lp low-pass    send room    pri 0..3, who gives way when 24 are playing    as: lets one hit use a sound twice
   const wob = a => 1 + (Math.random() * 2 - 1) * (a || .04), panOf = x => scene && x != null ? clamp((x - scene.cx) * scene.zoom / 480, -1, 1) * .45 : 0;
-  function strip(src, g, o, send) { // gain, filter, place left to right, bus and room
-    let n = g; src.connect(g); if (o.lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; n.connect(f); n = f; }
-    const p = o.pan != null ? o.pan : panOf(o.x); if (ac.createStereoPanner) { const q = ac.createStereoPanner(); q.pan.value = p; n.connect(q); n = q; }
-    n.connect(o.bus || N.sfxBus); if (send) { const s = ac.createGain(); s.gain.value = send; n.connect(s); s.connect(N.sfxSend); }
+  // filter, place left to right, bus and room send. Sounds at the same spot share them, so a blow makes two nodes per layer, not five
+  function strip(src, g, o, send) {
+    src.connect(g); const p = Math.round((o.pan != null ? o.pan : panOf(o.x)) * 20) / 20, key = p + '|' + (o.lp || 0) + '|' + send; let n = o.bus ? null : N.strips.get(key);
+    if (!n) {
+      const end = o.bus || N.sfxBus; if (ac.createStereoPanner) { n = ac.createStereoPanner(); n.pan.value = p; } else n = ac.createGain();
+      n.connect(end); if (send) { const s = ac.createGain(); s.gain.value = send; n.connect(s); s.connect(N.sfxSend); }
+      if (o.lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; f.connect(n); n = f; }
+      if (!o.bus) { if (N.strips.size > 90) N.strips.clear(); N.strips.set(key, n); }
+    }
+    g.connect(n);
   }
   const MID = Math.SQRT2; // a panner takes 3 dB off a sound in the centre; give it back
   function shot(name, vol, o = {}) {
@@ -133,13 +143,14 @@ const Sound = (() => {
     if (!takes) { if (EARLY[name] && !o.at) EARLY[name](vol * .6); return null; }
     const pri = o.pri || 0; if (!room4(pri)) return null;
     let k = Math.random() * takes.length | 0; if (k === N.take[name] && takes.length > 1) k = (k + 1 + (Math.random() * (takes.length - 1) | 0)) % takes.length; N.take[name] = k;
-    const src = ac.createBufferSource(), g = ac.createGain(), rate = o.rate || 1; src.buffer = takes[k]; src.playbackRate.value = rate; g.gain.value = vol * (ac.createStereoPanner ? MID : 1);
+    const src = ac.createBufferSource(), g = ac.createGain(), rate = o.rate || 1; v = vol * (ac.createStereoPanner ? MID : 1); src.buffer = takes[k]; src.playbackRate.value = rate; g.gain.value = v;
+    if (o.from > .03) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .006); } // started in the middle: no click
     strip(src, g, o, o.send == null ? .3 : o.send);
     if (o.loop) { src.loop = true; src.loopStart = o.loop[0]; src.loopEnd = o.loop[1]; g.gain.setTargetAtTime(0, t + o.loop[2], .08); src.start(t, 0); src.stop(t + o.loop[2] + .5); } else src.start(t, o.from || 0);
     return keep(src, g, pri, t, name, vol, k, o.from || 0);
   }
   function keep(src, g, pri, t, name, vol, k, from) {
-    const h = { src, g, pri, t, name, end: t + (src.loop ? 1.5 : (src.buffer.duration - (from || 0)) / src.playbackRate.value) }, n = N; n.act.push(h); src.onended = () => { const i = n.act.indexOf(h); if (i >= 0) n.act.splice(i, 1); };
+    const h = { src, g, pri, t, name, end: t + (src.loop ? 1.5 : (src.buffer.duration - (from || 0)) / src.playbackRate.value) }, n = N; n.act.push(h); src.onended = () => { const i = n.act.indexOf(h); if (i >= 0) n.act.splice(i, 1); g.disconnect(); };
     log.push({ name, t, vol, take: k, from: from || 0, offline }); if (log.length > 64) log.shift(); return h;
   }
   // 24 at once at most. The oldest of the least important makes room; if everything playing matters more, the new one is dropped
@@ -175,13 +186,15 @@ const Sound = (() => {
   // a clean hit. pow 1 light, 2 heavy, 3 finisher
   function hit(att, def, mv, pow, x, y, counter, punish) {
     if (!live()) return; const A = who(att), D = who(def), toy = def.id === 'muse', kick = KICK.test(mv.anim || ''), some = mv.proj && !mv.kd; // one of several hits of a projectile
-    const low = pow === 2 && mv.lv === 'low', core = some ? ['hitM', .6] : pow === 3 ? ['hitX', 1] : low ? ['hitM', .95] : pow === 2 ? ['hitH', .9] : (mv.hit || 8) >= 8 ? ['hitM', .7] : ['hitL', .5];
+    const head = y != null && y < def.y - 140 * def.s, low = pow === 2 && mv.lv === 'low', core = some ? ['hitM', .6] : pow === 3 ? ['hitX', 1] : low ? ['hitM', .95] : pow === 2 ? ['hitH', .9] : (mv.hit || 8) >= 8 ? ['hitM', .7] : ['hitL', .5];
     const rate = A.rate * (low ? .84 : kick ? .9 : 1) * wob() * Math.pow(2, Math.min(def.combo || 0, 8) / 96), L = [], add = (n, v, r, o) => L.push([n, v, Object.assign({ rate: r, x, pri: 3 }, o)]);
-    add(core[0], core[1] * (toy ? .7 : 1), rate, toy ? { lp: 1800 } : null);
-    if (mv.super && pow === 3 && !some) add('drop', .5, 1);
-    if (mv.proj && att.id === 'gpt' && !mv.super) add('ram', .8, wob()); else if (!mv.proj) { const s = kick ? A.foot : A.fist; add(s[0], s[1] * (low ? 1.6 : 1), s[2] * rate / A.rate); }
-    if (def.id === 'grok' && y < def.y - 140 * def.s) add('glass', .4, wob(), { as: 'b' }); else add(D.body[0], D.body[1], D.body[2] * wob(), { as: 'b' });
-    if (att.id === 'gemini' && !mv.proj) add('fire', .25 + .1 * (att.heat || 0), wob()); else if (att.id === 'deepseek' && mv.special) add('water', .6, wob());
+    // the chest and the belly sound duller and deeper than the head
+    add(core[0], core[1] * (toy ? .7 : 1), rate * (head ? 1.03 : .95), toy ? { lp: 1800 } : head ? null : { lp: 4600 });
+    if (mv.super && pow === 3 && !some) { add('drop', .35, 1); const e = ELEMENT[att.id]; if (e) add(e[0], e[1] * 1.2, e[2] * wob()); }
+    if (mv.proj && att.id === 'gpt' && !mv.super) add('ram', .8, wob()); else if (!mv.proj) { const s = kick ? A.foot : A.fist; add(s[0], s[1] * (low ? 1.8 : 1.4), s[2] * rate / A.rate); }
+    else if (!mv.super) { const e = att.id === 'grok' ? ELEMENT.claude : ELEMENT[att.id]; if (e) add(e[0], e[1], e[2] * wob()); }
+    if (def.id === 'grok' && head) add('glass', .5, wob(), { as: 'b' }); else add(D.body[0], D.body[1] * (head ? 1 : 1.5), D.body[2] * wob(), { as: 'b' });
+    if (att.id === 'gemini' && !mv.proj) add('fire', .35 + .12 * (att.heat || 0), wob()); else if (att.id === 'deepseek' && mv.special) add('water', .6, wob());
     for (const [n, v, o] of L.slice(0, 4)) shot(n, v, o);
     if (counter) shot('counter', .6, { x, pri: 3 }); else if (punish) shot('counter', .35, { rate: 1.25, x, pri: 3 });
     if (core[0] === 'hitX') hitDuck(-7, .3); else if (core[0] === 'hitH') hitDuck(-4, .15); else if (core[0] === 'hitM') hitDuck(-1.5, .07);
@@ -279,16 +292,14 @@ const Sound = (() => {
     plaza: { rt: [1, .8, .5], wet: .15, air: [350, .5, .012], crowd: 1 }, trench: { rt: [2.4, 1.3, .3], wet: .26, air: [130, .8, .04, .09, .5], crowd: .25, lp: 600 },
     paris: { rt: [.6, .5, .35], wet: .11, air: [900, .4, .008], crowd: .8 }, core: { rt: [2.8, 1.8, .9], wet: .24, air: [70, 2, .04], hum: [[55, .01], [55.4, .01]], crowd: 0 },
   };
-  // the echo of a room: three bands of noise that die away at their own speed, after five reflections from the walls
+  // the echo of a room is worked out in the helper, so a fight does not start with a stutter
   function room(id) {
-    const P = ROOMS[id] || ROOMS.menu, sr = ac.sampleRate, lite = typeof Render !== 'undefined' && Render.lite, rt = P.rt.map(v => lite ? Math.min(v, 1) : v), L = Math.floor(sr * Math.max(...rt) * .8), ir = ac.createBuffer(2, L, sr), k1 = 1 - Math.exp(-2 * Math.PI * 400 / sr), k2 = 1 - Math.exp(-2 * Math.PI * 3000 / sr), dec = rt.map(v => Math.exp(-6.9 / (v * sr)));
-    for (let c = 0; c < 2; c++) {
-      const d = ir.getChannelData(c); let lo = 0, hi = 0, e0 = 1, e1 = 1, e2 = 1; const pre = Math.floor(sr * .012);
-      for (let i = pre; i < L; i++) { const x = Math.random() * 2 - 1; lo += k1 * (x - lo); hi += k2 * (x - hi); d[i] = (lo * 2.6 * e0 + (hi - lo) * e1 + (x - hi) * .5 * e2) * .5; e0 *= dec[0]; e1 *= dec[1]; e2 *= dec[2]; }
-      for (let i = 0; i < 5; i++) { const p = Math.floor(sr * (.009 + i * .0095 + Math.random() * .006 * (c ? 1 : -.5))); if (p < L) d[p] += (.5 - i * .0875) * (i % 2 ? -1 : 1) * 2; }
-      for (let i = 0, n = Math.floor(L * .1); i < n; i++) d[L - 1 - i] *= i / n;
-    }
-    const v = ac.createConvolver(); v.buffer = ir; if (N.conv) { N.rin.disconnect(); N.conv.disconnect(); } N.conv = v; N.rin.connect(v); v.connect(N.wet); N.wet.gain.value = P.wet * LEVEL.wet;
+    if (typeof SfxBank === 'undefined') return; const P = ROOMS[id] || ROOMS.menu, sr = ac.sampleRate, most = typeof Render !== 'undefined' && Render.lite ? 1 : typeof TOUCH !== 'undefined' && TOUCH ? 1.5 : 9, rt = P.rt.map(v => Math.min(v, most)); N.room = id;
+    if (helper && !offline) helper.postMessage({ room: id, rt, sr }); else echo(id, SfxBank.room(rt, sr, 5));
+  }
+  function echo(id, c) {
+    const ir = ac.createBuffer(2, c[0].length, ac.sampleRate), v = ac.createConvolver(); c.forEach((d, k) => ir.getChannelData(k).set(d)); v.buffer = ir; if (N.conv) { N.rin.disconnect(); N.conv.disconnect(); }
+    N.conv = v; N.rin.connect(v); v.connect(N.wet); N.wet.gain.value = (ROOMS[id] || ROOMS.menu).wet * LEVEL.wet;
   }
   const seats = P => { N.crowd.gain.value = N.roar.gain.value = P.crowd || 0; N.crowdLP.frequency.value = N.roarLP.frequency.value = P.lp || 18000; };
   function arena(g) {
@@ -304,7 +315,10 @@ const Sound = (() => {
     for (const [f, v] of P.hum || []) { const o = ac.createOscillator(); o.frequency.value = f; on(o, v); }
     if (bank.murmur) murmur();
   }
-  function murmur() { const src = ac.createBufferSource(), e = ac.createGain(); src.buffer = bank.murmur[0]; src.loop = true; e.gain.value = 0; src.connect(e); e.connect(N.crowd); src.start(now(), Math.random() * 4); N.murmur = e; N.bed.push([src, e]); }
+  function murmur() { // the same loop from two places, half a turn apart: a crowd all round for the price of one
+    const e = ac.createGain(), at = Math.random() * 2; e.gain.value = 0; e.connect(N.crowd); N.murmur = e;
+    for (const p of [-.8, .8]) { const src = ac.createBufferSource(); src.buffer = bank.murmur[0]; src.loop = true; if (ac.createStereoPanner) { const q = ac.createStereoPanner(); q.pan.value = p; src.connect(q); q.connect(e); } else src.connect(e); src.start(now(), p < 0 ? at : at + 2.5); N.bed.push([src, e]); }
+  }
   function quiet() { const t = now(); for (const [s, e] of N.bed) { e.gain.setTargetAtTime(0, t, .12); s.stop(t + .8); } N.bed = []; N.murmur = null; N.stage = null; }
   function leave() { if (!ac) return; quiet(); scene = null; }
   // two copies a moment apart, left and right: wide without a stereo recording
@@ -327,26 +341,27 @@ const Sound = (() => {
       if (ty === 'ram') shot('ram', .5, { rate: 1.15 * wob(), x, pri: 2 }); else if (ty === 'whale') { shot('water', .6, { rate: .8, x, pri: 2 }); shot('drop', .2, { rate: 1.5, x, pri: 2 }); } else if (ty === 'puff') shot('plush', .5, { rate: 1.2, x, pri: 2 });
       else if (ty === 'saturn') { shot('glass', .3, { rate: .6, x, pri: 2 }); shot('fire', .3, { rate: .8, x, pri: 2 }); } else shot('fire', .5, { rate: 1.1 * wob(), x, pri: 2 });
     },
-    super() { // the riser fills the freeze, the drop lands as time starts again
-      shot('riser', .6, { pri: 3 }); shot('drop', .8, { at: .72, pri: 3, send: .4 }); hitDuck(-14, .77); const f = scene && scene.freeze > 0 && scene.freezeBy; if (f) element(f.id, 1, { x: f.x, at: .1 });
+    super() { // a flash of steel, the riser fills the freeze, the drop lands as time starts again
+      shot('counter', .45, { rate: 1.5, pri: 3, send: .4, as: 's' }); shot('glass', .5, { rate: .7, pri: 3, send: .4, as: 's' }); shot('riser', .6, { pri: 3 }); shot('drop', .8, { at: .72, pri: 3, send: .4 }); hitDuck(-14, .77); const f = scene && scene.freeze > 0 && scene.freezeBy; if (f) element(f.id, 1, { x: f.x, at: .1 });
     },
     beam() {
       const p = last(), wet = p && p.type === 'tsunami'; shot(wet ? 'water' : 'fire', .6, { rate: .5, loop: [.04, .3, .8], pri: 3, send: .4, as: 'beam' }); shot('drop', .4, { rate: 1.3, pri: 3 });
       for (const f of [82, 83.5]) tone({ type: 'sawtooth', f, dur: .8, vol: .1, lp: 1100, hold: .5 });
     },
     ko(sup) { // the blow alone, the music shut behind a door, then the crowd
-      if (sup) shot('drop', 1, { pri: 3, send: .4 }); shot('hitX', 1, { pri: 3 }); shot('ko', .9, { pri: 3, send: .4 }); shot('fall', .3, { rate: .6, pri: 3, as: 'ko' }); hitDuck(-14, .9);
+      if (sup) shot('drop', 1, { pri: 3, send: .4 }); shot('hitX', .8, { pri: 3 }); shot('ko', .85, { pri: 3, send: .4 }); shot('fall', .2, { rate: .6, pri: 3, as: 'ko' }); hitDuck(-14, .9);
+      const K = scene && scene.koInfo, d = K && K.def; if (d) { fade(N.cry[d.side], .02); N.said[d.id + 'p' + d.side] = -9; grunt(d.id, 'p', 2, d, .09, .88); } // the last cry, slowed like the picture
       const f = N.musLP.frequency, t = now(); f.cancelScheduledValues(t); f.setTargetAtTime(260, t, .015); f.setTargetAtTime(18000, t + 1.4, .35);
     },
     grab() { shot('slap', .3, { rate: .9, pri: 2 }); shot('cloth', .35, { pri: 1 }); },
     tele() { shot('whK', .3, { rate: 1.5, pri: 1 }); shot('whL', .2, { rate: .8, at: .2, pri: 1 }); },
     gong() { shot('drop', .5, { pri: 3, send: .4 }); shot('counter', .5, { rate: .6, pri: 3, send: .4 }); },
-    cursor() { shot('ram', .12, { rate: 1.4, send: .1 }); }, confirm() { shot('blockH', .35, { pri: 2 }); shot('glass', .12); }, back() { shot('blockL', .25, { rate: .8 }); shot('cloth', .12); }, pause() { shot('blockL', .3); shot('ram', .1); },
-    tick() { tone({ type: 'triangle', f: 1200, dur: .05, vol: .15 }); },
+    cursor() { shot('ram', .28, { rate: 1.4, send: .1 }); }, confirm() { shot('blockH', .28, { pri: 2 }); shot('glass', .2); }, back() { shot('blockL', .25, { rate: .8 }); shot('cloth', .12); }, pause() { shot('blockL', .3); shot('ram', .1); },
+    tick() { tone({ type: 'triangle', f: 1200, dur: .05, vol: .24 }); },
     coin() { shot('ram', .3, { rate: 1.5 }); shot('glass', .3, { rate: 1.25, at: .05 }); shot('glass', .22, { rate: 1.6, at: .12, as: '2' }); },
-    star() { [1047, 1319, 1568, 2093].forEach((f, i) => tone({ type: 'triangle', f, dur: .22, vol: .12, delay: i * .06 })); },
+    star() { [1047, 1319, 1568, 2093].forEach((f, i) => tone({ type: 'triangle', f, dur: .22, vol: .2, delay: i * .06 })); },
     stamp() { shot('hitH', .6, { pri: 3 }); },
-    win() { [[523, 659, 784], [587, 740, 880], [784, 988, 1175]].forEach((c, i) => c.forEach(f => tone({ type: 'sawtooth', f, dur: i === 2 ? 1 : .2, vol: .07, lp: 2600, delay: [0, .16, .32][i] }))); shot('drop', .4, { at: .32, pri: 2 }); },
+    win() { [[523, 659, 784], [587, 740, 880], [784, 988, 1175]].forEach((c, i) => c.forEach(f => tone({ type: 'sawtooth', f, dur: i === 2 ? 1 : .2, vol: .1, lp: 3600, delay: [0, .16, .32][i] }))); shot('drop', .2, { at: .32, pri: 2 }); },
     lose() { [[392, 466], [349, 415], [294, 349]].forEach((c, i) => c.forEach(f => tone({ type: 'triangle', f, dur: i === 2 ? 1 : .3, vol: .14, delay: i * .22 }))); },
     bell() { shot('parry', .22, { rate: .5, send: .5 }); },
   };
@@ -373,13 +388,13 @@ const Sound = (() => {
   const SAY = { round1: .68, round2: .82, youwin: .7, muse: .85, draw: .9, gameover: .9, cont: .9 }; // deep clips that come out too loud after the announcer's filters
   const withClip = (key, fn) => { const e = clip(key); if (e.b) fn(e.b); else e.p.then(b => { if (b && ac) fn(b); }); };
   // a shout on the strike, a cry on the hit. Pain always wins over the same fighter's own effort
-  function grunt(id, kind, k, f) {
-    if (!live()) return; const key = id + '_' + kind + (k > 1 ? 2 : 1), at = now(), me = id + kind + (f ? f.side : ''); if (!hasClip(key) || at - (N.said[me] == null ? -9 : N.said[me]) < (kind === 'p' ? .25 : .3)) return; N.said[me] = at;
+  function grunt(id, kind, k, f, delay, slow) {
+    if (!live()) return; const w = f || scene && scene.fighters.find(q => q.id === id && q.hitstop > 0 && q.state !== 'attack'), side = w ? w.side : '', key = id + '_' + kind + (k > 1 ? 2 : 1), at = now() + (delay || 0), me = id + kind + side; if (!hasClip(key) || at - (N.said[me] == null ? -9 : N.said[me]) < (kind === 'p' ? .25 : .3)) return; N.said[me] = at;
     withClip(key, b => {
-      const t = offline ? at : now(); if (t > at + .12) return; // too late to belong to the blow
-      if (kind === 'p') { fade(N.eff[id], .02); N.eff[id] = null; } if (!room4(2)) return;
-      const src = ac.createBufferSource(), g = ac.createGain(), s = N.speak, talk = s && t > s.from - .05 && t < s.end; src.buffer = b; src.playbackRate.value = (id === 'deepseek' ? .92 : 1) * wob(.05); g.gain.value = (talk ? .25 : .5) * b.norm * (ac.createStereoPanner ? MID : 1);
-      const w = f || scene && scene.fighters.find(q => q.id === id && q.hitstop > 0 && q.state !== 'attack'); strip(src, g, { x: w ? w.x : null }, .25); src.start(t, b.lead); const h = keep(src, g, 2, t, key, .5, 0, b.lead); if (kind === 'e') N.eff[id] = h;
+      const t = offline ? at : Math.max(at, now()); if (t > at + .12) return; // too late to belong to the blow
+      if (kind === 'p') { fade(N.eff[id + side], .02); N.eff[id + side] = null; } if (!room4(2)) return;
+      const src = ac.createBufferSource(), g = ac.createGain(), s = N.speak, talk = s && t > s.from - .05 && t < s.end; src.buffer = b; src.playbackRate.value = (id === 'deepseek' ? .92 : 1) * (slow || 1) * wob(.07); g.gain.value = (talk ? .25 : .5) * b.norm * (ac.createStereoPanner ? MID : 1);
+      strip(src, g, { x: w ? w.x : null }, .25); src.start(t, b.lead); const h = keep(src, g, 2, t, key, .5, 0, b.lead); if (kind === 'e') N.eff[id + side] = h; else N.cry[side] = h;
     });
   }
   function voice(key, delay) {
@@ -388,9 +403,10 @@ const Sound = (() => {
     withClip(key, b => {
       if (!offline && ac.currentTime > at + .7) return; // too late to make sense
       const t = offline ? at : Math.max(ac.currentTime, at), src = ac.createBufferSource(), g = ac.createGain(), s = N.speak, len = (b.duration - b.lead) / rate;
+      if (s && s.key === key && t < s.from + 2.5) return; // two perfect guards in a row are praised once
       if (s && s.end > t) { s.g.gain.setTargetAtTime(0, t, .03); try { s.src.stop(t + .15); } catch (e) { /* already over */ } }
       src.buffer = b; src.playbackRate.value = rate; g.gain.value = b.norm * (SAY[key] || 1); src.connect(g); g.connect(N.say); src.start(t, b.lead);
-      N.speak = { src, g, from: t, end: t + len }; log.push({ name: key, t, vol: 1, take: 0, from: b.lead }); if (log.length > 64) log.shift();
+      N.speak = { key, src, g, from: t, end: t + len }; log.push({ name: key, t, vol: 1, take: 0, from: b.lead }); if (log.length > 64) log.shift();
       voxDuck(-7, len * .9, t);
     });
   }
@@ -456,22 +472,22 @@ const Sound = (() => {
     const fill = bar % 8 === 7 && st >= 12;
     // drums
     const K = s.calm ? st === 0 || st === 8 : s.four ? st % 4 === 0 : [0, 6, 10].includes(st) || (hot && st === 3);
-    if (K && !(brk && st)) { tone({ at: t, type: 'sine', f: 170, f2: 42, dur: .2, vol: .85, bus: M, ft: .1 }); noise({ at: t, dur: .012, vol: .25, f: 3000, bus: M }); }
-    if ((st === 4 || st === 12 || fill) && !(brk && !fill)) { noise({ at: t, dur: .17, vol: fill ? .3 : .42, f: 1900, ft: 'bandpass', q: .6, bus: M }); tone({ at: t, type: 'triangle', f: 230, f2: 140, dur: .09, vol: .28, bus: M }); }
-    if (!s.calm && (s.four ? st % 4 === 2 : st % 2 === 0)) noise({ at: t, dur: st % 4 === 2 ? .09 : .035, vol: .13, f: 8500, ft: 'highpass', bus: M }); else if (hot) noise({ at: t, dur: .025, vol: .06, f: 9500, ft: 'highpass', bus: M });
-    if (st === 0 && bar % 8 === 4 && !s.calm) noise({ at: t, dur: 1.3, vol: .24, f: 6000, ft: 'highpass', bus: M });
+    if (K && !(brk && st)) { tone({ at: t, type: 'sine', f: 170, f2: 46, dur: .18, vol: .72, bus: M, ft: .1 }); noise({ at: t, dur: .014, vol: .4, f: 4200, bus: M }); }
+    if ((st === 4 || st === 12 || fill) && !(brk && !fill)) { noise({ at: t, dur: .17, vol: fill ? .42 : .6, f: 2300, ft: 'bandpass', q: .6, bus: M }); tone({ at: t, type: 'triangle', f: 230, f2: 140, dur: .09, vol: .28, bus: M }); }
+    if (!s.calm && (s.four ? st % 4 === 2 : st % 2 === 0)) noise({ at: t, dur: st % 4 === 2 ? .09 : .035, vol: .24, f: 8000, ft: 'highpass', bus: M }); else if (hot) noise({ at: t, dur: .025, vol: .13, f: 9000, ft: 'highpass', bus: M });
+    if (st === 0 && bar % 8 === 4 && !s.calm) noise({ at: t, dur: 1.3, vol: .34, f: 5500, ft: 'highpass', bus: M });
     // bass: driving eighths, octave jumps in the chorus
-    if (st % 2 === 0 && !(brk && st % 8)) { const n = degNote(s, chord) - 24 + (hot && st % 8 === 6 ? 12 : 0); tone({ at: t, type: 'sawtooth', f: NOTE(n), dur: spb * (brk ? 7 : 1.7), vol: .3, lp: hot ? 1100 : 700, lp2: 160, q: 4, bus: M }); tone({ at: t, type: 'sine', f: NOTE(n), dur: spb * 1.8, vol: .24, bus: M }); }
+    if (st % 2 === 0 && !(brk && st % 8)) { const n = degNote(s, chord) - 24 + (hot && st % 8 === 6 ? 12 : 0); tone({ at: t, type: 'sawtooth', f: NOTE(n), dur: spb * (brk ? 7 : 1.7), vol: .24, lp: hot ? 2000 : 1400, lp2: 220, q: 3, bus: M }); tone({ at: t, type: 'sine', f: NOTE(n), dur: spb * 1.8, vol: .2, bus: M }); }
     // distorted power chords
-    if (s.gtr && !brk && [0, 3, 6, 8, 11, 14].includes(st) && (sec !== 'intro' || st < 8)) { const n = degNote(s, chord) - 12; for (const k of [0, 7]) tone({ at: t, type: 'sawtooth', f: NOTE(n + k), dur: spb * (st === 0 || st === 8 ? 2.6 : 1.1), vol: .17, bus: N.dist }); }
+    if (s.gtr && !brk && [0, 3, 6, 8, 11, 14].includes(st) && (sec !== 'intro' || st < 8)) { const n = degNote(s, chord) - 12; for (const k of [0, 7]) N.gtr.forEach((bus, q) => tone({ at: t, type: 'sawtooth', f: NOTE(n + k), detune: q * 14 - 7, dur: spb * (st === 0 || st === 8 ? 2.6 : 1.1), vol: .17, bus })); }
     // plucked arpeggio
-    if (st % 2 === 0 || (s.four && hot)) { const n = degNote(s, chord + [0, 4, 7, 9, 7, 4, 2, 4][(st >> 1) % 8]); tone({ at: t, type: 'square', f: NOTE(n), dur: spb * 1.3, vol: brk ? .07 : .045, lp: 2600, lp2: 600, bus: M, send: echo }); }
+    if (st % 2 === 0 || (s.four && hot)) { const n = degNote(s, chord + [0, 4, 7, 9, 7, 4, 2, 4][(st >> 1) % 8]); tone({ at: t, type: 'square', f: NOTE(n), dur: spb * 1.3, vol: brk ? .12 : .09, lp: 4200, lp2: 900, bus: N.musL, send: echo }); }
     // pad under the breakdown and the ending theme
-    if (st === 0 && (brk || s.calm)) for (const k of [0, 2, 4]) tone({ at: t, type: 'sawtooth', f: NOTE(degNote(s, chord + k)), dur: spb * 16, vol: .05, atk: .3, lp: 1200, bus: M });
+    if (st === 0 && (brk || s.calm)) for (const k of [0, 2, 4]) tone({ at: t, type: 'sawtooth', f: NOTE(degNote(s, chord + k)), dur: spb * 16, vol: .07, atk: .3, lp: 2200, bus: k === 2 ? M : k ? N.musR : N.musL });
     // lead: two detuned voices
     if (sec !== 'intro' && !(brk && bar % 2)) {
       const mel = sec === 'verse' ? s.a : s.b, d = mel[(bar % 4) * 16 + st];
-      if (d != null) { let len = 1; while (len < 5 && mel[(bar % 4) * 16 + st + len] == null) len++; const n = degNote(s, d) + (sec === 'verse' && s.lead !== 'triangle' ? 0 : 12), v = s.lead === 'triangle' ? .2 : .075; for (const dt of [-7, 7]) tone({ at: t, type: s.lead, f: NOTE(n), detune: dt, dur: spb * len * .95 + .05, vol: v * .6, hold: spb * len * .5, lp: hot ? 4500 : 2800, bus: M, send: echo }); }
+      if (d != null) { let len = 1; while (len < 5 && mel[(bar % 4) * 16 + st + len] == null) len++; const n = degNote(s, d) + (sec === 'verse' && s.lead !== 'triangle' ? 0 : 12), v = s.lead === 'triangle' ? .24 : .12, o = { at: t, f: NOTE(n), dur: spb * len * .95 + .05, hold: spb * len * .5, lp: hot ? 6000 : 4200, send: echo }; for (const dt of [-7, 7]) tone(Object.assign({}, o, { type: s.lead, detune: dt, vol: v * .6, bus: dt < 0 ? N.musL : N.musR })); if (s.lead === 'triangle') tone(Object.assign({}, o, { type: 'sawtooth', vol: .05, bus: M })); }
     }
   }
   function muffle(on) { if (!ac) return; const t = now(), f = N.musLP.frequency; f.cancelScheduledValues(t); f.setTargetAtTime(on ? 480 : 18000, t, .06); N.hush.gain.setTargetAtTime(on ? 0 : 1, t, .06); N.roar.gain.setTargetAtTime(on ? 0 : scene && (ROOMS[scene.stageId] || {}).crowd || 0, t, .06); }
@@ -491,7 +507,9 @@ const Sound = (() => {
     enter(g) { if (ac) arena(g); },
     intensity(k) { heat = k; },
     effort(id, k) { if (live()) want[id] = k; }, // voiced by watch() just before the strike
-    pain(id, k) { grunt(id, 'p', k); },
+    pain(id, k) { // in a long combo every other blow only knocks the air out: the same cry five times in a row sounds like a machine
+      const w = live() && k < 2 && scene && scene.fighters.find(q => q.id === id && q.hitstop > 0 && q.state !== 'attack'); if (w && w.combo > 1 && Math.random() < .5) shot('breath', .4, { rate: (id === 'deepseek' ? .6 : .85) * wob(.1), x: w.x, pri: 1, as: 'p' }); else grunt(id, 'p', k);
+    },
     suspend() { if (ac) ac.suspend().catch(() => {}); },
     resume() { if (ac) ac.resume().catch(() => {}); },
     get ready() { return !!ac && ac.state === 'running'; },

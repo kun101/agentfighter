@@ -17,7 +17,7 @@ const cutout = im => im.width > 300;
 // shows the arena and live fighters. One spatial navigator drives every screen from keyboard or gamepad.
 const UI = (() => {
   const root = typeof document !== 'undefined' && document.getElementById ? document.getElementById('ui') : null;
-  if (!root) return { mount() {}, clear() {}, update() {}, toast() {}, live: false, $: () => null, $$: () => [] };
+  if (!root) return { mount() {}, clear() {}, update() {}, toast() {}, heads() {}, live: false, $: () => null, $$: () => [] };
   let scene = null, sel = null;
   const toasts = document.getElementById('toasts');
   const items = () => [...root.querySelectorAll('[data-a]')].filter(e => !e.disabled && e.offsetParent !== null);
@@ -62,7 +62,7 @@ const UI = (() => {
   });
   root.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const b = e.target.closest('[data-a]'); if (b && !b.disabled) select(b, b === sel); });
   return {
-    live: true,
+    live: true, heads: () => paintHeads(),
     // keep: re-select the same action after a re-render, so navigation doesn't jump
     mount(s, cls, html, keep) {
       const was = keep && sel ? sel.dataset.a : null, top = keep ? root.scrollTop : 0;
@@ -91,16 +91,19 @@ const UI = (() => {
     },
     $: q => root.querySelector(q), $$: q => [...root.querySelectorAll(q)],
   };
+  const CROP = { claude: .74, gpt: .47, gemini: .66, grok: .54, deepseek: .72, muse: .78 };
+  const headTop = im => { if (im._top == null) { const N = im.width, d = im.getContext('2d').getImageData(0, 0, N, N >> 1).data; let y = 0; for (; y < N >> 1; y++) { let n = 0; for (let i = 0; i < N; i += 2) n += d[(y * N + i) * 4 + 3] > 128; if (n > 2) break; } im._top = y; } return im._top; };
   function paintHeads() {
     for (const c of root.querySelectorAll('canvas[data-head]')) {
       const d = c.dataset.head === 'agi' ? agiDef(CHARS.claude) : skinDef(CHARS[c.dataset.head], c.dataset.skin || 'std');
-      const r = Math.min(2, window.devicePixelRatio || 1), w = Math.max(40, c.clientWidth), h = Math.max(40, c.clientHeight);
-      c.width = w * r; c.height = h * r;
-      const x = c.getContext('2d'), im = G3.portrait(d, c.dataset.expr || 'normal'), g = x.createLinearGradient(0, 0, 0, c.height); g.addColorStop(0, shade(d.color, .55)); g.addColorStop(1, '#0d0b11'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); grain(x, 0, 0, c.width, c.height);
+      const r = Math.min(2, window.devicePixelRatio || 1), w = Math.max(40, c.clientWidth), h = Math.max(40, c.clientHeight), im = G3.portrait(d, c.dataset.expr || 'normal'), key = w * r + 'x' + h * r + !!im;
+      if (c._k === key) continue; c._k = key; c.width = w * r; c.height = h * r; // painted already
+      const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, c.height); g.addColorStop(0, shade(d.color, .55)); g.addColorStop(1, '#0d0b11'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); grain(x, 0, 0, c.width, c.height);
       if (!im) continue;
       if (!cutout(im)) { const q = Math.max(c.width, c.height); x.drawImage(im, (c.width - q) / 2, (c.height - q) * .45, q, q); continue; }
-      const N = im.width, sw = Math.min(N, Math.max(c.width > c.height ? N * .72 : 0, N * (c.width > c.height ? .64 : .72) * c.width / c.height)), sh = sw * c.height / c.width; // the whole head, always
-       x.imageSmoothingQuality = 'high'; x.drawImage(im, (N - sw) * .52, 0, sw, sh, 0, 0, c.width, c.height);
+      // small square tiles: crop close to the face, starting just over the head, so all six heads are about the same size
+      const N = im.width, a = c.width / c.height, tall = a < 1.25, sw = Math.min(N, N * (tall ? (CROP[c.dataset.head] || .7) * Math.min(1.1, a) : Math.max(.72, .64 * a))), sh = sw * c.height / c.width, sy = tall ? clamp(headTop(im) - sh * .05, 0, N - sh) : 0;
+      x.imageSmoothingQuality = 'high'; x.drawImage(im, (N - sw) * .52, sy, sw, sh, 0, 0, c.width, c.height);
     }
   }
 })();
@@ -116,7 +119,10 @@ const stageFor = d => (d && (d.base || d).stage) || 'library';
 function menu3d(scene) {
   const M = Menu3; if (TOUCH && (M.skip = !M.skip) && M.id === scene) return; // phones shoot menus at 30 fps
   const t = scene.t || 0, dt = TOUCH ? 2 : 1, fresh = M.id !== scene; M.id = scene;
-  if (M.custom) { M.custom.dt = dt; G3.scene(M.custom); return; }
+  if (M.custom) { // half: a second camera on the same scene; its picture is kept in M.cut for the scene to draw over this one
+    const c = M.custom; c.dt = dt; if (c.half) { c.half.dt = dt; G3.scene(c.half); const g = document.getElementById('gl'), q = M.cut || (M.cut = document.createElement('canvas')); if (q.width !== g.width || q.height !== g.height) { q.width = g.width; q.height = g.height; } q.getContext('2d').drawImage(g, 0, 0); c.dt = 0; }
+    G3.scene(c); return;
+  }
   const a = M.actors[0], s0 = a ? a.s * 116 : H / 4, x = a ? a.x : W / 2, y = a ? a.y : H * .9, drift = REDUCED_MOTION ? 0 : Math.sin(t * .006) * .22;
   G3.scene({ id: scene, stage: M.stage, dim: M.dim, dt, actors: M.actors.map(q => ({ def: q.def, pose: q.pose, x: (q.x - x) / s0, z: 0, face: q.face, expr: q.expr, yaw: q.yaw, reset: fresh || q.def !== M.def })), cam: { plane: [-x / s0, (W - x) / s0, (y - H) / s0, y / s0, drift, 1.3, 5.6] } });
   M.def = a && a.def;

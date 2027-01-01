@@ -79,7 +79,7 @@ function setStage(k) {
 let blurK = 0;
 function blur() { const t = menu ? 1 : G3.cine > 0 ? 1 : 0; blurK += (t - blurK) * (menu ? 1 : .16); if (blurK < .01) blurK = 0; stage.blur(blurK, G3.tier > 1 ? 2.4 : 0); }
 const grade = (p, L) => { const U = p.fin.uniforms; U.uSh.value.fromArray(L.grade[0]); U.uHi.value.fromArray(L.grade[1]); U.uLift.value.fromArray(L.grade[2]); };
-function rigTo(L, k = 1, r = 1) { key.color.set(L.key[0]); key.intensity = L.key[1] * k; key.userData.o = new THREE.Vector3(L.key[2], L.key[3], L.key[4]); RIG.uRimLc.value.set(L.rimL[0]).multiplyScalar(L.rimL[1] * r); RIG.uRimRc.value.set(L.rimR[0]).multiplyScalar(L.rimR[1] * r); RIG.uFillC.value.copy(key.color).multiplyScalar(key.intensity * .16); }
+function rigTo(L, k = 1, r = 1) { key.color.set(L.key[0]); key.intensity = L.key[1] * k; (key.userData.o || (key.userData.o = new THREE.Vector3())).set(L.key[2], L.key[3], L.key[4]); RIG.uRimLc.value.set(L.rimL[0]).multiplyScalar(L.rimL[1] * r); RIG.uRimRc.value.set(L.rimR[0]).multiplyScalar(L.rimR[1] * r); RIG.uFillC.value.copy(key.color).multiplyScalar(key.intensity * .16); }
 // the key's shadow picture hugs the fighters (x, half width) and moves in whole texels, so shadow edges are fine and never crawl
 const kR = new THREE.Vector3(), kU = new THREE.Vector3(), kD = new THREE.Vector3();
 function lights(x, half = 4.6) {
@@ -119,7 +119,7 @@ function fightCues(g, df) {
   g.fighters.forEach((f, i) => { const a = fightActors[i]; if (!a || !a.ready) return; const r = rigOf(a.sway), out = f.drawFacing > 0, on = f.oc && f.hp > 0; for (const [u, b, me] of [[r.uOwnL, BASE[0], out], [r.uOwnR, BASE[1], !out]]) { u.value.setRGB(0, 0, 0); if (on && me) { const k = 8 * (1 + .15 * Math.sin(tFrame * .23)); cc.set('#ff5a2e'); u.value.setRGB(cc.r * k - b.r, cc.g * k - b.g, cc.b * k - b.b); } } }); // overcharge: the outer edge burns
 }
 // fighters that carry fire or a glowing part light themselves with it
-const LAMP = { claude: ['halo0', '#ff9a3c', .9], grok: ['ring0', '#b9a8ff', 1.1], gpt: ['head', '#3fe0a0', .35] }, FIRES = ['#ffb060', '#ff5fb0', '#5fb4ff'].map(c => new THREE.Color(c));
+const LAMP = { claude: ['head', '#ff9a3c', .9], grok: ['head', '#b9a8ff', 1.1], gpt: ['head', '#3fe0a0', .35] }, FIRES = ['#ffb060', '#ff5fb0', '#5fb4ff'].map(c => new THREE.Color(c));
 function lamps() {
   for (const a of fightActors) if (a && a.ready) { const r = rigOf(a.sway), q = LAMP[a.id], c = r.uLampC.value, k = 1 + Math.min(1, a.glow || 0); if (a.fireP) { const t = tFrame / 60 % 3, i = t | 0; cv.copy(a.fireP); c.copy(FIRES[i]).lerp(FIRES[(i + 1) % 3], t - i).multiplyScalar(2.2 * k); } else if (q && a.bones[q[0]]) { cv.setFromMatrixPosition(a.bones[q[0]].matrixWorld); c.set(q[1]).multiplyScalar(q[2] * k); } else { c.setRGB(0, 0, 0); continue; } r.uLampP.value.copy(cv).applyMatrix4(cam.matrixWorldInverse); }
 }
@@ -214,13 +214,19 @@ G3.portrait = function (def, expr = 'normal') {
 G3.onPortrait = null;
 function pump() { if (busy || !queue.length) return; busy = true; const e = queue.shift(); Promise.all([detail, model(e.id)]).then(() => setTimeout(() => { try { if (!G3.lost) snap(e); } catch (x) { console.error('[3D] portrait', x); } busy = false; pump(); }, 0), () => { busy = false; pump(); }); }
 function snap(e) {
-  const N = 192; if (!studio) { studio = { post: new Post(R), rt: new THREE.WebGLRenderTarget(N, N, { depthBuffer: false }), sc: new THREE.Scene(), cam: new THREE.PerspectiveCamera(20, 1, .1, 30) }; studio.post.size(N, N); studio.post.fin.uniforms.vig.value = .3; grade(studio.post, LOOK.observatory); studio.sc.environment = pm.fromScene(envScene('observatory'), .03).texture; const L = (c, i, x, y, z) => { const l = new THREE.DirectionalLight(c, i); l.position.set(x, y, z); studio.sc.add(l); }; L('#fff0dc', 3.8, 2.5, 4, 5); }
-  const { sc, post: P, rt } = studio, a = new Actor3D(e.def, { lite: true, shells: 10 }), col = new THREE.Color(e.def.color); sc.background = col.clone().multiplyScalar(.16); sc.add(a.root); const pose = idlePose(20, e.def);
-  for (let i = 0; i < 3; i++) a.update(pose, { dt: 1, speed: 1, face: 1, x: 0, y: 0, z: 0, scale: 1, grounded: true, strike: false, expr: e.expr, blink: false, t: 20, yaw: 46, yawK: 1, look: 40, reset: true });
-  a.root.updateMatrixWorld(true); const h = a.bones.head.getWorldPosition(new THREE.Vector3()), f = FRAME[e.id] || [0, .12, 3.2]; studio.cam.position.set(h.x + f[0] + .25, h.y + f[1] + .02, f[2]); studio.cam.lookAt(h.x + f[0], h.y + f[1], 0); studio.cam.updateMatrixWorld();
-  const tm = R.toneMapping, rg = [RIG.uRimLc, RIG.uRimRc, RIG.uFillC].map(u => [u, u.value.clone()]); RIG.uRimLc.value.set('#7fb4ff').multiplyScalar(8); RIG.uRimRc.value.set('#ff9a6a').multiplyScalar(7); RIG.uFillC.value.set('#fff0dc').multiplyScalar(.7); rigOf(a.sway).uFront.value.set(.6, .15, .8).normalize();
-  R.toneMapping = THREE.NoToneMapping; P.render(sc, studio.cam, rt); for (const [u, v] of rg) u.value.copy(v); const px = new Uint8Array(N * N * 4); R.readRenderTargetPixels(rt, 0, 0, N, N, px); R.setRenderTarget(null); R.toneMapping = tm; sc.remove(a.root); a.dispose();
-  e.c.width = e.c.height = N; const x = e.c.getContext('2d'), im = x.createImageData(N, N); for (let y = 0; y < N; y++) im.data.set(px.subarray((N - 1 - y) * N * 4, (N - y) * N * 4), y * N * 4); for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255; x.putImageData(im, 0, 0); e.ok = true; if (G3.onPortrait) G3.onPortrait();
+  const N = 448, BG = [13, 11, 17]; if (!studio) { const sc = new THREE.Scene(), L = (c, i, x, y, z) => { const l = new THREE.DirectionalLight(c, i); l.position.set(x, y, z); sc.add(l); return l; };
+    studio = { post: new Post(R), rt: new THREE.WebGLRenderTarget(N, N, { depthBuffer: false }), cut: new THREE.WebGLRenderTarget(N, N, { samples: 4 }), sc, cam: new THREE.PerspectiveCamera(20, 1, .1, 30), bg: new THREE.Color('#0d0b11') }; studio.post.size(N, N); studio.post.fin.uniforms.vig.value = 0;
+    sc.environment = pm.fromScene(envScene('observatory'), .03).texture; L('#ffe6c4', 4.2, 2.5, 4, 5); studio.rim = L('#fff', 7, -4, 2.5, -4); L('#7fb4ff', 4.5, 5, 2.5, -3); }
+  const { sc, post: P, rt, cut } = studio, a = new Actor3D(e.def, { lite: true, shells: 10 }); studio.rim.color.set(e.def.color).lerp(new THREE.Color('#fff'), .4); sc.background = studio.bg; sc.add(a.root); const pose = idlePose(20, e.def);
+  for (let i = 0; i < 3; i++) a.update(pose, { dt: 1, speed: 1, face: 1, x: 0, y: 0, z: 0, scale: 1, grounded: true, strike: false, expr: e.expr, blink: false, t: 20, yaw: 58, yawK: 1, look: 40, reset: true });
+  a.root.updateMatrixWorld(true); const h = a.bones.head.getWorldPosition(new THREE.Vector3()), f = FRAME[e.id] || [0, -.03, 4.2]; studio.cam.position.set(h.x + f[0] + .25, h.y + f[1] + .02, f[2]); studio.cam.lookAt(h.x + f[0], h.y + f[1], 0); studio.cam.updateMatrixWorld();
+  // two pictures: the finished one on a near-black ground, and the bare figure, whose alpha is the cut-out
+  const tm = R.toneMapping, cc = R.getClearColor(new THREE.Color()), ca = R.getClearAlpha(), px = new Uint8Array(N * N * 4), al = new Uint8Array(N * N * 4); R.toneMapping = THREE.NoToneMapping; P.render(sc, studio.cam, rt); R.readRenderTargetPixels(rt, 0, 0, N, N, px);
+  sc.background = null; R.setClearColor(0, 0); R.setRenderTarget(cut); R.clear(); R.render(sc, studio.cam); R.readRenderTargetPixels(cut, 0, 0, N, N, al); R.setRenderTarget(null); R.setClearColor(cc, ca); R.toneMapping = tm; sc.remove(a.root); a.dispose();
+  // light without a body (flames, crystal, glow) counts by its brightness; the ground is taken back out of every edge pixel
+  e.c.width = e.c.height = N; const x = e.c.getContext('2d'), im = x.createImageData(N, N), D = im.data; for (let y = 0; y < N; y++) for (let i = 0; i < N; i++) { const s = ((N - 1 - y) * N + i) * 4, d = (y * N + i) * 4, l = (Math.max(px[s], px[s + 1], px[s + 2]) - 26) / 255 * 1.4, k = Math.min(1, Math.max(al[s + 3] / 255, l)); if (k < .02) continue; for (let c = 0; c < 3; c++) D[d + c] = (px[s + c] - BG[c] * (1 - k)) / k; D[d + 3] = k * 255; }
+  x.putImageData(im, 0, 0); e.ok = true; if (G3.onPortrait) G3.onPortrait();
 }
-const FRAME = { claude: [0, .14, 2.55], gpt: [0, .13, 2.55], gemini: [0, .2, 3.0], grok: [0, .15, 2.5], deepseek: [.02, .15, 3.1], muse: [0, .18, 3.1] };
+// chest-up: the head fills under half of the picture and both shoulders are in it
+const FRAME = { claude: [-.05, -.06, 2.95], gpt: [.02, -.07, 2.35], gemini: [0, .08, 3.6], grok: [0, -.05, 2.5], deepseek: [0, 0, 3.45], muse: [.04, -.06, 4.3] };
 G3.debug = () => ({ info: R.info.render, actors: fightActors, scene, cam, stage, R, post, THREE, vfx, makeMaterial, key });

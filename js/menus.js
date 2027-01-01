@@ -2,6 +2,7 @@
 // ---------- Menus and game modes ----------
 const CREDIT = '<svg class="cr" viewBox="0 0 24 24" aria-label="credits"><path d="M12 1.500l9.500 5.300v10.400L12 22.500l-9.500-5.300V6.800z"/><path class="in" d="M12 6.500l5 2.800v5.400l-5 2.800-5-2.800V9.300z"/></svg>';
 const BACK = '<button class="backb" data-a="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15.500 3.500L7 12l8.500 8.500" fill="none" stroke="currentColor" stroke-width="4.500" stroke-linejoin="miter"/></svg></button>';
+const LOCK = '<svg class="cr" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h2V7.500a5 5 0 0 1 10 0V10h2v11H5zM9.600 10h4.800V7.500a2.400 2.400 0 0 0-4.800 0z"/></svg>';
 const nice = s => s.charAt(0) + s.slice(1).toLowerCase();
 const nm = d => d.isAGI ? 'A.G.I.' : nice(d.name);
 const kindOf = d => nice(d.archetype.split('·')[0].trim()) + (d.archetype.includes('·') ? ', ' + d.archetype.split('·')[1].trim().toLowerCase() : '');
@@ -16,15 +17,19 @@ function menuActor(ctx, slot, def, t, o = {}) {
   const p = o.at || spot(), s = p.s / Math.max(1, (def.scale || 1) * .98) * (o.k || 1);
   Menu3.actors.push({ def, x: p.x + (o.dx || 0), y: p.y, s, face: o.face || 1, pose: o.pose || idlePose(t, def), expr: o.expr, yaw: o.yaw == null ? 48 : o.yaw });
 }
+// Close-up framing, metres in each one's guard: top of the head with hood rays, flames or fin; reach behind him and in front; how big the head is; how far it leans forward
+const FRAMING = { claude: [2.3, .72, .95, 1.04, .04], gpt: [2.1, .58, .82, .92, .13], gemini: [2.72, .56, .92, 1.24, 0], grok: [2.02, .64, .82, .98, .31], deepseek: [2.42, .84, 1.17, 1.24, .2], muse: [2.3, .7, 1.27, 1.2, .1] };
+const framing = d => FRAMING[(d.base || d).id] || FRAMING.gpt;
+const taunt = d => [].concat(poseOf(d, 'taunt'))[0];
+// the health bars of the coming fight need these faces; asking early means no empty plates
+const busts = (...defs) => { for (const d of defs) for (const e of ['angry', 'hurt']) G3.portrait(d, e); };
 class MenuBase {
   constructor() { this.t = 0; }
   update() { this.t++; if (Input.pressed('fullscreen')) toggleFullscreen(); }
   draw(ctx) { posterBg(ctx, { dim: .32 }); }
-  // canvas y of an element's top edge, so painted panels follow the real layout (upright phones)
-  topOf(q, dflt) {
-    const k = q + W + H; if (this._k !== k || this.t % 30 === 1) { const e = UI.$(q); this._k = k; this._top = e ? e.getBoundingClientRect().top / Render.scale : dflt; }
-    return clamp(this._top, H * .2, H * .6);
-  }
+  // canvas y of an element's top (or lower) edge, so painted panels follow the real layout (upright phones)
+  edgeOf(q, side, dflt) { const k = q + side + W + H + (this.step || ''), m = this._m || (this._m = {}); if (m[k] == null || this.t % 30 === 1) { const e = UI.$(q); m[k] = e ? e.getBoundingClientRect()[side] / Render.scale : dflt; } return m[k]; }
+  topOf(q, dflt, most = .6) { return clamp(this.edgeOf(q, 'top', dflt), H * .2, H * most); }
 }
 
 // ============ TITLE ============
@@ -92,7 +97,7 @@ class MenuScene extends MenuBase {
 
 // ============ CHARACTER SELECT ============
 class SelectScene extends MenuBase {
-  constructor(mode) { super(); this.mode = mode; this.step = 'p1'; this.cur = me(); this.p1 = null; this.stage = null; this.sw = 0; this.mark = 0; }
+  constructor(mode) { super(); this.mode = mode; this.step = 'p1'; this.cur = me(); this.p1 = null; this.stage = null; this.sw = 0; this.mark = 0; this.home = me().stage; this.bg = this.home; this.fade = 0; }
   enter() { Sound.playMusic('select'); Sound.voice('choose'); this.render(); }
   head() { return this.step === 'p2' ? 'Choose an opponent' : this.mode === 'fighters' ? 'Fighters' : 'Choose your fighter'; }
   cta() { return this.step === 'p2' ? `Fight ${nm(this.cur)}` : this.mode === 'fighters' ? `Play as ${nm(this.cur)}` : this.mode === 'versus' || this.mode === 'training' ? `Pick ${nm(this.cur)}` : `Start as ${nm(this.cur)}`; }
@@ -100,16 +105,18 @@ class SelectScene extends MenuBase {
     const d = this.cur, b = d.bars, xp = Progress.mastery[d.id] || 0, sp = d.specials;
     const bars = Object.entries({ Power: b.power, Speed: b.speed, Range: b.range, Defense: b.defense }).map(([k, v]) => `<div><span>${k}</span><i>${'<u class="on"></u>'.repeat(v)}${'<u></u>'.repeat(5 - v)}</i></div>`).join('');
     const notes = [Progress.cleared[d.id] ? 'Arcade cleared' : '', Progress.gBy[d.id] ? `Gauntlet best: fight ${Progress.gBy[d.id]}` : '', xp ? `${xp.toLocaleString('en-US')} XP earned` : ''].filter(Boolean).join(', ');
-    return `<h2 style="--n:${d.name.length}">${nm(d)}</h2><p class="kind">${kindOf(d)}</p><div class="stats">${bars}</div><p class="blurb">${esc(d.blurb)}</p>${this.mode === 'fighters' ? `<p class="kind">${notes || 'Not played yet'}</p>` : `<p class="kind sup">Super: ${esc(sp.super.name)}</p>`}`;
+    return `<h2 style="--n:${d.name.length}">${nm(d)}</h2><p class="kind">${kindOf(d)}</p><div class="stats">${bars}</div>${this.mode === 'fighters' ? `<p class="blurb">${esc(d.blurb)}</p><p class="kind">${notes || 'Not played yet'}</p>` : `<p class="kind sup">Super: ${esc(sp.super.name)}</p>`}`;
   }
+  worn() { const id = this.cur.id; return skinOwned(id, Progress.equip[id]) ? Progress.equip[id] || 'std' : 'std'; }
+  skinLine(s) { return skinOwned(this.cur.id, s.id) ? s.name : s.need ? `${s.name}: ${s.how.toLowerCase()}` : `${s.name}, ${s.cost} credits`; }
   skins() {
-    const id = this.cur.id, eq = skinOwned(id, Progress.equip[id]) ? Progress.equip[id] || 'std' : 'std';
-    return SKINS.map(s => { const own = skinOwned(id, s.id); return `<button data-a="s:${s.id}" class="skin${eq === s.id ? ' eq' : ''}${own ? '' : ' lock'}" aria-label="${s.name}">${head(id, { skin: s.id, k: .36 })}<span>${own ? s.name : s.need ? 'Locked' : CREDIT + s.cost}</span></button>`; }).join('');
+    const id = this.cur.id, eq = this.worn();
+    return SKINS.map(s => { const own = skinOwned(id, s.id); return `<button data-a="s:${s.id}" class="skin${eq === s.id ? ' eq' : ''}${own ? '' : ' lock'}" aria-label="${this.skinLine(s)}">${head(id, { skin: s.id })}${own ? '' : `<span>${s.need ? LOCK : CREDIT + s.cost}</span>`}</button>`; }).join('') + `<p>${this.skinLine(SKIN[eq])}</p>`;
   }
   render(keep) {
-    const tiles = ROSTER.map(c => `<button class="tile${c === this.cur ? ' cur' : ''}" data-a="c:${c.id}" ${c === this.cur ? 'data-first' : ''} style="--c:${c.color}">${head(c.id, { skin: this.step === 'p1' ? myDef(c).skin || 'std' : 'std', k: .36 })}<span>${nm(c)}</span></button>`).join('');
+    const tiles = ROSTER.map(c => `<button class="tile${c === this.cur ? ' cur' : ''}" data-a="c:${c.id}" ${c === this.cur ? 'data-first' : ''}>${head(c.id, { skin: this.step === 'p1' ? myDef(c).skin || 'std' : 'std' })}<span>${nm(c)}</span></button>`).join('');
     const extra = this.step === 'p1' ? `<div class="skins">${this.skins()}</div>` : `<div class="rules">${adjRow('stage', 'Stage', this.stage ? STAGES[this.stage].name : 'Home stage')}${this.mode === 'versus' ? adjRow('diff', 'Opponent', this.two ? Settings.assist2 ? 'P2, auto-combo' : 'Player 2' : DIFF_NAMES[Settings.difficulty] + ' CPU') + adjRow('rounds', 'Rounds to win', Settings.rounds) : ''}</div>`;
-    UI.mount(this, 'select ' + this.step, `<header>${BACK}<h1>${this.head()}</h1>${wallet()}</header><section class="detail">${this.detail()}</section><div class="tiles">${tiles}</div>${extra}<button class="big go" data-a="ok">${this.cta()}</button>`, keep);
+    UI.mount(this, `select ${this.step} m-${this.mode}`, `<header>${BACK}<h1>${this.head()}</h1>${wallet()}</header><section class="side"><div class="detail">${this.detail()}</div>${extra}</section><div class="tiles">${tiles}</div><button class="big go" data-a="ok">${this.cta()}</button>`, keep);
   }
   setCur(c) {
     if (c === this.cur) return false;
@@ -121,8 +128,14 @@ class SelectScene extends MenuBase {
   }
   onSelect(a) {
     if (a.startsWith('c:')) this.setCur(CHARS[a.slice(2)]);
+    const p = UI.$('.skins p'); if (p) p.textContent = this.skinLine(SKIN[a.startsWith('s:') ? a.slice(2) : this.worn()]);
   }
-  update() { super.update(); if (this.stale && this.t - this.sw > 6) { this.stale = false; if (Game.scene === this) this.render(true); } }
+  update() { super.update(); if (this.stale && this.t - this.sw > 6) { this.stale = false; const e = UI.$('.skins'); if (e) { e.innerHTML = this.skins(); UI.heads(); } }
+    // the arena behind them changes only once the cursor rests: the lights go down, the next one is built, the lights come up
+    const want = this.step === 'p1' ? this.home : this.stage || this.cur.stage;
+    if (want === this.bg) { if (this.fade && G3.loaded([], this.bg)) this.fade = 0; }
+    else if (this.t - this.sw === 8) G3.stage(want); else if (this.t - this.sw > 20 && ++this.fade > 10) this.bg = want;
+  }
   act(a, el, d) {
     if (a === 'back') { this.back(); return; }
     if (a.startsWith('c:')) {
@@ -142,7 +155,7 @@ class SelectScene extends MenuBase {
     else if (a === 'diff') { const was = this.two, i = ((this.two ? Settings.assist2 ? 5 : 4 : Settings.difficulty) + d + 6) % 6; this.two = i >= 4; if (this.two) Settings.assist2 = i === 5; else Settings.difficulty = i; if (this.two && !was) UI.toast('Two players', TOUCH ? 'Player 2 needs a gamepad or a keyboard.' : 'Player 1: WASD and U I J K. Player 2: arrows and the number pad, or a gamepad.', '#4DE3FF'); saveSettings(); Sound.play('cursor'); this.render(true); }
     else if (a === 'rounds') { Settings.rounds = (Settings.rounds - 1 + d + 3) % 3 + 1; saveSettings(); Sound.play('cursor'); this.render(true); }
   }
-  back() { if (this.step === 'p2') { this.step = 'p1'; this.cur = this.p1.base || this.p1; this.render(); } else Game.go(new MenuScene()); }
+  back() { if (this.step === 'p2') { this.step = 'p1'; this.cur = this.p1.base || this.p1; this.sw = this.t; this.render(); } else Game.go(new MenuScene()); }
   choose() {
     Sound.play('confirm'); Sound.voice(this.cur.id);
     if (this.step === 'p1') {
@@ -150,7 +163,7 @@ class SelectScene extends MenuBase {
       if (this.mode === 'fighters') { Game.go(new MenuScene()); return; }
       if (this.mode === 'arcade') { new ArcadeRun(this.p1).next(); return; }
       if (this.mode === 'gauntlet' || this.mode === 'daily') { new GauntletRun(this.p1, this.mode === 'daily').next(); return; }
-      this.step = 'p2'; this.cur = choice(ROSTER.filter(c => c !== (this.p1.base || this.p1))); this.sw = this.t; this.render(); return;
+      this.step = 'p2'; this.cur = choice(ROSTER.filter(c => c !== (this.p1.base || this.p1))); this.sw = this.p2t = this.t; this.render(); return;
     }
     // a mirror match wears another skin so the two are easy to tell apart
     const same = this.cur === (this.p1.base || this.p1), foe = same ? skinDef(this.cur, this.p1.skin === 'remix' ? 'ink' : 'remix') : this.cur;
@@ -158,34 +171,90 @@ class SelectScene extends MenuBase {
     Game.go(this.mode === 'training' ? new FightScene(this.p1, foe, this.stage || foe.stage, o) : new VsScene(this.p1, foe, this.stage || foe.stage, o));
   }
   draw(ctx) {
-    const t = this.t, d = this.step === 'p1' ? myDef(this.cur) : this.cur, P = Render.portrait, k = Ease.outCubic(clamp((t - this.sw) / 12, 0, 1));
-    posterBg(ctx, { def: d, stage: this.step === 'p2' && this.stage });
-    const cut = P ? this.topOf('.tiles', H * .5) - 8 : 0;
-    if (P) glass(ctx, [[-20, cut], [W + 20, cut - 20], [W + 20, H + 20], [-20, H + 20]], me().color);
-    else { glass(ctx, [[-20, -20], [W * .4, -20], [W * .345, H + 20], [-20, H + 20]], me().color); glass(ctx, [[W * .725, -20], [W + 20, -20], [W + 20, H + 20], [W * .67, H + 20]], me().color); }
-    const at = P ? { x: W * .72, y: cut - 8, s: Math.min(H * .42, cut - 80 - (Render.insT || 0)) / 250 } : { x: W * .53, y: H * .97, s: Math.min(1.9, W / 500) };
-    at.x += (1 - k) * (this.step === 'p1' ? -90 : 90);
-    menuActor(ctx, 'sel', d, t, { at, face: this.step === 'p1' ? 1 : -1, expr: this.step === 'p2' ? 'angry' : undefined });
+    const t = this.t, two = this.step === 'p2', P = Render.portrait, k = Ease.outCubic(clamp((t - this.sw) / 10, 0, 1)), d = two ? this.cur : myDef(this.cur), [T, back, front] = framing(d), u = Math.min(H, W * .57) / 100, col = 50 * u / W;
+    posterBg(ctx, { stage: this.bg, dim: this.fade ? .04 : .6 });
+    if (this.key !== d) { this.key = d; this.fresh = 2; this.from = this.C; }
+    // the picture: w by h metres of the line they stand on, from height y0 up, and the place x of the one being chosen
+    let w, h, y0, x = 0, x0, one = 0;
+    if (P) { const floor = this.topOf('.tiles', H * .7, .8) - 18, room = floor - Math.min(H * .5, this.edgeOf('.detail', 'bottom', H * .25)) - (two ? 14 : -8); w = Math.max(two ? 2.95 : back * .55 + front + .5, (two ? 2.4 : T) * W / room); h = w * H / W; y0 = -(1 - floor / H) * h; x0 = two ? -w / 2 : front + .07 - w; }
+    else { const top = Math.max(...(two ? [T, framing(this.p1)[0]] : [T])), m = lerp(top, 2.3, .4); h = m * .655 / (1 - 27 * u / H - .065); if (two) h = Math.max(h, 2.75 / (1 - col) * H / W); w = h * W / H; y0 = top * .6 + m * .4 + .065 * h - h; x0 = -(two ? .5 - col / 2 : .5 + col * .42) * w; }
+    if (two) { const gap = P ? .75 : .74; x = gap; one = -gap; }
+    const slide = (1 - k) * h / 6, L = [], mv = Ease.inOut(clamp((t - this.p2t) / 24, 0, 1)); let eye = two ? 0 : x;
+    if (this.from) { const q = two && t - this.p2t < 24 ? mv : k; [x0, y0, w, h, eye] = [x0, y0, w, h, eye].map((v, i) => lerp(this.from[i], v, q)); } // the camera glides to its new place
+    this.C = [x0, y0, w, h, eye];
+    if (two) { const q = clamp((t - this.p2t) / 50, 0, 1); L.push({ def: this.p1, pose: lerpPose(idlePose(t, this.p1), taunt(this.p1), Math.sin(Math.PI * q)), x: lerp(0, one, mv), z: 0, face: 1, yaw: 44, look: 46, expr: 'angry', reset: false }); }
+    L.push({ def: d, pose: idlePose(t, d), x: x + (two ? slide : -slide), z: 0, face: two ? -1 : 1, yaw: two ? 44 : 50, look: two ? 46 : 58, expr: two ? 'angry' : 'normal', reset: !!this.fresh });
+    if (this.fresh) this.fresh--;
+    Menu3.custom = { id: this, stage: this.bg, dim: this.fade ? .04 : .6, actors: L, cam: { plane: [x0, x0 + w, y0, y0 + h, eye + (REDUCED_MOTION ? 0 : Math.sin(t * .006) * .12), 1, h * (P ? 1.7 : 2.35)] } };
+    // the picture stays open; only the edges that carry text are shaded
+    if (P) { const g = ctx.createLinearGradient(0, 0, 0, H * .2); g.addColorStop(0, 'rgba(13,11,17,.8)'); g.addColorStop(1, 'rgba(13,11,17,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * .2); }
+    else { const e = col * W * 1.25, g = ctx.createLinearGradient(two ? W : 0, 0, two ? W - e : e, 0); g.addColorStop(0, 'rgba(13,11,17,.84)'); g.addColorStop(.6, 'rgba(13,11,17,.66)'); g.addColorStop(1, 'rgba(13,11,17,0)'); ctx.fillStyle = g; ctx.fillRect(two ? W - e : 0, 0, e, H); const y = H - 29 * u, f = ctx.createLinearGradient(0, y, 0, H); f.addColorStop(0, 'rgba(13,11,17,0)'); f.addColorStop(1, 'rgba(13,11,17,.7)'); ctx.fillStyle = f; ctx.fillRect(0, y, W, H - y); }
   }
 }
 
 // ============ VERSUS CARD ============
+// Three shots: his face, the other's face, then both. An upright phone shows the last one as a split picture, each half with its own camera.
+const CUT = [44, 88];
 class VsScene extends MenuBase {
   constructor(p1, p2, stage, opts) { super(); this.p1 = p1; this.p2 = p2; this.stage = stage; this.opts = opts; }
   enter() { Sound.playMusic(this.p2.music); Sound.play('super'); Sound.voice(this.opts.boss && this.p2.isAGI ? 'agi' : 'versus', .3); preloadFighter(this.p1, this.stage); preloadFighter(this.p2, this.stage); UI.mount(this, 'vs', ''); }
   tap() { this.skip = true; }
-  update() { super.update(); if (this.t === 70 && !this.p2.isAGI) Sound.voice(this.p2.id); if (Input.confirm()) this.skip = true; if (this.ready3() && (this.t > 170 || (this.t > 26 && this.skip))) Game.go(new FightScene(this.p1, this.p2, this.stage, this.opts)); }
+  update() {
+    super.update(); const t = this.t;
+    // the faces for the health bars are shot one by one, hidden in the cuts
+    const q = { 3: [this.p1, 'angry'], [CUT[0]]: [this.p2, 'angry'], [CUT[1]]: [this.p1, 'hurt'], 130: [this.p2, 'hurt'] }[t]; if (q) G3.portrait(...q);
+    if (t === CUT[0]) Sound.play('dash'); if (t === CUT[1]) Sound.play('stamp');
+    if (t === 70 && !this.p2.isAGI) Sound.voice(this.p2.id); if (Input.confirm()) this.skip = true; if (this.ready3() && (t > 170 || (t > 26 && this.skip))) Game.go(new FightScene(this.p1, this.p2, this.stage, this.opts));
+  }
+  // one fighter close up: side 0 left, 1 right; at: where his head stands in the picture, from the left and from the top; w: metres across
+  close(side, at, w, k) {
+    const d = side ? this.p2 : this.p1, [T, , , big, lean] = framing(d), f = side ? -1 : 1, h = w * big * (1 - .06 * k) * H / W, x = (side ? 3 : -3) + f * (lean + (.5 - at[0]) * h * W / H), y = T - (.5 - at[1]) * h, dist = h / 2 / Math.tan(13 * D2R);
+    return { p: [x + f * .5, y - .12, dist], t: [x, y, 0], fov: 26, roll: f * -.02 };
+  }
   draw(ctx) {
-    const t = this.t, P = Render.portrait, k = Ease.outCubic(clamp(t / 16, 0, 1)), a = this.p1, b = this.p2;
-    posterBg(ctx, { stage: this.stage }); const e = Ease.outCubic(clamp(t / 30, 0, 1)), u = t * .0012, pz = (d, i) => lerpPose(idlePose(t + i * 20, d), [].concat(poseOf(d, 'taunt'))[0], .25 * Math.sin(clamp((t - 30 - i * 40) / 60, 0, 1) * Math.PI));
-    Menu3.custom = { id: this, stage: this.stage, dim: .55, actors: [{ def: a, pose: pz(a, 0), x: P ? -.5 - (1 - e) : -1.28 - (1 - e) * 2, z: P ? .25 : 0, face: 1, yaw: 34, look: 34, expr: 'angry', reset: t < 3 }, { def: b, pose: pz(b, 1), x: P ? .5 + (1 - e) : 1.28 + (1 - e) * 2, z: P ? -1.1 : 0, face: -1, yaw: 34, look: 34, expr: 'angry', reset: t < 3 }], cam: P ? { p: [-.25 + u, .9, 6.3 - u * 2], t: [0, 1.28, 0], fov: 38 } : { p: [-.3 + u * 2, .72, 5.3 - u * 2], t: [0, 1.3, 0], fov: 34, roll: -.03 } };
-    const shade2 = (y0, y1) => { const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, 'rgba(6,4,10,.85)'); g.addColorStop(1, 'rgba(6,4,10,0)'); ctx.fillStyle = g; ctx.fillRect(0, Math.min(y0, y1), W, Math.abs(y1 - y0)); }; shade2(0, H * .34); shade2(H, H * .66);
-    const sl = (1 - k) * 420, nmx = P ? W * .8 : W * .44, n = (d, x, y, al) => { ctx.font = `400 100px ${FONT}`; const z = Math.min(P ? 78 : 80, nmx / ctx.measureText(d.name).width * 100), c = _lum(d.color) < .2 ? '#fff' : d.color; ctx.fillStyle = c; const w = ctx.measureText(d.name).width * z / 100; ctx.save(); ctx.transform(1, 0, -.16, 1, 0, 0); ctx.restore(); ctx.fillRect(al === 'left' ? x : x - w, y + 12, w * k, 4); disp(ctx, d.name, x, y, z, '#fff', { align: al, sw: 8 }); };
-    n(a, 30 - sl, H - 38, 'left'); n(b, W - 30 + sl, P ? 100 + (Render.insT || 0) : H - 38, 'right');
-    const pop = t < 12 ? 0 : 1 + Math.max(0, 1 - (t - 12) / 9) * 1.6; if (pop) { ctx.save(); ctx.translate(W / 2, H * (P ? .8 : .52)); ctx.scale(pop, pop); const g = ctx.createLinearGradient(0, -50, 0, 50); g.addColorStop(0, '#fff3b0'); g.addColorStop(.5, '#ffb81e'); g.addColorStop(1, '#c2410c'); disp(ctx, 'VS', 0, 44, 124, g, { align: 'center', sw: 12 }); ctx.restore(); }
-    if (this.opts.card) disp(ctx, this.opts.card, 30, P ? 44 + (Render.insT || 0) : 52, 30, '#fff', { sw: 6 });
-    if (t > 60 && !this.ready3()) disp(ctx, 'Loading', W - 30, P ? H - 38 : 52, 26, '#fff', { align: 'right', sw: 5 });
-    if (t < 8) { ctx.fillStyle = `rgba(255,255,255,${Settings.flashes ? 1 - t / 8 : 0})`; ctx.fillRect(0, 0, W, H); }
+    const t = this.t, P = Render.portrait, a = this.p1, b = this.p2, shot = t < CUT[0] ? 0 : t < CUT[1] ? 1 : 2, t0 = shot ? CUT[shot - 1] : 0, k = clamp((t - t0) / (shot > 1 ? 90 : 44), 0, 1), calm = REDUCED_MOTION;
+    posterBg(ctx, { stage: this.stage }); if (this.shot !== shot) { this.shot = shot; this.fresh = 2; }
+    const pose = (d, i) => shot === i ? lerpPose(idlePose(t + i * 20, d), taunt(d), Math.sin(Math.PI * clamp((t - t0) / 50, 0, 1))) : idlePose(t + i * 20, d), split = P && shot === 2;
+    const gap = d => shot < 2 || P ? 3 : .7 + framing(d)[4] + Math.max(0, framing(d)[3] - 1) * .5, wide = gap(a) + gap(b), look = { yaw: shot < 2 ? 62 : 55, look: shot < 2 ? 60 : 52, expr: 'angry', z: 0, reset: !!this.fresh }; if (this.fresh) this.fresh--;
+    const S = Menu3.custom = { id: this, stage: this.stage, dim: .42, actors: [{ def: a, pose: pose(a, 0), x: -gap(a), face: 1, ...look }, { def: b, pose: pose(b, 1), x: gap(b), face: -1, ...look }] };
+    if (split) { S.cam = this.close(0, [.42, .535], 1.16, k); S.half = { ...S, cam: this.close(1, [.42, .16], 1.16, k) }; }
+    else if (shot < 2) S.cam = P ? this.close(shot, [.46, .15], 1.2, k) : this.close(shot, [.42, .15], 2.5, k);
+    else { // both in one picture, wide enough for the two of them on any screen; it jolts as VS lands
+      const T = Math.min(2.55, Math.max(framing(a)[0], framing(b)[0])), h = Math.max(1.72, (wide + 1.5) * H / W) * (1 - .05 * k) * (1 - (calm ? 0 : .03) * Math.max(0, 1 - (t - t0) / 8)); S.cam = { p: [.1 - .2 * k, T + .1 * h - h / 2 - .1, h / 2 / Math.tan(13 * D2R)], t: [0, T + .1 * h - h / 2, 0], fov: 26, roll: -.02 };
+    }
+    const top = Render.insT || 0, y0 = H * .45, y1 = H * .55;
+    if (split && Menu3.cut) { ctx.save(); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, y1); ctx.lineTo(0, y0); ctx.closePath(); ctx.clip(); ctx.drawImage(Menu3.cut, 0, 0, W, H); ctx.restore(); }
+    const dusk = (y0, y1, q) => { const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, `rgba(13,11,17,${q})`); g.addColorStop(1, 'rgba(13,11,17,0)'); ctx.fillStyle = g; ctx.fillRect(0, Math.min(y0, y1), W, Math.abs(y1 - y0)); }; dusk(0, H * (split ? .2 : .16), split ? .8 : .6); dusk(H, H * .68, .75);
+    // names
+    const Y = P ? H * .92 - 20 : H - 44, show = s => shot === 2 || shot === s;
+    if (show(0)) this.plate(ctx, a, 0, Y, shot === 0 ? t - 4 : 99); if (show(1)) this.plate(ctx, b, 1, split ? top + 128 : Y, shot === 1 ? t - t0 - 4 : P ? t - t0 - 2 : 99);
+    // VS on a hairline that runs across the whole picture
+    if (shot === 2) {
+      const u = t - t0, pop = () => calm ? 1 : lerp(1.5, 1, Ease.outCubic(clamp(u / 7, 0, 1))), cx = W * (P ? .8 : .5), cy = H * (P ? .53 : .47), run = Ease.outCubic(clamp(u / 9, 0, 1)), size = P ? 104 : 96;
+      const line = (x0, y0, x1, y1) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, 'rgba(255,240,214,.95)'); g.addColorStop(1, 'rgba(255,240,214,.35)'); ctx.strokeStyle = 'rgba(8,7,11,.55)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.strokeStyle = g; ctx.lineWidth = 2; ctx.stroke(); };
+      // it starts at the letters and runs out to both edges: down the screen, or across an upright phone
+      const card = !P && this.opts.card ? 62 : -10; for (const s of [-1, 1]) { const px = (P ? size * .6 : size * .62 * SLANT) * s, py = P ? px * H * .1 / W : -size * .62 * s, x1 = P ? s > 0 ? W : 0 : cx + (cy - (s > 0 ? card : H + 10)) * SLANT, y1 = P ? s > 0 ? H * .55 : H * .45 : s > 0 ? card : H + 10; line(cx + px, cy + py, lerp(cx + px, x1, run), lerp(cy + py, y1, run)); }
+      ctx.save(); ctx.translate(cx - size * .04, cy); ctx.scale(pop(), pop()); ctx.globalAlpha = clamp(u / 3, 0, 1); ctx.shadowColor = 'rgba(240,138,28,.4)'; ctx.shadowBlur = 20 * Render.px;
+      disp(ctx, 'VS', 0, size * .41, size, vramp(ctx, -size * .86, 0, 0, '#ffffff', .38, '#d6d2dc', .54, '#8d8894', .6, '#b5b0bc', .82, '#eeebf0', .9, '#ffb347', 1, '#f0701c'), { align: 'center' }); ctx.restore();
+    }
+    if (this.opts.card) disp(ctx, this.opts.card, P ? 24 : W / 2, top + (P ? 46 : 42), 24, '#f2efe9', { align: P ? 'left' : 'center' });
+    if (t > 60 && !this.ready3()) disp(ctx, 'Loading', W - 26, P ? H - 26 : 42, 20, '#aaa4b2', { align: 'right' });
+    if (!calm && shot < 2 + P) for (const c of [0, ...CUT]) this.wipe(ctx, t - c + 2); else if (!calm) for (const c of CUT) this.wipe(ctx, t - c + 2);
+  }
+  // a name on smoked steel that fades towards the middle, one line in his colour under it
+  plate(ctx, d, side, y, age) {
+    const P = Render.portrait, k = REDUCED_MOTION ? 1 : Ease.outCubic(clamp(age / 9, 0, 1)); if (k <= 0) return;
+    ctx.font = `400 100px ${FONT}`; const z = Math.min(84, W * (P ? .74 : .42) / ctx.measureText(nm(d).toUpperCase()).width * 100), w = ctx.measureText(nm(d).toUpperCase()).width * z / 100, f = side ? -1 : 1, m = (P ? 24 : 34) + ((side ? Render.insR : Render.insL) || 0), x = side ? W : 0, L = (m + w * 1.3 + 40), up = z * 1.28 + 18;
+    ctx.save(); ctx.beginPath(); ctx.rect(side ? W - L * k : 0, 0, L * k, H); ctx.clip();
+    ctx.save(); ctx.translate(x, y - z * .4); ctx.scale(1, up * 1.15 / L); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, L); g.addColorStop(0, 'rgba(20,18,25,.85)'); g.addColorStop(.5, 'rgba(20,18,25,.6)'); g.addColorStop(1, 'rgba(20,18,25,0)'); ctx.fillStyle = g; ctx.fillRect(-L, -L, L * 2, L * 2); ctx.restore();
+    const e = ctx.createLinearGradient(x + f * m, 0, x + f * (m + w * 1.2), 0), c = d.color; e.addColorStop(0, c); e.addColorStop(.75, c); e.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = e; ctx.fillRect(Math.min(x + f * m, x + f * (m + w * 1.2)), y + 9, w * 1.2, 3);
+    disp(ctx, kindOf(d), x + f * (m + 2), y - z * .9 - 8, 20, '#d9d5de', { font: 'ui', skew: 0, align: side ? 'right' : 'left' }); disp(ctx, nm(d).toUpperCase(), x + f * m + (side ? z * .06 : 0), y, z, '#fff', { align: side ? 'right' : 'left' }); ctx.restore();
+  }
+  // four frames of brushed steel rushing past: that is the cut
+  wipe(ctx, i) {
+    if (i < 0 || i > 4) return; const r = seededRng(9 + i), s = H * SLANT; ctx.save(); ctx.transform(1, 0, -SLANT, 1, s, 0);
+    const a = [.35, .8, .95, .7, .3][i], x = lerp(-W * .5, W * .5, i / 4); ctx.globalAlpha = a; const g = ctx.createLinearGradient(x - W * .7, 0, x + W * .9, 0); g.addColorStop(0, 'rgba(26,23,31,0)'); g.addColorStop(.3, '#1d1a22'); g.addColorStop(.62, '#3b3642'); g.addColorStop(.7, '#1d1a22'); g.addColorStop(1, 'rgba(26,23,31,0)'); ctx.fillStyle = g; ctx.fillRect(-s - 10, 0, W + s * 2 + 20, H);
+    for (let n = 0; n < 26; n++) { ctx.fillStyle = `rgba(255,${226 + r() * 20 | 0},${196 + r() * 40 | 0},${.06 + r() * .2})`; ctx.fillRect(x + (r() - .5) * W * 1.4, r() * H, W * (.2 + r() * .5), 1 + r() * 4); } ctx.restore();
   }
   ready3() { return G3.loaded([this.p1, this.p2].map(d => (d.base || d).id), this.stage); }
 }
@@ -299,7 +368,7 @@ class GauntletRun {
     m2.dmg = .74 + w * .032 + (boss ? .1 : 0) + late * .006; m2.taken = 1; m1.revive = Math.max(0, m1.revive - this.revives);
     const opts = { mode: 'gauntlet', rounds: 1, quick: w > 1 && !boss, boss, wave: w, label: `FIGHT ${w}`, card: boss ? `Fight ${w}: boss` : `Fight ${w}`, level: clamp(.1 + (w - 1) * .15 + (boss ? .3 : 0), 0, 3), hp2: (.56 + w * .045 + late * .01) * (boss ? 1.3 : 1), startHp: this.hp, mods1: m1, mods2: m2, run: this, onEnd: i => this.onEnd(i), onQuit: s => this.over({ result: 'quit', p2: s.p2def }) };
     preloadFighter(this.foe);
-    const stage = boss ? 'core' : this.foe.stage;
+    const stage = boss ? 'core' : this.foe.stage; if (opts.quick) busts(this.p1, this.foe);
     Game.go(w === 1 || boss ? new VsScene(this.p1, this.foe, stage, opts) : new FightScene(this.p1, this.foe, stage, opts));
   }
   onEnd(info) {
