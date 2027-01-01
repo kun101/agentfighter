@@ -3,32 +3,42 @@
 import * as THREE from 'three';
 import { data, texture } from './assets.js';
 
-const C = h => new THREE.Color(h);
-// sky/env: [top, horizon, ground]; key/rim/fill: [colour, power, x, y, z]; fog of the actors' world; parts = what floats in the air
+const C = h => new THREE.Color(h), ENV = 1;
+// Shadow tint, light tint and shadow lift of the picture: warm daylight, night, dry air, sea
+const W = [[.94, .98, 1.10], [1.03, 1, .96], [.0045, .0045, .006]], N = [[.95, .98, 1.08], [1.01, 1, .99], [.0045, .0045, .007]], D = [[.97, 1, 1.05], [1.02, 1, .97], [.0035, .004, .005]], S = [[.94, 1, 1.06], [1.03, 1, .95], [.0035, .005, .0065]];
+// sky: [top, horizon, ground]; key: [colour, power, x, y, z], always near white so skin keeps its colour; rimL/rimR: edge light on the left and right of every body;
+// haze: air in front of far cards; gain/sat: cards, gk/gsat: floor picture; parts = what floats in the air
 export const LOOK = {
-  library: { sky: ['#1c1a2a', '#a0735a', '#2e211c'], key: ['#ffe6c8', 3.6, -3, 6, 6], rim: ['#ffb066', 5, 4, 5, -6], rim2: ['#7b8cff', 2.4, -6, 4, -5], env: .55, floor: '#6a3f28', gloss: .35, parts: 'dust', pc: '#ffd9a0', grade: [1.04, 1, .95], accent: '#ffb35c', haze: ['#ffb878', 0.01], gain: 0.52, sat: 0.86 },
-  city: { sky: ['#0a0720', '#6a2a9c', '#1b1030'], key: ['#d9c8ff', 2.6, 3, 7, 6], rim: ['#ff4fd0', 6, 5, 4, -6], rim2: ['#3fd0ff', 5.5, -6, 4, -5], env: .6, floor: '#1a1526', gloss: .85, parts: 'rain', pc: '#9fd8ff', grade: [1, .98, 1.06], accent: '#ff5fd6', haze: ['#6a3cc0', 0.012], gain: 0.46, sat: 1.0 },
-  observatory: { sky: ['#0b1030', '#5a62c8', '#20233f'], key: ['#e6e4ff', 2.8, -4, 7, 5], rim: ['#9fb4ff', 5.5, 4, 5, -6], rim2: ['#ffd28a', 3, -6, 4, -5], env: .6, floor: '#3a3c58', gloss: .6, parts: 'dust', pc: '#cfd6ff', grade: [.98, 1, 1.06], accent: '#a9b6ff', haze: ['#4a5ac0', 0.008], gain: 0.62, sat: 1.0 },
-  launchpad: { sky: ['#6b3a2a', '#f0a26a', '#7a3a22'], key: ['#ffe0c0', 3.1, 5, 6, 5], rim: ['#ff9a5a', 5, -5, 4, -6], rim2: ['#ffd9b0', 3, 6, 4, -5], env: .8, floor: '#8a4a30', gloss: .08, parts: 'dust', pc: '#ffc49a', grade: [1.05, 1, .94], accent: '#ff9a5a', haze: ['#ff9a60', 0.01], gain: 0.6, sat: 0.95 },
-  plaza: { sky: ['#2a1650', '#ff7a6a', '#4a1f5a'], key: ['#ffe2d0', 2.5, -4, 6, 6], rim: ['#ff6fa8', 5.5, 5, 4, -6], rim2: ['#7a8cff', 3.4, -6, 4, -5], env: .7, floor: '#5a3a6a', gloss: .55, parts: 'petals', pc: '#ffb0cf', grade: [1.03, .99, 1.02], accent: '#ff7fb0', haze: ['#ff80b0', 0.007], gain: 0.35, sat: 0.95 },
-  runway: { sky: ['#3f7fd0', '#dff0ff', '#9fc0e0'], key: ['#fff6e6', 2.5, 5, 7, 5], rim: ['#ffffff', 2.6, -5, 5, -6], rim2: ['#bfe0ff', 1.8, 6, 4, -5], env: .42, floor: '#aab6c6', gloss: .3, parts: 'dust', pc: '#ffffff', grade: [1, 1.01, 1.03], accent: '#9fd6ff', haze: ['#cfe6ff', 0.007], gain: 0.58, sat: 0.95 },
-  trench: { sky: ['#02060f', '#0c4a78', '#04121f'], key: ['#f2f4ee', 2.5, -2.6, 5.6, 7], rim: ['#3fd8ff', 6, 5, 5, -6], rim2: ['#4f7fff', 4, -6, 4, -5], env: .75, floor: '#123244', gloss: .5, parts: 'bubbles', pc: '#bdf0ff', grade: [.92, 1.02, 1.08], accent: '#45d8ff', haze: ['#1880b0', 0.034], gain: 0.8, sat: 1.0 },
-  paris: { sky: ['#3a3560', '#ffb27a', '#5a4a4a'], key: ['#ffe2b8', 3.4, 5, 6, 5], rim: ['#ffa060', 3.2, -5, 4, -6], rim2: ['#9fa8ff', 3, 6, 4, -5], env: .7, floor: '#7a6a66', gloss: .45, parts: 'petals', pc: '#ffd0a0', grade: [1.05, 1, .96], accent: '#ffb878', haze: ['#ffa878', 0.008], gain: 0.56, sat: 0.92 },
-  core: { sky: ['#06020c', '#5a10a0', '#12041e'], key: ['#ffd0e8', 2.4, 2, 7, 6], rim: ['#ff2f6a', 7, 5, 4, -6], rim2: ['#3fe0ff', 6, -6, 4, -5], env: .5, floor: '#170a22', gloss: .9, parts: 'embers', pc: '#ff5a8a', grade: [1.03, .97, 1.06], accent: '#ff3b6c', haze: ['#8a20a0', 0.006], gain: 0.4, sat: 1.0 },
+  library: { sky: ['#1c1a2a', '#a0735a', '#2e211c'], key: ['#fff1e0', 3.65, -1.6, 4.6, 6.2], rimL: ['#8fa8ff', 5.2], rimR: ['#ffb469', 6.8], floor: '#6a3f28', gloss: .35, parts: 'dust', pc: '#ffd9a0', accent: '#ffb35c', haze: ['#c9a98c', .012], gain: 0.62, sat: 0.76, gsat: 0.8, gk: 0.85, grade: W },
+  city: { sky: ['#0a0720', '#6a2a9c', '#1b1030'], key: ['#f4efff', 3.5, 1.6, 4.8, 6.0], rimL: ['#35c8ff', 8.0], rimR: ['#ff4fc4', 8.0], floor: '#1a1526', gloss: .85, parts: 'rain', pc: '#9fd8ff', accent: '#ff5fd6', haze: ['#5a4a8c', .014], gain: 0.85, sat: 0.8, gsat: 0.8, gk: 1.15, grade: N },
+  observatory: { sky: ['#0b1030', '#5a62c8', '#20233f'], key: ['#f3f2ff', 3.5, -1.6, 4.8, 6.0], rimL: ['#ffcf8a', 5.6], rimR: ['#8fb0ff', 8.4], floor: '#3a3c58', gloss: .6, parts: 'dust', pc: '#cfd6ff', accent: '#a9b6ff', haze: ['#5a68a8', .010], gain: 0.95, sat: 0.78, gsat: 0.8, gk: 1.5, grade: N },
+  launchpad: { sky: ['#6b3a2a', '#f0a26a', '#7a3a22'], key: ['#fff0e0', 3.9, 2.0, 4.6, 5.8], rimL: ['#ffae72', 6.1], rimR: ['#9cc4ff', 4.0], floor: '#8a4a30', gloss: .08, parts: 'dust', pc: '#ffc49a', accent: '#ff9a5a', haze: ['#d9a884', .012], gain: 0.72, sat: 0.84, gsat: 0.8, gk: 0.85, grade: W },
+  plaza: { sky: ['#2a1650', '#ff7a6a', '#4a1f5a'], key: ['#fff0e8', 3.5, -1.6, 4.6, 6.2], rimL: ['#7f9cff', 6.8], rimR: ['#ff7fb4', 7.2], floor: '#5a3a6a', gloss: .55, parts: 'petals', pc: '#ffb0cf', accent: '#ff7fb0', haze: ['#c98fb0', .010], gain: 0.42, sat: 0.74, gsat: 0.74, gk: 0.9, grade: N },
+  runway: { sky: ['#3f7fd0', '#dff0ff', '#9fc0e0'], key: ['#fff6e8', 4.05, 2.0, 5.4, 5.4], rimL: ['#ffffff', 4.3], rimR: ['#bfe0ff', 3.6], floor: '#aab6c6', gloss: .3, parts: 'dust', pc: '#ffffff', accent: '#9fd6ff', haze: ['#cfe0f2', .007], gain: 0.52, sat: 1.15, gsat: 1.1, gk: 0.95, grade: D },
+  trench: { sky: ['#02060f', '#0c4a78', '#04121f'], key: ['#f6f8f2', 3.65, -1.4, 5.2, 5.8], rimL: ['#6f95ff', 6.8], rimR: ['#4fdcff', 8.0], floor: '#123244', gloss: .5, parts: 'bubbles', pc: '#bdf0ff', accent: '#45d8ff', haze: ['#3f7f98', .030], gain: 0.7, sat: 0.82, gsat: 0.8, gk: 0.8, grade: S },
+  paris: { sky: ['#3a3560', '#ffb27a', '#5a4a4a'], key: ['#fff0dc', 3.8, 2.0, 4.6, 5.8], rimL: ['#ffb070', 6.4], rimR: ['#9db0ff', 5.6], floor: '#7a6a66', gloss: .45, parts: 'petals', pc: '#ffd0a0', accent: '#ffb878', haze: ['#c9a09a', .009], gain: 0.66, sat: 0.86, gsat: 0.9, gk: 1.0, grade: W },
+  core: { sky: ['#06020c', '#5a10a0', '#12041e'], key: ['#fff0f4', 3.5, 1.4, 4.8, 6.0], rimL: ['#3fd8ff', 8.4], rimR: ['#ff3f74', 8.8], floor: '#170a22', gloss: .9, parts: 'embers', pc: '#ff5a8a', accent: '#ff3b6c', haze: ['#5a3a80', .010], gain: 0.62, sat: 0.76, gsat: 0.85, gk: 1.0, grade: N },
 };
-// lighting environment painted from the stage palette: soft sky, warm floor, and the big soft lamps metal needs to read as metal
+// the room fighters reflect: the stage's hue at low strength, a soft lamp in front and above, and a narrow strip in each edge colour so metal, glass and leather get clean highlights
 export function envScene(k) {
-  const L = LOOK[k], s = new THREE.Scene(), g = new THREE.SphereGeometry(20, 32, 24), p = g.attributes.position, col = new Float32Array(p.count * 3), a = C(L.sky[0]), b = C(L.sky[1]), c = C(L.sky[2]), t = new THREE.Color();
-  for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 20; if (y > 0) t.copy(b).lerp(a, Math.pow(y, .55)); else t.copy(b).multiplyScalar(.35).lerp(c, Math.min(1, -y * 3)); col.set([t.r, t.g, t.b], i * 3); }
+  const L = LOOK[k], s = new THREE.Scene(), g = new THREE.SphereGeometry(20, 32, 24), p = g.attributes.position, col = new Float32Array(p.count * 3), t = new THREE.Color(), lu = c => c.r * .2126 + c.g * .7152 + c.b * .0722;
+  const [a, b, c] = L.sky.map((h, i) => { const q = C(h), l = lu(q), m = [.16, .11, .04][i] * ENV / l, f = x => l + (x - l) * .3; return new THREE.Color(f(q.r) * m, f(q.g) * m, f(q.b) * m); });
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 20; if (y > 0) t.copy(b).lerp(a, Math.pow(y, .55)); else t.copy(b).lerp(c, Math.min(1, -y * 3)); col.set([t.r, t.g, t.b], i * 3); }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); s.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
-  const lamp = (q, w, h, k2) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: C(q[0]).multiplyScalar(q[1] * k2), side: THREE.DoubleSide })); m.position.set(q[2], q[3], q[4]).setLength(13); m.lookAt(0, 1, 0); s.add(m); };
-  lamp(L.key, 7, 4, 2.2); lamp(L.rim, 2.5, 9, 1.6); lamp(L.rim2, 2.5, 9, 1.6); lamp([L.key[0], 1, 0, 9, 1], 12, 1.2, 3); return s;
+  const lamp = (h, v, w, hh, x, y, z) => { const c2 = C(h), m = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), new THREE.MeshBasicMaterial({ color: c2.multiplyScalar(v), side: THREE.DoubleSide })); m.position.set(x, y, z).setLength(13); m.lookAt(0, 1, 0); s.add(m); };
+  lamp('#ffffff', 6, 3.2, 2, L.key[2], L.key[3], L.key[4]); lamp(L.rimL[0], 3, 1, 9, -9, 3, -6); lamp(L.rimR[0], 3, 1, 9, 9, 3, -6); lamp('#ffffff', 1.5, 12, 1.2, 0, 9, 1); return s;
 }
 
 const VS = `varying vec4 vP; varying vec3 vW; uniform mat4 uProj; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vP = uProj * w; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const FS = `uniform sampler2D uMap; varying vec4 vP; varying vec3 vW; uniform float uCut; uniform float uDim; uniform vec4 uMist; uniform float uSat; uniform float uTime; uniform float uGain;
-void main(){ vec2 uv = vP.xy / vP.w * .5 + .5; uv.x = 1. - abs(1. - abs(uv.x)); vec4 c = texture2D(uMap, uv); float al = 1.; if (uCut > 0.) { al = clamp((c.a - .5) / max(fwidth(c.a), .002) + .5, 0., 1.); if (al < .04) discard; } vec3 k = c.rgb; k = k * k * (k * .305306011 + .682171111) + k * .012522878; 
- float hot = smoothstep(.72, 1., max(c.r, max(c.g, c.b))); k *= uGain * (1. + hot * 1.1); k = mix(vec3(dot(k, vec3(.3, .59, .11))), k, uSat); k = mix(k, uMist.rgb * uGain, uMist.a * mix(1., .55, smoothstep(0., 14., vW.y))); gl_FragColor = vec4(k * uDim, al);
+const FS = `uniform sampler2D uMap; varying vec4 vP; varying vec3 vW; uniform float uCut; uniform float uDim; uniform vec4 uMist; uniform float uSat; uniform float uTime; uniform float uGain; uniform float uBlur;
+vec3 dec(vec3 k){ return k * k * (k * .305306011 + .682171111) + k * .012522878; }
+void main(){ vec2 uv = vP.xy / vP.w * .5 + .5; uv.x = 1. - abs(1. - abs(uv.x)); float al = 1.; vec3 k; vec4 c;
+ if (uBlur > .4) { // out of focus: light is averaged after the lamps are boosted, so they open into discs. uBlur counts pixels of a 1920 wide picture
+  vec2 sz = vec2(textureSize(uMap, 0)), r = uBlur / 1920. * vec2(1., sz.x / sz.y); float lod = log2(max(1., uBlur * .6 * sz.x / 1920.)), a = 0., w = 0.; k = vec3(0.);
+  for (int i = 0; i < 9; i++) { float f = float(i) * 2.399963, q = sqrt((float(i) + .3) / 8.6); c = textureLod(uMap, uv + vec2(cos(f), sin(f)) * q * r, lod); float m = uCut > 0. ? c.a + .001 : 1.; k += dec(c.rgb) * (1. + smoothstep(.72, 1., max(c.r, max(c.g, c.b))) * 1.1) * m; a += c.a; w += m; }
+  k *= uGain / w; if (uCut > 0.) { al = a / 9.; if (al < .02) discard; } }
+ else { c = texture2D(uMap, uv); if (uCut > 0.) { al = clamp((c.a - .5) / max(fwidth(c.a), .002) + .5, 0., 1.); if (al < .04) discard; } k = dec(c.rgb) * uGain * (1. + smoothstep(.72, 1., max(c.r, max(c.g, c.b))) * 1.1); }
+ k = mix(vec3(dot(k, vec3(.3, .59, .11))), k, uSat); k = mix(k, uMist.rgb * uGain, uMist.a * mix(1., .55, smoothstep(0., 14., vW.y))); gl_FragColor = vec4(k * uDim, al);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`;
@@ -40,14 +50,15 @@ export class Stage3D {
     const lite = this.lite; // phones: a third of the texture memory, hard to tell apart on a small screen
    
     const d = await data('stage_' + this.key); if (this.dead) return; this.d = d;
-    const tx = await Promise.all(d.layers.map(l => texture(l.img, l.mime, { aniso: 1, mip: false, maxW: lite ? 1440 : 0 })));
+    const tx = await Promise.all(d.layers.map(l => texture(l.img, l.mime, { aniso: 1, mip: l.name !== 'ground', maxW: lite ? 1440 : 0 })));
     d.layers.forEach((l, i) => {
       if (l.name === 'ground') { this.ground = { map: tx[i], proj: new THREE.Matrix4().fromArray(l.proj), gain: (l.gain || 1) * (this.look.gain || .55) }; this.mats.push(tx[i]); return; }
       const D = l.y + 9.2, o = new THREE.Mesh(new THREE.PlaneGeometry(2 * l.hx * D * 2, /* mirrored past the picture's edge, for the steep cinematic angles */ (l.hi - l.lo) * D)); o.position.set(0, 1.42 + (l.hi + l.lo) / 2 * D, -l.y); o.userData.y = l.y; const pj = new THREE.Matrix4().fromArray(l.proj);
-      const m = new THREE.ShaderMaterial({ uniforms: { uMap: { value: tx[i] }, uProj: { value: pj }, uCut: { value: l.cut ? .5 : 0 }, uDim: this.dim, uTime: this.time, uGain: { value: (l.gain || 1) * (this.look.gain || .55) }, uSat: { value: this.look.sat || 1 }, uMist: { value: mist(this.look.haze, l.y) } }, vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide, fog: false });
-      if (l.cut) m.alphaToCoverage = true; o.material = m; o.frustumCulled = false; o.renderOrder = -20 + i; this.mats.push(m, tx[i]); this.g.add(o);
+      const m = new THREE.ShaderMaterial({ uniforms: { uMap: { value: tx[i] }, uProj: { value: pj }, uCut: { value: l.cut ? .5 : 0 }, uDim: this.dim, uTime: this.time, uBlur: { value: 0 }, uGain: { value: (l.gain || 1) * (this.look.gain || .55) }, uSat: { value: this.look.sat || 1 }, uMist: { value: mist(this.look.haze, l.y) } }, vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide, fog: false });
+      if (l.cut) m.transparent = true; /* blended, far to near, so soft edges stay smooth when out of focus */ o.material = m; o.frustumCulled = false; o.renderOrder = -20 + i; this.mats.push(m, tx[i]); this.g.add(o);
     });
     this.ready = true;
   }
+  blur(k, near) { this.g.children.forEach(o => { const u = o.material.uniforms, y = o.userData.y; if (u && u.uBlur) u.uBlur.value = near * Math.min(1, Math.max(0, (y - 6) / 60)) * (1 - k) + k * 9 * Math.min(1, Math.max(.3, (y - 3) / 20)); }); } // k: how dramatic the camera is
   dispose() { this.dead = true; this.g.removeFromParent(); for (const m of this.mats) m.dispose(); this.g.traverse(o => o.geometry && o.geometry.dispose()); }
 }

@@ -27,8 +27,29 @@ const clamp01 = x => Math.max(0, Math.min(1, x));
 export function surfOf(name) { return name.split('_').pop().replace(/\.\d+$/, ''); }
 export function slotOf(name) { return name.split('_')[0]; }
 
+// The fighters' own light rig. Every fighter gets a soft light on his front whichever side he stands, and a thin coloured edge left and right in
+// screen space, so he stands out from any background in any camera. Shared by all: colours x power. Per fighter: the direction of his front.
+export const RIG = { uRimLc: { value: new THREE.Color(0, 0, 0) }, uRimRc: { value: new THREE.Color(0, 0, 0) }, uFillC: { value: new THREE.Color(0, 0, 0) }, uRigK: { value: 1 } };
+const RIGS = new WeakMap(); // one per actor, found by an object every material of that actor shares
+export function rigOf(o) { let r = o && RIGS.get(o); if (!r) { r = { uFront: { value: new THREE.Vector3(0, .24, .97) }, uLampP: { value: new THREE.Vector3() }, uLampC: { value: new THREE.Color(0, 0, 0) }, uOwnL: { value: new THREE.Color(0, 0, 0) }, uOwnR: { value: new THREE.Color(0, 0, 0) } }; if (o) RIGS.set(o, r); } return r; }
+const RIG_F = `
+  float rigNv = 1. - saturate(dot(normal, normalize(vViewPosition))), rigAo = 1.;
+  #ifdef USE_AOMAP
+    rigAo = clamp(ambientOcclusion, 0., 1.);
+  #endif
+  #ifndef SHELL
+  { vec3 A = max(diffuseColor.rgb, vec3(.02)), Ad = material.diffuseContribution * RECIPROCAL_PI;
+    reflectedLight.directDiffuse *= mix(1., rigAo, .45); reflectedLight.directSpecular *= mix(1., rigAo, .6);
+    reflectedLight.directDiffuse += Ad * uFillC * pow(saturate(dot(normal, uFront) * .7 + .3), 1.5) * rigAo;
+    vec3 E = reflectedLight.directDiffuse / A, I = reflectedLight.indirectDiffuse / A; const vec3 LW = vec3(.2126, .7152, .0722);
+    reflectedLight.directDiffuse = A * mix(vec3(dot(E, LW)), E, uKeep); reflectedLight.indirectDiffuse = A * mix(vec3(dot(I, LW)), I, uKeep); // how much stage colour lands on the body
+    vec3 ld = uLampP + vViewPosition; float l2 = dot(ld, ld); reflectedLight.directDiffuse += Ad * PI * uLampC * (saturate(dot(normal, ld / sqrt(l2 + 1e-5)) * .8 + .2) / (1. + 9. * l2)) * rigAo; } // his own flames or halo
+  #endif
+  outgoingRim = ((uRimLc + uOwnL) * saturate(dot(normal, vec3(-.859, .420, -.280)) * 1.6 - .15) + (uRimRc + uOwnR) * saturate(dot(normal, vec3(.859, .420, -.280)) * 1.6 - .15)) * smoothstep(.45, .85, rigNv) * rigAo * (.20 + .20 * min(1., dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)) * 4.)) * uRimM * uRigK;
+`;
 const HEAD_V = `varying vec3 vRest; varying vec3 vRestN; uniform mat4 uRest;\n#ifdef SHELL\nuniform float uShell; uniform float uFurLen; uniform vec3 uSway; uniform vec3 uFace; varying float vFl;\n#endif\n`;
 const HEAD_F = `varying vec3 vRest; varying vec3 vRestN; uniform sampler2D uDet; uniform vec4 uDetK; uniform vec3 uFuzz; uniform vec4 uFlash; uniform float uGlow; uniform vec3 uRimC;
+uniform vec3 uRimLc, uRimRc, uFillC, uFront, uLampP, uLampC, uOwnL, uOwnR; uniform float uRigK, uKeep, uRimM; vec3 outgoingRim = vec3(0.);
 float tri(vec3 p, vec3 w){ return texture2D(uDet, p.zy, 1.2).b * w.x + texture2D(uDet, p.xz, 1.2).b * w.y + texture2D(uDet, p.xy, 1.2).b * w.z; }
 vec3 triW(){ vec3 w = pow(abs(vRestN), vec3(5.)); return w / (w.x + w.y + w.z); }
 float gDet;
@@ -92,8 +113,8 @@ export function makeMaterial(src, rest, opts = {}) {
   if (phys) { m.clearcoat = sf.coat; m.clearcoatRoughness = surfOf(name) === 'skin' ? .28 : .06; }
   const lit = sf.holo || /^(petal|halo|star)/.test(name); // parts that carry their own colour into dark arenas
   if (lit) { m.emissive.set(0xffffff); m.emissiveIntensity = /^star/.test(name) ? .85 : sf.holo ? .22 : .5; }
-  m.name = name;
-  const u = m.userData.u = { uRest: { value: rest }, uDet: { value: TEX[sf.tex] || white }, uDetK: { value: new THREE.Vector4(sf.k || 1, (sf.bump || 0) * .0011, sf.tint || 0, sf.rk || .12) }, uFuzz: { value: new THREE.Vector3(sf.fuzz || 0, sf.fuzz || 0, sf.fuzz || 0) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uGlow: { value: 0 }, uRimC: { value: new THREE.Color(1, 1, 1) } };
+  m.name = name; const sn = surfOf(name), skinny = sn === 'flesh' || sn === 'skin';
+  const u = m.userData.u = { ...RIG, ...rigOf(opts.sway), uKeep: { value: skinny || slotOf(name) === 'face' ? .45 : .8 }, uRimM: { value: opts.shell != null || sf.fur ? .35 : skinny ? .55 : sn === 'metal' ? 1.2 : sn === 'glass' ? .6 : 1 }, uRest: { value: rest }, uDet: { value: TEX[sf.tex] || white }, uDetK: { value: new THREE.Vector4(sf.k || 1, (sf.bump || 0) * .0011, sf.tint || 0, sf.rk || .12) }, uFuzz: { value: new THREE.Vector3(sf.fuzz || 0, sf.fuzz || 0, sf.fuzz || 0) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uGlow: { value: 0 }, uRimC: { value: new THREE.Color(1, 1, 1) } };
   if (tx) { u.uDetK.value.y *= .45; u.uDetK.value.z *= .35; u.uDetK.value.w *= .5; if (opts.lut) { u.uLut = { value: opts.lut }; m.defines = Object.assign(m.defines || {}, { RELUT: 1 }); } } // the maps hold the detail; the tiling layer only adds grain up close
   if (opts.shell != null) { u.uShell = { value: opts.shell }; u.uFurLen = { value: opts.furLen }; u.uSway = opts.sway; u.uFace = { value: new THREE.Vector3(...(opts.face || [0, 0, .01])) }; m.defines = Object.assign(m.defines || {}, { SHELL: 1 }); m.alphaToCoverage = true; }
   m.onBeforeCompile = s => {
@@ -128,8 +149,9 @@ export function makeMaterial(src, rest, opts = {}) {
         { float h = gDet * uDetK.y * 2.; vec2 dh = vec2(dFdx(h), dFdy(h)); vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); vec3 R1 = cross(sy, normal), R2 = cross(normal, sx); float det = dot(sx, R1); float fade = clamp(1.4 - length(fwidth(vRest)) * uDetK.x * 46., 0., 1.);
           vec3 gr = sign(det) * (dh.x * R1 + dh.y * R2) * fade; normal = normalize(abs(det) * normal - gr); }
         #endif`)
-      .replace('#include <opaque_fragment>', `{ float nv = 1. - saturate(dot(normal, normalize(vViewPosition))); outgoingLight += diffuseColor.rgb * uFuzz * pow(nv, 2.5) * (reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(.02)) * .9 + .05);
-          outgoingLight += uRimC * pow(nv, 3.5) * uGlow; outgoingLight = mix(outgoingLight, uFlash.rgb * 1.6, uFlash.w * (.35 + .65 * nv)); }
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + RIG_F)
+      .replace('#include <opaque_fragment>', `{ outgoingLight += outgoingRim; float nv = 1. - saturate(dot(normal, normalize(vViewPosition))); outgoingLight += diffuseColor.rgb * uFuzz * pow(nv, 2.5) * (reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(.02)) * .9 + .05);
+          outgoingLight += uRimC * pow(nv, 3.5) * uGlow; outgoingLight = mix(outgoingLight, uFlash.rgb * 1.15, uFlash.w * (.15 + .85 * nv * nv)); }
         #include <opaque_fragment>`);
     if (lit) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= diffuseColor.rgb;');
   };

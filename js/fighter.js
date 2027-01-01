@@ -12,6 +12,45 @@ const SCALING = [1, 1, .94, .88, .82, .76, .7, .65, .6, .55, .5]; // damage of t
 const JUG_MAX = 9;                          // airborne hits before the foe simply falls out
 const newStats = () => ({ hits: 0, dmg: 0, maxCombo: 0, specials: 0, supers: 0, pguards: 0, throws: 0, launches: 0, punishes: 0, slips: 0, oc: 0, sig: 0 });
 
+// ---------- how each art spends the frames of a strike ----------
+// in: how soon the load is reached. creep: how far it keeps sinking (heavy). whip: frames of the strike itself [light, heavy]. drive: how far it punches through while active.
+// hold, mid, end: share of the recovery where the limb stays out, where the follow-through is reached, and where he is back in stance. settle: a last sink of the whole body
+const TIMING = {
+  other: { in: 1.3, creep: .1, whip: [3, 4], drive: 0, hold: [.06, .16], mid: [.42, .46], end: .9 },
+  kungfu: { in: 1.25, creep: .12, whip: [3, 4], drive: 0, hold: [.06, .14], mid: [.46, .48], end: .87 },
+  boxing: { in: 1.25, creep: .08, whip: [3, 4], drive: .35, hold: [0, 0], mid: [.14, .3], end: .92 },
+  taekwondo: { in: 1.3, creep: .06, whip: [3, 3], drive: 0, hold: [.08, .14], mid: [.4, .44], end: .88 },
+  sumo: { in: 1.35, creep: .14, whip: [3, 4], drive: .2, hold: [0, .02], mid: [.3, .36], end: .82, settle: .07 },
+  capoeira: { in: 1.25, creep: .08, whip: [3, 4], drive: .1, hold: [.02, .08], mid: [.36, .4], end: .92, riseSpin: 1 },
+  plush: { in: 1.35, creep: .1, whip: [3, 3], drive: 0, hold: [.06, .08], mid: [.44, .46], end: .9 },
+};
+const LEADS = ['yh', 'yc', 'pl', 'pr'];
+// floor first, then hips, then chest, and the striking limb last of all
+const FIRST = { lean: 1, fl: 1, bl: 1, hl: 1, hr: 1, pl: 1, pr: 1, yh: 1, yw: 1, dx: 1, dy: 1, zf: 1, zb: 1 }, SECOND = { yc: 1, sd: 1, ro: 1, head: 1, lk: 1, rot: 1, tip: 1, sq: 1 };
+function chainPose(a, b, k, leg) {
+  const l = lerpPose(a, b, sm3(Math.min(1, k * 1.45)) * .5 + Math.min(1, k * 1.45) * .5), m = lerpPose(a, b, Math.min(1, k * 1.2)), o = lerpPose(a, b, Math.pow(k, 1.45)), z = leg === 'fl' ? 'zf' : 'zb';
+  for (const q in o) if (q !== leg && !(leg && q === z)) o[q] = FIRST[q] ? l[q] : SECOND[q] || leg && (q === 'fa' || q === 'ba') ? m[q] : o[q]; return o;
+}
+// a heavy blow carries the trunk past its key. Never a joint: an arm or leg pushed past its key bends the wrong way
+function pushOn(a, b, t) { const o = Object.assign({}, b); for (const k of ['lean', 'head', 'dx', 'dy', 'yh', 'yc', 'sd']) o[k] = a[k] + (b[k] - a[k]) * t; return o; }
+// for two-key moves: a kick folds back to its chamber before the foot goes down, a fist sinks through the target and starts home
+const AFTER = new WeakMap();
+function followOf(a, k, base, kick) {
+  let f = AFTER.get(k); if (f && f.b === base) return f.p; const p = kick ? lerpPose(k, a, .72) : pushOn(a, lerpPose(k, base, .3), 1);
+  if (kick) p.twist = k.twist; else { p.lean = k.lean + (k.lean - a.lean) * .12; p.yc = k.yc + 8 * Math.sign(k.ba[0] - k.fa[0]); } p.rot = k.rot; p.fit = k.fit; AFTER.set(k, { b: base, p }); return p;
+}
+// Rituals from the style's own header, seq: { win: [[frame, 'pose' or a pose], ...], winLoop: [from, period] }. The loop rocks between the last two keys.
+// The second fighter's intro starts when the camera reaches him, 78 frames in
+function seqKeys(d, name) { const S = (STYLES[d.style] || {}).seq, q = S && S[name]; if (!q) return null; return q.k || Object.defineProperty(q, 'k', { value: q.map(([f, p]) => [f, typeof p === 'string' ? [].concat(poseOf(d, p))[0] : p]) }).k; }
+function seqPose(d, name, t) {
+  const ks = seqKeys(d, name); if (!ks || ks.some(k => !k[1])) return null; const S = STYLES[d.style].seq, L = S[name + 'Loop'], n = ks.length; let p, i = 1;
+  if (L && t > L[0]) p = lerpPose(ks[n - 1][1], ks[n - 2][1], .5 - .5 * Math.cos((t - L[0]) / L[1] * 2 * Math.PI)); else { while (i < n - 1 && t > ks[i][0]) i++; p = lerpPose(ks[i - 1][1], ks[i][1], Ease.inOut(clamp((t - ks[i - 1][0]) / (ks[i][0] - ks[i - 1][0]), 0, 1))); }
+  return p;
+}
+// where a fighter was struck, while the blow is still sinking in
+const RISING = /upper|hop|slam0/, CHOP = /^(slam|astraight|ahkick|headbutt)$/;
+function hitShape(f) { const m = f.opp && f.opp.move, a = m && m.anim || '', Q = n => poseOf(f.def, n); return [].concat(RISING.test(a) ? f.def.poses && f.def.poses.hitUp || (f.def.style === 'plush' ? Q('hitHard') : Q('hitUp')) : /sweep|short/.test(a) ? Q('hitLeg') : m && m.box && m.box[1] + m.box[3] * .5 > -118 * f.s ? Q('hitGut') : Q('hitHard'))[0]; }
+
 class Fighter {
   // o: { mods: Gauntlet upgrades (see progress.js), hp: health multiplier }
   constructor(def, side, o = {}) {
@@ -201,7 +240,6 @@ class Fighter {
     if (mv.key === 'sig') this.stats.sig++;
     this.move = mv; this.mt = 0; this.contact = false; this.hitCount = 0; this.rehit = 0; this.chargeN = 0; this.stored = 0; this.state = 'attack'; this.airMove = !!mv.air; if (mv.air) this.airAttacked = true; else this.vx = 0;
     this.t = 0; this.alpha = 1; this.drawFacing = this.facing;
-    if (mv.special && !mv.super) Sound.play('whiff');
     if (!mv.light && !mv.air) Sound.effort(this.id, mv.special || mv.hit >= 14 ? 2 : 1);
     return true;
   }
@@ -251,7 +289,7 @@ class Fighter {
         if (this.tryAttack(g)) break;
         const n = this.dirHist.length, a = this.dirHist[n - 1], b = this.dirHist[n - 2], c = this.dirHist[n - 3], fresh = a.f === g.frame;
         // Slip: Guard + up. A quick step out of the line of a straight attack
-        if (up && inp.guard && (fresh || press.gd) || inp.req === 'slip') { inp.req = null; this.setState('slip'); this.vx = 0; this.slipDir = -this.slipDir; this.stats.slips++; Sound.play('dash'); break; }
+        if (up && inp.guard && (fresh || press.gd) || inp.req === 'slip') { inp.req = null; this.setState('slip'); this.vx = 0; this.slipDir = -this.slipDir; this.stats.slips++; break; }
         if (up && !inp.guard) { this.jumpDir = fwd ? 1 : back ? -1 : 0; this.setState('prejump'); this.vx = 0; break; }
         // dash: double tap
         const dbl = !down && (fwd || back) && n >= 3 && fresh && b.d === 5 && c.d === a.d && (a.d === 6 || a.d === 4) && a.f - c.f < 14;
@@ -260,7 +298,7 @@ class Fighter {
           if (d > 0 || this.backDashes < 2) {
             this.setState('dash'); this.dashDir = d; this.vx = (d > 0 ? 9 : -8.5 * (this.depthT > 0 ? .5 : 1)) * this.facing;
             if (d < 0) { this.inv = 6; this.backDashes++; }
-            Sound.play('dash'); g.addPart({ type: 'dust', x: this.x - this.facing * d * 20, y: GROUND - 6, vx: -this.facing * d * 1.5, vy: -.4, life: 22, size: 12 });
+            g.addPart({ type: 'dust', x: this.x - this.facing * d * 20, y: GROUND - 6, vx: -this.facing * d * 1.5, vy: -.4, life: 22, size: 12 });
             break;
           }
         } else if (this.t > 10) this.backDashes = 0;
@@ -277,7 +315,7 @@ class Fighter {
         break;
       }
       case 'prejump':
-        if (this.t >= 4) { this.state = 'air'; this.t = 0; this.airAttacked = false; this.vy = -S.jumpV; this.vx = this.jumpDir * S.jumpX * sp * this.facing; Sound.play('jump'); g.addPart({ type: 'dust', x: this.x, y: GROUND - 4, vx: 0, vy: -.3, life: 18, size: 14 }); }
+        if (this.t >= 4) { this.state = 'air'; this.t = 0; this.airAttacked = false; this.vy = -S.jumpV; this.vx = this.jumpDir * S.jumpX * sp * this.facing; g.addPart({ type: 'dust', x: this.x, y: GROUND - 4, vx: 0, vy: -.3, life: 18, size: 14 }); }
         break;
       case 'air': this.tryAttack(g); break;
       case 'land':
@@ -374,7 +412,6 @@ class Fighter {
     if (this.rehit > 0) this.rehit--;
     if (m.kind === 'normal' || m.kind === 'throw') {
       if (m.step && mt > su * .35 && mt <= activeEnd) this.vx = m.step * this.facing; else if (!m.air) this.vx *= 0.6;
-      if (mt === activeStart && !m.air) Sound.play(m.light ? 'whiff' : 'whiffH');
       if (mt === activeStart && m.box) g.addPart(swooshPart(this, m));
       if (m.kind === 'throw' && mt >= activeStart && mt <= activeEnd) { const o = this.opp; if (this.canThrow(o, m.range)) { this.startThrow(m.back, g); return; } }
       if (m.gen) { // Generate: stand still and the memory frees up quickly
@@ -455,14 +492,14 @@ class Fighter {
       o.x = this.x + this.facing * 48 * (gr.back ? 1 - 2 * k : 1); o.y = GROUND - (gr.back ? 320 * k * (1 - k) : k * 30); o.throwRot = gr.back ? -k * 180 : -k * 60;
       if (t === gr.dur) {
         const away = this.facing * (gr.back ? -1 : 1); if (gr.back) o.x = this.x - this.facing * 60; o.throwRot = 0;
-        this.dealDirect(o, gr.dmg, g, { launch: [4.5 * away, -7] }); Sound.play('throw'); if (gr.back) this.facing = -this.facing;
+        this.dealDirect(o, gr.dmg, g, { launch: [4.5 * away, -7] }); Sound.fall(o, 1.1, .8); if (gr.back) this.facing = -this.facing;
       }
       if (t >= gr.dur + 14) { this.grab = null; this.setState('stand'); }
     } else { // command slam: lift, then crush
       if (t < 26) { o.x = this.x + this.facing * 30; o.y = GROUND - Math.min(1, t / 14) * 140; o.throwRot = -Math.min(1, t / 14) * 100; }
       else if (t < 32) { const k = (t - 26) / 6; o.x = this.x + this.facing * lerp(30, 70, k); o.y = lerp(GROUND - 140, GROUND, k); o.throwRot = -100 - k * 80; }
       if (t === 32) {
-        o.y = GROUND; o.throwRot = 0; this.dealDirect(o, gr.dmg, g, { down: true }); g.shake = 16; Sound.play('heavy'); Sound.play('throw');
+        o.y = GROUND; o.throwRot = 0; this.dealDirect(o, gr.dmg, g, { down: true }); g.shake = 16; Sound.fall(o, 1.1, .9);
         for (let i = 0; i < 12; i++) g.addPart({ type: 'dust', x: o.x + rand(-60, 60), y: GROUND - rand(0, 10), vx: rand(-3, 3), vy: rand(-2, 0), life: 30, size: rand(10, 18), col: '#9EE7FF' });
         g.addPart({ type: 'ring', x: o.x, y: GROUND - 10, life: 20, col: '#9EE7FF', size: 80 });
       }
@@ -512,7 +549,7 @@ class Fighter {
     const hx = o.x - this.facing * 10, hy = o.y - rand(90, 150) * o.s;
     g.impactFx(hx, hy, this.facing, final ? 3 : 1, final ? '#FFD02E' : (this.def.specials.super.fx || '#fff'));
     if (final) g.impactFrame(hx, hy, this.def.color);
-    Sound.play(final ? 'special' : 'heavy');
+    Sound.hit(this, o, this.move || this.def.specials.super, final ? 3 : 2, hx, hy);
     g.shake = final ? 18 : 6;
     g.hitstop(final ? 16 : 4);
     if (final || o.hp <= 0) {
@@ -537,13 +574,13 @@ class Fighter {
   }
   splat(g) {
     const d = this.x < STAGE_W / 2 ? -1 : 1; this.x = d < 0 ? SIM.L : SIM.R; this.splatted = true; this.wallable = false; this.setState('splat'); this.vx = this.vy = this.pushV = 0; this.y = Math.min(this.y, GROUND - 26);
-    g.shake = Math.max(g.shake, 15); g.hitstop(8); Sound.play('ko'); g.wallHit(this, d);
+    g.shake = Math.max(g.shake, 15); g.hitstop(8); Sound.wall(this); g.wallHit(this, d);
   }
   onLand(g) {
     const S = this.state;
     if (S === 'juggle') {
       if (!this.bounced && this.vy > 5) {
-        this.bounced = true; this.vy = -this.vy * 0.3; this.vx *= 0.5; this.y = GROUND - 1; this.jug = 99; this.wallable = false; Sound.play('land'); g.shake = Math.max(g.shake, 7);
+        this.bounced = true; this.vy = -this.vy * 0.3; this.vx *= 0.5; this.y = GROUND - 1; this.jug = 99; this.wallable = false; Sound.fall(this, 1); g.shake = Math.max(g.shake, 7);
         g.addPart({ type: 'shock', x: this.x, y: GROUND + 2, life: 18, size: 90, col: '#fff' });
         for (let i = 0; i < 8; i++) g.addPart({ type: 'dust', x: this.x + rand(-40, 40), y: GROUND - 4, vx: rand(-2, 2), vy: rand(-1.5, 0), life: 26, size: rand(10, 16) });
         return;
@@ -551,7 +588,7 @@ class Fighter {
       this.vx = 0; this.vy = 0; this.setState(this.koed ? 'ko' : 'down'); this.combo = 0; this.wild = 0; return;
     }
     this.vx = 0; this.vy = 0; if (S === 'ko') return;
-    Sound.play('land');
+    Sound.land(this);
     const m = this.move, rec = S === 'attack' && m ? (m.landRec != null ? m.landRec : m.air ? 3 : 4) : 0;
     this.move = null; this.airMove = false; this.state = 'land'; this.t = 0; this.landRec = rec; this.drawFacing = this.facing;
   }
@@ -585,63 +622,110 @@ class Fighter {
   }
 
   // ---------- pose for rendering ----------
-  currentPose(frame) {
-    const S = this.state, d = this.def, t = this.t, Q = n => poseOf(d, n);
+  // What the 3D body should look like right now. Nothing here may change the fighter: it is called a different number of times on every screen.
+  // For the renderer (POSE_SMOOTH) the pose also carries the fighter it came from, so that the body can react to hits, freezes and footing
+  currentPose(frame) { const p = this.poseNow(frame); return POSE_SMOOTH ? Object.assign({}, p, { src: this }) : p; }
+  // the same strike n frames further on, for hips that lead the fist
+  poseAhead(n) { return Object.create(this, { mt: { value: this.mt + n } }).attackPose(); }
+  get hitFrozen() { return this.state === 'juggle' && this.t === 0 && this.hitstop > 0 && this.y >= GROUND - 2 && !this.bounced && !!this.opp && this.opp.state !== 'throwing'; } // struck off his feet, and the blow is still landing
+  poseNow(frame) {
+    const S = this.state, d = this.def, t = this.t, Q = n => poseOf(d, n), own = n => d.poses && d.poses[n], W = n => POSE_SMOOTH ? n : Math.round(n * 4) / 4;
     switch (S) {
-      case 'intro': return lerpPose(Q('stance'), Q('taunt'), stepK(clamp(Math.sin(t * 0.05) * 0.6 + 0.2, 0, 0.8), 4));
+      case 'intro': return seqPose(d, 'intro', Math.max(0, t - (this.side ? 78 : 0))) || lerpPose(Q('stance'), [].concat(Q('taunt'))[0], W(clamp(Math.sin(t * 0.05) * 0.6 + 0.2, 0, 0.8)));
       case 'stand':
         if (this.guarding) return Q('block');
-        if (Math.abs(this.vx) > 0.5) return walkPose(frame, sign(this.vx) * this.facing, 1, d);
-        return idlePose(frame, d);
-      case 'run': { const w = walkPose(frame * 1.7, 1, 1, d), r = Q('run'); return Object.assign({}, w, { lean: r.lean, head: r.head, fl: [w.fl[0] * 1.5 + 8, w.fl[1] * 1.4], bl: [w.bl[0] * 1.5 + 8, w.bl[1] * 1.4], fa: r.fa, ba: r.ba }); }
-      case 'slip': return lerpPose(Q('slip'), Q('stance'), stepK(clamp((t - 14) / 10, 0, 1), 4));
-      case 'crouch': return this.guarding ? Q('cblock') : lerpPose(Q('stance'), Q('crouch'), Math.min(1, Math.round(t + 1) / 3));
+        if (Math.abs(this.vx) > 0.5) return walkPose(t, sign(this.vx) * this.facing, 1, d);
+        return idlePose(t, d); // from its first frame, so he always comes out of a move through his stance
+      case 'run': { const w = walkPose(t * 1.7, 1, 2, d), r = Q('run'), k = d.walk && d.walk.suri ? 1.15 : 1.5, o = k > 1.2 ? 8 : 0; return Object.assign({}, w, { lean: r.lean, head: r.head, fl: [w.fl[0] * k + o, w.fl[1] * (k - .1)], bl: [w.bl[0] * k + o, w.bl[1] * (k - .1)], fa: r.fa, ba: r.ba }); }
+      case 'slip': { const p = Object.assign({}, Q('slip')); if (p.sd || p.yc) { p.sd *= this.slipDir; p.yc *= this.slipDir; } return lerpPose(t < 4 ? lerpPose(Q('stance'), p, t / 4) : p, Q('stance'), W(Ease.inOut(clamp((t - 14) / 10, 0, 1)))); }
+      case 'crouch': return this.guarding ? Q('cblock') : lerpPose(Q('stance'), Q('crouch'), Ease.out(Math.min(1, (t + 1) / 5)));
       case 'prejump': return Q('land');
       case 'air': {
         if (this.jumpDir !== 0) { const air = clamp(t / (2 * this.def.stats.jumpV / GRAV), 0, 1), p = Object.assign({}, Q('tuck')); p.rot = (this.jumpDir > 0 ? 1 : -1) * 360 * Ease.inOut(clamp((air - 0.1) / 0.75, 0, 1)); return p; }
-        return this.vy < 0 ? Q('jumpUp') : Q('jump');
+        return lerpPose(Q('jumpUp'), Q('jump'), sm3(clamp((this.vy + 7) / 10, 0, 1)));
       }
-      case 'land': return this.landRec > 0 ? Q('land') : lerpPose(Q('land'), Q('stance'), Math.min(1, stepK(t / 3, 3)));
-      case 'dash': return this.dashDir > 0 ? Q('dash') : Q('backdash');
+      case 'land': { const L = Math.max(4, Math.min(12, this.landRec + t)); return this.landRec > 0 ? lerpPose(Q('land'), Q('stance'), sm3(clamp((t - L * .4) / (L * .6), 0, 1))) : lerpPose(Q('land'), Q('stance'), Math.min(1, W(t / 3))); }
+      case 'dash': { // push, skim, catch. Some arts have a second beat
+        const f = this.dashDir > 0, A = Q(f ? 'dash' : 'backdash'), B = own(f ? 'dash2' : 'backdash2'), s = Q('stance'); if (t < 4) return lerpPose(s, A, Ease.out(t / 4));
+        if (B) return lerpPose(A, B, sm3(clamp((t - 5) / (f ? 7 : 9), 0, 1))); return lerpPose(A, s, .85 * Ease.inOut(clamp((t - (f ? 9 : 11)) / 8, 0, 1)));
+      }
       case 'hit': { // snap to the reaction, then sag back toward the stance as the stun runs out
-        if (this.crumpled) return lerpPose(Q('hitHard'), Q('crumple'), stepK(clamp(t / 16, 0, 1), 5));
-        const p = this.crouching ? Q('hitCrouch') : Q(this.hitPose) || Q('hitHigh'); return lerpPose(p, this.crouching ? Q('crouch') : Q('stance'), stepK(clamp(1 - this.stun / 9, 0, 1) * .8, 4));
+        if (this.crumpled) { const p = sampleKeys([[0, Q('hitGut')], [5, Q('hitGut')], [16, Q('crumple')]], t); if (t > 16) p.lean += 2 * Math.sin((t - 16) * .2); return p; }
+        const p = this.crouching ? Q('hitCrouch') : Q(this.hitPose) || Q('hitHigh'); return lerpPose([].concat(p)[0], this.crouching ? Q('crouch') : Q('stance'), W(sm3(clamp(1 - this.stun / 11, 0, 1)) * .85));
       }
       case 'locked': return Q(this.hitPose) || Q('hitHigh');
       case 'block': return this.blockLow ? Q('cblock') : Q('block');
       case 'splat': return Q('splat');
       case 'juggle': {
+        if (this.hitFrozen) return hitShape(this);
         if (this.spinT > 0) { const p = Object.assign({}, Q('spun')); p.rot = -70; p.twist = (40 - this.spinT) * 27; return p; }
-        const p = Object.assign({}, Q('juggle')); p.rot = this.jug > 0 && !this.bounced ? -52 - Math.min(t, 8) * 3 : clamp(-t * 6, -80, 0); return p;
+        if (own('juggle') && !own('airUp')) { const p = Object.assign({}, Q('juggle')); if (p.tip || d.style === 'plush') p.rot = this.bounced ? 0 : -50 * sm3(clamp(t / 10, 0, 1)); return p; }
+        if (this.opp && this.opp.state === 'throwing') return this.bounced ? Q('slap') : Q('airFall'); // thrown flat
+        return this.bounced ? lerpPose(Q('slap'), Q('airFall'), .35 * sm3(clamp((2 - this.vy) / 5, 0, 1))) : lerpPose(Q('airUp'), Q('airFall'), sm3(clamp((this.vy + 7) / 11, 0, 1)));
       }
-      case 'down': case 'ko': return Q('down');
-      case 'getup': { if (this.roll) { const p = Object.assign({}, Q('tuck')); p.rot = -90 - 270 * clamp(t / 20, 0, 1); return t < 20 ? p : Q('land'); } return lerpPose(Q('down'), Q('getup'), stepK(Ease.out(clamp(t / 16, 0, 1)), 4)); }
-      case 'win': return d.winPose || Q('win');
-      case 'lose': case 'timeout': return Q('lose');
-      case 'throwing': { const gr = this.grab; if (!gr) return Q('stance'); if (gr.cmd) return gr.t < 26 ? Q('lift') : Q('slam'); return gr.t < 15 ? Q('grab')[1] : gr.back ? Q('throwSwing') : Q('straight')[1]; }
+      case 'down': case 'ko': {
+        const flat = own('down') ? Q('down') : lerpPose(Q('slap'), Q('down'), sm3(clamp(t / 7, 0, 1)));
+        if (S !== 'ko' || own('down')) return flat; const k = sm3(clamp((t - 2) / 20, 0, 1)); return Object.assign({}, flat, { lk: -50 * k, ba: [flat.ba[0] + 20 * k, flat.ba[1] + 66 * k], hb: lerp(flat.hb, -.2, k), go: 1 - .5 * k }); // out cold: the head rolls over and the near arm falls across the belly
+      }
+      case 'getup': {
+        const rise = own('getup') || Q('up3');
+        if (this.roll) { const p = Object.assign({}, Q('tuck')); p.rot = -90 - 270 * sm3(clamp(t / 19, 0, 1)); return t < 17 ? p : lerpPose(Object.assign({}, rise, { rot: -360 }), Object.assign({}, Q('stance'), { rot: -360 }), sm3(clamp((t - 20) / 7, 0, 1))); }
+        if (own('down') && !own('up1')) return lerpPose(lerpPose(Q('down'), rise, Ease.out(clamp(t / 12, 0, 1))), Q('stance'), sm3(clamp((t - 11) / 9, 0, 1)));
+        return sampleKeys([[0, Q('down')], [6, Q('up1')], [12, Q('up2')], [16, rise], [20, Q('stance')]], t);
+      }
+      case 'win': return seqPose(d, 'win', t) || d.winPose || Q('win');
+      case 'lose': case 'timeout': return seqPose(d, 'lose', t) || Q('lose');
+      case 'throwing': {
+        const gr = this.grab; if (!gr) return Q('stance'); const g = gr.t, two = n => [].concat(Q(n)), end = Q('stance');
+        if (gr.cmd) return g < 26 ? lerpPose(two('grab')[1] || Q('lift'), Q('lift'), sm3(clamp(g / 13, 0, 1))) : g < 40 ? lerpPose(Q('lift'), two('slam').pop(), Ease.in(clamp((g - 26) / 5, 0, 1))) : lerpPose(two('slam').pop(), end, sm3(clamp((g - 42) / 12, 0, 1)));
+        const th = gr.back ? Q('throwSwing') : two('straight')[1]; return g < 15 ? two('grab')[1] : g < gr.dur ? lerpPose(two('grab')[1], th, sm3(clamp((g - 15) / 15, 0, 1))) : lerpPose(th, end, sm3(clamp((g - gr.dur - 2) / 12, 0, 1)));
+      }
       case 'thrown': { const p = Object.assign({}, Q('hitHigh')); p.rot = this.throwRot || 0; p.fit = 0; return p; }
-      case 'superlock': { const ph = Math.floor((this.lock ? this.lock.t : 0) / 6) % 3; return ph === 0 ? Q('flurryA') : ph === 1 ? Q('flurryB') : Q('flurryC'); }
+      case 'superlock': {
+        const lt = this.lock ? this.lock.t : 0, q = seqKeys(d, 'lock'); if (q) return sampleKeys(q, lt);
+        const ph = Math.floor(lt / 6) % 3, A = Q(ph === 0 ? 'flurryA' : ph === 1 ? 'flurryB' : 'flurryC'), w = own('flurryW'); return w ? lerpPose(A, w, Math.sin(Math.PI * (lt % 6) / 6)) : A;
+      }
       case 'attack': return this.attackPose();
     }
     return idlePose(frame, d);
   }
-  // wind up past the key pose, whip to a stretched contact, hang there, then settle with weight
+  // Every strike: load, whip to full reach ON the first active frame, punch through, bring it home, settle. How long each part takes is the art's own (TIMING)
   attackPose() {
     const m = this.move, d = this.def, Q = n => poseOf(d, n); if (!m) return Q('stance');
-    let A = Q(m.anim); if (!A || !Array.isArray(A)) A = [Q('stance'), A || Q('stance')];
-    const base = m.crouch ? Q('crouch') : m.air ? Q('jump') : Q('stance'), mt = this.mt, su = m.su, ac = m.ac, rc = m.rc, st = x => stepK(x, 4); let p;
-    if (m.super && mt <= su) return lerpPose(Q('superPose'), A[0], st(mt / su));
-    const whip = Math.min(3, su * .35), wind = su - whip;
-    if (mt <= wind) { const k = mt / Math.max(1, wind); p = lerpPose(base, A[0], st(Ease.out(Math.min(1, k * 1.35)) * (m.light ? 1 : 1.16))); if (this.chargeN) p.dx = (p.dx || 0) - Math.min(6, this.chargeN * .1); }
-    else if (mt <= su) p = lerpPose(A[0], A[1], st((mt - wind) / whip));
-    else if (mt <= su + ac || m.air || m.kind === 'rise' || m.kind === 'dive') { p = m.light || m.special ? A[1] : lerpPose(A[0], A[1], 1.1); if (m.kind === 'rise' && this.vy > 0) p = lerpPose(A[1], Q('jump'), st(clamp(this.vy / 8, 0, 1))); }
+    let A = Q(m.anim); if (!A || !Array.isArray(A)) A = [Q(m.anim + '0') || Q('stance'), A || Q('stance')];
+    const K = A[1], T = TIMING[d.style] || TIMING.other, mt = this.mt, { su, ac, rc } = m, i = m.light ? 0 : 1, base = m.crouch ? Q('crouch') : m.air ? Q('jump') : Q('stance'), from = m.super ? Q('superPose') : A.from ? Q(A.from) : m.key === 'wake' ? Q('down') : base;
+    const io = x => sm3(clamp(x, 0, 1)), out = p => { if (!POSE_SMOOTH) return p; if (this.chargeN && mt <= su) p = Object.assign({}, p, { dx: (p.dx || 0) - Math.min(6, this.chargeN * .1) }); return p; };
+    if (A.tr) return out(trackPose(A, base, mt, su, ac, rc, from === base ? null : from));
+    const end = su + 1 - (K.early || 0), whip = Math.max(1, Math.min(K.whip || T.whip[i], end * .45)), wind = Math.max(1, end - whip), kick = Math.max(K.fl[0], K.bl[0]) >= 66 && !m.crouch, leg = K.fl[0] >= K.bl[0] ? 'fl' : 'bl', sup = leg === 'fl' ? 'bl' : 'fl';
+    const C = m.light || m.special || A[2] ? K : pushOn(A[0], K, 1.1), F = A[2] || followOf(A[0], K, base, kick), active = su + ac; let p;
+    if (mt < end) {
+      if (mt <= wind) { // load: most of the way at once, then a slow creep so it never stands still
+        const k = mt / wind; p = lerpPose(from, A[0], m.super ? io(k) : Ease.out(Math.min(1, k * T.in))); if (i && !m.super) p = pushOn(from, p, 1 + T.creep * k);
+        if (kick && !m.air) { const a = 7 * Math.sin(Math.PI * clamp(k / .45, 0, 1)); p[sup] = add2(p[sup], a, -a); } // the standing leg sinks before the knee comes up
+        for (const q of LEADS) p[q] += (K[q] - A[0][q]) * .45 * io((k - .55) / .45);                                // hips begin the turn while the knee or fist still hangs back
+      } else {
+        const k = (mt - wind) / whip; p = chainPose(A[0], C, k, kick ? leg : null); for (const q of LEADS) p[q] = lerp(A[0][q], K[q], .45 + .55 * Math.min(1, k * 1.3)); for (const q of ['wl', 'wr']) p[q] = lerp(A[0][q], K[q], k * k * k);
+      }
+      if (m.drag && mt <= wind) { const w = walkPose(mt * 1.55, 1, 1, d); p = Object.assign({}, p, { fl: w.fl, bl: w.bl, sd: w.sd, ul: w.ul, ur: w.ur }); } // walks into the grab under open arms
+    } else if (m.kind === 'spin' && mt <= active && !K.turn) { // one full turn for each hit: the leg is out when it lands, folded while his back is turned
+      const c = ((mt - su - 1) % m.rehit) / m.rehit; p = lerpPose(K, A[0], .8 * Math.sin(Math.PI * c)); p.twist = -360 * c;
+    } else if (m.kind === 'rise') { p = this.vy > 0 ? lerpPose(K, Q('jump'), io(this.vy / 8)) : Object.assign({}, K); if (T.riseSpin) p.twist -= Math.min(720, 24 * (mt - su)); }
+    else if (m.kind === 'dive') p = Object.assign({}, K);
+    else if (mt <= active) p = lerpPose(C, F, T.drive * (mt - su - 1) / Math.max(1, ac));
+    else if (m.air) p = lerpPose(C, F, T.drive + (A[2] ? 1 - T.drive : .5) * io((mt - active) / 9)); // stays until he lands
     else {
-      const k = clamp((mt - su - ac) / Math.max(1, rc), 0, 1), hang = m.light || A[1].flip ? .1 : .28, q = st(Ease.inOut(Math.max(0, (k - hang) / (1 - hang)))); p = k < hang ? lerpPose(A[0], A[1], 1.1 - .08 * k / hang) : lerpPose(A[1], base, q);
-      if (A[1].flip && k >= hang) p.rot = lerp(A[1].rot, A[1].flip, q); // carry the somersault all the way round
+      const k = clamp((mt - active) / Math.max(1, rc), 0, 1), h = T.hold[i], r = Math.max(h + .05, T.mid[i] + (kick && !A[2] ? .06 : 0)), d0 = T.drive * (ac - 1) / Math.max(1, ac);
+      if (k < r) p = lerpPose(C, F, d0 + (1 - d0) * Ease.out(clamp((k - h) / (r - h), 0, 1))); else { const s = (k - r) / (T.end - r); p = lerpPose(F, base, s >= 1 && T.settle ? 1 + T.settle * Math.sin(Math.PI * clamp((k - T.end) / (1 - T.end), 0, 1)) : io(s)); }
+      if (kick && k > .68 && k < 1) { const a = 7 * Math.sin(Math.PI * (k - .68) / .32); p.fl = add2(p.fl, a, -a); p.bl = add2(p.bl, a, -a); } // both legs take the landing
+      if (K.flip) p.rot = lerp(K.rot, K.flip, Ease.out(Math.min(1, k / .72))); // carry the somersault all the way round
+      if (K.spinEnd) p.twist = lerp(K.twist, K.spinEnd, io(k / .8));
     }
-    const turn = A[1].turn == null ? (m.anim === 'roundhouse' ? -360 : 0) : A[1].turn;
-    if (turn && mt <= su) { p = Object.assign({}, p); p.twist += turn * (1 - Ease.inOut(clamp(mt / su, 0, 1))); } // the whole body comes round into the strike
-    return p;
+    const turn = 360 * Math.trunc((K.turn == null ? m.anim === 'roundhouse' && !K.spinEnd ? -360 : 0 : K.turn) / 360), past = (ac + rc * .6) || 1; // whole turns only, or he would face the wrong way from the first frame
+    if (turn && !m.air) p.twist += mt < end ? turn * (1 - Math.pow(mt / end, K.turnK || 1.6)) : K.flip ? 0 : -Math.sign(turn) * -25 * Math.sin(Math.PI * clamp((mt - end) / past, 0, 1)); // fastest at contact, then carries a little past
+    else if (turn && mt < end) p.twist += turn * (1 - mt / end);
+    if (K.spinAt != null && mt < end) p.twist = mt <= su * K.spinAt ? p.twist : lerp(A[0].twist, K.twist, Ease.in(clamp((mt - su * K.spinAt) / Math.max(1, su * (1 - K.spinAt) - 2), 0, 1)));
+    if (K.arc) { const [H, lead, n] = K.arc, u = clamp((mt - su + lead) / n, 0, 1); p.dy = (p.dy || 0) - H * 4 * u * (1 - u); } // a real hop
+    return out(p);
   }
   armorHit(m) { return (m.armed || 0) >= 1; }
   // white for the first moments of a hit only, not for the whole freeze
@@ -741,7 +825,7 @@ function applyHit(g, att, def, mv, hb, proj) {
     const d = Math.min(def.hp - 1, Math.round(mv.dmg * (squish ? .5 : .8))); def.hp -= d; addGrey(def, Math.round(d * .7)); D.armed = (D.armed || 0) + 1; def.flash = 3; g.number(def, d, '');
     if (squish) { def.stored = mv.dmg; D.dmg += Math.round(mv.dmg * .8); def.mt = D.su - 5; }
     if (def.id === 'deepseek') { att.depthT = 300; }
-    g.hitstop(10, att, def); g.addPart({ type: 'ring', x: hx, y: hy, life: 16, col: def.def.color, size: 60 }); g.addPart({ type: 'text', x: def.x, y: def.y - 225, text: squish ? 'SQUISH' : 'ARMOUR', col: def.def.color, life: 36, size: 24 }); Sound.play('parry'); return;
+    g.hitstop(10, att, def); g.addPart({ type: 'ring', x: hx, y: hy, life: 16, col: def.def.color, size: 60 }); g.addPart({ type: 'text', x: def.x, y: def.y - 225, text: squish ? 'SQUISH' : 'ARMOUR', col: def.def.color, life: 36, size: 24 }); Sound.armour(att, def, mv, hx, squish); return;
   }
   const bl = def.state === 'juggle' || def.state === 'locked' || def.state === 'splat' ? 0 : def.blocks(mv.lv, srcX);
   const perfect = bl && !mv.super && (def.inp.guard && g.frame - def.pgOpen <= 4 + def.mods.pgWin || !def.human && def.pgChance > 0 && g.rng.chance(def.pgChance));
@@ -757,7 +841,7 @@ function applyHit(g, att, def, mv, hb, proj) {
     if (chip) { const d = mv.super ? Math.min(def.hp, chip) : Math.min(def.hp - 1, chip); if (d > 0) { def.hp -= d; if (!mv.super) addGrey(def, d); } }
     g.hitstop(Math.round((mv.hit || 8) * 0.7), att, def); g.addPart({ type: 'ring', x: hx, y: hy, life: 12, col: bl === 2 ? '#FFB060' : '#7FD0FF', size: 26 });
     for (let i = 0; i < 6; i++) g.addPart({ type: 'spark', x: hx, y: hy, vx: awayDir * rand(-1, 5), vy: rand(-5, 5), life: 10, col: '#BFE6FF', size: 2.5 });
-    Sound.play('block'); gainMeter(att, 3); gainMeter(def, 2); wall(); g.frameData(att, mv, def.stun - left, 'blocked');
+    Sound.block(att, def, mv, hx, bl === 2); gainMeter(att, 3); gainMeter(def, 2); wall(); g.frameData(att, mv, def.stun - left, 'blocked');
     if (def.hp <= 0) { def.koed = true; def.state = 'juggle'; def.vx = awayDir * 4; def.vy = -8; att.lastSuper = !!mv.super; g.onKO(att, def); }
     return;
   }
@@ -776,9 +860,9 @@ function applyHit(g, att, def, mv, hb, proj) {
   const heavy = (mv.hit || 8) >= 12 || special, big = (mv.hit || 8) >= 15 || mv.super, hit = (mv.hit || 8) + (counter && heavy ? 5 : 0);
   g.hitstop(hit, att, def); def.shakeT = hit;
   const col = special ? (att.def.specials.super.fx || att.def.color) : heavy ? '#FFD34D' : '#FFFFFF';
-  g.impactFx(hx, hy, awayDir, big ? 3 : heavy ? 2 : 1, col); Sound.play(special ? 'special' : heavy ? 'heavy' : 'light', def.combo); if (heavy || def.combo === 1) Sound.pain(def.id, big ? 2 : 1);
-  if (counter) { Sound.play('counter'); g.addPart({ type: 'text', x: def.x, y: def.y - 225, text: 'COUNTER', col: '#FF5A3C', life: 45, size: 30 }); if (heavy) g.impactFrame(hx, hy, att.def.color); }
-  else if (punish) { att.stats.punishes++; Sound.play('punish'); g.addPart({ type: 'text', x: def.x, y: def.y - 225, text: 'PUNISH', col: '#FFD02E', life: 45, size: 28 }); }
+  g.impactFx(hx, hy, awayDir, big ? 3 : heavy ? 2 : 1, col); Sound.hit(att, def, mv, big ? 3 : heavy ? 2 : 1, hx, hy, counter, punish); if (heavy || def.combo === 1) Sound.pain(def.id, big ? 2 : 1);
+  if (counter) { g.addPart({ type: 'text', x: def.x, y: def.y - 225, text: 'COUNTER', col: '#FF5A3C', life: 45, size: 30 }); if (heavy) g.impactFrame(hx, hy, att.def.color); }
+  else if (punish) { att.stats.punishes++; g.addPart({ type: 'text', x: def.x, y: def.y - 225, text: 'PUNISH', col: '#FFD02E', life: 45, size: 28 }); }
   g.shake = Math.max(g.shake, big ? 13 : heavy ? 8 : 2.5); g.comboShow(att, def.combo);
   if (mv.rush && def.hp > 0) { // rush super: lock into the cinematic flurry
     att.state = 'superlock'; att.t = 0; att.vx = 0; att.lock = { t: 0, n: 0, dmg: Math.round(mv.dmg * Math.max(.4, scale)) - dmg }; def.state = 'locked'; def.t = 0; def.vx = 0; def.pushV = 0; def.y = GROUND; return;

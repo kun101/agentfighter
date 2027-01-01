@@ -146,12 +146,6 @@ defChar({
   intro: 'Hiii! Can I have a hug? ...Too late!',
   wins: ['Aww, you look sleepy. Sweet dreams!', 'Fluff is undefeated. Fluff is eternal.', 'Hugged to victory. That one totally counts!'],
   ending: 'Musie tours every plaza on the planet, handing out hugs to anyone who stands still long enough. Global stress levels drop by forty percent. Nobody can explain it.',
-  poses: {
-    // paws up, ready to bop
-    stance: P({ lean: 3, head: 0, fa: [46, 82], ba: [-24, 20], fl: [11, 0], bl: [-11, 0] }),
-    taunt: P({ lean: -4, head: -8, fa: [160, 172], ba: [24, 40], fl: [14, 0], bl: [-14, 0] }),
-    win: P({ lean: -6, head: -10, fa: [165, 172], ba: [150, 170], fl: [14, 0], bl: [-14, 0] }),
-  },
   specials: {
     qcf: { name: 'Fluff Puff', kind: 'proj', proj: 'puff', speed: [4.5, 6.5], dmg: 82, hits: 1, y: -105, pose: 'fireball' },
     dp: { name: 'Boing Bounce', kind: 'rise', dmg: [100, 122], vy: [-12, -14.5], vx: [1.8, 2.6], hits: [1, 2], fx: '#FFC2D1' },

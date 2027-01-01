@@ -45,12 +45,12 @@ class FightScene {
   }
   enter() {
     if (this.opts.headless) return;
-    Sound.playMusic(this.p2def.music);
+    Sound.playMusic(this.p2def.music); Sound.enter(this);
     preloadFighter(this.p1def, this.stageId); preloadFighter(this.p2def, this.stageId);
     if (!this.opts.demo) this.hudButtons();
     if (this.two && !this.opts.replay) Input.split(true);
   }
-  leave() { Input.split(false); if (typeof Touch !== 'undefined') Touch.hint(null); Sound.intensity(0); }
+  leave() { Input.split(false); if (typeof Touch !== 'undefined') Touch.hint(null); Sound.intensity(0); Sound.leave(); }
   hudButtons() {
     const s = this.p1def.specials, tips = [['', s.qcf], ['forward + ', s.dp], ['back + ', s.qcb]].map(([d, m]) => `<span>${d ? d.charAt(0).toUpperCase() + d.slice(1) : ''}Special<b>${esc(m.name)}</b></span>`).join('');
     UI.mount(this, 'fight', `<button class="pausebtn" data-a="pause" aria-label="Pause"><i></i><i></i></button>${this.hudHtml ? this.hudHtml() : `<div class="tips">${tips}</div>`}`);
@@ -132,7 +132,7 @@ class FightScene {
     this.koInfo = { att, def, t: 0, double: false, sup: att.lastSuper };
     this.phase = 'ko'; this.pt = 0; this.slow = 84;
     this.impactFrame(def.x, def.y - 100, att.def.color);
-    Sound.play('ko'); Sound.duck(1.2); Sound.voice(att.lastSuper ? 'superko' : 'ko', .12);
+    Sound.play('ko', att.lastSuper); Sound.duck(1.2); Sound.voice(att.lastSuper ? 'superko' : 'ko', .45);
     this.projs = this.projs.filter(p => p.owner !== def);
     buzz([60, 40, 120]);
   }
@@ -221,7 +221,7 @@ class FightScene {
     if (this.frameFx && ++this.frameFx.t > 6) this.frameFx = null;
     // slow motion on a K.O.: very slow at the moment of impact, easing back to speed
     if (this.slow > 0) { this.slow--; if (this.slow > 56 ? this.slow % 4 : this.slow % 2) { this.camera(); return; } }
-    this.step();
+    this.step(); if (!this.opts.headless) Sound.watch(this);
   }
   // one input word per player: read from a person, a CPU, the dummy, or a saved match
   gather() {

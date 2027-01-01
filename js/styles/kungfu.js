@@ -1,31 +1,67 @@
 'use strict';
-// ---- Kung fu: side-on and springy, a long lead hand, snapping back-fists, side kicks and a somersault kick ----
-STYLES.kungfu = {
-  label: 'KUNG FU', idle: { rate: 0.16, bob: 4 }, walk: { amp: 16, lift: 14, rate: 1.15, bob: 4, sway: .5 },
-  poses: {
-    stance: S_({ lean: 2, head: -2, fa: [66, 104], ba: [30, 138], fl: [34, -10], bl: [-26, -26] }),
-    crouch: S_({ lean: 12, head: -4, fa: [70, 100], ba: [30, 140], fl: [78, -4], bl: [18, -98] }),
-    block: S_({ lean: -8, head: 6, fa: [72, 168], ba: [64, 96], fl: [26, 0], bl: [-28, -20] }),
-    dash: S_({ lean: 22, head: -12, fa: [88, 96], ba: [-30, 70], fl: [62, 0], bl: [-50, -54] }),
-    // back-fist, then the one-inch punch off the back foot
-    jab: [S_({ lean: 0, fa: [70, 190], ba: [30, 138], hf: .5, fl: [30, -6], bl: [-26, -24] }), S_({ lean: 12, head: -4, fa: [92, 96], ba: [20, 142], fl: [38, 2], bl: [-32, -24] })],
-    straight: [S_({ lean: -6, fa: [84, 92], ba: [-40, 108], fl: [30, -4], bl: [-22, -22] }), S_({ lean: 20, head: -8, ba: [92, 91], fa: [30, 158], fl: [50, 2], bl: [-50, -40] })],
-    // side kicks: the knee comes up across the body and the heel drives straight out
-    lkick: [S_({ lean: -6, fl: [104, -10], bl: [-4, -10], fa: [40, 120], ba: [20, 140], zf: .1 }), S_({ lean: -28, head: 14, fl: [78, 80], bl: [-10, -12], fa: [10, 70], ba: [40, 150] })],
-    hkick: [S_({ lean: -14, fl: [128, 20], bl: [-4, -6], fa: [50, 130], ba: [20, 140], zf: .15 }), S_({ lean: -52, head: 28, fl: [126, 126], bl: [-16, -12], fa: [0, 50], ba: [60, 150] })],
-    // spinning hook kick
-    roundhouse: [S_({ lean: 6, fa: [60, 150], ba: [40, 150], fl: [70, -60], bl: [-10, -24] }), S_({ lean: -44, head: 24, fl: [118, 104], bl: [-16, -10], fa: [-30, 10], ba: [60, 140], zf: .12 })],
-    stepknee: [S_({ lean: 6, fl: [80, -50], bl: [-26, -44], fa: [60, 120], ba: [20, 140] }), S_({ lean: -22, head: 10, fl: [92, 92], bl: [-30, -26], fa: [20, 90], ba: [50, 150] })],
-    lunge: [S_({ lean: -10, head: 4, ba: [-60, 60], fa: [84, 100], fl: [60, -30], bl: [-16, -24] }), S_({ lean: 30, head: -14, ba: [92, 92], fa: [-50, -20], fl: [72, 6], bl: [-60, -52] })],
-    crush: [S_({ lean: -16, head: 6, ba: [-60, -20], fa: [-40, 0], fl: [50, -6], bl: [-34, -28] }), S_({ lean: 30, head: -14, ba: [88, 92], fa: [84, 92], fl: [64, 6], bl: [-56, -46] })],
-    // the somersault kick
-    hop: [S_({ lean: 10, head: 4, fa: [150, 170], ba: [140, 165], fl: [60, -60], bl: [40, -80], rot: 0 }), S_({ lean: -18, head: -20, fa: [150, 160], ba: [140, 150], fl: [128, 120], bl: [60, -10], rot: -72, fit: 0, dy: -46, flip: -360 })],
-    sweep: [S_({ lean: 34, head: -8, fa: [60, 30], ba: [40, 20], fl: [60, -50], bl: [34, -96] }), S_({ lean: 42, head: -22, fa: [-20, -10], ba: [64, 20], fl: [80, 84], bl: [46, -104], turn: -360 })],
-    cshort: [S_({ lean: 14, head: -8, fa: [55, 150], ba: [35, 150], fl: [64, -30], bl: [25, -95] }), S_({ lean: -8, head: 4, fa: [40, 130], ba: [20, 60], fl: [74, 78], bl: [30, -102] })],
-    upper: [S_({ lean: 30, head: -10, fa: [10, 40], ba: [30, 150], fl: [70, -10], bl: [10, -80] }), S_({ lean: -6, head: -30, fa: [158, 172], ba: [10, 50], fl: [64, -40], bl: [-20, -50], fit: 0 })],
-    spinkick: [S_({ lean: 0, fl: [90, 0], bl: [-10, -30], fa: [60, 150], ba: [50, 150], fit: 0, turn: -360 }), S_({ lean: -30, head: 12, fl: [96, 94], bl: [30, -80], fa: [0, 60], ba: [60, 150], fit: 0 })],
-    ahkick: [S_({ lean: -4, fl: [100, -30], bl: [50, -50], fit: 0 }), S_({ lean: -40, head: 20, fl: [88, 88], bl: [60, -70], fa: [0, 50], ba: [50, 150], fit: 0 })],
-    win: S_({ lean: 0, head: -6, fa: [80, 128], ba: [70, 132], fl: [14, 0], bl: [-14, 0] }),                       // open palms, bows out
-    taunt: S_({ lean: -4, head: -4, fa: [92, 96], ba: [20, 150], fl: [40, -6], bl: [-30, -24] }),                  // "come on, then"
-  },
-};
+// ---- Kung fu: side-on and springy, back heel up, a long lead hand, snapping back-fists, side kicks and a somersault kick ----
+// yh / yc turn hips and chest, sc pulls the knee across into a side chamber, sk rolls the kicking foot onto its blade, bh lifts the back heel, gr 0 open palm .. 1 fist.
+// Strikes are [wind-up, contact, follow-through]: a kick folds back to its chamber before the foot goes down.
+{
+  const K_ = o => P(Object.assign({ gr: .3 }, o));
+  STYLES.kungfu = {
+    label: 'KUNG FU', idle: { rate: .087, alt: 'sway', bob: 0 }, walk: { step: 1, rate: 1.57 },
+    poses: {
+      sway: K_({lean:3, head:-2, fa:[62,96], ba:[35,111], fl:[51,-11], bl:[-15,-51], bh:18, yh:-10, yc:-9, dx:-4, gr:.12}),
+      stance: K_({lean:5, head:-3, fa:[56,102], ba:[40,116], fl:[48,-14], bl:[-15,-58], bh:24, yh:-6, yc:-4, gr:.12}),
+      crouch: K_({lean:16, head:-8, fa:[54,112], ba:[36,146], fl:[84,-16], bl:[14,-92], bh:34, yh:-6}),
+      block: K_({lean:-4, head:8, fa:[66,158], ba:[48,150], fl:[34,-12], bl:[-22,-50], bh:8, yc:12, gr:.2}),
+      cblock: K_({lean:14, head:4, fa:[74,166], ba:[56,158], fl:[84,-16], bl:[14,-92], bh:30, yc:12, gr:.2}),
+      dash: K_({lean:20, head:-14, fa:[62,106], ba:[10,110], fl:[64,-6], bl:[-44,-58], bh:40, yh:-10}),
+      backdash: K_({lean:-10, head:8, fa:[58,108], ba:[34,140], fl:[52,30], bl:[-10,-44], bh:0, yh:-12}),
+      run: K_({lean:26, head:-20, fa:[50,120], ba:[-38,52], fl:[60,0], bl:[-50,-60], bh:40}),
+      land: K_({lean:20, head:-12, fa:[44,100], ba:[24,118], fl:[70,-26], bl:[8,-78], bh:26}),
+      jab: [K_({lean:2, head:0, fa:[62,176], ba:[32,140], hf:.45, fl:[40,-14], bl:[-16,-52], bh:14, yc:14, yh:4, gr:.8}), K_({lean:11, head:-8, fa:[94,97], ba:[24,146], fl:[50,-6], bl:[-24,-50], bh:34, yc:-14, yh:-10, gr:1}), K_({lean:7, head:-5, fa:[64,132], ba:[30,144], fl:[47,-9], bl:[-18,-51], bh:26, gr:.8})],
+      straight: [K_({lean:0, head:0, ba:[-22,88], fa:[72,96], fl:[40,-16], bl:[-4,-58], bh:6, yc:-24, yh:-18, gr:.8, ul:5}), K_({lean:17, head:-12, ba:[99,101], fa:[18,150], fl:[58,-4], bl:[-36,-50], bh:42, yc:12, yh:18, gr:1, dx:10, ur:2}), K_({lean:20, head:-13, ba:[66,118], fa:[24,146], fl:[60,-6], bl:[-30,-56], bh:40, yc:20, yh:20, gr:1, dx:8})],
+      lkick: [K_({lean:-10, head:6, fl:[114,40], bl:[-4,-18], fa:[40,118], ba:[34,142], sc:1.1, sk:1, yh:-18, yc:10}), K_({lean:-30, head:24, fl:[82,82], bl:[-14,-18], fa:[22,72], ba:[44,148], sk:1, yh:-34, yc:-10, dx:4}), K_({lean:-14, head:10, fl:[104,46], bl:[-6,-18], fa:[40,112], ba:[36,142], sc:.5, sk:1, yh:-20})],
+      hkick: [K_({lean:-16, head:12, fl:[126,44], bl:[-4,-14], fa:[46,124], ba:[34,142], sc:1.1, sk:1, yh:-20, yc:12}), K_({lean:-54, head:46, fl:[126,126], bl:[-16,-16], fa:[-4,40], ba:[58,150], sk:1, yh:-44, yc:-12, dx:4}), K_({lean:-26, head:22, fl:[116,52], bl:[-8,-16], fa:[24,92], ba:[46,146], sc:.5, sk:1, yh:-24})],
+      roundhouse: [K_({lean:8, head:-2, fa:[30,128], ba:[44,150], fl:[88,6], bl:[-4,-26], yh:10, yc:-26, sk:.5}), K_({lean:-42, head:36, fl:[112,104], bl:[-16,-14], fa:[-34,6], ba:[58,142], zf:.1, sk:.8, yh:-24, yc:10, turn:-360, whip:6, kr:0}), K_({lean:-14, head:12, fl:[82,-8], bl:[-8,-24], fa:[-20,34], ba:[44,142], zf:-.12, sk:.6, yh:24, yc:20})],
+      stepknee: [K_({lean:2, head:0, fl:[110,38], bl:[-10,-36], fa:[44,116], ba:[30,142], sc:1.1, sk:1, yh:-14, bh:30, ur:4}), K_({lean:-22, head:18, fl:[94,94], bl:[-18,-22], fa:[16,72], ba:[46,148], sk:1, yh:-36, yc:-10, bh:24, dx:8}), K_({lean:-6, head:4, fl:[96,44], bl:[-20,-36], fa:[40,108], ba:[36,142], sc:.5, sk:.8, yh:-16, bh:20, dx:6})],
+      lunge: [K_({lean:-6, head:2, ba:[-48,52], fa:[78,104], fl:[66,-28], bl:[-8,-46], bh:10, yc:-30, yh:-16, gr:.9, ul:9}), K_({lean:26, head:-18, ba:[98,100], fa:[-36,34], fl:[72,-2], bl:[-50,-56], bh:48, yc:14, yh:22, gr:1, dx:14, ur:2}), K_({lean:31, head:-20, ba:[70,112], fa:[-20,60], fl:[74,-6], bl:[-44,-62], bh:46, yc:22, yh:24, gr:1, dx:14})],
+      crush: [K_({lean:-12, head:6, ba:[-26,82], fa:[2,102], fl:[46,-12], bl:[-18,-54], bh:0, yc:26, yh:10, gr:.15, dx:-6, ul:6}), K_({lean:24, head:-18, ba:[92,101], fa:[96,104], fl:[68,-4], bl:[-46,-56], bh:46, yc:30, yh:26, gr:.05, dx:14, ur:2}), K_({lean:28, head:-20, ba:[70,104], fa:[74,106], fl:[70,-8], bl:[-40,-60], bh:44, yc:30, yh:26, gr:.1, dx:12})],
+      hop: [K_({lean:26, head:-14, fa:[-30,10], ba:[-36,6], fl:[78,-44], bl:[32,-84], bh:30}), K_({lean:-16, head:30, fa:[14,46], ba:[-34,4], fl:[90,84], bl:[44,-50], rot:-34, fit:0, dy:-34, flip:-360, whip:6, yh:16}), K_({lean:24, head:10, fa:[64,120], ba:[56,124], fl:[96,-20], bl:[84,-34], fit:0, dy:-40})],
+      sweep: [K_({lean:30, head:-14, fa:[44,70], ba:[30,90], fl:[80,-20], bl:[30,-94], yc:-24, bh:30}), K_({lean:38, head:-28, fa:[-44,-20], ba:[66,30], pb:1, fl:[80,80], bl:[44,-102], turn:-360, whip:5, sk:.6, yc:20, bh:30}), K_({lean:30, head:-20, fa:[-10,60], ba:[44,70], fl:[84,10], bl:[32,-98], zf:-.15, yc:24, bh:32})],
+      cshort: [K_({lean:12, head:-6, fa:[52,116], ba:[36,146], fl:[84,-4], bl:[20,-94], sc:.5, sk:1, bh:30}), K_({lean:-12, head:8, fa:[34,96], ba:[30,140], fl:[74,76], bl:[28,-98], sk:1, yh:-26, bh:30}), K_({lean:6, head:0, fa:[48,110], ba:[36,146], fl:[82,6], bl:[20,-94], sc:.4, sk:1, bh:30})],
+      cjab: [K_({lean:18, head:-10, fa:[46,150], ba:[34,146], fl:[84,-16], bl:[14,-92], bh:34, yc:10, gr:.8}), K_({lean:24, head:-16, fa:[84,86], ba:[30,148], fl:[86,-12], bl:[10,-88], bh:40, yc:-12, gr:1}), K_({lean:20, head:-12, fa:[60,120], ba:[34,146], fl:[85,-14], bl:[12,-90], bh:36, gr:.8})],
+      cupper: [K_({lean:28, head:-16, ba:[-18,46], fa:[60,120], fl:[86,-18], bl:[14,-92], bh:30, yc:-22, gr:.1}), K_({lean:4, head:-10, dx:8, whip:5, ba:[112,142], fa:[-10,70], fl:[42,-10], bl:[-26,-44], bh:46, yc:16, yh:20, gr:0, dy:-4}), K_({lean:-8, head:-6, ba:[134,156], fa:[-18,60], fl:[36,-6], bl:[-26,-40], bh:50, yc:22, yh:22, gr:0, dy:-6})],
+      upper: [K_({lean:30, head:-16, fa:[4,52], ba:[34,146], fl:[82,-20], bl:[14,-90], bh:30, yc:20, gr:1}), K_({lean:-8, head:-6, fa:[140,162], ba:[-14,62], fl:[98,-34], bl:[-12,-34], fit:0, yc:-14, yh:-10, gr:1})],
+      spinkick: [K_({lean:4, head:0, fl:[104,24], bl:[14,-50], fa:[50,130], ba:[36,142], fit:0, turn:-360, sk:.7, sc:.8, dy:-8}), K_({lean:-34, head:28, fl:[112,112], bl:[30,-58], dy:-14, fa:[-10,40], ba:[54,148], fit:0, sk:1, yh:-30})],
+      ahkick: [K_({lean:-2, head:2, fl:[96,6], bl:[44,-66], fa:[44,120], ba:[34,142], fit:0, sc:1.05, sk:1, yh:-16}), K_({lean:-38, head:32, fl:[78,78], bl:[64,-76], fa:[4,52], ba:[50,148], fit:0, sk:1, yh:-36})],
+      akick: [K_({lean:8, head:-2, fl:[84,-40], bl:[40,-64], fa:[44,120], ba:[30,140], fit:0}), K_({lean:2, head:0, fl:[72,66], bl:[56,-60], fa:[36,110], ba:[34,142], fit:0, sk:.6, yh:-14})],
+      // in the air: a knife of a back-fist, and a fist driven down from the shoulder
+      ajab: [K_({lean:10, head:-4, fa:[56,160], ba:[30,140], hf:.4, fl:[88,-30], bl:[36,-66], fit:0, yc:12, gr:.8}), K_({lean:20, head:-8, fa:[80,84], ba:[20,140], fl:[80,-34], bl:[30,-70], fit:0, yc:-14, gr:1})],
+      astraight: [K_({lean:-6, head:8, ba:[-30,84], fa:[70,90], fl:[90,-20], bl:[40,-60], fit:0, yc:-24, yh:-10, gr:.9}), K_({lean:34, head:-18, ba:[62,65], fa:[-20,70], fl:[70,-44], bl:[0,-84], fit:0, yc:16, yh:16, gr:1})],
+      jumpUp: K_({lean:4, head:-4, fa:[40,30], ba:[-34,-20], fl:[74,-24], bl:[-8,-34], fit:0, gr:0}),
+      jump: K_({lean:10, head:-4, fa:[66,100], ba:[-20,40], fl:[98,-24], bl:[34,-72], fit:0, gr:.1}),
+      fireball: [K_({lean:-6, head:2, fa:[-8,78], ba:[-34,62], fl:[40,-14], bl:[-10,-56], bh:0, yc:-18, yh:-12, gr:.25, dx:-4}), K_({lean:18, head:-12, fa:[94,99], ba:[88,98], fl:[62,-4], bl:[-38,-52], bh:44, yc:34, yh:22, gr:0, dx:4}), K_({lean:20, head:-13, fa:[80,98], ba:[72,100], fl:[62,-6], bl:[-34,-54], bh:42, yc:34, yh:22, gr:0, dx:4})],
+      think: [K_({lean:-2, head:6, fa:[34,150], ba:[30,152], fl:[24,-10], bl:[-10,-34], bh:0, yc:24, yh:12, gr:.1, ul:4}), K_({lean:22, head:-16, fa:[96,102], ba:[92,100], fl:[66,-4], bl:[-44,-54], bh:46, yc:32, yh:24, gr:0, dx:14, ur:2}), K_({lean:24, head:-17, fa:[76,104], ba:[70,104], fl:[66,-6], bl:[-40,-56], bh:44, yc:32, yh:24, gr:.05, dx:12})],
+      shove: [K_({lean:-4, head:4, fa:[30,140], ba:[24,142], fl:[40,-12], bl:[-14,-52], yc:24, gr:.1}), K_({lean:22, head:-14, fa:[96,101], ba:[90,99], fl:[62,-4], bl:[-40,-52], bh:42, yc:32, yh:24, gr:0})],
+      wakekick: [K_({lean:40, head:-20, fl:[72,-50], bl:[36,-88], fa:[54,20], ba:[40,10], bh:30}), K_({lean:-40, head:34, fl:[104,104], bl:[-2,-50], fa:[-30,0], ba:[-20,20], sk:1, yh:-30})],
+      rushpunch: [K_({lean:2, head:-2, fa:[40,140], ba:[-20,90], fl:[46,-14], bl:[-10,-56], bh:20, yc:-14, gr:.9}), K_({lean:28, head:-20, fa:[92,94], ba:[-16,80], fl:[68,0], bl:[-50,-58], bh:48, yc:-12, gr:1})],
+      flurryA: K_({lean:14, head:-10, fa:[90,92], ba:[10,128], fl:[50,-10], bl:[-26,-50], bh:34, yc:-10, gr:1}),
+      flurryB: K_({lean:18, head:-13, fa:[14,132], ba:[88,92], fl:[54,-8], bl:[-32,-52], bh:42, yc:14, yh:14, gr:1}),
+      flurryC: K_({lean:-28, head:24, fl:[100,100], bl:[-12,-20], fa:[14,68], ba:[46,148], sk:1, yh:-34}),
+      superPose: K_({lean:-4, head:2, fa:[60,138], ba:[20,116], fl:[56,-16], bl:[-28,-58], bh:0, yc:22, gr:.1}),
+      win: K_({lean:1, head:0, fa:[62,90], ba:[-34,14], hb:-.25, fl:[16,-2], bl:[-10,-12], yc:6, yh:6, gr:0}),
+      taunt: K_({lean:-3, head:2, fa:[80,96], ba:[-22,30], fl:[46,-4], bl:[-10,-44], bh:0, yh:-10, yc:-8, gr:0}),
+    },
+  };
+  const A = STYLES.kungfu.poses, feet = { fl: [6, -4], bl: [-6, -6], bh: 0 };
+  // rituals: hand on the chin, thinks it through, the palms open, two beckons. Winning: fist in palm, a bow, and the hand that says "after you"
+  const muse0 = K_({ lean: -2, head: 8, fa: [14, 92], ba: [34, 152], hf: .7, hb: .35, ...feet, yh: 20, yc: 24, gr: .3 }), muse1 = K_({ lean: 0, head: 12, fa: [14, 94], ba: [35, 153], hf: .7, hb: .35, ...feet, yh: 20, yc: 22, gr: .3 });
+  const swirl = K_({ lean: 6, head: -2, fa: [30, 20], ba: [60, 120], fl: [26, -14], bl: [-10, -34], bh: 10, yc: 14, gr: 0 }), come = Object.assign({}, A.taunt, { fa: [80, 126], head: 4 });
+  const salute = K_({ lean: 1, head: 2, jn: 1, ...feet, yh: 16, yc: 18 }), bow = K_({ lean: 24, head: 14, jn: 1, ...feet, yh: 16, yc: 18 });
+  // the super: a chain of straight fists down the centre line, a rising palm, a side kick to the head, then both palms
+  const mid = (a, b, k, o) => Object.assign(lerpPose(a, b, k), o), roll = (a, b) => mid(a, b, .5, { fa: [50, 120], ba: [44, 124] }), kick = A.flurryC, hit = (t, p) => [[t, p], [t + 2, p]];
+  STYLES.kungfu.seq = {
+    intro: [[0, muse0], [34, muse1], [44, muse0], [58, swirl], [70, 'taunt'], [80, come], [88, 'taunt'], [97, come], [106, 'taunt'], [126, 'stance']],
+    win: [[0, 'stance'], [20, K_({ lean: 2, ...feet })], [34, salute], [42, salute], [60, bow], [68, bow], [86, salute], [108, 'win'], [150, Object.assign({}, A.win, { lean: A.win.lean + 1.2, fa: [A.win.fa[0] + 2, A.win.fa[1] - 1] })]], winLoop: [150, 84],
+    lock: [[0, A.rushpunch[1]], [3, roll(A.flurryA, A.flurryB)], ...hit(5, A.flurryB), [9, roll(A.flurryB, A.flurryA)], ...hit(11, A.flurryA), [15, roll(A.flurryA, A.flurryB)], ...hit(17, A.flurryB), [21, roll(A.flurryB, A.flurryA)], ...hit(23, A.flurryA),
+      [27, A.cupper[0]], ...hit(29, A.cupper[1]), [33, mid(A.cupper[2], A.hkick[0], .6)], ...hit(35, kick), [39, mid(A.lkick[2], A.lkick[0], .5)], ...hit(41, A.lkick[1]), [47, A.crush[0]], [49, A.crush[0]], [51, A.crush[1]], [53, A.crush[1]], [62, A.crush[2]]],
+  };
+}

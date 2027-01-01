@@ -4,8 +4,41 @@
 // lean: torso lean forward (deg). head: extra head tilt. rot: whole body rotation about hip. fit: snap lowest point to feet line.
 // For the 3D body only: twist turns it about its own axis, hf / hb bend the front / back arm into a hook, zf / zb swing the front / back leg out sideways.
 // On a strike: turn = degrees spun while winding up, flip = where the rotation ends after the move (360 finishes a somersault).
-const BASE_POSE = { lean: 8, head: -4, fa: [35, 150], ba: [15, 160], fl: [24, -2], bl: [-18, -14], rot: 0, fit: 1, dy: 0, dx: 0, hipH: 0, twist: 0, hf: 0, hb: 0, zf: 0, zb: 0 };
-function P(o) { return Object.assign({}, BASE_POSE, o); }
+//
+// SHARED 3D CHANNELS. One name each, every default is 0 = "not used". fa / fl = LEFT limb = far side, ba / bl = RIGHT limb = camera side.
+// Written out with examples, and with what each move spec calls them, in /home/user/work3d/CHANNELS.md. Degrees unless it says otherwise.
+//   trunk  yh, yc    extra hip / chest yaw. + brings the rear (camera side) hip / shoulder toward the foe, 90 is square to him, more shows the back
+//          yw        opens chest, hips, knees and feet together toward the camera
+//          sd        side bend, + toward the rear shoulder (the camera), about the chest's own forward axis
+//          ro        side roll of the trunk about the line of the fight, + = head toward the camera
+//          lk        extra head yaw, + toward the foe and past him
+//          rot, tip  whole body pitch, MINUS = backwards. tip keeps the feet under the body (plush toy), rot carries them along
+//          rl        whole body side roll, + = head toward the camera
+//          sq        height change at constant volume, -.32 to .20 (-.2 = squashed to 80 %). Has its own bouncy spring
+//          tl        tail lift, + up, - stretched back and down
+//   feet   hl, hr    heel lift of the front / back foot, the ball stays on the floor
+//          pl, pr    pivot of the standing foot and its knee, + turns the toes toward the foe
+//          ul, ur    lift of the whole front / back foot in cm. Above .5 the foot is in the air and may travel
+//   kicks  wl, wr    shin swung out sideways, 0 to .9 (sine of the angle)
+//          vl, vr    kicking leg rolled about its own axis: 0 toes up, 90 flat (roundhouse, or the blade of the foot)
+//          kl, kr    toes of the kicking foot: + pointed (instep lands), - pulled back (heel lands)
+//   hands  go        1 open palm .. 0 this fighter's usual hand .. -1 hard fist
+//          pf, pb    0 to 1 puts the front / back palm flat on the floor, fingers away from the hips
+//          jn        0 to 1 joins both hands in front of the chest, right fist in left palm
+// Strike poses may be [wind-up, contact] or [wind-up, contact, follow-through]. On the contact pose: whip = frames of the strike itself, early = frames it is finished before
+// the hit, turnK = how late the spin speeds up, arc [cm, frames before contact, frames] = a real hop, spinAt / spinEnd = when the twist starts / where it ends. TK() makes a key track.
+const BASE_POSE = { lean: 8, head: -4, fa: [35, 150], ba: [15, 160], fl: [24, -2], bl: [-18, -14], rot: 0, fit: 1, dy: 0, dx: 0, hipH: 0, twist: 0, hf: 0, hb: 0, zf: 0, zb: 0,
+  yh: 0, yc: 0, yw: 0, sd: 0, ro: 0, lk: 0, tip: 0, rl: 0, sq: 0, tl: 0, hl: 0, hr: 0, pl: 0, pr: 0, ul: 0, ur: 0, wl: 0, wr: 0, vl: 0, vr: 0, kl: 0, kr: 0, go: 0, pf: 0, pb: 0, jn: 0 };
+// older names from the single-style specs, turned into the shared ones while the pose is built
+const OLD_NAMES = { bh: 'hr', lf: 'ul', lb: 'ur', ht: 'lk' };
+function P(o) {
+  const p = Object.assign({}, BASE_POSE, o);
+  for (const k in OLD_NAMES) if (k in p) { p[OLD_NAMES[k]] += p[k]; delete p[k]; }
+  if ('gr' in p) { p.go = p.gr < 0 ? 0 : p.gr <= .35 ? 1 - p.gr / .35 : -(p.gr - .35) / .65; delete p.gr; } // 0 open .. 1 fist, around the open hand's usual .35
+  if ('sk' in p) { p.vl += 90 * p.sk; delete p.sk; }                                                         // side-kick roll: the blade of the foot lands
+  if ('sc' in p) { p.zf -= .8 * p.sc; p.wl += 1.42 * p.sc; delete p.sc; }                                    // side chamber: knee across, foot back on the fight line
+  return p;
+}
 function lerpPose(a, b, t) {
   const o = {};
   for (const k in a) {
@@ -14,6 +47,29 @@ function lerpPose(a, b, t) {
     else o[k] = va + (vb - va) * t;
   }
   return o;
+}
+
+// ---- key tracks: a whole move as poses on a clock, t 0 to 1 start-up, 1 to 2 active, 2 to 3 recovery ----
+// TK(windup, contact, [[t, pose | 0 = windup | 1 = contact], ...], { end: {twist: 360}, from: 'down' }). Still reads as [windup, contact] for everyone else
+const TK = (w, c, keys, o) => Object.assign([w, c], { tr: keys.map(([t, p]) => [t, p === 0 ? w : p === 1 ? c : p]) }, o);
+// a smooth curve through uneven keys that never overshoots a key
+function hermite(a, b, c, d, t0, t1, t2, t3, t) {
+  const h = t2 - t1 || 1e-6, u = (t - t1) / h, s = (c - b) / h, lim = m => s === 0 || m * s < 0 ? 0 : Math.sign(s) * Math.min(Math.abs(m), 2.4 * Math.abs(s));
+  const m1 = lim(t1 > t0 ? (c - a) / (t2 - t0) : 0), m2 = lim(t3 > t2 ? (d - b) / (t3 - t1) : 0), u2 = u * u, u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * b + (u3 - 2 * u2 + u) * h * m1 + (3 * u2 - 2 * u3) * c + (u3 - u2) * h * m2;
+}
+// four neighbouring keys [time, pose], and the time between the middle two
+function mixKeys(K, t) {
+  const o = {}, T = K.map(k => k[0]), B = K[1][1];
+  for (const q in B) { const g = f => hermite(f(K[0]), f(K[1]), f(K[2]), f(K[3]), T[0], T[1], T[2], T[3], t); if (Array.isArray(B[q])) { if (B[q].length === 2) o[q] = [g(k => k[1][q][0]), g(k => k[1][q][1])]; } else if (typeof B[q] === 'number') o[q] = g(k => k[1][q] || 0); }
+  return o;
+}
+function sampleKeys(ks, t) { let i = 0; while (i < ks.length - 2 && ks[i + 1][0] <= t) i++; const at = j => ks[Math.max(0, Math.min(ks.length - 1, j))], K = [at(i - 1), at(i), at(i + 1), at(i + 2)]; return mixKeys(K, Math.max(K[1][0], Math.min(t, K[2][0]))); }
+// a closed loop of evenly spaced poses, u 0 to 1
+function loopKeys(ps, u) { const n = ps.length, x = ((u % 1) + 1) % 1 * n, i = Math.floor(x); return mixKeys([-1, 0, 1, 2].map(j => [j, ps[(i + j + n) % n]]), x - i); }
+function trackPose(A, base, mt, su, ac, rc, from) {
+  const fr = t => t <= 1 ? t * su : t <= 2 ? su + (t - 1) * ac : su + ac + (t - 2) * rc;
+  return sampleKeys([[0, from || base], ...A.tr.map(([t, p]) => [fr(t), p]), [fr(3), Object.assign({}, base, A.end)]], mt);
 }
 
 const POSES = {
@@ -31,7 +87,15 @@ const POSES = {
   hitLow: P({ lean: 38, head: 22, fa: [20, 30], ba: [5, 20], fl: [20, 8], bl: [-24, -20] }),
   hitCrouch: P({ lean: 8, head: -20, fa: [20, 70], ba: [0, 50], fl: [80, -6], bl: [22, -95] }),
   juggle: P({ lean: -40, head: -30, fa: [140, 170], ba: [120, 160], fl: [40, 10], bl: [10, -30], fit: 0 }),
-  down: P({ lean: 0, head: 6, fa: [140, 160], ba: [160, 150], fl: [12, 0], bl: [-8, -20], rot: -90, fit: 1 }),
+  down: P({ lean: 0, head: 2, fa: [152, 176], ba: [12, 2], hf: .25, hb: .45, fl: [40, -38], bl: [5, -4], zf: .06, zb: .1, rot: -90, go: .6 }),
+  // thrown up: the limbs trail below. Coming down: they trail above. Then the back slaps the floor, one knee stays up, and he gets up over a hand and a foot
+  airUp: P({ lean: -16, head: -26, fa: [58, 34], ba: [4, -18], hf: .1, fl: [26, -16], bl: [-10, -44], rot: -34, fit: 0, go: .7 }),
+  airFall: P({ lean: -14, head: -12, fa: [112, 128], ba: [78, 100], hf: .35, hb: .45, fl: [52, 6], bl: [22, -26], rot: -84, fit: 0, go: .7 }),
+  slap: P({ lean: 10, head: 20, fa: [118, 92], ba: [72, 58], hf: .6, hb: .7, fl: [62, 24], bl: [40, -4], rot: -90, go: 1 }),
+  up1: P({ lean: 34, head: 14, fa: [70, 66], ba: [-38, -30], hb: .3, pb: 1, fl: [104, -14], bl: [74, -44], rot: -58, go: .6 }),
+  up2: P({ lean: 42, head: -10, fa: [72, 40], ba: [-34, -8], hb: .3, pb: .8, fl: [92, 2], bl: [46, -98], rot: -8, go: .4 }),
+  up3: P({ lean: 38, head: -22, fa: [58, 128], ba: [24, 120], fl: [72, -16], bl: [2, -76] }),
+  hitUp: P({ lean: -26, head: -44, fa: [70, 40], ba: [20, -20], fl: [20, 4], bl: [-24, -34], dy: -4, hl: 10, hr: 30 }),
   getup: P({ lean: 30, head: 0, fa: [60, 140], ba: [10, 30], fl: [75, -10], bl: [30, -90] }),
   win: P({ lean: -4, head: -12, fa: [175, 175], ba: [20, 150], fl: [18, 0], bl: [-16, -4] }),
   win2: P({ lean: 0, head: -8, fa: [80, 160], ba: [70, 165], fl: [14, 0], bl: [-14, 0] }),
@@ -70,8 +134,8 @@ const POSES = {
   beamPose: P({ lean: 14, head: -6, fa: [95, 92], ba: [88, 88], fl: [48, 8], bl: [-44, -30] }),
 };
 
-function walkCycle(def) { const r = (def && def.walk && def.walk.rate) || 1; return Math.max(8, Math.round(2 * Math.PI / (0.2 * r) / 2) * 2); }
-function idleCycle(def) { const r = (def && def.idle && def.idle.rate) || 0.08; return Math.max(16, Math.round(2 * Math.PI / r / 4) * 4); }
+function walkCycle(def) { const W = (def && def.walk) || {}; return W.n || Math.max(8, Math.round(2 * Math.PI / (0.2 * (W.rate || 1)) / 2) * 2); }
+function idleCycle(def) { const I = (def && def.idle) || {}; return I.n || Math.max(16, Math.round(2 * Math.PI / (I.rate || 0.08) / 4) * 4); }
 // a fighter's own version of a pose (from its fighting style), falling back to the shared library
 function poseOf(def, name) { return (def && def.poses && def.poses[name]) || POSES[name]; }
 
@@ -80,33 +144,69 @@ function poseOf(def, name) { return (def && def.poses && def.poses[name]) || POS
 var POSE_SMOOTH = false;
 const stepK = (x, n) => POSE_SMOOTH ? x : Math.round(x * n) / n;
 const stepT = (t, n) => POSE_SMOOTH ? t : Math.floor(t / n) * n;
-function walkPose(t, dir, speed, def) {
-  const W = (def && def.walk) || {};
+const sm3 = x => x * x * (3 - 2 * x), add2 = (a, x, y) => [a[0] + x, a[1] + (y == null ? x : y)];
+// one foot of a step cycle, u 0 to 1: it swings forward for the share s of the time, then stands still on the floor while the body passes over it
+const footOf = (u, s) => { u -= Math.floor(u); return u < s ? [-1 + 2 * sm3(u / s), Math.sin(Math.PI * u / s)] : [1 - 2 * (u - s) / (1 - s), 0]; };
+// The walks that real footwork needs. W.mode: 'box' lead foot steps and the rear follows, 'step' the same for side-on kung fu, 'suri' sumo's sliding feet,
+// 'waddle' the toy, 'arm' low capoeira walk with the arms against the legs
+const WALKS = {
+  box(t, N, dir, b, W) {
+    const u = t / N, A = dir > 0 ? W.step : -(W.stepB || W.step), f = ph => footOf(u - ph, W.swing || .4), lag = W.lag || .46, [La, Ll] = f(dir > 0 ? 0 : lag), [Ra, Rl] = f(dir > 0 ? lag : 0), w = Math.sin(u * 2 * Math.PI), K = W.knee || 8;
+    return { lean: b.lean + (dir > 0 ? 3 : -4), head: b.head - (dir > 0 ? 2 : -3), fa: add2(b.fa, 2 * w, -2 * w), ba: add2(b.ba, -2 * w, 0), fl: add2(b.fl, A * La + K * Ll, A * La - K * 1.6 * Ll), bl: add2(b.bl, A * Ra + K * Rl, A * Ra - K * 1.2 * Rl),
+      ul: (W.up || 4) * Ll, ur: (W.up || 4) * Rl, hl: 12 * Ll, hr: b.hr + (dir > 0 ? 16 : -8) * Math.max(0, -Ra), yc: b.yc + 3 * La * dir, dy: (b.dy || 0) - (W.hop || 0) * Math.max(0, Math.sin(u * 4 * Math.PI)) };
+  },
+  step(t, N, dir, b, W, S) {
+    const u = t / N, A = (dir > 0 ? S.walkF : S.walkB) * N * (W.k || .2), [f, Lf] = footOf(dir > 0 ? u : u + .5, .5), [r, Lr] = footOf(dir > 0 ? u + .5 : u, .5);
+    return { lean: b.lean + (dir > 0 ? 2 : -3) + 1.2 * Math.sin(4 * Math.PI * u), yh: b.yh + 2 * (f - r) * dir, yc: b.yc - 1.5 * (f - r) * dir, ul: 9 * Lf, ur: 7 * Lr, hr: b.hr + 14 * Lr, fl: add2(b.fl, dir * A * f), bl: add2(b.bl, dir * A * r) };
+  },
+  suri(t, N, dir, b, W, S) {
+    const u = t / N * dir, foot = q => { q -= Math.floor(q); return q < .5 ? 1 - 4 * q : 2 * Ease.inOut((q - .5) * 2) - 1; }, A = W.amp * (dir < 0 ? S.walkB / S.walkF : 1), f = foot(u) * A, r = foot(u + .5) * A, s = Math.sin(u * 2 * Math.PI), c2 = Math.cos(u * 4 * Math.PI);
+    const lift = q => { q -= Math.floor(q); return q < .5 ? 0 : 1.6 * Math.sin(Math.PI * (q - .5) * 2); }; // the soles barely leave the floor
+    return { lean: b.lean + 3 * dir + c2 * .8, head: b.head - 3 * dir, sd: b.sd - s * W.sway, dy: (b.dy || 0) + 2 + c2 * W.bob, yc: b.yc + s * 4, ul: lift(u), ur: lift(u + .5), fa: add2(b.fa, f * .3, f * .2), ba: add2(b.ba, r * .3, r * .2), fl: add2(b.fl, f * W.kf, f), bl: add2(b.bl, r * W.kb, r) };
+  },
+  waddle(t, N, d, b, W, S) {
+    const v = d > 0 ? S.walkF : S.walkB, K = W.knee, A = Math.asin(Math.min(.6, v * N / 4 / W.waddle)) / D2R, [f, lf] = footOf(t / N, .5), [r, lr] = footOf(t / N + .5, .5), w = lf - lr; // step length comes from the real speed
+    return { fl: [f * A * d + K * lf, f * A * d - K * lf], bl: [r * A * d + K * lr, r * A * d - K * lr], ul: 2 * lf, ur: 2 * lr, tip: b.tip + 4 * d, rl: W.roll * w, twist: W.yaw * f * d, lk: -W.yaw * f * d, sq: (W.sq || 0) * (Math.abs(w) * 2 - 1), fa: add2(b.fa, -14 * f * d, -10 * f * d), ba: add2(b.ba, -14 * r * d, -10 * r * d) };
+  },
+  arm(t, N, dir, b, W, S) {
+    const p = t / N * 2 * Math.PI * dir * (dir < 0 ? S.walkB / S.walkF : 1), s = Math.sin(p), L = x => Math.max(0, Math.sin(p + x)), a = W.arm, c0 = W.c0 == null ? 24 : W.c0, c1 = W.c1 == null ? -38 : W.c1, l1 = L(1.7), l2 = L(1.7 + Math.PI);
+    return { lean: b.lean + 1 + (W.sway || 0) * Math.sin(2 * p), fa: [8 - a * s, 70 - a * .9 * s], ba: [8 + a * s, 70 + a * .9 * s], hf: .15, hb: .15, yw: 5 - (W.yaw || 0) * s, zf: .07, zb: .07, go: .55, fl: [c0 + W.amp * s, c1 + W.amp * s - W.lift * l1], bl: [c0 - W.amp * s, c1 - W.amp * s - W.lift * l2], ul: 12 * l1, ur: 12 * l2 };
+  },
+};
+function walkPose(t, dir, speed, def) { // speed 2: the legs of a run, always the plain cycle
+  const W = (def && def.walk) || {}, b = poseOf(def, 'stance'), N = walkCycle(def), mode = W.mode || (W.suri ? 'suri' : W.waddle ? 'waddle' : W.arm ? 'arm' : W.step ? 'step' : null); dir = dir < 0 ? -1 : 1;
+  if (mode && WALKS[mode] && speed !== 2) return P(Object.assign({}, b, WALKS[mode](stepT(t, 2), N, dir, b, W, def.stats || { walkF: 3.2, walkB: 2.6 })));
   // a looping cycle of a whole number of frames
-  const N = walkCycle(def);
-  t = (stepT(t, 2) % N + N) % N;
-  const p = (t / N) * Math.PI * 2 * (dir || 1);
-  const s = Math.sin(p), c = Math.cos(p);
-  const b = poseOf(def, 'stance'), A = W.amp == null ? 22 : W.amp, lift = W.lift == null ? 26 : W.lift;
-  return P({
-    lean: b.lean + 1 + Math.sin(p * 2) * (W.sway == null ? 1.5 : W.sway), head: b.head,
+  const n = mode ? Math.max(8, Math.round(Math.PI * 10 / (W.rate || 1) / 2) * 2) : N; t = (stepT(t, 2) % n + n) % n;
+  const p = (t / n) * Math.PI * 2 * dir, s = Math.sin(p), c = Math.cos(p), A = W.amp == null ? 22 : W.amp, lift = W.lift == null ? 26 : W.lift, l1 = Math.max(0, Math.sin(p + 1.7)), l2 = Math.max(0, Math.sin(p + 1.7 + Math.PI));
+  return P(Object.assign({}, b, {
+    lean: b.lean + 1 + Math.sin(p * 2) * (W.sway == null ? 1.5 : W.sway),
     fa: [b.fa[0] + c * 6, b.fa[1]], ba: [b.ba[0] - c * 6, b.ba[1]],
-    fl: [b.fl[0] - 10 + s * A, b.fl[1] - 4 + s * A - lift * Math.max(0, Math.sin(p + 1.7))],
-    bl: [b.bl[0] + 14 - s * A, b.bl[1] - s * A - lift * Math.max(0, Math.sin(p + 1.7 + Math.PI))],
-    dy: (b.dy || 0) + (W.bob ? Math.round(Math.abs(Math.sin(p)) * -W.bob / 2) * 2 : 0),
-  });
+    fl: [b.fl[0] - 10 + s * A, b.fl[1] - 4 + s * A - lift * l1], bl: [b.bl[0] + 14 - s * A, b.bl[1] - s * A - lift * l2], ul: Math.max(4, lift * .3) * l1, ur: Math.max(4, lift * .3) * l2,
+    dy: (b.dy || 0) + (W.bob ? Math.abs(Math.sin(p)) * -W.bob * .5 : 0),
+  }));
 }
+// how a stance stays alive. I.keys: a loop through whole poses (ginga). I.mode 'box' / 'tkd': soft knee bounces with the hands on their own time. Otherwise a slow sway
+const IDLES = {
+  box(u, I, d) { // four knee bounces per weight shift, one lead-hand twitch and one rear-glove reset per loop
+    const T = Math.PI * 2, b = poseOf(d, 'stance'), be = Math.sin(u * T * I.beats), dn = .5 - .5 * Math.cos(u * T * I.beats), w = Math.sin(u * T), h = Math.sin(u * T * 2), g = (c, k) => sm3(Math.max(0, 1 - Math.abs((u - c) / k))), f = g(.62, .05), r = g(.3, .06), k = -.89 * w - .67 * be; // k turns the legs back as the hips move, so the feet stay put
+    return { lean: b.lean + 1.2 * w + .8 * be + 2 * f, head: b.head - 1.2 * w - .5 * be - f, sd: b.sd + 3 * w, yc: b.yc + 4 * h - 5 * f, yh: b.yh + 3 * w, dx: 1.6 * w + 1.2 * be, fa: add2(b.fa, 2.5 * h + 6 * f, -2.5 * h - 9 * f), ba: add2(b.ba, 2 * be - 3 * r, -2 * be + 6 * r),
+      fl: add2(b.fl, k + 5 * dn, k - 5.3 * dn), bl: add2(b.bl, k + 5.5 * dn, k - 6.5 * dn), hr: b.hr + 8 * (1 - dn) + 4 * w, hl: 3 * (1 - dn), dy: (b.dy || 0) - I.bob * Math.max(0, 1 - 2 * dn) };
+  },
+  tkd(u, I, d) { // bounces: push off, sink. The last of the loop is a real little hop. The hands trail the body
+    const T = Math.PI * 2, q = u * I.beats, s = Math.sin(q * T), h = Math.sin((q - .12) * T), up = Math.max(0, s), dn = Math.max(0, -s), hop = q >= I.beats - 1 ? 1 : 0, k = 7 * dn - 3 * up, b = lerpPose(poseOf(d, 'stance'), poseOf(d, I.alt || 'stanceB') || poseOf(d, 'stance'), .5 - .5 * Math.cos(u * T));
+    return Object.assign({}, b, { lean: b.lean + 1.2 * dn, head: b.head - 1.2 * dn, fa: add2(b.fa, 2.5 * h, -4 * h), ba: add2(b.ba, -2 * h, 3 * h), fl: add2(b.fl, k, -k), bl: add2(b.bl, k, -k), dy: (b.dy || 0) - I.bob * (1 + hop) * up, hl: 8 * up, hr: b.hr + 12 * up - 8 * dn, ul: 3 * hop * up, ur: 3 * hop * up });
+  },
+};
 function idlePose(t, def) {
-  const I = (def && def.idle) || {};
-  const N = idleCycle(def);
-  t = (stepT(t, 4) % N + N) % N;
-  const b = Math.sin((t / N) * Math.PI * 2);
-  const base = I.alt ? lerpPose(poseOf(def, 'stance'), poseOf(def, I.alt), .5 - .5 * Math.cos((t / N) * Math.PI * 2)) : poseOf(def, 'stance'); // alt: a second stance to sway into and back
-  return P(Object.assign({}, base, {
-    lean: base.lean + b * 1.6, head: base.head - b * 1.5,
-    fa: [base.fa[0] + b * 4, base.fa[1] - b * 3], ba: [base.ba[0] + b * 3, base.ba[1] - b * 4],
-    fl: [base.fl[0] + b * 1.5, base.fl[1] - b * 1.5], bl: [base.bl[0] - b * 1, base.bl[1] - b * 2],
-    dy: (base.dy || 0) + (I.bob ? Math.round(b * I.bob / 2) * 2 : 0),
+  const I = (def && def.idle) || {}, N = idleCycle(def), base = poseOf(def, 'stance'); t = (stepT(t, 4) % N + N) % N; const u = t / N, T = Math.PI * 2;
+  if (I.keys && I.keys.every(k => poseOf(def, k))) return loopKeys(I.keys.map(k => poseOf(def, k)), u);
+  if (IDLES[I.mode]) return P(Object.assign({}, base, IDLES[I.mode](u, I, def)));
+  const b = Math.sin(u * T), h = Math.sin((u - .15) * T) + .809, alt = I.alt && poseOf(def, I.alt); // the hands come a little after the trunk; both start from the stance itself
+  const mix = x => alt ? lerpPose(base, alt, .5 - .5 * Math.cos(x * T)) : base, p = mix(u), q = alt ? mix(Math.max(0, u - .08)) : p, bob = I.bob ? b * I.bob / 2 : 0;
+  return P(Object.assign({}, p, {
+    lean: p.lean + b * 1.6, head: p.head - b * 1.5, fa: add2(q.fa, h * 3, -h * 2.4), ba: add2(q.ba, h * 2.4, -h * 3),
+    tip: p.tip + (I.rock || 0) * (Math.sin(u * T - 1) + .8415), sq: p.sq + (I.puff || 0) * b, dy: (p.dy || 0) + bob,
   }));
 }
 
