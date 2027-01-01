@@ -95,7 +95,7 @@ def parts(x):
                     vs.append(p + S * (u * h) + N_ * ((v + gr - .25 * u * u) * h * flat * 2))
                     if fine:
                         m = float(smoothstep(.52 + late + .26 * (s1 - .5), .92 + late * .5, t)); c0 = mixc('#0D0E13', '#23252F', .6 * max(0, s0 - .5) + .06 * shine); c1 = mixc(tc, '#B4BEFF', .30 * max(0, s2 - .55) * 2 * float(smoothstep(.5, .9, t)) + .45 * float(smoothstep(.80, 1., abs(u))) * float(smoothstep(.45, .8, t))); c1 = mixc(c1, '#14161F', .45 * max(0, .5 - s0) * 2)
-                        k_ = mixc(c0, c1, m * (.92 if tip != 'hair' else .12)); r_ = p - HC; el_ = math.degrees(math.atan2(r_.z, math.hypot(r_.x, r_.y))); sh = math.exp(-((el_ - 51 - 4 * (s1 - .5)) / 3.8) ** 2) * (.38 + .34 * s0) * float(smoothstep(.02, .10, t)) * (1 - .6 * m); k_ = mixc(k_, '#8F98BE', min(.75, sh)) if v > 0 else tuple(q * .55 for q in k_); cs.append((*k_, 1))
+                        k_ = mixc(c0, c1, m * (.92 if tip != 'hair' else .12)); r_ = p - HC; el_ = math.degrees(math.atan2(r_.z, math.hypot(r_.x, r_.y))); sh = math.exp(-((el_ - 42 - 5 * (s1 - .5)) / 4.2) ** 2) * (.42 + .46 * s0) * float(smoothstep(.02, .10, t)) * (1 - .6 * m); k_ = mixc(k_, '#A3ADD6', min(.85, sh)) if v > 0 else tuple(q * .55 for q in k_); cs.append((*k_, 1))
                     else: cs.append((1, 1, 1, 1))
             fs += [(base + i * ring + j, base + i * ring + (j + 1) % ring, base + (i + 1) * ring + (j + 1) % ring, base + (i + 1) * ring + j) for i in range(ns) for j in range(ring)] + [tuple(base + j for j in range(ring))[::-1], tuple(base + ns * ring + j for j in range(ring))]
     def place(px, lift):

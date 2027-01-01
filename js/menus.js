@@ -18,7 +18,7 @@ function menuActor(ctx, slot, def, t, o = {}) {
   Menu3.actors.push({ def, x: p.x + (o.dx || 0), y: p.y, s, face: o.face || 1, pose: o.pose || idlePose(t, def), expr: o.expr, yaw: o.yaw == null ? 48 : o.yaw });
 }
 // Close-up framing, metres in each one's guard: top of the head with hood rays, flames or fin; reach behind him and in front; how big the head is; how far it leans forward
-const FRAMING = { claude: [2.3, .72, .95, 1.04, .04], gpt: [2.1, .58, .82, .92, .13], gemini: [1.95, .62, .88, .95, .1], grok: [2.02, .80, .95, 1.12, .34], deepseek: [2.42, .84, 1.17, 1.24, .2], muse: [2.3, .7, 1.27, 1.2, .1] };
+const FRAMING = { claude: [2.3, .72, .95, 1.14, .04], gpt: [2.1, .58, .82, .92, .13], gemini: [1.95, .62, .88, .95, .1], grok: [2.02, .80, .95, 1.12, .34], deepseek: [2.42, .84, 1.17, 1.24, .2], muse: [2.3, .7, 1.27, 1.2, .1] };
 const framing = d => FRAMING[(d.base || d).id] || FRAMING.gpt;
 const taunt = d => [].concat(poseOf(d, 'taunt'))[0];
 // the health bars of the coming fight need these faces; asking early means no empty plates

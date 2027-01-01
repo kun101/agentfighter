@@ -84,8 +84,8 @@ def vest(K):
 def undershirt(K):
     """Dark shirt in the armpits: nobody looks between vest and sleeve when he lifts an arm."""
     a, b = V(K.J['shoulder']), V(K.J['elbow'])
-    def keep(c, n, f): x = abs(c.x); t = (V((x, c.y, c.z)) - a).dot(b - a) / (b - a).length_squared; d = (V((x, c.y, c.z)) - a - (b - a) * t).length; return x > .105 and 1.08 < c.z < 1.40 and not (t > .45 and d < .066) and x < .30
-    o, (nm, W), F = bodyshell(K, keep, lambda c: .0040, 'undershirt', 1); nm, W = move(nm, W, ('farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4'), 'chest', 1.); set_weights(o, nm, W, smooth=2); P = co(o); setcol(o, K.M['dark'], mixa(C['trous'] * .55, C['trous'] * .95, np.clip(.4 + .5 * fb(P, 30, 3, 3), 0, 1))); o['tris'] = 620; o['texel'] = .5; o['nocull'] = 1; return o
+    def keep(c, n, f): x = abs(c.x); t = (V((x, c.y, c.z)) - a).dot(b - a) / (b - a).length_squared; d = (V((x, c.y, c.z)) - a - (b - a) * t).length; return x > (.150 if c.y < -.02 or c.y > .05 else .135) and 1.08 < c.z < 1.40 and not (t > .45 and d < .066) and x < .30
+    o, (nm, W), F = bodyshell(K, keep, lambda c: .0010, 'undershirt', 1); nm, W = move(nm, W, ('farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4'), 'chest', 1.); set_weights(o, nm, W, smooth=2); P = co(o); setcol(o, K.M['dark'], mixa(C['trous'] * .55, C['trous'] * .95, np.clip(.4 + .5 * fb(P, 30, 3, 3), 0, 1))); o['tris'] = 320; o['texel'] = .5; o['nocull'] = 1; return o
 def lapels(K, o):
     """The two broad bands that cross on his chest, folded double and stitched along both edges."""
     fr = Ray(bvh_of(o), 'front'); out = []

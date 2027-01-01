@@ -54,6 +54,7 @@ def painter(parts, x):
             c1 = c * np.exp(kd * det[:, None] * w0); l1 = (c1 @ (.2126, .7152, .0722) + .002)[:, None]; c2 = c1 * (1 - kt * w0) + np.clip(tint, 0, 4) * l1 * kt * w0; C[Y, X] = np.clip(c2, 0, 1); seen += int((w0 > .3).sum())
             if nm not in ('face', 'locks', 'arm', 'fingers'): O[Y, X, 1] = np.clip(O[Y, X, 1] + .16 * np.clip(-det, 0, 1) * w0[:, 0] - .05 * np.clip(det, 0, 1) * w0[:, 0], .08, 1)                     # drawn cracks and grime are dull
             if nm == 'face': C[Y, X] = dust(C[Y, X], p)
+        Image.fromarray((np.isin(part, [i for i, nm in enumerate(names) if nm == 'locks']) * 255).astype(np.uint8)).save('/home/user/work3d/out/gemini_hair.png')        # gemi/pack.sh smooths the relief of the hair
         H = worn(C, O, pos, part, px, raw)
         print('painted from the picture:', seen, 'texels', round(time.time() - t0), 's'); return C, O, H
     return post
