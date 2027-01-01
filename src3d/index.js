@@ -25,18 +25,18 @@ G3.init = function (cv, lite) {
   detail = loadDetail().catch(e => console.error('[3D] detail', e)); G3.ok = true; return true;
 };
 function floorMat() {
-  const u = { uRef: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uGloss: { value: 0 }, uFade: { value: new THREE.Color() }, uDim: { value: 1 }, uBaked: { value: 0 } }, m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .6, metalness: 0, envMapIntensity: .5 }); m.userData.u = u;
+  const u = { uRef: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uGloss: { value: 0 }, uFade: { value: new THREE.Color() }, uDim: { value: 1 }, uBaked: { value: 0 }, uGmap: { value: null }, uGproj: { value: new THREE.Matrix4() }, uGoff: { value: 0 }, uGgain: { value: 1 } }, m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .6, metalness: 0, envMapIntensity: .5 }); m.userData.u = u;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u); s.vertexShader = 'varying vec3 vWp;\n' + s.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.)).xyz;');
-    s.fragmentShader = 'varying vec3 vWp; uniform sampler2D uRef; uniform vec2 uRes; uniform float uGloss, uDim, uBaked; uniform vec3 uFade;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
-      { vec3 base = diffuseColor.rgb; float sh = 1.; 
+    s.fragmentShader = 'varying vec3 vWp; uniform sampler2D uRef; uniform vec2 uRes; uniform float uGloss, uDim, uBaked; uniform vec3 uFade; uniform sampler2D uGmap; uniform mat4 uGproj; uniform float uGoff, uGgain;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
+      { vec3 base = diffuseColor.rgb; float sh = 1.; if (uBaked > .5) { vec4 q = uGproj * vec4(vWp.x - uGoff, vWp.yz, 1.); vec3 t = texture2D(uGmap, clamp(q.xy / q.w * .5 + .5, .001, .998)).rgb; base = (t * t * (t * .305306011 + .682171111) + t * .012522878) * uGgain; } 
         #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
           sh = getShadowMask();
         #endif
         if (uBaked > .5) outgoingLight = base * (1.15 * mix(.34, 1., sh)) + reflectedLight.directSpecular * .0;
         vec2 uv = gl_FragCoord.xy / uRes; float fr = .25 + .75 * pow(1. - saturate(dot(normalize(vViewPosition), normal)), 3.);
-        if (uGloss > .01) { float rough = .5 - dot(base, vec3(.33)); vec3 r = vec3(0.); float sp = .0035 * (1.3 - uGloss); for (int i = 0; i < 5; i++) { float o = float(i) - 2.; r += texture2D(uRef, vec2(1. - uv.x + o * sp, uv.y + abs(o) * sp * 1.5)).rgb; } outgoingLight += r * .2 * uGloss * fr * 1.1; }
-        float e = smoothstep(10., 16., abs(vWp.x)) ; outgoingLight = mix(outgoingLight, uFade, e) * uDim; }
+        if (uGloss > .01) { vec3 r = vec3(0.); float ld = mix(4.2, 1.8, uGloss); vec2 tp = vec2(1. / uRes.y * 9.) * vec2(.6, 1.6); for (int i = 0; i < 4; i++) { vec2 o = vec2(i < 2 ? -.5 : .5, i == 1 || i == 2 ? -.5 : .5); r += textureLod(uRef, vec2(1. - uv.x, uv.y) + o * tp, ld).rgb; } outgoingLight += r * .25 * uGloss * fr * .9; }
+        float e = uBaked > .5 ? 0. : smoothstep(6., 16., -vWp.z); outgoingLight = mix(outgoingLight, uFade, e) * uDim; }
       #include <opaque_fragment>`).replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>');
   };
   return m;
@@ -50,9 +50,9 @@ function setStage(k) {
   if (stageKey === k) return; if (stage) stage.dispose(); stageKey = k; stage = new Stage3D(k); scene.add(stage.g); const L = stage.look;
   if (!envs.has(k)) envs.set(k, pm.fromScene(envScene(k), .03).texture); scene.environment = envs.get(k); scene.environmentIntensity = L.env;
   for (const [l, q] of [[key, L.key], [rim, L.rim], [rim2, L.rim2]]) { l.color.set(q[0]); l.intensity = q[1]; l.userData.o = new THREE.Vector3(q[2], q[3], q[4]); }
-  const c = new THREE.Color(L.sky[1]).multiplyScalar(.25); scene.background = c; const fu = floor.material.userData.u; fu.uGloss.value = L.gloss; fu.uFade.value.copy(c); floor.material.map = null; floor.material.color.set(L.floor); floor.material.roughness = 1 - L.gloss * .6; floor.material.needsUpdate = true; fu.uBaked.value = 0; floor.scale.set(40, 1, 12); floor.position.set(8, 0, -2); stage.g.position.x = 0;
+  const c = new THREE.Color(L.sky[1]).multiplyScalar(.25); scene.background = c; const fu = floor.material.userData.u; fu.uGloss.value = L.gloss; fu.uFade.value.copy(c); floor.material.map = null; floor.material.color.set(L.floor); floor.material.roughness = 1 - L.gloss * .6; floor.material.needsUpdate = true; fu.uBaked.value = 0; floor.scale.set(60, 1, 60); floor.position.set(8, 0, -24); stage.g.position.x = 0;
   post.fin.uniforms.grade.value.fromArray(L.grade); vfx.clear(); const s = stage;
-  s.p.then(() => { if (stage !== s || !s.ready) return; if (s.floorMap) { const b = s.floorBox; floor.material.map = s.floorMap; floor.material.color.set(0xffffff); floor.scale.set(b[1] - b[0], 1, b[3] - b[2]); floor.position.set((b[0] + b[1]) / 2, 0, (b[2] + b[3]) / 2); fu.uBaked.value = 1; floor.material.needsUpdate = true; } });
+  s.p.then(() => { if (stage !== s || !s.ready) return; if (s.ground) { fu.uGmap.value = s.ground.map; fu.uGproj.value.copy(s.ground.proj); fu.uGgain.value = s.ground.gain; fu.uBaked.value = 1; } });
 }
 function lights(x) { for (const l of [key, rim, rim2]) { l.target.position.set(x, 1, 0); l.position.copy(l.userData.o).add(l.target.position); } }
 // camera whose z = 0 plane shows exactly the world rectangle x0..x1, y0..y1
@@ -61,7 +61,7 @@ function lookCam(p, t, fov, roll = 0) { cam.position.copy(p); cam.up.set(Math.si
 const mir = new THREE.PerspectiveCamera(), FLIP = new THREE.Matrix4().makeScale(1, -1, 1);
 function reflect() {
   const fu = floor.material.userData.u; if (G3.tier < 2 || stage.look.gloss < .2) { fu.uGloss.value = 0; return; } fu.uGloss.value = stage.look.gloss;
-  const w = G3.w >> 1, h = G3.h >> 1; if (!refl || refl.width !== w || refl.height !== h) { if (refl) refl.dispose(); refl = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }); } fu.uRef.value = refl.texture; fu.uRes.value.set(G3.w, G3.h);
+  const w = G3.w >> 1, h = G3.h >> 1; if (!refl || refl.width !== w || refl.height !== h) { if (refl) refl.dispose(); refl = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); } fu.uRef.value = refl.texture; fu.uRes.value.set(G3.w, G3.h);
   // draw the world upside down through the floor; the winding flips with it
   const v = floor.visible, sh = key.castShadow, V = cam.matrixWorldInverse.clone(), M = cam.matrixWorld.clone(); floor.visible = false; cam.matrixAutoUpdate = false; R.shadowMap.autoUpdate = false; const P = cam.projectionMatrix.clone(); cam.matrixWorldInverse.copy(V).multiply(FLIP); cam.matrixWorld.copy(cam.matrixWorldInverse).invert();
   cam.projectionMatrix.premultiply(new THREE.Matrix4().makeScale(-1, 1, 1)); cam.matrixWorldAutoUpdate = false; R.setRenderTarget(refl); R.render(scene, cam); R.setRenderTarget(null); fu.uRef.value = refl.texture;
@@ -78,7 +78,7 @@ function dropActors(n = 0) { for (let i = n; i < fightActors.length; i++) if (fi
 const shot = { k: 0, p: new THREE.Vector3(), t: new THREE.Vector3(), f: 30, r: 0 };
 G3.fight = function (g, view) { // view: { W, H, GROUND, zoom, fx, sx, sy }
   if (G3.lost) return; const { W, H, GROUND: GR } = view, first = fightScene !== g; if (first) { fightScene = g; menu = null; dropActors(); g._f3 = g.frame; g._fx = new Set(); shot.k = 0; }
-  setStage(g.stageId in LOOK ? g.stageId : 'library'); stage.g.visible = true; floor.visible = true; stage.g.position.x = 8; floor.position.x = floor.material.userData.u.uBaked.value ? 8 : 8;
+  setStage(g.stageId in LOOK ? g.stageId : 'library'); stage.g.visible = true; floor.visible = true; stage.g.position.x = floor.position.x = floor.material.userData.u.uGoff.value = 8;
   const df = clamp(g.frame - g._f3, 0, 4); g._f3 = g.frame; tFrame += Math.max(df, g.freeze > 0 ? 1 : 0); const Xw = x => x / 100, Yw = y => (GR - y) / 100;
   const ay = GR + 34, z = view.zoom, lx = x => view.fx + (x - view.fx) / z - view.sx / z, ly = y => ay + (y - ay) / z - view.sy / z;
   const mid = (g.camX + W / 2) / 100;
@@ -130,7 +130,7 @@ function effects(g, Xw, Yw, df, view) {
 // ---------- menus: one or two fighters posed on their home stage ----------
 // o: { stage, actors: [{ def, pose, x, y, z, yaw, face, expr, slot }], cam: { p:[], t:[], fov, roll }, dt }
 G3.scene = function (o) {
-  if (G3.lost) return; const nw = menu !== o.id; menu = o.id; if (fightScene) { fightScene = null; dropActors(); } setStage(o.stage in LOOK ? o.stage : 'library'); stage.g.position.x = 0; floor.position.x = 0; const df = o.dt == null ? 1 : o.dt; tFrame += df; stage.dim.value += ((o.dim == null ? .55 : o.dim) - stage.dim.value) * (nw ? 1 : .15); floor.material.userData.u.uDim.value = lerp(.3, 1, stage.dim.value);
+  if (G3.lost) return; const nw = menu !== o.id; menu = o.id; if (fightScene) { fightScene = null; dropActors(); } setStage(o.stage in LOOK ? o.stage : 'library'); stage.g.position.x = floor.position.x = floor.material.userData.u.uGoff.value = 0; const df = o.dt == null ? 1 : o.dt; tFrame += df; stage.dim.value += ((o.dim == null ? .55 : o.dim) - stage.dim.value) * (nw ? 1 : .15); floor.material.userData.u.uDim.value = lerp(.3, 1, stage.dim.value);
   o.actors.forEach((q, i) => { const a = actorFor(i, q.def); if (!a.ready) return; a.update(q.pose, { dt: df, speed: q.speed || .2, face: q.face || 1, x: q.x || 0, y: q.y || 0, z: q.z || 0, scale: q.def.scale * 1.08, grounded: true, strike: false, expr: q.expr || 'normal', blink: tFrame % 230 < 7, t: tFrame, yaw: q.yaw == null ? 22 : q.yaw, yawK: .9, look: q.look == null ? 30 : q.look, reset: q.reset, glow: q.glow || 0, glowC: q.glowC }); }); dropActors(o.actors.length);
   vfx.step(df); vfx.weather(stage.look.parts, stage.look.pc, 0, G3.tier < 2); lights(0); const c = o.cam; lookCam(new THREE.Vector3(...c.p), new THREE.Vector3(...c.t), c.fov || 32, c.roll || 0); if (c.shift) { cam.setViewOffset(G3.w, G3.h, c.shift[0] * G3.w, c.shift[1] * G3.h, G3.w, G3.h); cam.updateProjectionMatrix(); cam.clearViewOffset(); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
   const sm = post.fin.uniforms.smear.value; sm.z *= .8; if (sm.z < .004) sm.z = 0; present();

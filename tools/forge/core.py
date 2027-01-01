@@ -638,3 +638,11 @@ def ribbon(name, chain, w0, w1, mat, th=.007, n=36, cols=10, curl=.01, color=Non
     pts = spline(chain['pts'], n); P = [V(p) for p in chain['pts']]
     def fn(u, v): i = int(round(v * (n - 1))); c = pts[i]; x = (u - .5) * 2; w = w0 + (w1 - w0) * v; return c + V((x * w, curl * math.sin(x * 3.5 + v * 6), .25 * w * x * math.sin(v * 3)))
     o = sheet(name, cols, n, fn); solidify(o, th, 0); chain_weights(o, [f"{chain['name']}{i}" for i in range(len(P) - 1)], P, base); paint(o, mat, color or None) if color else paint(o, mat); return o
+
+def split_legs(o, z=.84):
+    """Each trouser leg follows its own thigh only, so a high kick never drags the other leg's cloth along."""
+    nm, W = weights_of(o); P = co(o)
+    for j, n in enumerate(nm):
+        if n.startswith(('thigh', 'shin', 'foot')):
+            s = 1 if n.endswith('L') else -1; k = np.clip((P[:, 0] * s + .012) / .024, 0, 1); k = np.where(P[:, 2] > z, 1, k); W[:, j] *= k
+    i = nm.index('hips'); low = W.sum(1); W[:, i] += np.where(low < .02, 1, 0); return set_weights(o, nm, W / W.sum(1, keepdims=True), smooth=1)

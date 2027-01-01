@@ -7,7 +7,7 @@ def build(out, prev=None):
     tl = [dict(name=f'scarf{s}', parent='chest', pts=[(x * .07, .09, 1.44), (x * .10, .22, 1.41), (x * .13, .33, 1.29), (x * .15, .41, 1.12), (x * .16, .46, .94)]) for s, x in (('L', 1), ('R', -1))]
     fl = dict(name='flap', parent='hips', pts=[(.07, -.14, .95), (.078, -.16, .82), (.08, -.165, .68)])
     rig = build_rig(J, fingers=F, chains=tl + [fl] + eye_bones({'eyeL': (.06, -.16, 1.64), 'eyeR': (-.06, -.16, 1.64)}, .04)); auto_weights(body, rig, lambda b: not b.startswith(('scarf', 'flap', 'eye'))); parts = []
-    pants = shell(body, lambda c, n, f: .13 < c.z < 1.0 and abs(c.x) < .26, lambda c: .010 + .03 * float(smoothstep(.95, .6, c.z)) * float(smoothstep(.13, .3, c.z)), 'pants', 2); simulate(pants, body, frames=36, pin=lambda c: 1. if c.z > .96 or c.z < .165 else 0, grow=.11, gravity=.8); push_out(pants, body, .004); copy_weights(body, pants)
+    pants = shell(body, lambda c, n, f: .13 < c.z < 1.0 and abs(c.x) < .26, lambda c: .010 + .03 * float(smoothstep(.95, .6, c.z)) * float(smoothstep(.13, .3, c.z)), 'pants', 2); simulate(pants, body, frames=36, pin=lambda c: 1. if c.z > .96 or c.z < .165 else 0, grow=.11, gravity=.8); push_out(pants, body, .004); copy_weights(body, pants); split_legs(pants)
     pc = lambda p, n: (22, 22, 20.) if False else (1, 1, 1); paint(pants, M['main']); parts.append(pants); bp = bvh_of(pants)
     for s in (1, -1):                                                   # side stripes laid on the cloth
         vs = []

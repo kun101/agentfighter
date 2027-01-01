@@ -21,7 +21,7 @@ def build(out, prev=None):
 
     # ---- trousers: loose martial-arts cut, gathered into shin wraps
     pants = shell(body, lambda c, n, f: .2 < c.z < 1.0 and abs(c.x) < .24, lambda c: .012 + .04 * float(smoothstep(.95, .7, c.z)) * float(smoothstep(.2, .36, c.z)), 'pants', 2)
-    simulate(pants, body, frames=38, pin=lambda c: 1. if c.z > .96 or c.z < .235 else 0, grow=.13, gravity=.7); push_out(pants, body, .004); copy_weights(body, pants); paint(pants, M['dark'])
+    simulate(pants, body, frames=38, pin=lambda c: 1. if c.z > .96 or c.z < .235 else 0, grow=.13, gravity=.7); push_out(pants, body, .004); copy_weights(body, pants); split_legs(pants); paint(pants, M['dark'])
     # ---- fitted undersuit on the torso and arms
     suit = dup(body, 'suit'); delete_faces(suit, lambda c, n, f: .9 < c.z < 1.46 and not (abs(c.x) > .28 and c.z < .88)); displace(suit, lambda p, n: .003); paint(suit, M['suit'])
     gloves = hand_mesh(body, J, wrist=.0); paint(gloves, M['hide'])
