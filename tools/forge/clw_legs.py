@@ -10,33 +10,32 @@ def trousers(K):
     for b in ('thigh', 'shin', 'foot', 'toe'):
         if b + '.L' in nm and b + '.R' in nm: a, c = ix(b + '.L'), ix(b + '.R'); t = W[:, a] + W[:, c]; W[:, a], W[:, c] = t * k, t * (1 - k)
     P = co(o); nm, W = move(nm, W, ('spine', 'chest', 'clav', 'uarm', 'farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4'), 'hips', 1.); nm, W = move(nm, W, ('thigh', 'shin'), 'hips', np.maximum(smoothstep(.885, .955, P[:, 2]), .55 * np.exp(-(side / .03) ** 2) * smoothstep(.68, .78, P[:, 2]))); set_weights(o, nm, W, smooth=3); trim(o, (0, 0, .410), (0, 0, 1)); trim(o, (0, 0, 1.012), (0, 0, -1))
+    soothe(o, smoothstep(.50, .56, co(o)[:, 2]) * smoothstep(1.0, .95, co(o)[:, 2]), 42); push_out(o, body, .008); soothe(o, smoothstep(.50, .56, co(o)[:, 2]) * .6, 8)     # heavy cloth: no crumple from the drape is left, only the shape
     L = []; rn = np.random.RandomState(5); sk = bvh_of(o)
+    def run(s, t0, a0, t1, a1, bow=0., n=15):
+        th, kn = K.at('hip', s), K.at('knee', s); pts = []
+        for k in np.linspace(0, 1, n): c = th.lerp(kn, t0 + (t1 - t0) * k); a = (a0 + (a1 - a0) * k + bow * math.sin(pi * k)) * D2R; dr = V((s * math.cos(a), -math.sin(a), 0)); h = sk.ray_cast(c + dr * .22, -dr, .22); h[0] is not None and pts.append(h[0])
+        return pts
+    # a = 0 outside, 90 front, 180 inside. Long folds from the hip and the crotch down to the knee; short ones where the cloth is gathered above the shin guard
     for s in (1, -1):
-        for i in range(8):
-            a = (-84 + 23 * i + rn.uniform(-5, 5)) * D2R; x0, y0 = .012 + .30 * math.cos(a), -.01 + .30 * math.sin(a); H = [h[0] for h in (sk.ray_cast(V((s * x0, y0, z)), V((-s * math.cos(a), -math.sin(a), 0)), .5) for z in np.linspace(.965, .965 - rn.uniform(.12, .22), 9)) if h[0] is not None]
-            if len(H) > 3: L.append((H, rn.uniform(.009, .014), rn.uniform(.006, .010)))
-        th, kn = K.at('hip', s), K.at('knee', s)                               # big slanting folds across the thigh and the cloth that hangs over the knee
-        for t0, a0, t1, a1, w, d in ((.35, 30, .62, 130, .016, .011), (.50, 150, .74, 50, .017, .012), (.62, 10, .86, 110, .016, .013), (.74, 160, .95, 60, .015, .012), (.55, -40, .80, 30, .016, .011), (.86, 20, 1.0, 120, .013, .011), (.45, 200, .75, 260, .017, .011), (.70, 250, .92, 190, .016, .012), (.88, 200, .99, 300, .013, .008)):
-            pts = []
-            for k in np.linspace(0, 1, 11): c = th.lerp(kn, t0 + (t1 - t0) * k); a = (a0 + (a1 - a0) * k) * D2R; dr = V((s * math.cos(a), -math.sin(a), 0)); h = sk.ray_cast(c + dr * .22, -dr, .22); h[0] is not None and pts.append(h[0])
-            if len(pts) > 5: L.append((pts, w, d))
-    fine = []                                                                  # thin sharp pull lines between the big folds, only in the maps
+        for t0, a0, t1, a1, bow, w, d in ((.10, 150, .86, 62, 10, .020, .0095), (.20, 172, .97, 112, 8, .019, .0090), (.02, 78, .74, 12, -6, .021, .0080), (.06, 20, .84, -38, 0, .021, .0085), (.10, -60, .90, -98, 0, .021, .0085), (.28, 205, .92, 236, 0, .020, .0085),
+                                          (.80, 168, .93, 48, 14, .0150, .0100), (.90, 30, .97, -70, 0, .0150, .0095), (.93, 150, 1.01, 40, 10, .0130, .0085), (.84, 250, .97, 196, 0, .0150, .0090)):
+            j = rn.uniform(-7, 7); p = run(s, t0 + rn.uniform(-.02, .02), a0 + j, t1, a1 + j, bow); len(p) > 5 and L.append((p, w, d))
+    fine = []
     for s in (1, -1):
-        th, kn = K.at('hip', s), K.at('knee', s)
-        for i in range(34):
-            t0 = rn.uniform(.18, .92); a0 = rn.uniform(-90, 270); ln = rn.uniform(.10, .30) * (1.2 - .5 * t0); da = rn.choice((-1, 1)) * rn.uniform(45, 110) * (1 if t0 > .6 else .55); pts = []
-            for k in np.linspace(0, 1, 11): c = th.lerp(kn, min(t0 + ln * k, 1.04)); a = (a0 + da * k ** 1.2) * D2R; dr = V((s * math.cos(a), -math.sin(a), 0)); h = sk.ray_cast(c + dr * .22, -dr, .22); h[0] is not None and pts.append(h[0])
-            if len(pts) > 5: fine.append((pts, rn.uniform(.0034, .0060), rn.uniform(.0022, .0042)))
-    L = [(p, w * .80, d * 1.05) for p, w, d in L]; creases(o, L, .012, .009, .75, seed=3); folds(o, J, 'crotch knee', 'gi', body=body, k=.6, at=.55); untangle(o, body); P = co(o)
+        for i in range(12): t0 = rn.uniform(.10, .60); a0 = rn.uniform(-90, 270); p = run(s, t0, a0, t0 + rn.uniform(.25, .42), a0 - rn.uniform(10, 45)); len(p) > 5 and fine.append((p, rn.uniform(.006, .010), rn.uniform(.0014, .0024)))
+    creases(o, L, .016, .009, .45, seed=3, wobble=.12); soothe(o, .5 * smoothstep(.50, .56, co(o)[:, 2]), 4); untangle(o, body); P = co(o)
     ax = np.c_[np.sign(P[:, 0]) * np.interp(P[:, 2], [.085, .47], [.17, .138]), np.interp(P[:, 2], [.085, .47], [.052, -.002])]; d = P[:, :2] - ax; r = np.linalg.norm(d, axis=1); k = smoothstep(.535, .495, P[:, 2]); a = np.arctan2(d[:, 1], d[:, 0]); q, n = skin_of(body).near(np.c_[ax + d * .6, P[:, 2]]); tr = np.linalg.norm(q[:, :2] - ax, axis=1) + .0085 + .0025 * abs(np.sin(a * 9 + 1.5 * np.sin(a * 3))) ** .8; P[:, :2] = ax + d * (1 + k * (tr / np.maximum(r, .01) - 1))[:, None]; set_co(o, P); soothe(o, k * .4, 3); push_out(o, body, .005)
     for e in [e for e in edges(o) if e[0][2] < .5]: lip(o, e, sum((V(p) for p in e), V()) / len(e), .80, (0, 0, .018))
-    creases(o, fine, .005, .003, .9, hi=True, seed=9, wobble=.5)
-    c, hl = worn_cloth(o, M['dark'], 'trous', 'trousw', 31, deep=.0016, amount=1.); P = co(o); x, y, z = P.T; knee = np.exp(-((z - .54) / .10) ** 2) * smoothstep(-.01, -.07, y); sc = np.clip(fb(P * (1, 1, 2.4), 26, 4, 8) - .1, 0, 1) * (.35 + .8 * knee); c = mixa(c, C['brown'] * .9, np.clip(.45 * sc, 0, .4)); sl = np.clip(fb(np.stack([x * 30 + z * 60, z * 9, y * 20], -1), 1, 2, 4) - .85, 0, 1) * knee; c = mixa(c, C['trousw'] * 1.3, np.clip(1.4 * sl, 0, .55)); du = smoothstep(.62, .46, z) * np.clip(.4 + .7 * fb(P, 14, 3, 6), 0, 1); c = mixa(c, 'dirt', .45 * du); setcol(o, M['dark'], c)
+    creases(o, fine, .008, .002, .6, hi=True, seed=9, wobble=.2)
+    c, hl = worn_cloth(o, M['dark'], C['trous'] * .88, C['trousw'] * .80, 31, deep=.0030, amount=.8); P = co(o); x, y, z = P.T; fr = smoothstep(.03, -.05, y); knee = np.exp(-((z - .56) / .09) ** 2) * fr; up = np.exp(-((z - .76) / .10) ** 2) * fr
+    b1 = np.clip(fb(P * (1, 1, .7), 9, 3, 8) * .9 + .15, 0, 1); b2 = np.clip(.5 + .8 * fb(P, 42, 3, 12), 0, 1); c = mixa(c, C['brown'] * .95, np.clip((.22 + .95 * knee + .45 * up) * b1 * b2 * 1.25, 0, .72))                                  # worn through to brown on the knee and the thigh
+    sc = np.clip(fb(np.stack([x * 34 + z * 12, z * 10, y * 34], -1), 1, 3, 4) - .62, 0, 1) * (.25 + knee + .8 * up); c = mixa(c, C['brownl'] * .9, np.clip(1.5 * sc, 0, .6)); sp = np.clip(fb(P, 90, 2, 14) - .9, 0, 1) * (.3 + knee + up); c = mixa(c, C['trousw'] * 1.25, np.clip(sp, 0, .5)); du = smoothstep(.60, .46, z) * np.clip(.4 + .7 * fb(P, 14, 3, 6), 0, 1); c = mixa(c, 'dirt', .35 * du); setcol(o, M['dark'], c)
     for s in (1, -1):
         for w in ('outseam', 'inseam'):
             try: q = [p for p in seamline(o, J, w, s) if .44 < p[2] < .95]; seam(o, q); topstitch(o, q, M['rope'], .004, 1, tone=.5) if w == 'outseam' else None
             except Exception as e: print('seam', w, e)
-    wrinkle(o, .0006, .011); o['tris'] = 4400; o['texel'] = .95; return [o]
+    wrinkle(o, .0002, .007); o['tris'] = 4600; o['texel'] = .95; return [o]
 # ---------------------------------------------------------------- lower leg
 LEN = .385
 def leggings(K):

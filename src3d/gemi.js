@@ -57,7 +57,7 @@ export function gemi(a) {
   for (let i = 0; i < 5; i++) for (const j of [1, 2]) { const b = a.bones['f' + i + j + 'L']; if (b) b.position.multiplyScalar(1.35); } // long steel fingers: LONG in tools/forge/gemi_arms.py
   a.gemi = G;
 }
-const TURN = 1.15, FIST = -1.2, Q1 = new THREE.Quaternion(), p0 = new V3(), M1 = new THREE.Matrix4();
+const TURN = -1.4, FIST = -.8, Q1 = new THREE.Quaternion(), p0 = new V3(), M1 = new THREE.Matrix4();
 // f: the fighter in a fight (only read), or nothing in the menus and on the winner's screen, where the twin always stands by him
 export function gemiStep(a, f, c, K) {
   const G = a.gemi, S = f && f.state, m = f && f.move, sp = S === 'attack' && m && /super|qcf|qcb|dp/.test(m.id || m.kind || ''), show = !f ? 1 : S === 'intro' ? 1 : S === 'win' || S === 'superlock' ? 1 : f.heat >= 3 ? .42 : sp ? .5 : 0, dt = Math.min(4, c.cdt == null ? c.dt || 1 : c.cdt), q = c.reset && !f ? 0 : 1 - Math.pow(show > G.k ? .90 : .86, dt);
@@ -65,8 +65,8 @@ export function gemiStep(a, f, c, K) {
   const on = G.k > .03, fc = c.face || 1, v = G.v; for (const o of G.twin) o.visible = on; if (on) { const r = a.root.getWorldPosition(p0), side = S === 'superlock' || sp ? -.62 : -.50, x = r.x + side * fc * K, z = r.z - .42 * K; v.uTwin.value.makeTranslation(x, 0, z).multiply(M1.makeScale(-1, 1, 1)).multiply(M1.clone().makeTranslation(-r.x, 0, -r.z)); v.uK.value = G.k * (calm ? .9 : .88 + .12 * Math.sin(a.time.value * .21) * Math.sin(a.time.value * .047)); }
   for (const r of G.rim) for (const [o, s] of [[r.l, RIG.uRimLc], [r.r, RIG.uRimRc]]) { const q = s.value, l = .25 * q.r + .6 * q.g + .15 * q.b, k = r.h ? .85 : .6; o.value.setRGB(q.r + (l * .78 - q.r) * k, q.g + (l * .90 - q.g) * k, q.b + (l * 1.45 - q.b) * k); }
   // the open metal hand turns its side to the camera, so that the steel segments of every finger are seen
-  const GT = window.GT || {}; a.bones.handL.scale.setScalar(GT.sc || 1.31); const w1 = !c.strike && !c.hurt && (!c.hand || c.hand === 'loose') && !(f && (f.koed || S === 'attack' || S === 'hurt')) ? 1 : 0; if (!c.still) G.w = G.w == null || c.reset ? w1 : G.w + (w1 - G.w) * (1 - Math.pow(.86, dt)); if (a.tw && a.tw.L && G.w > .01) { const h = a.bones.handL; h.quaternion.premultiply(Q1.setFromAxisAngle(a.tw.L, (GT.turn == null ? TURN : GT.turn) * G.w)); h.updateMatrixWorld(true); }
-  if (a.tw && a.tw.R && G.w > .01) { const h = a.bones.handR; h.quaternion.premultiply(Q1.setFromAxisAngle(a.tw.R, (GT.fist == null ? FIST : GT.fist) * G.w)); h.updateMatrixWorld(true); }
+  a.bones.handL.scale.setScalar(1.36); const w1 = !c.strike && !c.hurt && (!c.hand || c.hand === 'loose') && !(f && (f.koed || S === 'attack' || S === 'hurt')) ? 1 : 0; if (!c.still) G.w = G.w == null || c.reset ? w1 : G.w + (w1 - G.w) * (1 - Math.pow(.86, dt)); if (a.tw && a.tw.L && G.w > .01) { const h = a.bones.handL; h.quaternion.premultiply(Q1.setFromAxisAngle(a.tw.L, TURN * G.w)); h.updateMatrixWorld(true); }
+  if (a.tw && a.tw.R && G.w > .01) { const h = a.bones.handR; h.quaternion.premultiply(Q1.setFromAxisAngle(a.tw.R, FIST * G.w)); h.updateMatrixWorld(true); const t = a.bones.twbR; if (t) { t.quaternion.premultiply(Q1); t.updateMatrixWorld(true); } }
   const u = G.u, hand = (o, n) => { const b = a.bones['hand' + n], t = a.bones['f10' + n] || b; o.setFromMatrixPosition(b.matrixWorld).lerp(p0.setFromMatrixPosition(t.matrixWorld), .8); }; hand(u.uL.value, 'L'); hand(u.uR.value, 'R'); u.uW.value.setFromMatrixPosition(a.bones.handL.matrixWorld); u.uB0.value.setFromMatrixPosition(a.bones.farmL.matrixWorld); u.uE.value = f && f.koed ? 0 : G.e * (calm ? .6 : 1); u.uSc.value = K; if (a.auraU) a.auraU.uK.value = f && f.koed ? .35 : 1 + .35 * (a.glow || 0);
   for (const o of [G.stars, G.bolts]) o.visible = u.uE.value > .05;
 }

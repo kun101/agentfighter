@@ -22,13 +22,19 @@ function ribbons() { // four torn bands of water round a fist
 }
 export function seek(a) {
   const J = a.seek = { k: 1, t: 0, glow: [], steam: [], fist: [], next: 0, wat: 0, y: {}, n: 0, lite: !!a.opts.lite };
-  for (const o of a.meshes) { const m = o.material; if (/_glow/.test(m.name || '') && m.color) J.glow.push([m, m.color.clone()]); }
+  for (const o of a.meshes) { const m = o.material; if (/_glow/.test(m.name || '') && m.color) J.glow.push([m, m.color.clone()]); if (/_hide/.test(m.name || '')) fold(m); if (/^petal/.test(m.name || '') && m.userData.u && m.userData.u.uRimM) m.userData.u.uRimM = { value: .05 }; } // the coloured edge light of the arena does not reach into his mouth
   const S = window.SKIN && window.SKIN[a.def.skin], tint = J.tint = new THREE.Color('#35E6F0'); if (S && S.fn) { const h = {}; tint.getHSL(h, THREE.SRGBColorSpace); const r = S.fn(h.h * 360, h.s, h.l, a.id); tint.setHSL(((r[0] % 360) + 360) % 360 / 360, Math.min(1, Math.max(0, r[1])), Math.min(.85, Math.max(.4, r[2])), THREE.SRGBColorSpace); }
   const c = a.bones.chest; if (!c) return; J.chest = c; J.at = c.worldToLocal(a.body.localToWorld(new V3(...PIPE))); J.to = c.worldToLocal(a.body.localToWorld(new V3(...PIPE).add(new V3(...UP).multiplyScalar(.1))));
   for (let i = 0; i < (J.lite ? 5 : 11); i++) { const m = new THREE.SpriteMaterial({ map: cloud(), transparent: true, depthWrite: false, opacity: 0, color: '#BFD3DA' }), q = new THREE.Sprite(m); q.visible = false; q.raycast = () => {}; a.root.add(q); a.mats.push(m); J.steam.push({ q, l: 9, v: new V3(), s: 1, r: 0, p: 1 }); }
   if (J.lite) return; const g = ribbons();
   for (const s of ['L', 'R']) { const h = a.bones['hand' + s], f = a.bones['f20' + s]; if (!h || !f) continue; const m = new THREE.ShaderMaterial({ vertexShader: WVS, fragmentShader: WFS, uniforms: { t: { value: 0 }, a: { value: 0 }, c: { value: tint } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }), q = new THREE.Mesh(g, m); q.visible = false; q.frustumCulled = false; q.renderOrder = 12; a.root.add(q); a.mats.push(m); const hm = new THREE.SpriteMaterial({ map: halo(), color: tint, transparent: true, depthWrite: false, opacity: 0, blending: THREE.AdditiveBlending }), u = new THREE.Sprite(hm); u.raycast = () => {}; u.visible = false; u.renderOrder = 11; a.root.add(u); a.mats.push(hm); J.fist.push({ q, h, f, u, p: new V3(), b: 0 }); }
   const pg = new THREE.BufferGeometry(); J.pp = new Float32Array(NP * 3).fill(-9); J.pv = new Float32Array(NP * 3); pg.setAttribute('position', new THREE.BufferAttribute(J.pp, 3).setUsage(THREE.DynamicDrawUsage)); const pm = new THREE.PointsMaterial({ color: '#BDEFF6', size: .018, transparent: true, opacity: .8, depthWrite: false }); J.drops = new THREE.Points(pg, pm); J.drops.frustumCulled = false; J.drops.renderOrder = 12; a.root.add(J.drops); a.mats.push(pm);
+}
+// Where a hard bend turns a fold of the skin inside out (the shoulder of an arm thrown over the head) its normals look away from the camera, and the edge light of the arena then burns the whole patch to one flat bright disc.
+// Such normals are leaned back towards the camera, so the fold is lit like the skin round it
+function fold(m) {
+  const f = m.onBeforeCompile, k = m.customProgramCacheKey, A = 'vec3 normal = normalize( vNormal );', C = THREE.ShaderChunk.normal_fragment_begin; if (!C.includes(A)) return;
+  m.onBeforeCompile = (s, r) => { f.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', C.replace(A, A + ' { vec3 eye = normalize(vViewPosition); normal = normalize(normal - 1.9 * min(0., dot(normal, eye) + .12) * eye); }')); }; m.customProgramCacheKey = () => k.call(m) + 'fold';
 }
 const drop = (J, x, y, z, a, b, c) => { const i = J.n = (J.n + 1) % NP, p = J.pp, q = J.pv; p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z; q[i * 3] = a; q[i * 3 + 1] = b; q[i * 3 + 2] = c; };
 // f: the fighter in a fight (only read), or nothing in the menus

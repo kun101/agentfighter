@@ -31,12 +31,12 @@ def skull(P):
     d = smin(d, ell(Q, (0, Y0 + .37 * HL, AZ + .117), (.040, .050, .014), 2.), .03); return d                                                                          # the raised lip round the blowhole
 # the hollow of the mouth: a flat arch from behind the teeth back into a round throat. Half its width, its middle, and how far roof and floor stand from the middle
 MT0, MT1 = .034, .68
-MW = PchipInterpolator([.034, .06, .10, .16, .23, .32, .40, .46, .54, .62, .68], [.033, .045, .056, .072, .088, .103, .104, .086, .058, .042, .034]); MC = PchipInterpolator([0, .1, .2, .33, .42, .50, .60, .68], [.000, .001, .006, .018, .019, .012, .006, .004])
-MU = PchipInterpolator([.034, .06, .10, .16, .25, .36, .46, .56, .68], [.005, .011, .018, .025, .033, .038, .038, .034, .026]); ML = PchipInterpolator([.034, .06, .10, .16, .25, .36, .46, .56, .68], [.005, .009, .014, .019, .024, .027, .028, .027, .024])
+MW = PchipInterpolator([.034, .06, .10, .16, .23, .32, .40, .44, .49, .54, .62, .68], [.033, .046, .057, .073, .0885, .1055, .1185, .121, .098, .062, .042, .034]); MC = PchipInterpolator([0, .1, .2, .33, .42, .50, .60, .68], [.000, .001, .006, .018, .019, .012, .006, .004])
+MU = PchipInterpolator([.034, .06, .10, .16, .25, .36, .46, .56, .68], [.005, .011, .018, .025, .033, .038, .038, .034, .026]); ML = PchipInterpolator([.034, .06, .10, .16, .25, .36, .46, .56, .68], [.006, .014, .021, .027, .031, .033, .032, .028, .024])
 def hollow(P):
     """Below 0 inside the hollow (metres, roughly)."""
-    t = along(P); q = np.clip(t, MT0, MT1); u = np.clip(np.abs(P[:, 0]) / MW(q), 0, 1); z = P[:, 2] - AZ - MC(q); k = arch(u, q); v = np.where(z > 0, z - MU(q) * k, -z - ML(q) * k) - .0035; return np.maximum(np.maximum(v, np.abs(P[:, 0]) - MW(q)), np.maximum(MT0 - t, t - MT1 - .055) * HL)
-def arch(u, t): e = 3.6 - 1.4 * ss(.40, .58, t); return .10 * ss(.50, .40, t) + (1 - .10 * ss(.50, .40, t)) * np.sqrt(np.clip(1 - u ** e, 0, 1))
+    t = along(P); q = np.clip(t, MT0, MT1); u = np.clip(np.abs(P[:, 0]) / MW(q), 0, 1); z = P[:, 2] - AZ - MC(q); v = np.where(z > 0, z - MU(q) * arch(u, q), -z - ML(q) * arch(u, q, 0)) - .005; return np.maximum(np.maximum(v, np.abs(P[:, 0]) - MW(q)), np.maximum(MT0 - t, t - MT1 - .055) * HL)
+def arch(u, t, top=1): e = (3.6 if top else 5.2) - (1.4 if top else 3.) * ss(.40, .58, t); return .10 * ss(.50, .40, t) + (1 - .10 * ss(.50, .40, t)) * np.sqrt(np.clip(1 - u ** e, 0, 1))
 def bite(P): t = along(P); return AZ + BITE(np.clip(t, 0, 1.2)), GAP(np.clip(t, 0, 1.2)), t
 def trunk(P):
     Q = half(P); x, y, z = Q.T; y = y - .005; Z = [.78, .86, .94, 1.0, 1.06, 1.13, 1.20, 1.28, 1.35, 1.42, 1.48, 1.56]; X = [.17, .188, .192, .192, .196, .214, .242, .252, .240, .195, .14, .06]; F = [.13, .150, .150, .146, .148, .160, .172, .172, .150, .115, .08, .03]; B = [.13, .150, .146, .140, .140, .152, .168, .182, .188, .185, .165, .08]

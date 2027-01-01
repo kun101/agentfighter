@@ -3,6 +3,11 @@ from gemini import *
 from gemi_arms import band, key
 TAIL = dict(tailA=[(.022, -.185, .965), (.040, -.215, .87), (.046, -.220, .76), (.044, -.215, .65), (.040, -.21, .55)], finB=[(-.022, -.185, .965), (-.085, -.225, .905), (-.165, -.235, .865), (-.245, -.230, .835), (-.315, -.22, .785)])
 def chains(J): return [dict(name=n, parent='hips', pts=p) for n, p in TAIL.items()]             # bones tailA0..3 (hangs down) and finB0..3 (flies to his right, stiffer): springs
+def cavity(o, k=110.):
+    """Deep folds are dark at the bottom and rubbed pale on the crest: how far each point lies above or below its smoothed surroundings goes into the colour."""
+    P = co(o); e = np.empty(len(o.data.edges) * 2, int); o.data.edges.foreach_get('vertices', e); e = e.reshape(-1, 2); g = np.bincount(e.ravel(), minlength=len(P))[:, None] + 1; S = P.copy()
+    for _ in range(26): T = S.copy(); np.add.at(T, e[:, 0], S[e[:, 1]]); np.add.at(T, e[:, 1], S[e[:, 0]]); S = T / g
+    h = ((P - S) * normals(o)).sum(1); h = h - np.median(h); at = o.data.color_attributes['Col']; c = np.empty(len(P) * 4); at.data.foreach_get('color', c); c = c.reshape(-1, 4); q = np.clip(1 + k * h * np.where(h < 0, 1.5, 1.), .30, 1.55)[:, None]; c[:, :3] *= q; at.data.foreach_set('color', c.ravel()); print('folds', np.percentile(h * 1000, (2, 50, 98)).round(1), 'mm')
 STRAP = lambda s: key([(a, b + (.034 if s > 0 else 0)) for a, b in ((-180, .235), (-90, .205), (0, .150), (80, .172), (130, .215))])
 def cinch(o, x):
     """The thigh strap pulls the cloth in, the pouch and the hip plates press it flat: nothing bulges through them."""
@@ -12,7 +17,7 @@ def cinch(o, x):
             f = x.limb['thigh.' + 'LR'[s < 0]]; sv = STRAP(s); a, d, X, Y = (np.array(k) for k in (f.a, f.d, f.X, f.Y)); R = P - a; v = R @ d; c, e = R @ X, R @ Y; u = np.degrees(np.arctan2(e, c)); r = np.hypot(c, e); ix = np.flatnonzero((P[:, 0] * s > .012) & (v > -.05) & (v < .40))
             for i in ix:
                 sk = f.r(u[i], v[i]); w = math.exp(-((v[i] - sv(u[i])) / .026) ** 4); lim = sk + .031 * w + .08 * (1 - w)
-                if s > 0 and abs((u[i] - 56 + 180) % 360 - 180) < 34 and .145 < v[i] < .285: lim = min(lim, sk + .036)
+                if s > 0 and abs((u[i] - 94 + 180) % 360 - 180) < 34 and .153 < v[i] < .293: lim = min(lim, sk + .036)
                 if r[i] > lim: P[i] -= (X * c[i] + Y * e[i]) / r[i] * (r[i] - lim)
         T = x.trunk; z = P[:, 2]; c, e = (P - np.array(T.a)) @ np.array(T.X), (P - np.array(T.a)) @ np.array(T.Y); u = np.degrees(np.arctan2(e, c)); r = np.hypot(c, e)
         for i in np.flatnonzero((z > .775) & (abs(u) < 146) & (abs(u) > 2)):
@@ -33,8 +38,8 @@ def parts(x):
         th = x.limb['thigh.' + 'LR'[s < 0]]; f = lambda l, n=12, th=th: [th.at(a, b, .035)[0] for a, b in zip(np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(l)), [q[0] for q in l]), np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(l)), [q[1] for q in l]))]
         for l, w, d in (([(150, .035), (112, .060), (70, .070)], .012, .0105), ([(155, .065), (118, .105), (76, .135)], .012, .0110), ([(160, .100), (128, .150), (96, .205)], .012, .0100), ([(168, .140), (140, .200), (118, .262)], .011, .0085), ([(40, .060), (52, .150), (70, .235)], .012, .0070), ([(-20, .080), (-8, .170), (20, .250)], .012, .0075),
             ([(10, .238), (62, .256), (118, .240), (160, .222)], .0095, .0105), ([(-40, .268), (20, .284), (80, .276), (140, .262)], .0090, .0100), ([(60, .296), (110, .290), (165, .276), (215, .262)], .0085, .0085), ([(-150, .250), (-100, .272), (-50, .262)], .010, .0100), ([(-170, .290), (-115, .306), (-60, .300)], .0095, .0095), ([(-165, .070), (-120, .100), (-70, .090)], .012, .0095), ([(-160, .125), (-110, .165), (-60, .160)], .012, .0090), ([(-175, .190), (-120, .218), (-75, .206)], .011, .0085)):
-            j = 7 if s < 0 else 0; big.append((f([(a + j * (1 if i % 2 else -1), b + (.010 if s < 0 and i == 1 else 0)) for i, (a, b) in enumerate(l)]), w, d))
-    creases(pn, big, .011, .009, seed=3); folds(pn, J, 'waist crotch', 'canvas', k=.8, body=x.body, gap=.004); folds(pn, J, 'waist knee', 'leather', body=x.body); cinch(pn, x); solidify(pn, .004, 1); base = lambda p, n: mixc('#1F2639', '#303D60', .15 + .7 * float(smoothstep(-.2, .4, fbm(p + V((5, 0, 0)), 7)))); paint(pn, M['pants'], base); pn['tris'] = 7200; pn['share'] = 1.; add(pn)
+            j = 7 if s < 0 else 0; big.append((f([(a + j * (1 if i % 2 else -1), b + (.010 if s < 0 and i == 1 else 0)) for i, (a, b) in enumerate(l)]), w, d * 1.35))
+    creases(pn, big, .011, .009, seed=3); folds(pn, J, 'waist crotch', 'canvas', k=.8, body=x.body, gap=.004); folds(pn, J, 'waist knee', 'leather', body=x.body); cinch(pn, x); base = lambda p, n: mixc('#1F2639', '#303D60', .15 + .7 * float(smoothstep(-.2, .4, fbm(p + V((5, 0, 0)), 7)))); paint(pn, M['pants'], base); cavity(pn); solidify(pn, .004, 1); pn['tris'] = 7200; pn['share'] = 1.; add(pn)
     # ---- belt: three turns of black canvas with sewn rows, the knot, two tails
     def rows(f, n=5): k_ = abs((f * n) % 1 - .5) * 2; return mixc('#17181C', '#34353A', .25 + .75 * float(smoothstep(.02, .30, k_)))
     for z, of, hh in ((x.BELT - .018, .021, .040), (x.BELT + .006, .0245, .044), (x.BELT + .024, .021, .030)):
@@ -53,17 +58,17 @@ def parts(x):
         # hip plates: silver frame, two painted windows, one bolt
         def ride(o, tb=tb):                                                     # the hip plates lie on the thigh: they follow it half way, as one stiff piece
             for q in (o, bpy.data.objects.get(o.get('hi', ''))):
-                if q: rigid(q, 'hips'); q.vertex_groups['hips'].add(range(len(q.data.vertices)), .16 if s < 0 else .74, 'REPLACE'); q.vertex_groups.new(name=tb).add(range(len(q.data.vertices)), .84 if s < 0 else .26, 'REPLACE')
+                if q: rigid(q, 'hips'); q.vertex_groups['hips'].add(range(len(q.data.vertices)), .16 if s < 0 else .88, 'REPLACE'); q.vertex_groups.new(name=tb).add(range(len(q.data.vertices)), .84 if s < 0 else .12, 'REPLACE')
         so = 46 if s > 0 else 0; h = lambda l: [((u - so) * s, z) for u, z in l]; T2 = Flare(T, .044, .955, .15)
         PL(T2, h([(38, .950), (128, .950), (136, .822), (112, .788), (86, .794), (66, .822), (54, .842), (44, .900)]), col=neb, th=.009, lift=.030, back=True, bone='hips', edge=.3, name='tasset')
         ride(P[-1]); add(rim(T2, h([(40, .948), (126, .948), (133, .824), (111, .791), (86, .797), (67, .824), (56, .844), (46, .899)]), .0052, .0050, M['iris'], 'hips', lift=.0385)); ride(P[-1]); PL(T2, h([(66, .946), (126, .946), (128, .902), (88, .896), (80, .890), (72, .898)]), col=vio, th=.006, lift=.0385, bone='hips', name='tassetp'); ride(P[-1]); PL(T2, h([(90, .890), (128, .896), (130, .846), (112, .826), (98, .832), (86, .858)]), col=vio, th=.006, lift=.0385, bone='hips', name='tassetp'); ride(P[-1]); add(bolt(T2, (54 - so) * s, .934, .007, M['steel'], 'hips', lift=.044)); ride(P[-1])
         if s < 0: PL(T2, h([(30, .948), (41, .948), (43, .905), (36, .898), (28, .905)]), mat=M['steel'], col='gun', th=.006, lift=.022, back=True, bone='hips', edge=.5, name='clip')
         # thigh strap, buckle, pouch or holster
         sv = STRAP(s); add(band(th, lambda u: sv(u) - .022, lambda u: sv(u) + .022, [.041, .0455, .041], M['leather'], tb, 'strap', .006, 'strap', 300, 44, 5))
-        bu = 52 if s > 0 else 2; bv = lambda u, v: (bu + 68 + u, float(sv(bu + 68)) + v + .00052 * u); BK = lambda l, **k: PL(th, [bv(*q) for q in l], mat=M['steel'], bone=tb, name='buckle', **k)     # side-release buckle: steel frame, two slots the strap runs through, the bar between them
+        bu = 81 if s > 0 else 2; bv = lambda u, v: (bu + 68 + u, float(sv(bu + 68)) + v + .00052 * u); BK = lambda l, **k: PL(th, [bv(*q) for q in l], mat=M['steel'], bone=tb, name='buckle', **k)     # side-release buckle: steel frame, two slots the strap runs through, the bar between them
         BK([(-15, -.031), (15, -.031), (17, -.026), (17, .026), (15, .031), (-15, .031), (-17, .026), (-17, -.026)], col='steel', th=.007, lift=.0475, bev=.0022, edge=.6); [BK([(q - 4.2, -.022), (q + 4.2, -.022), (q + 4.2, .022), (q - 4.2, .022)], col='#14161C', th=.0012, lift=.0542, bev=.0008, edge=0) for q in (-9, 9)]; BK([(-3.4, -.024), (3.4, -.024), (3.4, .024), (-3.4, .024)], col='silver', th=.0045, lift=.0542, bev=.0015, edge=.4)
         if s > 0:                                                              # cargo pouch on the outside front of the thigh: plum leather box, black piping, flap with a strap and a stud
-            pc, pz = 56, .214; pq = lambda l: [(pc + u, pz + v) for u, v in l]; PP = lambda l, **k: PL(th, pq(l), mat=M['leather'], bone=tb, name='pouch', **k)
+            pc, pz = 94, .226; pq = lambda l: [(pc + u, pz + v) for u, v in l]; PP = lambda l, **k: PL(th, pq(l), mat=M['leather'], bone=tb, name='pouch', **k)
             PP([(-29, -.058), (29, -.058), (31, .054), (26, .066), (-26, .066), (-31, .054)], col='#35242D', th=.042, lift=.040, bev=.009, edge=.10, back=True); PP([(-27, .020), (27, .020), (24, .058), (-24, .058)], col='#3E2A35', th=.005, lift=.081, bev=.0025, edge=.2)
             PP([(-32, -.066), (32, -.066), (32, -.006), (15, .006), (-15, .006), (-32, -.006)], col='#46303B', th=.008, lift=.081, bev=.003, edge=.25, rim='#9A7F8C'); add(rim(th, pq([(-30, -.062), (30, -.062), (30, -.008), (14, .003), (-14, .003), (-30, -.008)]), .0024, .0022, M['leather'], tb, '#1B1519', lift=.0885, name='piping')); PP([(-7, -.040), (7, -.040), (7, .026), (-7, .026)], col='#2A1C23', th=.005, lift=.088, bev=.0018, edge=.3, rim='#9A7F8C'); add(bolt(th, pc, pz + .014, .0062, M['steel'], tb, 'silver', lift=.0945))
         else: PL(th, [(-10, .060), (18, .060), (20, .085), (16, .235), (-16, .235), (-14, .085)], mat=M['leather'], col='strap', th=.022, lift=.041, bev=.006, bone=tb, edge=.3, back=True, name='holster'); PL(th, [(-7, .070), (13, .070), (11, .110), (-7, .110)], mat=M['steel'], col='gun', th=.008, lift=.061, bev=.003, bone=tb, edge=.6, name='holster')
