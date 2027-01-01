@@ -983,6 +983,7 @@ function applyHit(g, att, def, mv, hb, proj) {
 // in the background (VS screen / round intro) instead of during combat.
 // HD: bake the loops a fighter spends most of its time in (idle, walk, guard, hits) at the screen's resolution
 function enqueueWarm(def) {
+  if (typeof G3 !== 'undefined' && G3.ok) { G3.preload([(def.base || def).id]); G3.stage((def.base || def).stage); return; }
   const hs = hdBucket(Render.px || 1);
   if (own(def, '_warmedHD') === hs) return;
   def._warmedHD = hs;

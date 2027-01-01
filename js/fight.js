@@ -188,6 +188,7 @@ class FightScene {
   back() { if (this.view) { this.view.back(); return; } if (this.paused) this.resume(); }
 
   update() {
+    if (!this.opts.headless && !this.loaded3 && typeof in3d === 'function' && in3d()) { const ids = this.fighters.map(f => (f.def.base || f.def).id); if (!this.wait3) G3.stage(this.stageId); if (!G3.loaded(ids, this.stageId) && (this.wait3 = (this.wait3 || 0) + 1) < 1500) return; this.loaded3 = true; }
     this.t++;
     if (Input.pressed('fullscreen')) toggleFullscreen();
     if (this.opts.demo && !this.opts.headless && (Input.any() || this.phase === 'end' || this.t > 60 * 40)) { Game.go(new TitleScene()); return; }
@@ -412,7 +413,7 @@ class FightScene {
     if (!fr && !Render.lite) drawForeground(ctx, this.stage, this.camX, this.frame);
     ctx.restore();
     }
-    if (this.freeze > 0) this.drawCutIn(ctx);
+    if (this.freeze > 0) { if (in3) this.superTitle(ctx); else this.drawCutIn(ctx); }
     this.drawHUD(ctx);
     const V3 = in3 && G3.cine > 0 ? this.view3() : null, sx = x => V3 ? G3.project(x, GROUND, V3)[0] : this.fx + (x - this.camX - this.fx) * this.zoom, sy = y => V3 ? clamp(G3.project(a.x, y, V3)[1], 110, H * .6) : ay + (y - ay) * this.zoom, pt = this.pt;
     if (this.phase === 'intro') {
@@ -473,6 +474,13 @@ class FightScene {
       const pb = f.pushbox(); ctx.strokeStyle = 'rgba(255,255,0,.5)'; ctx.strokeRect(pb.x, pb.y, pb.w, pb.h);
     }
     for (const p of this.projs) { if (!p.active) continue; const b = p.box(); ctx.strokeStyle = 'rgba(255,40,40,.95)'; ctx.strokeRect(b.x, b.y, b.w, b.h); }
+  }
+  // the camera is already on the fighter, so the super only needs its name
+  superTitle(ctx) {
+    const f = this.freezeBy, k = 46 - this.freeze, inn = Ease.outCubic(clamp(k / 10, 0, 1)), out = clamp((k - 38) / 8, 0, 1), left = f.side === 0, name = this.freezeMove ? this.freezeMove.name.toUpperCase() : '', P = Render.portrait;
+    ctx.save(); ctx.globalAlpha = inn * (1 - out); const size = Math.min(P ? 64 : 84, W * (P ? .84 : .6) / (name.length * .43)), y = H * .84, c = _lum(f.def.color) < .2 ? '#fff' : f.def.color, x = left ? 34 + (1 - inn) * 200 : W - 34 - (1 - inn) * 200;
+    const g = ctx.createLinearGradient(0, H * .62, 0, H); g.addColorStop(0, 'rgba(6,4,10,0)'); g.addColorStop(1, 'rgba(6,4,10,.85)'); ctx.fillStyle = g; ctx.fillRect(0, H * .62, W, H * .38);
+    disp(ctx, name, x, y, size, '#fff', { align: left ? 'left' : 'right', sw: 8 }); ctx.fillStyle = c; const w = Math.min(W * .7, name.length * size * .43) * inn; ctx.fillRect(left ? x : x - w, y + 14, w, 5); ctx.restore();
   }
   drawCutIn(ctx) {
     const f = this.freezeBy, k = 46 - this.freeze, inn = Ease.outCubic(clamp(k / 9, 0, 1)), out = clamp((k - 37) / 9, 0, 1), left = f.side === 0, dir = left ? 1 : -1;

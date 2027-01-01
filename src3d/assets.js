@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 const D = window.A3D = window.A3D || {};
 const waiting = new Map();
 export function bytes(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+export const hasData = n => !!D[n];
 // loads js/data/<name>.js on demand when it was not bundled
 export function data(name) {
   if (D[name]) return Promise.resolve(D[name]);

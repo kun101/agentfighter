@@ -14,6 +14,7 @@ const clock = f => { const s = Math.round(f / 60); return Math.floor(s / 60) + '
 const spot = (k = 1) => Render.portrait ? { x: W * .5, y: H * .43, s: H * .39 / 225 * k } : { x: W * .735, y: H * .985, s: 1.95 * k };
 function menuActor(ctx, slot, def, t, o = {}) {
   const p = o.at || spot(), s = p.s / Math.max(1, (def.scale || 1) * .98) * (o.k || 1);
+  if (in3d()) { Menu3.actors.push({ def, x: p.x + (o.dx || 0), y: p.y, s, face: o.face || 1, pose: o.pose || idlePose(t, def), expr: o.expr, yaw: o.yaw == null ? 48 : o.yaw }); return; }
   ctx.fillStyle = 'rgba(20,16,28,.42)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 88 * s, 12 * s, 0, 0, 7); ctx.fill();
   drawActor(ctx, slot, def, p.x + (o.dx || 0), p.y, s, o.face || 1, o.pose || idlePose(t, def), { t, groundY: 0, expr: o.expr });
 }
@@ -22,7 +23,7 @@ class MenuBase {
   update() { this.t++; if (Input.pressed('fullscreen')) toggleFullscreen(); }
   leave() { clearActors(); }
   col() { return me().color; }
-  draw(ctx) { posterBg(ctx, this.col(), this.t); }
+  draw(ctx) { posterBg(ctx, this.col(), this.t, { dim: .32 }); }
   // canvas y of an element's top edge, so painted panels follow the real layout (upright phones)
   topOf(q, dflt) {
     const k = q + W + H; if (this._k !== k || this.t % 30 === 1) { const e = UI.$(q); this._k = k; this._top = e ? e.getBoundingClientRect().top / Render.scale : dflt; }
@@ -46,7 +47,13 @@ class TitleScene extends MenuBase {
   }
   draw(ctx) {
     const t = this.t, P = Render.portrait, k = Ease.outCubic(clamp(t / 34, 0, 1));
-    posterBg(ctx, '#E8262B', t, { cx: W / 2, cy: H * (P ? .7 : .8) });
+    posterBg(ctx, '#E8262B', t, { cx: W / 2, cy: H * (P ? .7 : .8), stage: 'core' });
+    if (in3d()) { // the whole roster in the arena, camera pushing in
+      const L = P ? [['claude', 0, .5, 1], ['grok', -.78, -.7, 1], ['gemini', .8, -.6, -1], ['gpt', -.75, -2.4, 1], ['muse', .85, -2.4, -1], ['deepseek', .05, -3.4, 1]] : [['claude', -.35, .7, 1], ['grok', .62, .35, -1], ['gpt', -1.65, -.2, 1], ['gemini', 1.72, -.1, -1], ['deepseek', -2.75, -1.1, 1], ['muse', 2.85, -1.1, -1]];
+      const e = Ease.outCubic(clamp(t / 120, 0, 1)), dr = REDUCED_MOTION ? 0 : Math.sin(t * .005) * .35;
+      Menu3.custom = { id: this, stage: 'core', dim: .62, actors: L.map(([id, x, z, f], i) => ({ def: CHARS[id], pose: idlePose(t + i * 17, CHARS[id]), x, z, face: f, yaw: 40, look: 50, expr: 'angry', reset: t < 3 })), cam: P ? { p: [dr, .75, 8.6 - e * 1.1], t: [0, 1.95, 0], fov: 40 } : { p: [dr, .62, 7.4 - e * 1.2], t: [0, 1.72, 0], fov: 37 } };
+      const g = ctx.createLinearGradient(0, 0, 0, H * .45); g.addColorStop(0, 'rgba(6,4,10,.75)'); g.addColorStop(1, 'rgba(6,4,10,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * .45); return;
+    }
     // [who, x, y, size, facing]: back row first
     const lift = P ? 0 : H * .06, R = P ? [['deepseek', .27, .74, 1.55, 1], ['muse', .75, .735, 1.5, -1], ['gpt', .5, .71, 1.45, 1], ['gemini', .82, .985, 1.75, -1], ['grok', .2, .985, 1.75, 1], ['claude', .5, 1.0, 1.95, 1]]
       : [['deepseek', .13, 1.0, 1.6, 1], ['muse', .87, 1.0, 1.55, -1], ['gpt', .29, 1.02, 1.62, 1], ['gemini', .715, 1.02, 1.66, -1], ['grok', .59, 1.06, 1.8, -1], ['claude', .425, 1.07, 1.88, 1]];
@@ -85,7 +92,7 @@ class MenuScene extends MenuBase {
   back() { Game.go(new TitleScene()); }
   draw(ctx) {
     const t = this.t, d = this.def, P = Render.portrait;
-    posterBg(ctx, d.color, t, P ? { cx: W / 2, cy: H * .25 } : {});
+    posterBg(ctx, d.color, t, P ? { cx: W / 2, cy: H * .25, def: d } : { def: d });
     ghostWord(ctx, d.name, P ? W / 2 : W * .73, P ? H * .2 : H * .36, P ? W * .92 : W * .46, _lum(d.color) > .55 ? 'rgba(20,16,28,.13)' : 'rgba(255,255,255,.2)');
     const cut = P ? this.topOf('nav', H * .5) - 6 : 0;
     if (P) inkSlab(ctx, [[-20, cut - 2], [W + 20, cut - 22], [W + 20, H + 20], [-20, H + 20]]);
@@ -166,7 +173,7 @@ class SelectScene extends MenuBase {
   }
   draw(ctx) {
     const t = this.t, d = this.step === 'p1' ? myDef(this.cur) : this.cur, P = Render.portrait, k = Ease.outCubic(clamp((t - this.sw) / 12, 0, 1));
-    posterBg(ctx, d.color, t, P ? { cx: W * .66, cy: H * .28 } : { cx: W * .5 });
+    posterBg(ctx, d.color, t, P ? { cx: W * .66, cy: H * .28, def: d, stage: this.step === 'p2' && this.stage } : { cx: W * .5, def: d, stage: this.step === 'p2' && this.stage });
     const cut = P ? this.topOf('.tiles', H * .5) - 8 : 0;
     if (P) inkSlab(ctx, [[-20, cut], [W + 20, cut - 20], [W + 20, H + 20], [-20, H + 20]]);
     else { inkSlab(ctx, [[-20, -20], [W * .4, -20], [W * .345, H + 20], [-20, H + 20]]); inkSlab(ctx, [[W * .725, -20], [W + 20, -20], [W + 20, H + 20], [W * .67, H + 20]]); }
@@ -179,11 +186,12 @@ class SelectScene extends MenuBase {
 // ============ VERSUS CARD ============
 class VsScene extends MenuBase {
   constructor(p1, p2, stage, opts) { super(); this.p1 = p1; this.p2 = p2; this.stage = stage; this.opts = opts; }
-  enter() { Sound.playMusic(this.p2.music); Sound.play('super'); Sound.voice(this.opts.boss && this.p2.isAGI ? 'agi' : 'versus', .3); enqueueWarm(this.p1); enqueueWarm(this.p2); UI.mount(this, 'vs', ''); }
+  enter() { if (in3d()) G3.stage(this.stage); Sound.playMusic(this.p2.music); Sound.play('super'); Sound.voice(this.opts.boss && this.p2.isAGI ? 'agi' : 'versus', .3); enqueueWarm(this.p1); enqueueWarm(this.p2); UI.mount(this, 'vs', ''); }
   tap() { this.skip = true; }
-  update() { super.update(); if (this.t === 70 && !this.p2.isAGI) Sound.voice(this.p2.id); if (this.t > 170 || (this.t > 26 && (this.skip || Input.confirm()))) Game.go(new FightScene(this.p1, this.p2, this.stage, this.opts)); }
+  update() { super.update(); if (this.t === 70 && !this.p2.isAGI) Sound.voice(this.p2.id); if (Input.confirm()) this.skip = true; if (this.ready3() && (this.t > 170 || (this.t > 26 && this.skip))) Game.go(new FightScene(this.p1, this.p2, this.stage, this.opts)); }
   draw(ctx) {
     const t = this.t, P = Render.portrait, k = Ease.outCubic(clamp(t / 16, 0, 1)), a = this.p1, b = this.p2;
+    if (in3d()) { this.draw3(ctx, t, P, k, a, b); return; }
     ctx.save(); posterBg(ctx, a.color, t, P ? { cx: W * .3, cy: H * .75 } : { cx: W * .22 }); ctx.restore();
     ctx.save(); ctx.beginPath();
     if (P) { ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, H * .44); ctx.lineTo(0, H * .56); } else { ctx.moveTo(W * .57, 0); ctx.lineTo(W, 0); ctx.lineTo(W, H); ctx.lineTo(W * .43, H); }
@@ -206,6 +214,19 @@ class VsScene extends MenuBase {
     if (t < 8) { ctx.fillStyle = `rgba(255,255,255,${Settings.flashes ? 1 - t / 8 : 0})`; ctx.fillRect(0, 0, W, H); }
   }
 }
+
+VsScene.prototype.draw3 = function (ctx, t, P, k, a, b) {
+  posterBg(ctx, b.color, t, { stage: this.stage }); const e = Ease.outCubic(clamp(t / 30, 0, 1)), u = t * .0012, pz = (d, i) => lerpPose(idlePose(t + i * 20, d), [].concat(poseOf(d, 'taunt'))[0], .25 * Math.sin(clamp((t - 30 - i * 40) / 60, 0, 1) * Math.PI));
+  Menu3.custom = { id: this, stage: this.stage, dim: .55, actors: [{ def: a, pose: pz(a, 0), x: P ? -.5 - (1 - e) : -1.28 - (1 - e) * 2, z: P ? .25 : 0, face: 1, yaw: 34, look: 34, expr: 'angry', reset: t < 3 }, { def: b, pose: pz(b, 1), x: P ? .5 + (1 - e) : 1.28 + (1 - e) * 2, z: P ? -1.1 : 0, face: -1, yaw: 34, look: 34, expr: 'angry', reset: t < 3 }], cam: P ? { p: [-.25 + u, .9, 6.3 - u * 2], t: [0, 1.28, 0], fov: 38 } : { p: [-.3 + u * 2, .72, 5.3 - u * 2], t: [0, 1.3, 0], fov: 34, roll: -.03 } };
+  const shade2 = (y0, y1) => { const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, 'rgba(6,4,10,.85)'); g.addColorStop(1, 'rgba(6,4,10,0)'); ctx.fillStyle = g; ctx.fillRect(0, Math.min(y0, y1), W, Math.abs(y1 - y0)); }; shade2(0, H * .34); shade2(H, H * .66);
+  const sl = (1 - k) * 420, nmx = P ? W * .8 : W * .44, n = (d, x, y, al) => { ctx.font = `400 100px ${FONT}`; const z = Math.min(P ? 78 : 80, nmx / ctx.measureText(d.name).width * 100), c = _lum(d.color) < .2 ? '#fff' : d.color; ctx.fillStyle = c; const w = ctx.measureText(d.name).width * z / 100; ctx.save(); ctx.transform(1, 0, -.16, 1, 0, 0); ctx.restore(); ctx.fillRect(al === 'left' ? x : x - w, y + 12, w * k, 4); disp(ctx, d.name, x, y, z, '#fff', { align: al, sw: 8 }); };
+  n(a, 30 - sl, H - 38, 'left'); n(b, W - 30 + sl, P ? 100 + (Render.insT || 0) : 96, 'right');
+  const pop = t < 12 ? 0 : 1 + Math.max(0, 1 - (t - 12) / 9) * 1.6; if (pop) { ctx.save(); ctx.translate(W / 2, H * (P ? .8 : .52)); ctx.scale(pop, pop); const g = ctx.createLinearGradient(0, -50, 0, 50); g.addColorStop(0, '#fff3b0'); g.addColorStop(.5, '#ffb81e'); g.addColorStop(1, '#c2410c'); disp(ctx, 'VS', 0, 44, 124, g, { align: 'center', sw: 12 }); ctx.restore(); }
+  if (this.opts.card) disp(ctx, this.opts.card, 30, P ? 44 + (Render.insT || 0) : 52, 30, '#fff', { sw: 6 });
+  if (t > 60 && !this.ready3()) disp(ctx, 'Loading', W - 30, H - 38, 26, '#fff', { align: 'right', sw: 5 });
+  if (t < 8) { ctx.fillStyle = `rgba(255,255,255,${Settings.flashes ? 1 - t / 8 : 0})`; ctx.fillRect(0, 0, W, H); }
+};
+VsScene.prototype.ready3 = function () { return !in3d() || this.t > 1500 || G3.loaded([this.p1, this.p2].map(d => (d.base || d).id), this.stage); };
 
 // ---------- shared result pieces ----------
 function rewardHtml(pay, feats) {
@@ -238,7 +259,7 @@ class ResultScene extends MenuBase {
     if (a === 'next') i.opts.arcade.next(); else if (a === 'again') Game.go(new FightScene(i.p1, i.p2, i.stage, i.opts)); else if (a === 'change') Game.go(new SelectScene('versus')); else Game.go(new MenuScene());
   }
   back() { Game.go(new MenuScene()); }
-  draw(ctx) { posterBg(ctx, this.col(), this.t, Render.portrait ? { cy: H * .2 } : {}); const d = this.who; menuActor(ctx, 'res', d, this.t, { face: Render.portrait ? 1 : -1, at: Render.portrait ? { x: W * .72, y: H * .35, s: H * .27 / 225 } : { x: W * .77, y: H * .98, s: 1.7 }, pose: lerpPose(idlePose(this.t, d), [].concat(poseOf(d, 'win'))[0], .9), expr: 'happy' }); }
+  draw(ctx) { const d = this.who; posterBg(ctx, this.col(), this.t, { cy: Render.portrait ? H * .2 : null, stage: this.info.stage }); menuActor(ctx, 'res', d, this.t, { face: Render.portrait ? 1 : -1, at: Render.portrait ? { x: W * .72, y: H * .35, s: H * .27 / 225 } : { x: W * .77, y: H * .98, s: 1.7 }, pose: lerpPose(idlePose(this.t, d), [].concat(poseOf(d, 'win'))[0], .9), expr: 'happy' }); }
 }
 
 // ============ ARCADE ============
@@ -354,7 +375,7 @@ class PerkScene extends MenuBase {
   }
   act(a) { if (this.t < 24 || this.done) return; this.done = true; const p = this.run.offer[+a]; Sound.play(p.t === 3 ? 'power' : 'star'); this.run.pick(p); }
   back() { UI.toast('Pick one to go on', 'You can end the run from the pause menu.', '#FFD02E'); }
-  draw(ctx) { posterBg(ctx, this.col(), this.t, { cx: W / 2, cy: H * .5 }); }
+  draw(ctx) { posterBg(ctx, this.col(), this.t, { cx: W / 2, cy: H * .5, dim: .32 }); }
 }
 class RunOverScene extends MenuBase {
   constructor(run, info) { super(); this.run = run; this.info = info; }

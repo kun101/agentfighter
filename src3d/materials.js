@@ -53,7 +53,7 @@ export function makeMaterial(src, rest, opts = {}) {
           vec3 q = abs(dw.x) > .6 ? vec3(vRest.zy, 1.) : (dw.y > .6 ? vec3(vRest.xz, 2.) : vec3(vRest.xy, 3.)); vec2 g = q.xy * 330.; vec2 id = floor(g); vec2 f = fract(g) - .5;
           float rnd = fract(sin(dot(id + q.z * 17., vec2(12.9898, 78.233))) * 43758.5453); f += (vec2(fract(rnd * 17.3), fract(rnd * 91.7)) - .5) * .4; float clump = tri(vRest * 3.1, dw);
           float len = .45 + .55 * rnd - (.5 - clump) * .5; float fw = clamp(length(fwidth(g)), .15, 1.2), hair = uShell > len ? 0. : smoothstep(.0, fw, .60 * (1. - .7 * uShell / max(len, .01)) - length(f) + fw * .5); hair = mix(hair, max(0., 1. - uShell / .85), smoothstep(.55, 1.1, fw)); if (hair < .06) discard; diffuseColor.a = hair;
-          diffuseColor.rgb *= mix(.42, 1.18, uShell) * (.86 + .28 * rnd);
+          diffuseColor.rgb *= mix(.55, 1.2, clamp(uShell / max(len, .1), 0., 1.)) * (.86 + .28 * rnd);
         #endif
         #ifdef USE_HOLO
         #endif`)

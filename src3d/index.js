@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Actor3D, model, modelReady } from './actor.js';
 import { loadDetail } from './materials.js';
+import { data, hasData } from './assets.js';
 import { Stage3D, LOOK, envScene } from './stage.js';
 import { Post } from './post.js';
 import { VFX } from './vfx.js';
@@ -44,6 +45,8 @@ function floorMat() {
 G3.size = function (w, h) { G3.w = Math.max(2, w | 0); G3.h = Math.max(2, h | 0); R.setPixelRatio(1); R.setSize(G3.w, G3.h, false); if (G3.tier > 1) post.size(G3.w, G3.h); else post.free(); };
 G3.setTier = function (t) { if (!G3.ok || G3.tier === t) return; G3.tier = t; G3.size(G3.w || 2, G3.h || 2); };
 G3.preload = ids => detail.then(() => Promise.all(ids.map(i => model(i))));
+G3.stage = k => detail.then(() => data('stage_' + (k in LOOK ? k : 'library'))).catch(e => { console.warn('[3D]', e.message); });
+G3.loaded = (ids, k) => ids.every(i => modelReady(i)) && (!k || hasData('stage_' + (k in LOOK ? k : 'library')));
 G3.ready = id => !!modelReady(id); G3.has = id => !G3.only || G3.only.includes(id);
 
 function setStage(k) {
@@ -132,7 +135,24 @@ function effects(g, Xw, Yw, df, view) {
 G3.scene = function (o) {
   if (G3.lost) return; const nw = menu !== o.id; menu = o.id; if (fightScene) { fightScene = null; dropActors(); } setStage(o.stage in LOOK ? o.stage : 'library'); stage.g.position.x = floor.position.x = floor.material.userData.u.uGoff.value = 0; const df = o.dt == null ? 1 : o.dt; tFrame += df; stage.dim.value += ((o.dim == null ? .55 : o.dim) - stage.dim.value) * (nw ? 1 : .15); floor.material.userData.u.uDim.value = lerp(.3, 1, stage.dim.value);
   o.actors.forEach((q, i) => { const a = actorFor(i, q.def); if (!a.ready) return; a.update(q.pose, { dt: df, speed: q.speed || .2, face: q.face || 1, x: q.x || 0, y: q.y || 0, z: q.z || 0, scale: q.def.scale * 1.08, grounded: true, strike: false, expr: q.expr || 'normal', blink: tFrame % 230 < 7, t: tFrame, yaw: q.yaw == null ? 22 : q.yaw, yawK: .9, look: q.look == null ? 30 : q.look, reset: q.reset, glow: q.glow || 0, glowC: q.glowC }); }); dropActors(o.actors.length);
-  vfx.step(df); vfx.weather(stage.look.parts, stage.look.pc, 0, G3.tier < 2); lights(0); const c = o.cam; lookCam(new THREE.Vector3(...c.p), new THREE.Vector3(...c.t), c.fov || 32, c.roll || 0); if (c.shift) { cam.setViewOffset(G3.w, G3.h, c.shift[0] * G3.w, c.shift[1] * G3.h, G3.w, G3.h); cam.updateProjectionMatrix(); cam.clearViewOffset(); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
+  vfx.step(df); vfx.weather(stage.look.parts, stage.look.pc, 0, G3.tier < 2); lights(0); const c = o.cam; if (c.plane) planeCam(...c.plane); else lookCam(new THREE.Vector3(...c.p), new THREE.Vector3(...c.t), c.fov || 32, c.roll || 0); if (c.shift) { cam.setViewOffset(G3.w, G3.h, c.shift[0] * G3.w, c.shift[1] * G3.h, G3.w, G3.h); cam.updateProjectionMatrix(); cam.clearViewOffset(); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
   const sm = post.fin.uniforms.smear.value; sm.z *= .8; if (sm.z < .004) sm.z = 0; present();
 };
+// ---------- portraits: each fighter photographed once per outfit, for tiles and the health-bar faces ----------
+const shots = new Map(), queue = []; let studio, busy = false;
+G3.portrait = function (def, expr = 'normal') {
+  const id = (def.base || def).id, k = (def.isAGI ? 'agi' : id) + '/' + (def.skin || 'std') + '/' + expr; let e = shots.get(k); if (e) return e.ok ? e.c : null;
+  e = { c: document.createElement('canvas'), ok: false, def, expr, id }; shots.set(k, e); queue.push(e); pump(); return null;
+};
+G3.onPortrait = null;
+function pump() { if (busy || !queue.length) return; busy = true; const e = queue.shift(); Promise.all([detail, model(e.id)]).then(() => setTimeout(() => { try { if (!G3.lost) snap(e); } catch (x) { console.error('[3D] portrait', x); } busy = false; pump(); }, 0), () => { busy = false; pump(); }); }
+function snap(e) {
+  const N = 192; if (!studio) { studio = { post: new Post(R), rt: new THREE.WebGLRenderTarget(N, N, { depthBuffer: false }), sc: new THREE.Scene(), cam: new THREE.PerspectiveCamera(20, 1, .1, 30) }; studio.post.size(N, N); studio.post.fin.uniforms.vig.value = .5; studio.sc.environment = pm.fromScene(envScene('observatory'), .03).texture; const L = (c, i, x, y, z) => { const l = new THREE.DirectionalLight(c, i); l.position.set(x, y, z); studio.sc.add(l); }; L('#fff0dc', 4.2, 2.5, 4, 5); L('#ff8a5a', 5, -4, 2.5, -4); L('#7fb4ff', 4.5, 5, 2.5, -3); }
+  const { sc, post: P, rt } = studio, a = new Actor3D(e.def, { lite: true, shells: 10 }), col = new THREE.Color(e.def.color); sc.background = col.clone().multiplyScalar(.16); sc.add(a.root); const pose = idlePose(20, e.def);
+  for (let i = 0; i < 3; i++) a.update(pose, { dt: 1, speed: 1, face: 1, x: 0, y: 0, z: 0, scale: 1, grounded: true, strike: false, expr: e.expr, blink: false, t: 20, yaw: 46, yawK: 1, look: 40, reset: true });
+  a.root.updateMatrixWorld(true); const h = a.bones.head.getWorldPosition(new THREE.Vector3()), f = FRAME[e.id] || [0, .12, 3.2]; studio.cam.position.set(h.x + f[0] + .25, h.y + f[1] + .02, f[2]); studio.cam.lookAt(h.x + f[0], h.y + f[1], 0); studio.cam.updateMatrixWorld();
+  const tm = R.toneMapping; R.toneMapping = THREE.NoToneMapping; P.render(sc, studio.cam, rt); const px = new Uint8Array(N * N * 4); R.readRenderTargetPixels(rt, 0, 0, N, N, px); R.setRenderTarget(null); R.toneMapping = tm; sc.remove(a.root); a.dispose();
+  e.c.width = e.c.height = N; const x = e.c.getContext('2d'), im = x.createImageData(N, N); for (let y = 0; y < N; y++) im.data.set(px.subarray((N - 1 - y) * N * 4, (N - y) * N * 4), y * N * 4); for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255; x.putImageData(im, 0, 0); e.ok = true; if (G3.onPortrait) G3.onPortrait();
+}
+const FRAME = { claude: [0, .14, 2.55], gpt: [.02, .04, 3.9], gemini: [0, .13, 2.5], grok: [0, .15, 2.5], deepseek: [.02, .15, 3.1], muse: [0, .18, 3.1] };
 G3.debug = () => ({ info: R.info.render, actors: fightActors, scene, cam, stage, R, post, THREE, vfx });

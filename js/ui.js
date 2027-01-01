@@ -57,6 +57,7 @@ const UI = (() => {
       root.innerHTML = html;
       root.hidden = false;
       root.scrollTop = top;
+      if (in3d()) G3.onPortrait = () => { if (scene) paintHeads(); }; // tiles fill in as each portrait is shot
       paintHeads();
       const e = (was && items().find(q => q.dataset.a === was)) || root.querySelector('[data-first]') || items()[0];
       if (e) select(e, true);
@@ -81,7 +82,9 @@ const UI = (() => {
       const d = c.dataset.head === 'agi' ? agiDef(CHARS.claude) : skinDef(CHARS[c.dataset.head], c.dataset.skin || 'std');
       const r = Math.min(2, window.devicePixelRatio || 1), w = Math.max(40, c.clientWidth), h = Math.max(40, c.clientHeight);
       c.width = w * r; c.height = h * r;
-      const x = c.getContext('2d'); x.scale(r, r);
+      const x = c.getContext('2d');
+      if (in3d()) { const im = G3.portrait(d, c.dataset.expr || 'normal'); if (im) { const q = Math.max(c.width, c.height); x.drawImage(im, (c.width - q) / 2, (c.height - q) * .45, q, q); } continue; }
+      x.scale(r, r);
       x.translate(w / 2, h * (+c.dataset.y || .56));
       drawHeadArt(x, d, Math.min(w, h) * (+c.dataset.k || .34), c.dataset.expr || 'normal', 60, false);
     }
@@ -91,6 +94,25 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const head = (id, o = {}) => `<canvas class="head ${o.cls || ''}" data-head="${id}" data-skin="${o.skin || 'std'}" data-expr="${o.expr || 'normal'}" data-k="${o.k || .34}" aria-hidden="true"></canvas>`;
 // motion inputs as inline SVG arrows, e.g. motion('236', 'P')
 const motion = (dirs, btn) => `<span class="mo">${[...dirs].map(d => `<svg viewBox="-12 -12 24 24"><path transform="rotate(${DIR_ANGLE[d]})" d="M10 0L0 -8.500V-3H-10V3H0V8.500Z"/></svg>`).join('')}<b>${btn}</b></span>`;
+
+// ---------- 3D backdrops ----------
+// With WebGL every menu is a lit scene: posterBg() picks the arena, menuActor() places fighters, and menu3d() shoots it
+const in3d = () => typeof G3 !== 'undefined' && G3.ok && !G3.lost;
+const Menu3 = { stage: 'library', actors: [], dim: .5, custom: null, t: 0 };
+const stageFor = d => (d && (d.base || d).stage) || 'library';
+function menu3d(scene) {
+  const M = Menu3; if (TOUCH && (M.skip = !M.skip) && M.id === scene) return; // phones shoot menus at 30 fps
+  const t = scene.t || 0, dt = TOUCH ? 2 : 1, fresh = M.id !== scene; M.id = scene;
+  if (M.custom) { M.custom.dt = dt; G3.scene(M.custom); return; }
+  const a = M.actors[0], s0 = a ? a.s * 116 : H / 4, x = a ? a.x : W / 2, y = a ? a.y : H * .9, drift = REDUCED_MOTION ? 0 : Math.sin(t * .006) * .22;
+  G3.scene({ id: scene, stage: M.stage, dim: M.dim, dt, actors: M.actors.map(q => ({ def: q.def, pose: q.pose, x: (q.x - x) / s0, z: 0, face: q.face, expr: q.expr, yaw: q.yaw, reset: fresh || q.def !== M.def })), cam: { plane: [-x / s0, (W - x) / s0, (y - H) / s0, y / s0, drift, 1.3, 5.6] } });
+  M.def = a && a.def;
+}
+// dark glass behind text, with one hot edge
+function glass(ctx, pts, col) {
+  ctx.beginPath(); pts.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](p[0], p[1])); ctx.closePath(); ctx.fillStyle = 'rgba(9,7,14,.8)'; ctx.fill();
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, col || '#ff3b30'); g.addColorStop(1, 'rgba(255,255,255,.12)'); ctx.strokeStyle = g; ctx.lineWidth = 2; ctx.stroke();
+}
 
 // ---------- Poster art ----------
 const _tone = new Map();
@@ -113,6 +135,7 @@ function halftone(ctx, col, x, y, w, h, flip) {
 const _lum = c => { const [r, g, b] = hexToRgb(c); return (r * .3 + g * .59 + b * .11) / 255; };
 // flat colour field, slow sunburst from (cx, cy), halftone falling into ink at the bottom
 function posterBg(ctx, col, t, o = {}) {
+  if (in3d()) { Menu3.actors = []; Menu3.custom = null; Menu3.stage = o.stage || stageFor(o.def || me()); Menu3.dim = o.dim || .5; ctx.clearRect(0, 0, W, H); const g = ctx.createLinearGradient(0, H * .55, 0, H); g.addColorStop(0, 'rgba(6,4,10,0)'); g.addColorStop(1, 'rgba(6,4,10,.7)'); ctx.fillStyle = g; ctx.fillRect(0, H * .55, W, H * .45); return; }
   const cx = o.cx == null ? W * .7 : o.cx, cy = o.cy == null ? H * .55 : o.cy, R = Math.hypot(W, H);
   ctx.fillStyle = col; ctx.fillRect(0, 0, W, H);
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(REDUCED_MOTION ? .1 : t * .0009);
@@ -125,6 +148,7 @@ function posterBg(ctx, col, t, o = {}) {
 }
 // torn ink slab used behind text columns; edge points wobble deterministically
 function inkSlab(ctx, pts, col) {
+  if (in3d()) { glass(ctx, pts, me().color); return; }
   const r = seededRng(77);
   ctx.fillStyle = col || OUT; ctx.beginPath();
   for (let i = 0; i < pts.length; i++) {
@@ -134,6 +158,7 @@ function inkSlab(ctx, pts, col) {
   ctx.closePath(); ctx.fill();
 }
 function ghostWord(ctx, word, cx, cy, maxW, col) {
+  if (in3d()) return;
   ctx.save(); ctx.font = `400 100px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const k = maxW / Math.max(1, ctx.measureText(word).width);
   ctx.translate(cx, cy); ctx.transform(1, 0, -.14, 1, 0, 0); ctx.scale(k, k);
@@ -162,16 +187,19 @@ function drawHudSide(ctx, f, side, t, g) {
   barPath(ctx, px0, y0, ps, ps, sk * .7); ctx.fillStyle = col; ctx.fill(); ctx.save(); ctx.clip();
   ctx.fillStyle = 'rgba(20,16,28,.28)'; ctx.beginPath(); ctx.moveTo(px0 - 10, y0 + ps); ctx.lineTo(px0 + ps + 10, y0 + ps * .2); ctx.lineTo(px0 + ps + 10, y0 + ps); ctx.fill();
   const jolt = f.hitstop > 0 && f.shakeT > 0 ? (t % 2 ? 3 : -3) : 0;
-  ctx.translate(px0 + ps / 2 + jolt, y0 + ps * .56); drawHeadArt(ctx, f.def, 21, f.exprNow(), t, R); ctx.restore();
+  const im = in3d() ? G3.portrait(f.def, 'normal') : null;
+  if (im) { ctx.translate(px0 + ps / 2 + jolt, y0 + ps / 2); ctx.scale(R ? -1 : 1, 1); ctx.drawImage(im, -ps * .6, -ps * .6, ps * 1.2, ps * 1.2); }
+  else if (!in3d()) { ctx.translate(px0 + ps / 2 + jolt, y0 + ps * .56); drawHeadArt(ctx, f.def, 21, f.exprNow(), t, R); }
+  ctx.restore();
   // health
   barPath(ctx, bx - 4, by - 4, w + 8, bh + 8, sk); ctx.fillStyle = OUT; ctx.fill();
   barPath(ctx, bx, by, w, bh, sk); ctx.fillStyle = '#4A1524'; ctx.fill();
   ctx.save(); barPath(ctx, bx, by, w, bh, sk); ctx.clip();
   const seg = (k, c) => { const ww = w * k + (k > 0 ? 9 : 0); ctx.fillStyle = c; barPath(ctx, R ? bx - 9 : bx + w - ww + 9, by, ww, bh, sk); ctx.fill(); };
   if (rd > r) seg(rd, f.combo > 0 ? '#FFFFFF' : '#FF4A3D');
-  const c = low ? ((t >> 3) % 2 ? '#FF5A3C' : '#FF8A3C') : '#FFD02E';
+  const c = ctx.createLinearGradient(0, by, 0, by + bh); (low ? ((t >> 3) % 2 ? ['#FF7A50', '#E0281C', '#8E1210'] : ['#FFB070', '#FF6A2C', '#B03410']) : ['#FFF0A0', '#FFC21E', '#D9760A']).forEach((q, i) => c.addColorStop([0, .45, 1][i], q));
   if (r > 0) { seg(r, c); }
-  ctx.fillStyle = 'rgba(255,255,255,.42)'; ctx.fillRect(bx - 12, by, w + 24, 5);
+  ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(bx - 12, by, w + 24, 3);
   ctx.fillStyle = 'rgba(20,16,28,.16)'; ctx.fillRect(bx - 12, by + bh - 7, w + 24, 7);
   ctx.restore();
   // super meter
