@@ -5,8 +5,8 @@ def chains(J): return [dict(name=n, parent='chest', pts=p) for n, p in RIBBON.it
 def parts(x):
     M, T, F, B = x.M, x.trunk, x.front, x.back; P = []; add = P.append; PL = lambda u, o, **k: add(plate(u, o, k.pop('mat', M['paint']), k.pop('bone', 'chest'), **{**(dict(grow=.0032, sink=.012, edge=.2, rim='#8F9CC4') if u is T and 'mat' not in k else {}), **k}))
     # ---- undersuit
-    o = shell(x.body, lambda c, n, f: .935 < c.z < 1.46 and abs(c.x) < .235 and (abs(c.x) < .172 or x.armness(c) < .5), lambda c: .004, 'suit', 2); q = no_arms(copy_weights(x.body, o), 'chest'); c, n = x.NECK; trim(o, c, -n)
-    for s in (1, -1): c, n = x.ARMHOLE; c, n = V((c.x * s, c.y, c.z)) + V((n.x * s, n.y, n.z)) * .012, V((-n.x * s, -n.y, -n.z)); cut(o, c, n, r=.16)
+    o = shell(x.body, lambda c, n, f: .935 < c.z < 1.46 and abs(c.x) < .235 and (abs(c.x) < .185 or x.armness(c) < .5), lambda c: .004, 'suit', 2); q = no_arms(copy_weights(x.body, o), 'chest'); c, n = x.NECK; trim(o, c, -n)
+    for s in (1, -1): c, n = x.ARMHOLE; c, n = V((c.x * s, c.y, c.z)) + V((n.x * s, n.y, n.z)) * .008, V((-n.x * s, -n.y, -n.z)); trim(o, c, n)
     solidify(o, .003, -1); copy_weights(x.body, o); no_arms(o); paint(o, M['under'], color=C['under']); o['tris'] = 1500; add(o)
     for s in (1, -1):                                                          # a rolled edge round each arm hole
         c, n = x.ARMHOLE; c, n = V((c.x * s, c.y, c.z)), V((n.x * s, n.y, n.z)); a = V((0, 1, 0)); b = n.cross(a).normalized(); ds = [a * math.cos(2 * math.pi * i / 32) + b * math.sin(2 * math.pi * i / 32) for i in range(32)]

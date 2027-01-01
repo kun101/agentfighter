@@ -78,11 +78,11 @@ def worn(C, O, pos, part, px, raw):
         if sf not in ('enamel', 'metal'): continue
         Y, X = np.nonzero(part == i)
         if not len(Y): continue
-        p = pos[Y, X]; w = px[Y, X]; n1, n2, big = vnoise(p * 210), vnoise(p * 75 + 9), vnoise(p * 16 + 3); c = C[Y, X]; h = bpy.data.objects.get(o.get('hi', '')); d = np.full(len(p), 9.)
+        p = pos[Y, X]; w = px[Y, X]; n1, n2, big = vnoise(p * 260), vnoise(p * 60 + 9), vnoise(p * 16 + 3); c = C[Y, X]; h = bpy.data.objects.get(o.get('hi', '')); d = np.full(len(p), 9.)
         if h and 'rimw' in h.data.attributes: a = np.empty(len(h.data.vertices)); h.data.attributes['rimw'].data.foreach_get('value', a); E = co(h)[a > .9]; d = cKDTree(E).query(p)[0] if len(E) else d
         s = np.zeros(len(p))
         for k, (a, b) in enumerate(DIRS): v = vnoise(np.stack([p @ a * 26, p @ b * 620, np.full(len(p), k * 5.)], 1)); m = vnoise(np.stack([p @ a * 20 + 50, p @ b * 46, np.full(len(p), k * 7.)], 1)); s = np.maximum(s, smoothstep(.80, .90, v) * smoothstep(.52, .78, m))
-        chip = smoothstep(.0002, -.0008, d - (.0009 + .0062 * np.maximum(0, n2 * .6 + n1 * .4 - .50) * (1 + big))) if sf == 'enamel' else np.zeros(len(p)); s = s * (1 - chip) * (.75 if sf == 'enamel' else .45); dirt = smoothstep(.55, .85, n2 * .5 + big * .5)
+        chip = smoothstep(.0002, -.0008, d - (.0002 + .0075 * np.maximum(0, n2 * .65 + n1 * .35 - .60) * (1 + big))) if sf == 'enamel' else np.zeros(len(p)); s = s * (1 - chip) * (.55 if sf == 'enamel' else .35); dirt = smoothstep(.55, .85, n2 * .5 + big * .5)
         steel = np.array((.36, .39, .45)); g = 0.
         if nm in SEAM: q = np.maximum(.0008, w * .9); g = np.exp(-((d - SEAM[nm]) / q) ** 2); c = c * (1 - .72 * g[:, None]); lit = np.exp(-((d - SEAM[nm] - q * 2) / q) ** 2); c = c * (1 + .5 * lit[:, None]); H[Y, X] -= .0005 * g
         c = c * (1 - .26 * dirt[:, None]); c = c * (1 - .5 * s[:, None]) + (c * 1.3 + .10) * .5 * s[:, None]; c = c * (1 - chip[:, None]) + steel * (.8 + .4 * n1[:, None]) * chip[:, None]; C[Y, X] = np.clip(c, 0, 1); H[Y, X] -= .00018 * chip + .00006 * s

@@ -87,10 +87,10 @@ def apron_paint(p, c, r, px):
     for R, w, col in ((.0095, .0035, '#7D6E50'), (.0058, .0022, '#0C0D0D'), (.0028, .004, '#9A8A66')): m = np.clip((w / 2 - np.abs(d - R)) / np.maximum(px, .0004) + .5, 0, 1); c = c * (1 - m[:, None]) + N(col) * m[:, None]; h += m * .0005
     e = smoothstep(.55, .9, vnoise(p * np.array((60, 60, 25)), 8)) * .25; return c * (1 - e[:, None]) + N('#4A4E4D') * e[:, None], r, h
 def belt(x, name, zf, a, b, w, off, th, col='#26282A'):
-    T = x.trunk; A = np.radians(np.arange(0, 361, 5)); mid = lambda u: zf(u); f_ = x.drape; R = np.array([max(f_.r(u, Z0 - mid(u)) - .010, max(T.r(u, mid(u) + k * w) for k in (-.45, 0, .45))) for u in range(-180, 181, 5)]); R = gaussian_filter(R, 1.2, mode='wrap' if b - a > 350 else 'nearest')
+    T = x.trunk; A = np.radians(np.arange(0, 361, 5)); mid = lambda u: zf(u); f_ = x.drape; R = np.array([max(f_.r(u, Z0 - mid(u)) - .012 - .034 * float(smoothstep(.945, .975, mid(u))), max(T.r(u, mid(u) + k * w) for k in (-.45, 0, .45))) for u in range(-180, 181, 5)]); R = gaussian_filter(R, 1.2, mode='wrap' if b - a > 350 else 'nearest')
     def pt(u, k, o): r = float(np.interp(u, np.arange(-180, 181, 5), R)) + off + o; t = u * D2R; z = mid(u) + k * w; c = T.a + T.d * ((z - T.z0) / max(T.d.z, 1e-6)) if hasattr(T, 'z0') else T.a; return V((c.x + math.sin(t) * r, c.y - math.cos(t) * r, z))
     def make(n, sec, nm): U = np.linspace(a, b, n); m = len(sec); o = from_data(nm, [pt(u, k, o_) for u in U for k, o_ in sec], [(i * m + j, i * m + j + 1, (i + 1) * m + j + 1, (i + 1) * m + j) for i in range(n - 1) for j in range(m - 1)]); return paint(face_out(o), x.M['leather'], color=hexc(col))
-    lo = make(max(6, int((b - a) / 13)), [(-.5, -.022), (-.47, th), (.47, th), (.5, -.022)], name); hi = make(int((b - a) / 1.5), [(-.5, -.022), (-.5, th * .6), (-.47, th * .9), (-.43, th), (-.36, th * .86), (0, th * .92), (.36, th * .86), (.43, th), (.47, th * .9), (.5, th * .6), (.5, -.022)], name + 'h')
+    lo = make(max(6, int((b - a) / 13)), [(-.5, -.040), (-.5, -.002), (-.47, th), (.47, th), (.5, -.002), (.5, -.040)], name); hi = make(int((b - a) / 1.5), [(-.5, -.040), (-.5, th * .6), (-.47, th * .9), (-.43, th), (-.36, th * .86), (0, th * .92), (.36, th * .86), (.43, th), (.47, th * .9), (.5, th * .6), (.5, -.040)], name + 'h')
     n = normals(lo); q = co(lo) - np.array((0, CY, 0)); q[:, 2] = 0
     for o in (lo, hi):
         if ((co(o) - np.array((0, CY, 0)))[:, :2] * normals(o)[:, :2]).sum() < 0: o.data.flip_normals()
@@ -128,7 +128,7 @@ def parts(x):
     sk = ragged([p for p in L[::1]], hem, 4); top = [p for p in R_[::-1]]; O_ = sk + [p for p in top if p[1] < .499]; blob = lambda q, d, a, b, sd: [(q + a * math.cos(t) * k, d + b * math.sin(t) * k) for t, k in zip(np.linspace(0, 6.283, 9)[:-1], np.random.default_rng(sd).uniform(.55, 1.15, 8))]
     H_ = [blob(104, .520, 2.6, .020, 1), blob(111, .475, 1.2, .009, 2), blob(151, .575, 2.6, .018, 3), blob(169, .600, 1.6, .012, 4), blob(205, .590, 2.5, .016, 5), blob(247, .545, 2.8, .022, 6), blob(253, .500, 1.3, .010, 7), blob(236, .585, 1.6, .010, 8)]
     ramp = lambda cs: (lambda q, d: tuple(np.interp(d, (0, .20, .42, .66), [hexc(c)[i] for c in cs]) for i in range(3))); PAINT['skirt'] = weave
-    add(cloth('skirt', O_, H_, lambda q, d, l=0.: f.p(q, d, l), M['cloth'], ramp(('#094530', '#0A4E38', '#0C5F46', '#137557')), skirt_wts, inner=ramp(('#05281E', '#083C2D', '#0C5842', '#15805F')), step=(.046, .012)))
+    add(cloth('skirt', O_, H_, lambda q, d, l=0.: f.p(q, d, l), M['cloth'], ramp(('#0A4A35', '#0D5B42', '#137353', '#1E9470')), skirt_wts, both=0, step=(.040, .010))); P[-1]['noao'] = 1
     # ---- black leather over it: a band down each open edge with torn tails, and one loose strip on her right
     PAINT['strap'] = grain; blk = lambda q, d: '#1B1D1E'
     eR = [(360 - edge(d) + 1.2, d) for d in np.linspace(0, .50, 9)]; tail = [(269, .600), (268, .690), (265.5, .760), (263.5, .690), (262.5, .590), (260, .640), (257, .560)]; inR = [(360 - edge(d) - 13 - 8 * (1 - d / .5), d) for d in np.linspace(.50, 0, 8)]

@@ -109,11 +109,11 @@ defChar({
 });
 
 // ========================= SEEKDEEP =========================
-// Archetype: GRAPPLER / BIG BODY. A blue whale rikishi: big whale head with a white grooved jaw, a navy
-// mouth band and a forward-hooked dorsal fin; tail flukes; a champion's violet sumo belt and white rope, red boxing
-// gloves, thick blue arms and big bare blue feet.
+// Archetype: GRAPPLER / BIG BODY. A muscular humpback whale who still fights like a rikishi: pale pleated throat, glowing cyan eye
+// with a crack above it, steel plate on the brow, hooked fin and a long tail; steel gauntlets with chains, a harness with a steaming
+// pipe, champion's belt with a fluke sign, hemp rope, torn navy trousers, knee and shin armour, clawed feet.
 defChar({
-  id: 'deepseek', name: 'SEEKDEEP', title: 'The Leviathan', color: '#4D6BFE', color2: '#7B3FD6',
+  id: 'deepseek', name: 'SEEKDEEP', title: 'The Abyssal Titan', color: '#2F86D6', color2: '#39E6EA',
   archetype: 'SUMO · GRAPPLER', ai: { aggro: 1.2, proj: 0.6, grab: 1.15 },
   style: 'sumo', scale: 1.1, headR: 52, torsoLen: 0.95, legLen: 0.76, armLen: 1.24,
   footSize: 1.6, headSink: 0.2, shoulderDrop: 0.26, shoulderSpread: 2.4, hipSpread: 2.2,
@@ -121,7 +121,7 @@ defChar({
   stats: { hp: 1030, walkF: 2.7, walkB: 2.2, jumpV: 14, jumpX: 3.8, dmg: 0.95 },
   bars: { power: 5, speed: 1, range: 4, defense: 5 },
   stage: 'trench', music: 'deepseek',
-  blurb: 'A grand champion of the abyss: a huge blue whale in a sumo belt. Open-hand thrusts, belly charges, a stamp that shakes the ring and a tail that sweeps it clean. Get close and the Deep Dive Slam drags you under.',
+  blurb: 'A scarred titan of the abyss: a huge blue whale in steel gauntlets, steam hissing from the pipe on his back. Sumo thrusts, belly charges, a stamp that shakes the ring and a tail that sweeps it clean. Get close and the Deep Dive Slam drags you under.',
   intro: '...The deep is patient. Bow, then begin.',
   wins: ['Trained on a fraction of your budget. Still enough.', '...The deep was patient. So was I.', 'Open weights. Heavy hands. You lost.'],
   ending: 'SeekDeep sinks back into the trench and open-sources the secrets of the abyss. By morning the whole world is diving for them, and the markets briefly panic.',

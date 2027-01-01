@@ -71,7 +71,7 @@ def sleeves(K):
             for k in np.linspace(0, 1, 9): t = t0 + (t1 - t0) * k; a = (a0 + (a1 - a0) * k) * D2R; c = sh + ax * t; d = V((math.cos(a), -math.sin(a), .35 * math.cos(a))).normalized(); h = bvh_of(o).ray_cast(V((c.x + d.x * .2, c.y + d.y * .2, c.z + d.z * .2)), -d, .25) if s > 0 and i >= 0 else (None,); h[0] is not None and pts.append(h[0])
             if s > 0 and len(pts) > 4: L.append((pts, rn.uniform(.009, .013), rn.uniform(.005, .008)))
     creases(o, L + [([V((-p.x, p.y, p.z)) for p in q[::-1]], w, d) for q, w, d in L], .010, .006, seed=6); untangle(o, body); push_out(o, body, .004)
-    c, hl = worn_cloth(o, M['dark'], C['trous'] * .9, 'trousw', 21, amount=.75); setcol(o, M['dark'], c); wrinkle(o, .0007, .018); o['tris'] = 3000; o['texel'] = 1.1; return o
+    c, hl = worn_cloth(o, M['dark'], C['trous'] * .9, 'trousw', 21, amount=.75); setcol(o, M['dark'], c); wrinkle(o, .0007, .018); o['tris'] = 3000; o['texel'] = 1.1; o['nocull'] = 1; return o
 # ---------------------------------------------------------------- the strap over his right shoulder
 SP, SN = np.array((-.037, 0, 1.194)), _unit(np.array((.27, 0, .250)))
 def leatherband(rb, tone, edge=1., seed=0):

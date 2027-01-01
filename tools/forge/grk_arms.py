@@ -24,7 +24,7 @@ def arm(x, s):
         ol = [(104, .205), (92, .188), (66, .172), (44, .150), (35, .122), (42, .090), (56, .062), (52, .036), (30, .014), (8, -.020), (-12, -.064), (-30, -.030), (-52, .020), (-70, .070), (-84, .125), (-94, .170), (-104, .205)]
         sh = lambda u, v: .006 + max(0, .05 - v) * .20 + .006 * math.exp(-((u + 8) / 26) ** 2) * min(1, max(0, v + .06) / .06)
         cut = [(-6, .004), (16, .038), (20, .070), (8, .100), (4, .128), (22, .150), (52, .172), (72, .186), (40, .178), (8, .160), (-10, .132), (-12, .100), (0, .068), (-2, .036)]
-        o = plate(P, ol, M['silver'], farm, '#C9D1D5', .0065, .0080, .0032, shape=sh, edge=.6, rim='#FFFFFF', name='wing', back=True, step=.005, lstep=.020); hi = bpy.data.objects[o['hi']]; flow(P, hi, cut, '#8D999F', .0030); add(o, 1.7)
+        o = plate(P, ol, M['silver'], farm, '#DCE2E5', .0065, .0080, .0032, shape=sh, edge=.6, rim='#FFFFFF', name='wing', back=True, step=.005, lstep=.020); hi = bpy.data.objects[o['hi']]; flow(P, hi, cut, '#8D999F', .0030); add(o, 1.7)
         add(plate(P, [(-96, .15), (-70, .060), (-100, .050), (-128, .09), (-130, .16)], M['silver'], farm, '#8E989D', .005, .006, .0025, edge=.5, rim='#DDE6E8', name='wingunder'), 1.3)
     else:                                                                    # the stepped block with a slot of light
         b0 = [(-62, .050), (-50, .036), (46, .036), (62, .052), (60, .150), (40, .182), (-40, .182), (-60, .150)]; add(plate(P, b0, M['silver'], farm, '#AEB7BC', .0085, .0100, .003, edge=.6, rim='#FFFFFF', name='block', back=True, lstep=.026), 1.5)

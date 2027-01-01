@@ -18,7 +18,7 @@ def materials():
     W = (1, 1, 1); M = dict(paint=material('main_enamel', W, .25), steel=material('trim_metal', W, .30, 1), iris=material('accent_metal', W, .20, 1), under=material('dark_rubber', W, .52), leather=material('gear_leather', W, .48), pants=material('pants_leather', W, .46),
         belt=material('belt_canvas', W, .78), skin=material('face_flesh', W, .47), hair=material('face_hair', W, .42), eye=material('face_glass', W, .07), glow=material('line_glow', W, 1, 0, W), star=material('star_glow', W, 1, 0, W), aura=material('ribbon_aura', W, .4))
     M['sole'], M['boot'] = M['under'], M['leather']; S = bake.SURFACES; r = bake.recipe
-    S['main_enamel'] = dict(r('main_enamel'), noise=[(90, .05, .05, .10), (25, .05, .12, .14), (6, 0, .16, .10)], wear=1.2, dip=.35, scratch=.12)
+    S['main_enamel'] = dict(r('main_enamel'), noise=[(90, .02, .05, .06), (25, .03, .10, .08), (6, 0, .14, .07)], wear=.5, dip=.35, scratch=.12)
     S['trim_metal'] = dict(r('trim_metal'), wear=.8, dip=.5); S['accent_metal'] = dict(r('accent_metal'), noise=[(30, 0, .06, .14), (6, 0, .10, .12)], wear=.6, dip=.45, scratch=.10)
     S['pants_leather'] = dict(r('pants_leather'), mm=300, wear=1.3, dirt=.5); S['gear_leather'] = dict(r('gear_leather'), wear=.9, dirt=.5); S['face_glass'] = dict(noise=[], dip=0)
     S['face_flesh'] = dict(noise=[(60, .02, .04, .06), (7, 0, .05, .06)], dip=.10); S['face_hair'] = dict(noise=[(40, 0, .10, .1)], dip=.2)

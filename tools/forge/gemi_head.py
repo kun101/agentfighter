@@ -123,14 +123,16 @@ def parts(x):
     for g in range(8):
         o, h = (from_data(nm_, *G[k][g][:2]) for k, nm_ in ((0, 'locks'), (1, 'hi_locks')))
         for q, k in ((o, 0), (h, 1)): paint(q, M['hair']); q.data.color_attributes['Col'].data.foreach_set('color', np.array(G[k][g][2]).ravel()); outward(q); rigid(q, 'head')
+        nv, rv = normals(h), co(h) - np.array(HC + V((0, .01, -.03))); rv /= np.maximum(np.linalg.norm(rv, axis=1, keepdims=True), 1e-9); k = .55 * smoothstep(-.1, .5, (nv * rv).sum(1))[:, None]; nv = nv * (1 - k) + rv * k; nv /= np.linalg.norm(nv, axis=1, keepdims=True); h.data.normals_split_custom_set_from_vertices(nv.tolist())                 # the light sees one head of hair, not thirty ribbons
         h.name = f'hi_locks{g}'; h.hide_render = True; h.hide_set(True); o['hi'] = h.name; o['tris'] = 99999; o['nocull'] = 1; o['texel'] = 1.3; add(o)
     # ---- collars
     nb = Round(bvh_of(hi), (0, .035, 1.36), (0, .012, 1.485), front0=True, lo=0, hi=0, reach=.11, rmin=.03, soft=(3, 2)); w1 = lambda a: abs(((a + 180) % 360) - 180); top = lambda a: .118 - .052 * max(0, 1 - w1(a) / 34) + .006 * float(smoothstep(60, 140, w1(a)))
-    o = ring_sheet('neck', 96, 15, lambda a, t: nb.at(a / D2R, .020 + (top(a / D2R) - .020) * t, .0045 + .0016 * (t > .93) + .0008 * math.sin(t * 40) * (w1(a / D2R) > 30))[0]); face_out(o)
-    solidify(o, .003, -1); copy_weights(x.body, o); paint(o, M['under'], color=C['under']); o['tris'] = 620; add(o)
+    o = ring_sheet('neck', 96, 15, lambda a, t: nb.at(a / D2R, .020 + (top(a / D2R) - .020) * t, .0055 + .0035 * t + .0016 * (t > .93) + .0008 * math.sin(t * 40) * (w1(a / D2R) > 30))[0]); face_out(o)
+    lw = ring_sheet('neck', 36, 7, lambda a, t: nb.at(a / D2R, .020 + (top(a / D2R) - .020) * min(1, t * 1.2), -.001 if t > .99 else .0055 + .0035 * min(1, t * 1.2) + .0012 * (t > .8))[0]); face_out(lw); copy_weights(x.body, lw); paint(lw, M['under'])
+    solidify(o, .003, -1); copy_weights(x.body, o); paint(o, M['under'], color=C['under']); add(pair(lw, o))
     for s in (1, -1): add(rod(nb, [(9 * s, .018), (8 * s, .062)], M['steel'], 'neck', .0013, 'silver', .0075, 5, name='seam', tris=40))
     def col(a, t): w = a * D2R; b = abs(a - 180); r = .072 + .017 * t ** 1.5 + .008 * float(smoothstep(70, 0, b)); hh = .096 - .010 * float(smoothstep(40, 0, b)) - .012 * float(smoothstep(90, 140, b)); return V((math.sin(w) * r * 1.06, .020 - math.cos(w) * r, 1.382 - .010 * float(smoothstep(80, 140, b)) + t * hh))
-    A = 138; o = sheet('collar', 60, 14, lambda u, t: col(180 + (u - .5) * 2 * A, t)); solidify(o, .007, 0); rigid(o, 'chest'); paint(o, M['paint'], nebula('blue', 'violet', .7, 14)); o['tris'] = 520; add(o)
+    A = 138; o, lw = (sheet('collar', a_, b_, lambda u, t: col(180 + (u - .5) * 2 * A, t)) for a_, b_ in ((60, 14), (19, 4))); [(solidify(q, .007, 0), rigid(q, 'chest')) for q in (o, lw)]; paint(lw, M['paint']); paint(o, M['paint'], nebula('blue', 'violet', .7, 14)); add(pair(lw, o))
     for lo, r_, m_, cl in ((1.0, .0042, 'paint', '#8E80C8'), (.90, .0018, 'steel', 'silver')): o = tube('collarrim', [col(180 - A, t) + (col(180 - A, t) - V((0, .02, 1.43))).normalized() * .0 for t in np.linspace(0, lo, 8)[:-1]] + [col(180 + (u - .5) * 2 * A * (1 if lo == 1 else .95), lo) * 1 + V((0, 0, 0)) for u in np.linspace(0, 1, 40)] + [col(180 + A, t) for t in np.linspace(lo, 0, 8)[1:]], r_, 6); paint(o, M[m_], color=hexc(cl) if cl[0] == '#' else C[cl]); o['tris'] = 420; add(rigid(o, 'chest')) if lo == 1 else None
     return P
 def hairline(q, H):

@@ -31,7 +31,7 @@ def parts(x):
     wr = lambda c: abs(c.x) < .150 or c.z > 1.225
     o = shell(x.body, lambda c, n, f: .86 < c.z < 1.40 and wr(c) and abs(c.x) < .215, lambda c: .0035, 'suit', 0); copy_weights(x.body, o, 1)
     for s in (1, -1): a, b = x.at('shoulder', s), x.at('elbow', s); cut(o, a.lerp(b, .22), (a - b).normalized(), r=.12)
-    trim(o, V((0, 0, .885)), V((0, 0, 1))); GAP = [(-56, 1.004), (-59, 1.044), (-68, 1.080), (-82, 1.090), (-100, 1.086), (-112, 1.060), (-114, .980), (-56, .980)]
+    trim(o, V((0, 0, .885)), V((0, 0, 1))); GAP = [(-40, 1.000), (-43, 1.046), (-53, 1.084), (-70, 1.097), (-92, 1.092), (-108, 1.064), (-112, .980), (-40, .980)]
     bare = np.array(GAP) * np.array(T.k)
     def ingap(c): d = c - T.a; h = d.dot(T.d); q = d - T.d * h; return plates._inside(np.array([[math.degrees(math.atan2(q.dot(T.Y), q.dot(T.X))) * T.k[0], h + T.z0]]), bare)[0]
     sk = dup(x.body, 'waist'); delete_faces(sk, lambda c, n, f: .955 < c.z < 1.130 and c.x < -.02 and abs(c.x) < .165); paint(sk, M['skin'], color=C['skin']); copy_weights(x.body, sk, 1); no_arms(sk, 'spine'); sh_ = dup(sk, 'waisth'); subsurf(sh_, 2); pair(sk, sh_); sk['tris'] = len(sk.data.polygons) * 2; sk['nocull'] = 1; PAINT['waist'] = Gap(T, bare); add(sk)
@@ -39,12 +39,12 @@ def parts(x):
     for s in (1, -1):                                                          # the edge of the gap, and the ribs of the flanks
         for z in np.arange(.995, 1.115, .0125) if s > 0 else (): groove(W, sides([(44, z), (70, z + .012), (100, z + .016), (140, z + .012)], s), .0030, .0016, smooth=True)
         for l in ([(20, 1.33), (52, 1.30), (78, 1.27), (100, 1.28)], [(64, 1.345), (78, 1.30), (88, 1.24)], [(90, 1.36), (100, 1.30), (110, 1.25)], [(140, 1.33), (118, 1.28), (112, 1.24)]): groove(W, sides(l, s), .0026, .0014, smooth=True)
-    gp = [T.at(u, z, .0050)[0] for u, z in [(-114, .975), (-112, 1.060), (-100, 1.086), (-82, 1.090), (-68, 1.080), (-59, 1.044), (-56, 1.004), (-56, .975)]]; o = tube('gaprim', spline(gp, 22), .0042, 6, flat=(1.5, 1)); face_out(o); copy_weights(x.body, o, 1); no_arms(o, 'spine'); paint(o, M['rubber'], color=C['black']); add(o)
+    gp = [T.at(u, z, .0050)[0] for u, z in [(-112, .975), (-108, 1.064), (-92, 1.092), (-70, 1.097), (-53, 1.084), (-43, 1.046), (-40, 1.000), (-40, .975)]]; o = tube('gaprim', spline(gp, 22), .0042, 6, flat=(1.5, 1)); face_out(o); copy_weights(x.body, o, 1); no_arms(o, 'spine'); paint(o, M['rubber'], color=C['black']); add(o)
     # ---- breastplate: one smooth shell, black sides set into it
     BP = [(0, 1.318), (13, 1.318), (21, 1.334), (40, 1.341), (50, 1.322), (66, 1.276), (82, 1.232), (82, 1.192), (62, 1.164), (37, 1.153), (19, 1.161), (13, 1.176), (0, 1.176)]; BP = BP + [(-u, z) for u, z in BP[::-1] if u]
     b = PL(H, BP, 'green', th=.011, lift=.006, bev=.0035, lstep=.021, edge=.12, rim='#5E9C80', name='breast'); B = over(b)
     for s in (1, -1):
-        bl = sides([(66, 1.275), (37, 1.244), (34.5, 1.20), (36, 1.1545), (62, 1.165), (81.5, 1.193), (81.5, 1.232)], s); panel(B, bl, G['black'], rough=.20, d=.0002, pitch=.0011); groove(B, [bl[0], bl[1], bl[2], bl[3]], .0024, .0010)
+        bl = sides([(66, 1.277), (33, 1.246), (29, 1.20), (32, 1.1545), (62, 1.165), (81.5, 1.193), (81.5, 1.232)], s); panel(B, bl, G['black'], rough=.20, d=.0002, pitch=.0011); groove(B, [bl[0], bl[1], bl[2], bl[3]], .0024, .0010)
         groove(B, sides([(28, 1.312), (36, 1.295), (39, 1.298), (33, 1.315)], s), .0016, .0007, closed=True); groove(B, sides([(30, 1.311), (37.5, 1.2965)], s), .0034, .0016)
     groove(B, [(0, 1.177), (0, 1.209)], .0026, .001); mark('worn', [B.at(.55, z, 0)[0] for z in np.linspace(1.177, 1.209, 40)], .0007, '#328F68', .8)
     P.extend(draw_sign(B, 0, 1.257, .057, M['glow'], 'chest', .0098, spill=.018))

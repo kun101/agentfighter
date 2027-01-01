@@ -4,13 +4,13 @@ import * as THREE from 'three';
 const V3 = THREE.Vector3, calm = typeof REDUCED_MOTION !== 'undefined' && REDUCED_MOTION, n = new V3(), p = new V3(), e = new V3(); let dot = null;
 function halo() { if (dot) return dot; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(.18, 'rgba(160,255,214,.45)'); g.addColorStop(.5, 'rgba(40,220,150,.12)'); g.addColorStop(1, 'rgba(0,120,80,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); dot = new THREE.CanvasTexture(c); dot.colorSpace = THREE.SRGBColorSpace; return dot; }
 const THROUGH = `#if NUM_DIR_LIGHTS > 0
-  { vec3 t = vec3(0.); for (int i = 0; i < NUM_DIR_LIGHTS; i++) t += directionalLights[i].color * saturate(dot(-normal, directionalLights[i].direction)); outgoingLight += diffuseColor.rgb * vec3(.75, 1.15, 1.) * t * .16; }
+  { vec3 t = vec3(0.); for (int i = 0; i < NUM_DIR_LIGHTS; i++) t += directionalLights[i].color * saturate(dot(-normal, directionalLights[i].direction)); outgoingLight += diffuseColor.rgb * (vec3(.75, 1.15, 1.) * t * .16 + (gl_FrontFacing ? vec3(0.) : vec3(.5, 1.0, .85) * .55)); }
 #endif
 #include <opaque_fragment>`;
 export function jip(a) {
   const J = a.jip = { k: 1, t: 0, glow: [], halo: [] };
   for (const o of a.meshes) { const m = o.material, s = m.name || '';
-    if (/^face_(hair|lash_hair)$/.test(s)) { m.side = THREE.DoubleSide; m.needsUpdate = true; }
+    if (/^face_(hair|lash_hair)$|^skirt_satin/.test(s)) { m.side = THREE.DoubleSide; m.needsUpdate = true; }
     if (/^line_glow/.test(s) && m.color) J.glow.push([m, m.color.clone()]);
     if (/^skirt_satin/.test(s) && m.userData.u) { const old = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = (q, r) => { old.call(m, q, r); q.fragmentShader = q.fragmentShader.replace('#include <opaque_fragment>', THROUGH); }; m.customProgramCacheKey = () => key.call(m) + 'jip'; m.needsUpdate = true; }
   }

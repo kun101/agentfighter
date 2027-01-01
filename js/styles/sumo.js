@@ -13,8 +13,9 @@
       win: [[0, 'stance'], [10, 'koshi'], [30, 'taunt'], [42, 'taunt'], [46, 'shikoDown'], [56, 'shikoDown'], [66, 'seriagari'], [104, 'win'], [150, 'win2']], winLoop: [150, 96] },
   };
   STYLES.sumo.poses = {
-    stance: U({ lean: 20, head: -16, fa: [44, 98], ba: [48, 92], fl: [80, -18], bl: [-80, 6], hb: .5 }),
-    stance2: U({ lean: 26, head: -22, fa: [36, 86], ba: [40, 90], fl: [76, -8], bl: [-86, 0], sd: 12, dx: 6, yc: 5, hb: .5 }),
+    // as in the picture: wide squat on armoured legs, chest open to the camera, steel fists hanging low and wide, tail trailing just above the floor
+    stance: U({ lean: 9, head: -7, fa: [10, 42], ba: [2, 36], fl: [60, -6], bl: [-60, -4], hf: -.35, hb: -.5, go: -1, tl: -45, yw: 20 }),
+    stance2: U({ lean: 14, head: -12, fa: [14, 50], ba: [6, 42], fl: [62, -4], bl: [-64, -4], sd: 5, dx: 3, yc: 4, hf: -.35, hb: -.5, go: -1, tl: -38, yw: 18 }),
     crouch: U({ lean: 62, head: -52, fa: [18, 2], ba: [18, 4], fl: [98, -34], bl: [-100, 34], zf: .3, zb: .3, pl: 20, pr: -44, go: -.5, hb: -1.1 }),
     cblock: H({ lean: 44, head: -18, fa: [60, 97], ba: [56, 95], fl: [98, -34], bl: [-100, 34], zf: .3, zb: .3, pl: 20, pr: -44, hf: .4, hb: .2 }),
     block: H({ lean: 15, head: -4, fa: [70, 107], ba: [66, 105], fl: [78, -14], bl: [-76, -2], hf: .4, hb: .3, go: 1 }),

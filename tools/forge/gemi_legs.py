@@ -3,10 +3,14 @@ from gemini import *
 from gemi_arms import band, key
 TAIL = dict(tailA=[(.022, -.185, .965), (.040, -.215, .87), (.046, -.220, .76), (.044, -.215, .65), (.040, -.21, .55)], finB=[(-.022, -.185, .965), (-.085, -.225, .905), (-.165, -.235, .865), (-.245, -.230, .835), (-.315, -.22, .785)])
 def chains(J): return [dict(name=n, parent='hips', pts=p) for n, p in TAIL.items()]             # bones tailA0..3 (hangs down) and finB0..3 (flies to his right, stiffer): springs
+def gusset(o):
+    """The seat: what lies between the legs belongs to both of them and to the hips, the more the higher up, so a wide stance spreads the cloth instead of tearing one row of triangles wide."""
+    split_legs(o); nm, W = weights_of(o); P = co(o); i, j, h = nm.index('thigh.L'), nm.index('thigh.R'), nm.index('hips'); x, z = P[:, 0], P[:, 2]; up = smoothstep(.70, .86, z); w = .012 + .062 * up; t = W[:, i] + W[:, j]; k = smoothstep(-1, 1, x / w)
+    mid = np.exp(-(x / .060) ** 2) * smoothstep(.72, .84, z); tot = t + W[:, h]; hp = np.maximum(W[:, h], tot * .62 * mid); r = np.maximum(tot - hp, 0); lo = z < .93; W[:, h] = np.where(lo, hp, W[:, h]); W[:, i] = np.where(lo, r * k, W[:, i]); W[:, j] = np.where(lo, r * (1 - k), W[:, j]); set_weights(o, nm, W / np.maximum(W.sum(1, keepdims=True), 1e-9), smooth=2)
 def parts(x):
     M, T, J = x.M, x.trunk, x.J; P = []; add = P.append; PL = lambda u, o, **k: add(plate(u, o, k.pop('mat', M['paint']), k.pop('bone'), **k))
     # ---- trousers
-    pn = shell(x.body, lambda c, n, f: .40 < c.z < 1.005 and abs(c.x) < .26, lambda c: .010 + .024 * float(smoothstep(.95, .75, c.z)) * float(smoothstep(.44, .60, c.z)) + .010 * float(smoothstep(.56, .50, c.z)) * float(smoothstep(.44, .50, c.z)), 'pants', 2); copy_weights(x.body, pn); split_legs(pn)
+    pn = shell(x.body, lambda c, n, f: .40 < c.z < 1.005 and abs(c.x) < .26, lambda c: .010 + .024 * float(smoothstep(.95, .75, c.z)) * float(smoothstep(.44, .60, c.z)) + .010 * float(smoothstep(.56, .50, c.z)) * float(smoothstep(.44, .50, c.z)), 'pants', 2); copy_weights(x.body, pn); gusset(pn)
     folds(pn, J, 'waist crotch knee', 'leather', body=x.body); solidify(pn, .004, 1); rust = lambda p, n: mixc(mixc('#1F2538', '#2F3E66', .6 * float(smoothstep(-.1, .35, fbm(p + V((5, 0, 0)), 7)))), '#7A5638', .55 * float(smoothstep(.50, .95, fbm(p, 22, 5) + .25 * fbm(p, 90, 2))) * float(smoothstep(.95, .8, p.z))); paint(pn, M['pants'], rust); pn['tris'] = 3600; add(pn)
     # ---- belt: three turns of black canvas with sewn rows, the knot, two tails
     def rows(f, n=5): k_ = abs((f * n) % 1 - .5) * 2; return mixc('#17181C', '#34353A', .25 + .75 * float(smoothstep(.02, .30, k_)))

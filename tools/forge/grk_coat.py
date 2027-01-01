@@ -38,7 +38,7 @@ def upper(x):
     spread(jk, pit, .055); nw, W = weights_of(jk); P = co(jk); a = np.abs(np.degrees(np.arctan2(P[:, 0], -P[:, 1]))); k = np.where((np.abs(P[:, 0]) < .2) & (P[:, 1] < .03), smoothstep(52, 74, a), 1.); m = [i for i, n in enumerate(nw) if n.startswith(('clav', 'uarm', 'farm'))]; lost = (W[:, m] * (1 - k)[:, None]).sum(1); W[:, m] *= k[:, None]; W[:, nw.index('chest')] += lost; set_weights(jk, nw, W); dye(jk, x.M['coat'], 'coat', .10, 9); jk['tris'] = 5600; jk['texel'] = 1.25
     P = co(jk); a = np.degrees(np.arctan2(P[:, 0], -P[:, 1])); r = np.hypot(P[:, 0], P[:, 1]); tr = (np.abs(P[:, 0]) < .20) & (P[:, 2] < 1.41) & (P[:, 2] > 1.02)
     for i in np.flatnonzero(tr):
-        R = x.chestline.r(a[i], P[i, 2]); flat_ = float(smoothstep(82, 64, abs(a[i]))) * .9 + .1; w = R - .002; r2 = r[i] + (min(r[i], w) - r[i]) * flat_ if r[i] > w else r[i] + (w - r[i]) * .6 * flat_; P[i, 0] *= r2 / r[i]; P[i, 1] *= r2 / r[i]
+        R = x.chestline.r(a[i], P[i, 2]); flat_ = float(smoothstep(82, 64, abs(a[i]))) * .35 + .6; w = R - .002; r2 = r[i] + (min(r[i], w) - r[i]) * flat_ if r[i] > w else r[i] + (w - r[i]) * .6 * flat_; P[i, 0] *= r2 / r[i]; P[i, 1] *= r2 / r[i]
     set_co(jk, P)
     x.coat = jk; x.sleeve = {s: Round(bvh_of(jk), (s * a0.x, a0.y, a0.z), (s * el.x, el.y, el.z), s, lo=.03, hi=.02, reach=.12, soft=(1.5, 1.5)) for s in (1, -1)}; return [jk]
 def kimono(x):
@@ -146,10 +146,10 @@ def dress(x):
         S = x.sleeve[s]; f = lambda u: u
         # grey band round the sleeve
         ring = lambda v0, v1, h, n: np.stack([[S.at(360 * i / 22, v0 + (v1 - v0) * t, h * (1 if 0 < t < 1 else 0) - .001)[0] for i in range(22)] for t in (0, .08, .5, .92, 1)])
-        o = turn_out(grid('cuffband', ring(.166, .192, .0065, 0), True), S); paint(o, M['grey']); tint(o, np.clip(.72 + .2 * nz(co(o), 30, s, 3), .3, 1)[:, None] * np.array(c_('grey'))); weights_like(jk, o, 1); o['texel'] = 1.3; parts.append(o)
+        o = turn_out(grid('cuffband', ring(*((.190, .215) if s > 0 else (.166, .192)), .0065, 0), True), S); paint(o, M['grey']); tint(o, np.clip(.72 + .2 * nz(co(o), 30, s, 3), .3, 1)[:, None] * np.array(c_('grey'))); weights_like(jk, o, 1); o['texel'] = 1.3; parts.append(o)
         # dark strap round the armhole
         # steel plate: left one on two leather layers, right one smaller
-        if s > 0: c, w_, h_, u = .128, .052, .036, 22
+        if s > 0: c, w_, h_, u = .156, .054, .040, 24
         else: c, w_, h_, u = .088, .046, .036, 48
         k = S.k[0]; ol = lambda gx, gy, n=1.: [(u + sx * (w_ / 2 + gx) / k, c + sy * (h_ / 2 + gy)) for sx, sy in ((-1, -.62), (-.78, -1), (.78, -1), (1, -.62), (1, .62), (.78, 1), (-.78, 1), (-1, .62))]
         o = plate(S, ol(.012, .011), M['lea'], 'uarm.' + 'RL'[s > 0], 'lea', .007, .002, .003, soft=.006, edge=.5, rim='#7B858B', name='armpad') if 0 else plate(S, ol(.012, .011), M['lea'], 'uarm.' + 'RL'[s > 0], HEX['lea'], .007, .002, .003, soft=.006, edge=.5, rim='#7B858B', name='armpad'); parts.append(o)
@@ -163,7 +163,7 @@ def pauldron(x):
     def add(o, w=None, t=1.4):
         o['texel'] = t; w and set_weights(o, [n for n, _ in w], np.tile([k for _, k in w], (len(o.data.vertices), 1))); parts.append(o); return o
     # the cup: a half sleeve of hard leather from the shoulder joint to the middle of the upper arm, with a raised hem
-    C = plates.Pipe(S.a, S.a + S.d * .16, [.066, .082, .084, .079, .072], 1, 1.02); k = C.k[0]
+    C = plates.Pipe(S.a, S.a + S.d * .16, [.072, .0885, .0905, .085, .0775], 1, 1.02); k = C.k[0]
     for (v0, v1, a0, a1), th, lf, c, m, rim in (((-.030, .128, -112, 112), .007, .0, lea, 'lea', '#8C979C'), ((.098, .126, -113, 113), .004, .0068, '#30353A', 'lea', '#B9C4C9')):
         ol = [(a, v0) for a in np.linspace(a0 + 26, a1 - 26, 9)] + [(a1 - 6, v0 + (v1 - v0) * .35), (a1, v1 - .012)] + [(a, v1 + .006 * math.cos(a * D2R)) for a in np.linspace(a1 - 8, a0 + 8, 11)] + [(a0, v1 - .012), (a0 + 6, v0 + (v1 - v0) * .35)]; add(plate(C, ol, M[m], 'uarm.L', c, th, lf, .003, lstep=.030, edge=.7, rim=rim, name='cup', back=m == 'lea' and lf == 0))
     cu = over(parts[0]); groove(cu, [(a, .088) for a in np.linspace(-100, 100, 12)], .0018, .0009); groove(cu, [(a, .012 + .010 * math.cos(a * D2R)) for a in np.linspace(-80, 80, 12)], .0016, .0008)

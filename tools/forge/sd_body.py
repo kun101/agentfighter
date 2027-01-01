@@ -36,8 +36,8 @@ def trunk(P):
     d = smin(d, ell(Q, (.192, .066, 1.225), (.080, .104, .170), 2.), .045)                                                                                        # lats
     d = smin(d, ell(Q, (.0, .075, 1.455), (.165, .125, .125), 2.1), .06); d = smin(d, cap(Q, (.05, .05, 1.505), (.215, .03, 1.405), .070, .062), .05)                # hump of the nape, trapezius
     d = smin(d, ell(Q, (.110, .135, 1.335), (.098, .065, .098), 2.), .03); d = smin(d, ell(Q, (.046, .128, 1.09), (.036, .036, .17), 2.), .025)                      # shoulder blade, long muscles of the back
-    A = np.stack([unit((.94, .10, .32)), unit((-.05, -.98, .18)), unit((-.3, .15, .94))]); d = smin(d, oell(Q, (.130, -.112, 1.250), A, (.152, .104, .112), 2.3), .010)   # chest
-    for i, zc in enumerate((1.108, 1.046, .985)): d = smin(d, ell(Q, (.044, -.140 + .002 * i, zc), (.047, .030, .0305), 2.5), .008)                                 # six-pack
+    A = np.stack([unit((.94, .10, .32)), unit((-.05, -.98, .18)), unit((-.3, .15, .94))]); d = smin(d, oell(Q, (.130, -.116, 1.254), A, (.152, .110, .108), 2.3), .007)   # chest
+    for i, zc in enumerate((1.148, 1.098, 1.046, .99)): d = smin(d, ell(Q, (.044, -.146 + .002 * i, zc), (.047, .032, .0270), 2.5), .008)                                 # six-pack
     for i in range(4): c = np.array((.172 - .006 * i, -.082 + .012 * i, 1.172 - .047 * i)); A = np.stack([unit((.62, .78, .1)), unit((.2, -.55, .8)), unit((.75, -.55, -.5))]); d = smin(d, oell(Q, c, A, (.018, .020, .048), 2.), .018)     # the saw muscles over the ribs
     for i, zc in enumerate((1.098, 1.035, .975)): d = smin(d, ell(Q, (.118, -.112, zc), (.034, .030, .033), 2.), .018)
     return d

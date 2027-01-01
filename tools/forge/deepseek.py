@@ -1,5 +1,6 @@
 """Seekdeep, the Abyssal Titan: a giant muscular humpback whale in battered steel. Built from the owner's picture (work3d/tkref/seekdeep).
 sd_kit: tools and the frame, sd_body: the shape of the skin, sd_skin: its relief, colours and weights, sd_head: eyes, teeth, lids, barnacles, sd_feet: feet, sd_arms: gauntlets, hands, chains, sd_gear: harness, belt, rope, trousers, leg armour."""
+import os; os.environ.setdefault('SDLEG', '.6')   # THE ONE leg factor: length of thigh and shin against the old skeleton. 1 = legs as they were (then set k: 1.08 again in BUILD.deepseek, src3d/actor.js)
 import sd_kit, sd_skin as K, sd_body as B, importlib
 from sd_kit import *
 PREVIEW_ONLY = ''; FINE = float(os.environ.get('FINE', .0045)); HIDE_TRIS = 15000
@@ -10,8 +11,11 @@ def drop(o): set_co(o, co(o) - (0, 0, DROP)); return o
 def hide(x):
     P, Q = B.mesh(FINE); hi = K.sculpt(quick('hide_hi', P, Q)); delete_faces(hi, lambda c, n, f: not (abs(c.x) > .42 and (V((abs(c.x), c.y, c.z)) - V(JT['wrist'])).dot(V(tuple(B.FA))) > -.01) and c.z > .84 or c.y > .2); col = K.look(co(hi), normals(hi))[0]; x.hi = hi
     low = dup(hi, 'hide'); mod(low, 'TRIANGULATE'); p = co(low); hd = B.skull(p); t = B.along(p); ez = np.linalg.norm(B.half(p) - B.EYE, axis=1); imp = np.clip(ss(.05, .0, hd) * (t < .7) * .45 + ss(.085, .03, ez) * .45 + .30 * (p[:, 1] > .48) * (p[:, 2] > 1.38), 0, 1); g = low.vertex_groups.new(name='w'); [g.add([int(i)], float(1 - .9 * v), 'REPLACE') for i, v in enumerate(imp)]
-    mod(low, 'DECIMATE', ratio=HIDE_TRIS / len(low.data.polygons), vertex_group='w', vertex_group_factor=1.); low['tris'] = HIDE_TRIS + 500; low['nocull'] = 1; tint(hi, x.M['hide'], col); tint(low, x.M['hide'], (1, 1, 1)); low['hi'] = hi.name; K.weights(low, J, x.rig); print('hide', len(hi.data.polygons), '->', len(low.data.polygons))
+    mod(low, 'DECIMATE', ratio=HIDE_TRIS / len(low.data.polygons), vertex_group='w', vertex_group_factor=1.); flaps(low); low['tris'] = HIDE_TRIS + 500; low['nocull'] = 1; tint(hi, x.M['hide'], col); tint(low, x.M['hide'], (1, 1, 1)); low['hi'] = hi.name; K.weights(low, J, x.rig); print('hide', len(hi.data.polygons), '->', len(low.data.polygons))
     fc = np.empty(len(low.data.polygons) * 3); low.data.polygons.foreach_get('center', fc); fc = fc.reshape(-1, 3); h = B.skull(fc); tx = np.select([(h < .02) & (h > -.02), h < -.02, fc[:, 1] > .2, fc[:, 1] < .0], [2.6, .5, .9, 1.4], 1.); low.data.attributes.new('texel', 'FLOAT', 'FACE').data.foreach_set('value', tx); hi.hide_render = True; drop(hi); drop(low); return [low]
+def flaps(o):
+    """Takes out triangles that lie back to back on the same three points (left by thinning); they have no direction and cannot be laid flat."""
+    import bmesh; b = bmesh.new(); b.from_mesh(o.data); seen = {}; [seen.setdefault(tuple(sorted(v.index for v in f.verts)), []).append(f) for f in b.faces]; bad = [f for q in seen.values() if len(q) > 1 for f in q]; print('flaps', len(bad)); bmesh.ops.delete(b, geom=bad, context='FACES'); bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS'); b.to_mesh(o.data); b.free()
 def context():
     reset(); x = Kit(); x.J = J; x.hand = big_fingers(); x.F = [[tuple(low(c)) for c in f] for f in x.hand[0]]; x.M = materials(); e = low(B.EYE); d = lambda *p: low(p); br = (B.EYE[0], B.EYE[1] - .005, B.EYE[2] + .032)
     x.belt = [dict(name='belt' + s, parent='hips', pts=[d(k * .045, -.215, .905), d(k * .060, -.235, .795), d(k * .062, -.235, .675)]) for s, k in (('L', 1), ('R', -1))]
@@ -42,5 +46,15 @@ def build(out, prev=None):
             try: parts += importlib.import_module(m).build(x)
             except ModuleNotFoundError as e: print('no module yet', m, e) if only else exec('raise')
     if PREVIEW_ONLY: return finish(parts, x.rig, out)
-    budget(parts, 44500); flip_x(parts, mark_state()); MIR[0] = True; return finish(parts, x.rig, out)                       # from here on he is the mirror image: in a fight the camera looks at a fighter's right side, and that is where the picture's side has to be
+    budget(parts, 44500); flip_x(parts, mark_state()); MIR[0] = True; bake.atlas = shut(bake.atlas); return finish(parts, x.rig, out)                       # from here on he is the mirror image: in a fight the camera looks at a fighter's right side, and that is where the picture's side has to be
 MIR = [False]
+def shut(atlas):
+    """The mouth is painted a little open and then closed: the calm face in the game holds the jaw two degrees open."""
+    def f(parts, out):
+        r = atlas(parts, out); a = 2.7 * D2R; c, s = math.cos(a), math.sin(a); py, pz = low((0, B.Y0 + .84 * B.HL, B.AZ - .035))[1:]
+        for o in parts:
+            g = o.vertex_groups.get('jaw')
+            if g is None: continue
+            w = np.array([next((e.weight for e in v.groups if e.group == g.index), 0.) for v in o.data.vertices]); p = co(o); y, z = p[:, 1] - py, p[:, 2] - pz; q = p.copy(); q[:, 1] = py + c * y + s * z; q[:, 2] = pz + c * z - s * y; set_co(o, p + (q - p) * w[:, None])
+        return r
+    return f

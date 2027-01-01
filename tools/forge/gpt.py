@@ -6,7 +6,7 @@ from plates import *
 import types, importlib, functools
 MODULES = ('head', 'torso', 'arms', 'legs', 'skirt'); SHARE = dict(head=16600, torso=7600, arms=8200, legs=8600, skirt=3900)     # triangles each module may use in the game
 # ---------------------------------------------------------------- colours, sampled from the picture
-HEX = dict(green='#0B5537', lime='#13734A', deep='#073B27', teal='#0B5E47', black='#15191B', coal='#0B0D0E', gun='#3B4447', gunl='#5B666A', gund='#23292B', steel='#AEB9BB', brass='#75603F', bronze='#54442E', bone='#DAD6C6', rubber='#131719', suit='#1A1F22', leather='#1E2021', strap='#2A2A29', cloth='#0F7355', clothd='#0A4636',
+HEX = dict(green='#0B5537', lime='#13734A', deep='#073B27', teal='#0B5E47', black='#15191B', coal='#0B0D0E', gun='#3B4447', gunl='#5B666A', gund='#23292B', steel='#AEB9BB', brass='#8A7049', bronze='#54442E', bone='#DAD6C6', rubber='#131719', suit='#1A1F22', leather='#1E2021', strap='#2A2A29', cloth='#0F7355', clothd='#0A4636',
     skin='#D6A78F', lip='#B8655F', hair='#15181B', silver='#9FB0B0', tip='#7FBFA6', glow='#22F09A', hot='#D6FFEC')
 C = {k: hexc(v) for k, v in HEX.items()}
 HAND = 1.16                                                                     # her machine hands are a little larger than life
