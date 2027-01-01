@@ -237,7 +237,7 @@ class Fighter {
     if (this.spinT > 0) this.spinT--;
     if (this.depthT > 0) this.depthT--;
     if (this.ocT > 0 && --this.ocT === 0) this.oc = false;
-    if (this.id === 'gpt' && this.ammo < 4 && ++this.ammoT >= (this.state === 'stand' && this.vx === 0 ? 110 : 190)) { this.ammoT = 0; this.ammo++; }
+    if (this.id === 'gpt' && this.ammo < 4 && ++this.ammoT >= (this.state === 'stand' && this.vx === 0 ? 150 : 230)) { this.ammoT = 0; this.ammo++; }
     if (this.burnT > 0 && !this.koed) {
       if (--this.burnT % 15 === 0 && this.hp > 1) { const d = Math.min(this.hp - 1, 5 * this.burnN); this.hp -= d; g.number(this, d, 'burn'); }
       if (this.burnT % 4 === 0) g.addPart({ type: 'flame', x: this.x + rand(-26, 26) * this.s, y: this.y - rand(20, 150) * this.s, vx: rand(-.4, .4), vy: rand(-2.4, -1.2), life: 20, size: rand(8, 15), col: '#FF7A1A' });
@@ -440,7 +440,7 @@ class Fighter {
   spawnProj(g, second) {
     const m = this.move, sp = m.sp, h = m.heavy, k = this.id === 'gemini' ? 1 + this.heat * .12 : 1;
     const y = second ? this.y - 60 * this.s : this.y + sp.y * this.s;
-    const o = { owner: this, type: sp.proj, x: this.x + this.facing * 62 * this.s, y, vx: sp.speed[h] * this.facing * (m.ex ? 1.2 : 1), w: 46, h: sp.proj === 'whale' ? 70 : 44, dmg: Math.round(sp.dmg * this.def.stats.dmg * (m.ex ? .9 : 1) * k), hits: sp.hits, interval: 7, hs: 24, bs: 15, hit: 10, push: 8, chip: 0.25, col: this.def.color, kdFinal: m.ex ? 1 : 0 };
+    const o = { owner: this, type: sp.proj, x: this.x + this.facing * 62 * this.s, y, vx: sp.speed[h] * this.facing * (m.ex ? 1.2 : 1), w: 46, h: sp.proj === 'whale' ? 70 : 44, dmg: Math.round(sp.dmg * this.def.stats.dmg * (m.ex ? .85 : .74) * k), hits: sp.hits, interval: 7, hs: 24, bs: 15, hit: 10, push: 8, chip: 0.14, col: this.def.color, kdFinal: m.ex ? 1 : 0 };
     if (sp.proj === 'tokens') { o.hit = 5; o.hs = 18; o.bs = 11; o.push = 4; }
     g.projs.push(new Projectile(o));
     if (!second) this.proj++;
@@ -636,16 +636,19 @@ class Fighter {
     else if (mt <= su) p = lerpPose(A[0], A[1], st((mt - wind) / whip));
     else if (mt <= su + ac || m.air || m.kind === 'rise' || m.kind === 'dive') { p = m.light || m.special ? A[1] : lerpPose(A[0], A[1], 1.1); if (m.kind === 'rise' && this.vy > 0) p = lerpPose(A[1], Q('jump'), st(clamp(this.vy / 8, 0, 1))); }
     else { const k = clamp((mt - su - ac) / Math.max(1, rc), 0, 1), hang = m.light ? .1 : .28; p = k < hang ? lerpPose(A[0], A[1], 1.1 - .08 * k / hang) : lerpPose(A[1], base, st(Ease.inOut((k - hang) / (1 - hang)))); }
+    if (m.anim === 'roundhouse' && mt <= su) { p = Object.assign({}, p); p.twist = -360 * (1 - Ease.inOut(clamp(mt / su, 0, 1))); } // the whole body comes round into the kick
     return p;
   }
   armorHit(m) { return (m.armed || 0) >= 1; }
+  // white for the first moments of a hit only, not for the whole freeze
+  get flashNow() { return this.hitstop > 0 && this.shakeT > 0 ? Math.max(0, 2 - Math.floor((this.shakeT - this.hitstop) / 2)) : this.flash > 2 ? 0 : this.flash; }
   exprNow() {
     const S = this.state;
     if (S === 'ko' || (this.koed)) return 'ko';
-    if (S === 'hit' || S === 'juggle' || S === 'down' || S === 'thrown' || S === 'locked' || S === 'lose' || S === 'timeout') return 'hurt';
+    if (S === 'hit' || S === 'juggle' || S === 'down' || S === 'thrown' || S === 'locked' || S === 'splat' || S === 'lose' || S === 'timeout') return 'hurt';
     if (S === 'win') return 'happy';
     if (S === 'block' || this.guarding) return 'strain';
-    if (S === 'attack' || S === 'throwing' || S === 'superlock' || S === 'dash') return 'angry';
+    if (S === 'attack' || S === 'throwing' || S === 'superlock' || S === 'dash' || S === 'run') return 'angry';
     return 'normal';
   }
   draw(ctx, g) {
@@ -667,7 +670,7 @@ class Fighter {
     else if (S === 'attack' && this.move && !this.move.air && this.mt > this.move.su && this.mt <= this.move.su + this.move.ac + 2) { sx = 1.045; sy = .98; }
     else if (S === 'stand' || S === 'crouch') { sy = 1 + Math.sin(g.frame * .075 + this.side * 2) * .009; }
     this._holder = this._holder || {};
-    drawFighterRig(ctx, this.def, x, this.y, this.drawFacing, pose, { t: g.frame + this.side * 37, expr, flash: this.flash, alpha: this.alpha, glow, holder: this._holder, prev: this._holder.prev, sx, sy, lean });
+    drawFighterRig(ctx, this.def, x, this.y, this.drawFacing, pose, { t: g.frame + this.side * 37, expr, flash: this.flashNow, alpha: this.alpha, glow, holder: this._holder, prev: this._holder.prev, sx, sy, lean });
   }
 }
 

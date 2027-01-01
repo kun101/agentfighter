@@ -2,7 +2,6 @@
 // Usage: node tests/flow.js [path to html]   (needs Playwright with Chromium)
 'use strict';
 const path = require('path');
-const { chromium } = require('playwright');
 const URL_ = 'file://' + path.resolve(process.argv[2] || path.join(__dirname, '..', 'index.html')) + '?3d=0'; // rules and menus; tests/three.js covers the 3D renderer
 let fails = 0; const problems = [];
 const ok = (c, m) => { if (c) console.log('  ok   ' + m); else { fails++; console.log('  FAIL ' + m); } };
@@ -81,6 +80,14 @@ async function modes(browser) {
   ok(d[0], 'daily run: same fights and upgrades every time that day');
   ok(await p.evaluate(() => { const all = PERKS.flatMap(q => Array(q.max).fill(q.id)), rng = seededRng(5); let have = [], min = 9; for (let w = 1; w < 160; w++) { const o = offerPerks(have, w, rng); min = Math.min(min, o.length); if (!o.length) break; have.push((o.find(q => q.id !== 'patch') || o[0]).id); } return min >= 1 && offerPerks(all.filter(i => i !== 'patch'), 5, rng).length === 1; }), 'gauntlet: there is always an upgrade to pick, however deep the run');
   ok(await p.evaluate(() => { Game.go(new FightScene(CHARS.muse, CHARS.gemini, 'city', { mode: 'versus' })); T.finish(1); return T.name() + Game.scene.info.result; }) === 'ResultScenelose', 'versus: losing shows the result');
+  // a saved match opens from the result screen and plays to the same end, without touching the record
+  const rp = await p.evaluate(() => { const g = new FightScene(CHARS.gemini, CHARS.grok, 'city', { mode: 'versus', level: 3, rounds: 1, onEnd: null }); Game.go(g); g.humanIntent = () => ({ dir: 5, press: {}, hold: {} }); T.until('ResultScene', 9000); const r0 = Replays.list[0], w = Progress.losses; Game.scene.act('watch'); T.run(25); Game.scene.act('watch'); const on = T.name() === 'FightScene' && !!Game.scene.opts.replay, s = Game.scene, i0 = s.hudHtml; let n = 0; while (Game.scene === s && n++ < 9000) T.run(1); return [r0.result, on, T.name(), s.fighters[1].wins >= s.roundsToWin, Progress.losses === w]; });
+  ok(rp[0] === 'lose' && rp[1] && rp[2] === 'ResultScene' && rp[3] && rp[4], 'replay: a finished match can be watched ' + rp.join(' '));
+  const two = await p.evaluate(() => { const s = new SelectScene('versus'); Game.go(s); s.act('ok'); for (let i = 0; i < 5 && !s.two; i++) s.act('diff', null, 1); s.act('ok'); T.until('FightScene', 400); const g = Game.scene; T.run(260); return [g.two, g.phase, Input.isSplit]; }); ok(two[0] && two[1] === 'fight' && two[2], 'two players: a friend can be chosen as the opponent ' + two.join(' '));
+  const X = () => p.evaluate(() => Game.scene.fighters.map(f => f.x)), c0 = await X(); await p.keyboard.down('a'); await p.keyboard.down('ArrowRight'); ok(await soon(p, c => Game.scene.fighters[0].x < c[0] - 15 && Game.scene.fighters[1].x > c[1] + 15, c0), 'two players: WASD moves one, the arrows move the other'); await p.keyboard.up('a'); await p.keyboard.up('ArrowRight');
+  ok(await p.evaluate(() => { const q = Progress.coins, x = Progress.xp; T.finish2 = 1; const s = Game.scene, a = s.fighters[0]; s.humanIntent = f => ({ dir: 5, press: {}, hold: {}, req: f.side ? 'sHP' : '' }); for (let i = 0; i < 4000 && Game.scene === s; i++) T.run(1, () => { if (s.phase !== 'fight') return; const [a, b] = s.fighters; a.hp = Math.min(a.hp, 5); if (Math.abs(a.x - b.x) > 90) a.x = b.x - a.facing * 80; }); return T.name() === 'ResultScene' && document.querySelector('.card h1').textContent === 'Player 2 wins' && Progress.coins === q && Progress.xp === x && !Input.isSplit; }), 'two players: the result names the winner and the keyboard is shared again');
+  ok(await p.evaluate(() => { Progress.coins = 0; const s = new FightScene(CHARS.claude, CHARS.grok, 'library', { mode: 'training' }); Game.go(s); const a = s.fighters[0], b = s.fighters[1]; s.tr.rec = []; let i = 0; s.humanIntent = () => { i++; return { dir: 5, press: {}, hold: {}, req: '', assist: false, guard: false, ...(i === 5 || i === 65 ? { press: { hp: true } } : {}) }; }; T.run(320); let saw = false; T.run(400, () => { if (b.state === 'attack') saw = true; }); return s.tr.dummy === 8 && saw; }), 'training: the dummy repeats what you recorded');
+  ok(await p.evaluate(() => { const bad = []; for (const c of ROSTER) { const h = new HowToScene(() => {}, c); Game.go(h); const n = document.querySelectorAll('.strs > div').length; if (n < 5 || !document.querySelector('.sig')) bad.push(c.id + n); } return bad.join(); }) === '', 'move lists: every fighter shows a signature and its strings');
   ok(await p.evaluate(() => { const c = Progress.coins = 260; const s = new SelectScene('fighters'); Game.go(s); s.act('s:remix'); const same = Progress.coins === c; s.act('s:remix'); return same && Progress.coins === 10 && myDef(s.cur).skin === 'remix'; }), 'skins: asks once, then buys and equips');
   // every upgrade, alone and stacked, in a real CPU fight
   const e = await p.evaluate(() => { const bad = []; for (const q of PERKS) { const s = new FightScene(CHARS.gemini, CHARS.gpt, 'city', { mode: 'versus', demo: true, headless: true, level: 2, level1: 2, rounds: 1, mods1: applyPerks(Array(Math.min(q.max, 3)).fill(q.id)), onEnd() { s.done = 1; } }); Game.scene = s; for (let i = 0; i < 9000 && !s.done; i++) s.update(); const f = s.fighters[0]; if (!s.done || !isFinite(f.hp + f.x + f.meter)) bad.push(q.id); } return bad; });
@@ -90,12 +97,14 @@ async function modes(browser) {
     for (let i = 0; i < 9000 && Game.scene === s; i++) {
       const [a, b] = s.fighters, k = s.step_; if (steps[steps.length - 1] !== k) steps.push(k);
       s.humanIntent = () => { const press = {}, d = Math.abs(a.x - b.x), out = { dir: 5, press, hold: {}, guard: false, assist: true }; if (s.okT) return out;
-        if (k === 0) out.dir = i % 80 < 40 ? 6 : 4; else if (k === 1 || k === 2) { if (d > 80) out.dir = 6; else if (i % 7 === 0) press.lp = true; } else if (k === 3) { if (i % 60 === 0) press.sp = true; } else if (k === 4) out.guard = true; else if (k === 5) out.guard = b.state === 'attack' && b.mt >= b.move.su - 4; else if (i % 30 === 0) press.su = true; return out; };
+        if (k === 0) out.dir = i % 80 < 40 ? 6 : 4; else if (k === 1 || k === 2) { if (d > 80) out.dir = 6; else if (i % 7 === 0) press.lp = true; } else if (k === 3) { if (i % 60 === 0) press.sp = true; } else if (k === 4) out.guard = true; else if (k === 5) { out.guard = b.state === 'attack' && b.mt >= b.move.su - 2; if (out.guard && !a.inp.guard) press.gd = true; }
+        else if (k === 6) { if (b.state === 'juggle' && b.vy > 2) { if (i % 7 === 0) press.lp = true; } else if (a.state === 'stand' && b.state === 'stand') { if (d > 70) out.dir = 6; else { out.dir = 2; press.hp = i % 9 === 0; } } else out.dir = a.state === 'crouch' ? 2 : 5; if (a.state === 'crouch' && i % 9 === 0 && b.state === 'stand') press.hp = true; }
+        else if (k === 7) { if (d > 75) out.dir = 6; else if (i % 20 === 0) { out.guard = true; press.lp = true; } } else if (k === 8) { if (i % 20 === 0) { out.guard = true; press.su = true; } } else if (i % 30 === 0) press.su = true; return out; };
       T.run(1);
     }
     return [steps.join(''), T.name(), Progress.tutorial];
   });
-  ok(t[0] === '0123456' && t[1] === 'MenuScene' && t[2], 'tutorial: all seven lessons can be finished ' + t.join(' '));
+  ok(t[0] === '0123456789' && t[1] === 'MenuScene' && t[2], 'tutorial: all ten lessons can be finished ' + t.join(' '));
   await p.context().close();
 }
 async function touch(browser, vw, vh) {
@@ -123,7 +132,7 @@ async function touch(browser, vw, vh) {
   await p.context().close();
 }
 (async () => {
-  const b = await chromium.launch().catch(() => chromium.launch({ executablePath: '/opt/pw-browsers/chromium' }));
+  const b = await require('./browser')('chromium');
   for (const r of await Promise.allSettled([keyboard(b), modes(b), touch(b, 390, 844), touch(b, 740, 360)])) if (r.status === 'rejected') { fails++; console.log('  FAIL crashed: ' + r.reason.stack.slice(0, 500)); }
   await b.close(); const u = [...new Set(problems)]; ok(!u.length, 'no page errors ' + u.join('\n'));
   console.log(fails ? `\n${fails} failed` : '\nall passed'); process.exit(fails ? 1 : 0);

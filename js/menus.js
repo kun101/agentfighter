@@ -74,12 +74,12 @@ class MenuScene extends MenuBase {
     const first = !Progress.tutorial;
     const G = `<button class="slab hero" data-a="gauntlet" ${first ? '' : 'data-first'}><b>Gauntlet</b><span>One health bar, endless fights. Pick an upgrade after every win.</span>${Progress.gBest ? `<i>Best: fight ${Progress.gBest}</i>` : ''}</button>`;
     UI.mount(this, 'menu', `<header><button class="prof" data-a="feats"><b>${L.lv}</b><span><strong>${esc(L.title)}</strong><i class="bar"><u style="width:${L.have / L.need * 100}%"></u></i></span></button>${wallet()}</header>
-      <nav>${first ? '<button class="slab hero learn" data-a="tutorial" data-first><b>Learn to fight</b><span>Seven short lessons, about a minute. Pays 100 credits.</span></button>' : ''}${G}
+      <nav>${first ? '<button class="slab hero learn" data-a="tutorial" data-first><b>Learn to fight</b><span>Ten short lessons, about two minutes. Pays 100 credits.</span></button>' : ''}${G}
       <button class="slab" data-a="daily"><b>Daily run</b><span>${isToday && d.wave ? `Today: fight ${d.wave}` : 'New fights every day'}</span></button>
       <button class="slab" data-a="arcade"><b>Arcade</b><span>${clr ? `Cleared with ${clr} of 6` : 'Six fights, one final boss'}</span></button>
-      <button class="slab" data-a="versus"><b>Versus</b><span>One match, your rules</span></button>
+      <button class="slab" data-a="versus"><b>Versus</b><span>Against the CPU or a friend</span></button>
       <button class="slab" data-a="training"><b>Training</b><span>Practice combos</span></button>
-      <div class="mini"><button data-a="fighters">Fighters</button><button data-a="feats">Feats</button><button data-a="howto">How to play</button><button data-a="options">Options</button></div></nav>`);
+      <div class="mini"><button data-a="fighters">Fighters</button><button data-a="feats">Feats</button><button data-a="replays">Replays</button><button data-a="howto">How to play</button><button data-a="options">Options</button></div></nav>`);
   }
   act(a) {
     Sound.play('confirm');
@@ -87,6 +87,7 @@ class MenuScene extends MenuBase {
     else if (a === 'howto') Game.go(new HowToScene(() => Game.go(new MenuScene())));
     else if (a === 'options') Game.go(new OptionsScene(() => Game.go(new MenuScene())));
     else if (a === 'feats') Game.go(new FeatsScene());
+    else if (a === 'replays') Game.go(new ReplaysScene());
     else Game.go(new SelectScene(a));
   }
   back() { Game.go(new TitleScene()); }
@@ -122,7 +123,7 @@ class SelectScene extends MenuBase {
   }
   render(keep) {
     const tiles = ROSTER.map(c => `<button class="tile${c === this.cur ? ' cur' : ''}" data-a="c:${c.id}" ${c === this.cur ? 'data-first' : ''} style="--c:${c.color}">${head(c.id, { skin: this.step === 'p1' ? myDef(c).skin || 'std' : 'std', k: .36 })}<span>${nm(c)}</span></button>`).join('');
-    const extra = this.step === 'p1' ? `<div class="skins">${this.skins()}</div>` : `<div class="rules">${adjRow('stage', 'Stage', this.stage ? STAGES[this.stage].name : 'Home stage')}${this.mode === 'versus' ? adjRow('diff', 'CPU level', DIFF_NAMES[Settings.difficulty]) + adjRow('rounds', 'Rounds to win', Settings.rounds) : ''}</div>`;
+    const extra = this.step === 'p1' ? `<div class="skins">${this.skins()}</div>` : `<div class="rules">${adjRow('stage', 'Stage', this.stage ? STAGES[this.stage].name : 'Home stage')}${this.mode === 'versus' ? adjRow('diff', 'Opponent', this.two ? 'Player 2' : DIFF_NAMES[Settings.difficulty] + ' CPU') + (this.two ? adjRow('as2', 'Player 2 auto-combo', Settings.assist2 ? 'On' : 'Off', !Settings.assist2) : '') + adjRow('rounds', 'Rounds to win', Settings.rounds) : ''}${this.two ? `<p class="hint">${TOUCH ? 'Player 2 needs a gamepad or a keyboard.' : 'Player 1: WASD with U I J K. Player 2: arrows with the number pad, or a gamepad.'}</p>` : ''}</div>`;
     UI.mount(this, 'select ' + this.step, `<header>${BACK}<h1>${this.head()}</h1>${wallet()}</header><section class="detail">${this.detail()}</section><div class="tiles">${tiles}</div>${extra}<button class="big go" data-a="ok">${this.cta()}</button>`, keep);
   }
   setCur(c) {
@@ -153,7 +154,8 @@ class SelectScene extends MenuBase {
       else { Sound.play('back'); UI.toast('Not enough credits', `${s.name} costs ${s.cost}. You earn credits in every mode.`, '#FF5A3C'); return; }
       clearActors(); this.render(true);
     } else if (a === 'stage') { const k = [null, ...Object.keys(STAGES)], i = k.indexOf(this.stage); this.stage = k[(i + d + k.length) % k.length]; Sound.play('cursor'); this.render(true); }
-    else if (a === 'diff') { Settings.difficulty = (Settings.difficulty + d + 4) % 4; saveSettings(); Sound.play('cursor'); this.render(true); }
+    else if (a === 'as2') { Settings.assist2 = !Settings.assist2; saveSettings(); Sound.play('cursor'); this.render(true); }
+    else if (a === 'diff') { const i = ((this.two ? 4 : Settings.difficulty) + d + 5) % 5; this.two = i === 4; if (i < 4) Settings.difficulty = i; saveSettings(); Sound.play('cursor'); this.render(true); }
     else if (a === 'rounds') { Settings.rounds = (Settings.rounds - 1 + d + 3) % 3 + 1; saveSettings(); Sound.play('cursor'); this.render(true); }
   }
   back() { if (this.step === 'p2') { this.step = 'p1'; this.cur = this.p1.base || this.p1; clearActors(); this.render(); } else Game.go(new MenuScene()); }
@@ -168,7 +170,7 @@ class SelectScene extends MenuBase {
     }
     // a mirror match wears another skin so the two are easy to tell apart
     const same = this.cur === (this.p1.base || this.p1), foe = same ? skinDef(this.cur, this.p1.skin === 'remix' ? 'ink' : 'remix') : this.cur;
-    const o = { mode: this.mode, onEnd: null };
+    const o = { mode: this.mode, two: this.mode === 'versus' && !!this.two, onEnd: null };
     Game.go(this.mode === 'training' ? new FightScene(this.p1, foe, this.stage || foe.stage, o) : new VsScene(this.p1, foe, this.stage || foe.stage, o));
   }
   draw(ctx) {
@@ -242,20 +244,22 @@ function nextSkinHint(def) {
 // ============ RESULT ============
 class ResultScene extends MenuBase {
   constructor(info) {
-    super(); this.info = info; const w = info.result === 'win';
+    super(); this.info = info; const w = info.result === 'win'; if (info.opts.two) return; // friends play for pride, not credits
     this.g = gradeMatch(info); this.pay = payout((w ? 70 : 30) + Math.round(this.g.total / 8), (w ? 20 : 6) + Math.round(this.g.total / 40), (info.p1.base || info.p1).id); this.feats = checkFeats();
   }
   col() { return (this.info.result === 'lose' ? this.info.p2 : this.info.p1).color; }
   enter() {
     const i = this.info, r = i.result, arc = i.opts.arcade, who = r === 'lose' ? i.p2 : i.p1; this.who = who; this.line = choice(who.wins);
-    Sound.playMusic(r === 'win' ? 'select' : 'title'); if (this.pay.ups) Sound.voice('levelup', 1.6);
-    UI.mount(this, 'result', `<div class="card"><header><h1>${r === 'win' ? 'You win' : r === 'lose' ? 'You lose' : 'Draw'}</h1><div class="grade g${this.g.grade}">${this.g.grade}</div></header>
-      <table>${this.g.parts.map(p => `<tr><td>${p[0]}</td><td>${p[1]}</td><td>${p[2]}</td></tr>`).join('')}</table>${rewardHtml(this.pay, this.feats)}${nextSkinHint(i.p1)}
-      <div class="btns">${arc ? '<button class="big" data-a="next" data-first>Next fight</button>' : '<button class="big" data-a="again" data-first>Rematch</button><button class="row" data-a="change"><span>Change fighters</span></button>'}<button class="row" data-a="menu"><span>${arc ? 'Leave Arcade' : 'Menu'}</span></button></div></div><blockquote>${esc(this.line)}</blockquote>`);
+    Sound.playMusic(r === 'win' ? 'select' : 'title'); if (this.pay && this.pay.ups) Sound.voice('levelup', 1.6);
+    const two = i.opts.two;
+    UI.mount(this, 'result', `<div class="card"><header><h1>${r === 'draw' ? 'Draw' : two ? `Player ${r === 'win' ? 1 : 2} wins` : r === 'win' ? 'You win' : 'You lose'}</h1>${two ? '' : `<div class="grade g${this.g.grade}">${this.g.grade}</div>`}</header>
+      ${two ? '' : `<table>${this.g.parts.map(p => `<tr><td>${p[0]}</td><td>${p[1]}</td><td>${p[2]}</td></tr>`).join('')}</table>${rewardHtml(this.pay, this.feats)}${nextSkinHint(i.p1)}`}
+      <div class="btns">${arc ? '<button class="big" data-a="next" data-first>Next fight</button>' : '<button class="big" data-a="again" data-first>Rematch</button><button class="row" data-a="change"><span>Change fighters</span></button>'}<button class="row" data-a="watch"><span>Watch replay</span></button><button class="row" data-a="menu"><span>${arc ? 'Leave Arcade' : 'Menu'}</span></button></div></div><blockquote>${esc(this.line)}</blockquote>`);
   }
-  update() { super.update(); if (this.t === 32) Sound.play('stamp'); if (this.t === 60) Sound.play('coin'); }
+  update() { super.update(); if (this.info.opts.two) return; if (this.t === 32) Sound.play('stamp'); if (this.t === 60) Sound.play('coin'); }
   act(a) {
     if (this.t < 20) return; Sound.play('confirm'); const i = this.info;
+    if (a === 'watch') { const r = Replays.list[0], back = () => { Game.scene = null; this.t = 99; Game.go(this); }; if (r) Game.go(openReplay(r, { onEnd: back, onQuit: back })); return; }
     if (a === 'next') i.opts.arcade.next(); else if (a === 'again') Game.go(new FightScene(i.p1, i.p2, i.stage, i.opts)); else if (a === 'change') Game.go(new SelectScene('versus')); else Game.go(new MenuScene());
   }
   back() { Game.go(new MenuScene()); }
@@ -404,6 +408,17 @@ class FeatsScene extends MenuBase {
   back() { Game.go(new MenuScene()); }
 }
 
+// ============ REPLAYS ============
+class ReplaysScene extends MenuBase {
+  col() { return '#5B3BE0'; }
+  enter() {
+    this.list = Replays.list; const day = t => { const d = new Date(t); return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); }, n = k => k === 'agi' ? 'A.G.I.' : nm(CHARS[k.split(':')[0]]);
+    UI.mount(this, 'sheetpage', `<div class="sheet wide"><header>${BACK}<h1>Replays</h1></header>${this.list.length ? this.list.map((r, i) => `<button class="row" data-a="r:${i}" ${i ? '' : 'data-first'}><span>${n(r.a)} against ${n(r.b)}</span><b>${r.o.two ? (r.result === 'draw' ? 'Draw' : 'Player ' + (r.result === 'win' ? 1 : 2) + ' won') : { win: 'Won', lose: 'Lost', draw: 'Draw' }[r.result]}, ${day(r.at)}</b></button>`).join('') : '<p>Your last eight matches are kept here. Play one and come back.</p>'}</div>`);
+  }
+  act(a) { if (a === 'back') { Sound.play('back'); this.back(); return; } Sound.play('confirm'); const back = () => Game.go(new ReplaysScene()); Game.go(openReplay(this.list[+a.slice(2)], { onEnd: back, onQuit: back })); }
+  back() { Game.go(new MenuScene()); }
+}
+
 // ============ OPTIONS ============
 class OptionsScene extends MenuBase {
   constructor(done) { super(); this.done = done; }
@@ -438,6 +453,21 @@ class OptionsScene extends MenuBase {
 }
 
 // ============ HOW TO PLAY ============
+const SIGS = {
+  claude: 'Hold the kick to think longer. Two levels of thought: the first launches, the second smashes them into the wall. Guard cancels it.',
+  gpt: 'Every projectile costs a token. Stand still and generate more, quickly.',
+  gemini: 'Mix punches and kicks to build heat, up to three. Flare spends it all: more heat, more damage, and at three it launches.',
+  grok: 'A taunt that makes you hit harder, up to three times. A knockdown sobers you up.',
+  deepseek: 'Walk straight through one hit. Whoever you touch is dragged down: short backdashes, and you can grab them from further away.',
+  muse: 'Curl up and soak up a hit, then spring back with everything you absorbed.',
+};
+// a fighter's strings, read from the same data the fight uses
+function stringsOf(id) {
+  const k = KITS[id], B = { lp: 'LP', hp: 'HP', lk: 'LK', hk: 'HK' }, first = { sLP: 'LP', sHP: 'HP', sLK: 'LK', fLK: '→ LK', cLP: '↓ LP' }, out = [];
+  const walk = (key, seq) => { const c = k.chain[key]; if (!c) return; for (const b in c) { const m = k.moves[c[b]], q = seq.concat(B[b]); if (!k.chain[c[b]]) out.push({ seq: q, m }); walk(c[b], q); } };
+  for (const s in first) walk(s, [first[s]]); return out;
+}
+const whatItDoes = m => [{ high: 'High', mid: 'Mid', low: 'Low, guard it crouching', over: 'Overhead' }[m.lv] || 'Any height', m.wall ? 'sends them to the wall' : m.spin ? 'spins them in the air' : m.kd && m.launch[1] < -11 ? 'launches' : m.kd ? 'knocks down' : '', m.ob <= -10 ? 'unsafe if guarded' : ''].filter(Boolean).join(', ');
 const KINDS = { proj: 'Projectile', rise: 'Beats jump-ins, can\'t be hit on the way up', spin: 'Advances and hits several times', flash: 'Dashes across the screen', dive: 'Hits crouching blockers', slide: 'Must be blocked low', teleport: 'Vanish and reappear, in front or behind', cmdgrab: 'Grabs through any block', beam: 'Full-screen beam', rushsuper: 'Rushes in for a long string', rain: 'Rains down from above', tsunami: 'A wave that hits many times' };
 class HowToScene extends MenuBase {
   constructor(done, def) { super(); this.done = done; this.tab = def ? (def.base || def).id : 'basics'; }
@@ -446,11 +476,26 @@ class HowToScene extends MenuBase {
   render(keep) {
     const touch = Input.device === 'touch' || (TOUCH && Input.device !== 'gamepad'), pad = Input.device === 'gamepad', b = (t, k, p) => `<kbd>${touch ? t : pad ? p : k}</kbd>`, row = (x, y) => `<div><b>${x}</b><span>${y}</span></div>`;
     let body;
-    if (this.tab === 'basics') body = `<div class="moves">${row('Combo', `Tap ${b('Punch', 'U', 'X')} over and over ${Settings.assist ? '' : '(turn on Auto-combo in Options) '}for a full combo, or chain your own: light, light, heavy, special.`)}${row('Specials', `${b('Special', 'L', 'RB')} fires a projectile. With forward it rises, with back it rushes.`)}${row('Super', `${b('Super', 'O', 'RT')} when the blue meter is full.`)}${row('Block', `Hold ${b('Guard', 'G', 'LB')} or hold away. Crouch to block sweeps, stand to block jump attacks.`)}${row('Perfect Guard', 'Start guarding just before a hit lands. You take nothing and they are left open.')}${row('Throw', `Close up, forward or back with ${b('Heavy', 'I', 'Y')}. It beats blocking.`)}${row('Dash', 'Push forward or back twice.')}${row('Overclock', 'Drop below 30% health and you hit harder and build meter faster until the round ends.')}</div>`;
-    else if (this.tab === 'controls') body = `<table class="ctl"><tr><th></th><th>Keyboard</th><th>Gamepad</th></tr>${[['Move, jump, crouch', 'WASD or arrows', 'Stick or D-pad'], ['Light punch', 'U or Z', 'X / Square'], ['Heavy punch', 'I or X', 'Y / Triangle'], ['Light kick', 'J or C', 'A / Cross'], ['Heavy kick', 'K or V', 'B / Circle'], ['Special', 'L, B or Shift', 'RB / R1'], ['Super', 'O', 'RT / R2'], ['Guard', 'G or N', 'LB or LT / L1 or L2'], ['Pause', 'Esc or Enter', 'Start'], ['Full screen', 'F', '']].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</table><p>On a phone or tablet, put your left thumb anywhere on the left half for the stick. The buttons are on the right. Upright works too.</p>`;
+    if (this.tab === 'basics') { const g = b('Guard', 'G', 'LB'), sl = (t, k, p) => touch ? `Press ${g} and slide to ${b(t, k, p)}` : `${g} with ${b(t, k, p)}`; body = `<div class="moves">${[
+      ['Strings', `Each fighter has set strings, listed on their page. ${Settings.assist ? `Tapping ${b('Punch', 'U', 'X')} plays one for you.` : 'Turn on Auto-combo in Options to play one by tapping Punch.'}`],
+      ['Launch and juggle', `Down with ${b('Heavy', 'I', 'Y')} launches. Hit them in the air, spin them once with forward and ${b('Big kick', 'K', 'B')}, then finish near a wall.`],
+      ['Specials', `${b('Special', 'L', 'RB')} on its own, with forward, or with back. ${b('Super', 'O', 'RT')} with a third of the meter does a stronger EX version.`],
+      ['Super', `${b('Super', 'O', 'RT')} on a full meter. Last Stand: under a quarter health, one is free each round.`],
+      ['Guard', `Hold ${g} or hold away. Lows must be guarded crouching, mids and overheads standing. With Auto-combo on, Guard covers every height but the wrong one costs some health.`],
+      ['Perfect Guard', `Press ${g} just before a hit lands. You take nothing and move first.`],
+      ['Throw', `${sl('Punch', 'U', 'X')}, close up. Beats guarding. Press any attack right away to break one. Hold back to throw them behind you.`],
+      ['Signature move', `${sl(touch ? 'Special' : 'Kick', 'J', 'A')}. Different for every fighter.`],
+      ['Overclock', `${touch ? 'Tap ' + b('Overclock') : `${g} with ${b('Super', 'O', 'RT')}`}, once a round. Eight seconds of extra damage, and your grey health comes back.`],
+      ['Grey health', 'Damage taken while guarding or through armour. Land hits to win it back.'],
+      ['Slip', `${g} with up steps around straight attacks. Spins and roundhouses catch it.`],
+      ['Low parry', 'Tap down and forward as a low comes in, then launch them.'],
+      ['Counter and Punish', 'Hit someone during their attack for a Counter, or while they recover for a Punish. Both hurt more.'],
+      ['Getting up', `Guard or up to rise quickly, back to roll away, any attack to rise swinging.`],
+    ].map(([x, y]) => row(x, y)).join('')}</div>`; }
+    else if (this.tab === 'controls') body = `<table class="ctl"><tr><th></th><th>Keyboard</th><th>Gamepad</th></tr>${[['Move, jump, crouch', 'WASD or arrows', 'Stick or D-pad'], ['Light punch', 'U or Z', 'X / Square'], ['Heavy punch', 'I or X', 'Y / Triangle'], ['Light kick', 'J or C', 'A / Cross'], ['Heavy kick', 'K or V', 'B / Circle'], ['Special', 'L, B or Shift', 'RB / R1'], ['Super', 'O', 'RT / R2'], ['Guard', 'G or N', 'LB or LT / L1 or L2'], ['Player 2 moves', 'Arrows', 'Second gamepad'], ['Player 2 attacks', 'Number pad 4 5 1 2', 'The same buttons'], ['Player 2 special, guard, super', 'Number pad 6, 3, 0', 'The same buttons'], ['Pause', 'Esc or Enter', 'Start'], ['Full screen', 'F', '']].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</table><p>On a phone or tablet, put your left thumb anywhere on the left half for the stick. The buttons are on the right. Upright works too.</p>`;
     else {
       const d = CHARS[this.tab], s = d.specials, m = (sp, dirs, btn, easy, cls) => `<div class="${cls || ''}"><b>${esc(sp.name)}</b>${motion(dirs, btn)}<span>${KINDS[sp.kind]}</span><small>Easy: ${easy}</small></div>`, S = b('Special', 'L', 'RB');
-      body = `<p>${esc(d.blurb)}</p><div class="moves mv">${m(s.qcf, '236', 'P', S)}${m(s.dp, '623', 'P', 'forward + ' + S)}${m(s.qcb, '214', 'K', 'back + ' + S)}${m(s.super, '236236', 'P', b('Super', 'O', 'RT'), 'sup')}</div><p class="hint">P is either punch, K is either kick. Heavy versions go further and hit harder. The easy version does 15% less damage.</p>`;
+      body = `<p>${esc(d.blurb)}</p><div class="moves mv">${m(s.qcf, '236', 'P', S)}${m(s.dp, '623', 'P', 'forward + ' + S)}${m(s.qcb, '214', 'K', 'back + ' + S)}${m(s.super, '236236', 'P', b('Super', 'O', 'RT'), 'sup')}</div><div class="sig"><b>${esc(KITS[d.id].moves.sig.name)}</b><span>${SIGS[d.id]}</span></div><h3>Strings</h3><div class="strs">${stringsOf(d.id).map(q => `<div><b>${q.seq.map(x => `<kbd>${x}</kbd>`).join(' ')}</b><span>${esc(q.m.name)}</span><small>${whatItDoes(q.m)}</small></div>`).join('')}</div><p class="hint">LP and HP are light and heavy punch, LK and HK the kicks. For specials P is either punch and K either kick; the easy version does 10% less damage.</p>`;
     }
     const tabs = [['basics', 'Basics'], ['controls', 'Controls'], ...ROSTER.map(c => [c.id, nm(c)])];
     UI.mount(this, 'sheetpage how', `<div class="sheet wide"><header>${BACK}<h1>How to play</h1></header><div class="tabs">${tabs.map(([k, l]) => `<button data-a="t:${k}" class="${k === this.tab ? 'on' : ''}" ${k === this.tab ? 'data-first' : ''}>${l}</button>`).join('')}</div>${body}</div>`, keep);

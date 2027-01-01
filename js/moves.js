@@ -93,7 +93,7 @@ const KITS = {
     chain: { sLP: { lp: 'q1' }, q1: { hp: 'q2', lk: 'q3', lp: 'q4' }, q4: { hk: 'q5' }, sLK: { hp: 'w1' }, fLK: { hk: 'e1' }, sHP: { hk: 'w2' }, cLP: { hp: 'r1' } },
     moves: {
       q1: mv_('Bap', 'straight', 8, 2, 16, 'high', 24, 7, -1, 'hi', { light: 1, cancel: 1 }), q2: mv_('Belly Bump', 'bump', 14, 4, 22, 'mid', 60, 0, -9, 'big', WALL), q3: mv_('Toe Nibble', 'cshort', 17, 3, 23, 'low', 36, 4, -13, 'lo', { crouch: 1 }),
-      q4: mv_('Boop', 'jab', 9, 2, 17, 'mid', 24, 6, -3, 'md', { light: 1, cancel: 1 }), q5: mv_('Tumble Dry', 'roundhouse', 16, 4, 24, 'mid', 52, 0, -10, 'big', SPIN),
+      q4: mv_('Boop', 'jab', 9, 2, 17, 'mid', 24, 6, -3, 'md', { light: 1, cancel: 1 }), q5: mv_('Tumble Dry', 'roundhouse', 16, 4, 24, 'mid', 48, 0, -10, 'big', SPIN),
       w1: mv_('Pillow Fight', 'straight', 13, 3, 20, 'mid', 52, 6, -6, 'md', { cancel: 1 }), w2: mv_('Seat Taken', 'hkick', 16, 4, 24, 'mid', 60, 0, -11, 'big', Object.assign({ turn: 1 }, WALL)),
       e1: mv_('Bounce House', 'hop', 15, 4, 26, 'mid', 48, 0, -14, 'up', { kd: 1, launch: [1.9, -11.5] }), r1: mv_('Spring Loaded', 'cupper', 16, 4, 26, 'mid', 50, 0, -13, 'up', { kd: 1, launch: [1.9, -11.5] }),
       sig: mv_('Squish', 'squish', 26, 5, 24, 'mid', 48, 0, -9, 'big', { squish: [2, 26], kd: 1, launch: [3, -10], step: 0, hit: 14 }),
@@ -103,7 +103,7 @@ const KITS = {
 // how each style bends the shared moves: reach, weight and speed. Longer or stronger is always slower or riskier
 const STYLE_MOVES = {
   karate: {}, zoner: { sLP: { box: [24, -152, 88, 24], dmg: 24 }, sHP: { box: [24, -150, 112, 32], dmg: 72 }, sLK: { su: 13, box: [20, -76, 106, 30] }, sHK: { su: 18, box: [20, -182, 118, 40], dmg: 88 }, cLK: { su: 16, box: [24, -30, 94, 28] }, cHK: { su: 23, box: [24, -30, 124, 30] }, fHP: { dmg: 84 } },
-  whale: { sLP: { su: 10, box: [24, -160, 94, 30], dmg: 30 }, sHP: { su: 16, dmg: 92, box: [30, -185, 94, 60] }, sLK: { su: 15, lv: 'low', ob: -12, oh: 2, box: [20, -46, 104, 36], dmg: 40, cancel: 0 }, sHK: { su: 18, dmg: 102, box: [16, -200, 112, 96], push: 12 }, cHP: { su: 15 }, cHK: { su: 23, box: [20, -34, 132, 34] }, bHP: { dmg: 116 }, throw: { dmg: 150, range: 106 } },
+  whale: { sLP: { su: 10, box: [24, -160, 94, 30], dmg: 30 }, sHP: { su: 16, dmg: 92, box: [30, -185, 94, 60] }, sLK: { su: 15, lv: 'low', ob: -12, oh: 2, box: [20, -46, 104, 36], dmg: 40, cancel: 0 }, sHK: { su: 18, dmg: 102, box: [16, -200, 112, 96], push: 12 }, cHP: { su: 15 }, cHK: { su: 23, box: [20, -34, 132, 34] }, bHP: { dmg: 116 }, throw: { dmg: 136, range: 102 } },
   taekwondo: { sLP: { dmg: 24 }, sHP: { dmg: 72 }, sLK: { su: 11, box: [22, -150, 90, 32], dmg: 42 }, sHK: { su: 16, box: [20, -185, 104, 50], dmg: 96 }, fLK: { su: 12 }, jHK: { box: [16, -80, 98, 46] } },
   brawler: { sLP: { dmg: 29 }, sHP: { dmg: 94, oh: 8 }, sHK: { lv: 'mid', home: 0, box: [20, -130, 100, 46], wall: 1, launch: [8, -5], dmg: 96, ob: -9 }, fHP: { dmg: 102 }, bHP: { su: 19, dmg: 112 }, throw: { dmg: 138 } },
   plush: { sLP: { box: [20, -152, 70, 40], dmg: 28 }, sHP: { box: [10, -150, 88, 96], dmg: 82, push: 9 }, sHK: { lv: 'mid', box: [6, -150, 100, 96], turn: true, dmg: 90, home: 1 }, cHK: { box: [10, -48, 108, 48], turn: true }, jHK: { box: [4, -100, 90, 76], turn: true }, cHP: { box: [-10, -230, 78, 170] }, fHP: { box: [0, -165, 104, 110] }, bHK: { su: 15 } },

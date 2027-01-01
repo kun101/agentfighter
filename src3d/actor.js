@@ -151,7 +151,7 @@ export class Actor3D {
     if (B.stub) for (const side of ['L', 'R']) { const k = 'thigh' + side; this.bones[k].position.copy(Rb[k].lp).add(this.tuck[side].clone().applyQuaternion(wq.hips.clone().invert())); }
     for (const side of ['L', 'R']) { const t = this.bones['toe' + side], r = Rb['toe' + side]; if (t) t.quaternion.copy(r.lq); }
     // --- place
-    const K = B.k * (c.scale || 1); this.body.scale.set(c.face * K, K, K); this.sc.position.copy(Rb.hips.p).negate(); this.pivot(rt, hy); this.root.position.set(c.x + (s.dx || 0) * .01 * c.face, c.y, c.z || 0);
+    const K = B.k * (c.scale || 1); this.body.scale.set(c.face * K, K, K); this.sc.position.copy(Rb.hips.p).negate(); this.pivot(c.spin ? rt.clone().multiply(new Q4().setFromAxisAngle(Y, c.spin * D)) : rt, hy); this.root.position.set(c.x + (s.dx || 0) * .01 * c.face, c.y, c.z || 0);
     this.expr(c.expr, c.blink); this.springs(c, K); if (this.fire) this.burn();
     const fl = c.flash || 0; if (fl !== this.flash || c.glow !== this.glow) { this.flash = fl; this.glow = c.glow || 0; for (const m of this.mats) { const u = m.userData.u; if (u) { u.uFlash.value.w = fl; u.uGlow.value = this.glow; if (c.glowC) u.uRimC.value.set(c.glowC); } } }
     this.root.visible = c.alpha == null || c.alpha > .4;

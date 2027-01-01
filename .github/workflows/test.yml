@@ -1,0 +1,26 @@
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Move data and combo limits
+        run: node tests/moves.js 14
+      - name: Same inputs, same fight, in every browser
+        run: node tests/determinism.js 360 --browsers chromium,firefox,webkit
+      - name: Replays
+        run: node tests/replay.js
+      - name: CPU matches
+        run: node tests/sim.js 21600 1
+      - name: Menus, modes and touch
+        run: node tests/flow.js
+      - name: 3D renderer
+        run: node tests/three.js

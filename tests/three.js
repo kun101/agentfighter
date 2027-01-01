@@ -2,12 +2,11 @@
 // Usage: node tests/three.js [path to html] [folder for screenshots] [width] [height] [p1] [p2] [stage]
 'use strict';
 const path = require('path'), fs = require('fs');
-const { chromium } = require('playwright');
 (async () => {
   const [html = path.join(__dirname, '..', 'index.html'), dir = '', w = 960, h = 540, a = 'claude', b = 'grok', stage = 'library'] = process.argv.slice(2), problems = []; let fails = 0;
   const ok = (c, m) => { if (c) console.log('  ok   ' + m); else { fails++; console.log('  FAIL ' + m); } };
   const args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
-  const br = await chromium.launch({ args }).catch(() => chromium.launch({ args, executablePath: '/opt/pw-browsers/chromium' })), p = await br.newPage({ viewport: { width: +w, height: +h } });
+  const br = await require('./browser')('chromium', { args }), p = await br.newPage({ viewport: { width: +w, height: +h } });
   p.on('pageerror', e => problems.push(e.stack.slice(0, 300))); p.on('console', m => { if (m.type() === 'error' || (m.type() === 'warning' && /\[3D\]|\[stage\]/.test(m.text()))) problems.push(m.text().slice(0, 300)); });
   // frames are driven by hand: a software renderer is far too slow for real time
   await p.addInitScript(() => { const r = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = f => window.__hold ? 0 : r(f); });

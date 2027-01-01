@@ -138,6 +138,7 @@ const Settings = Object.assign({
   flashes: !REDUCED_MOTION, // full-screen impact frames
   inputDisplay: false,
   assist: TOUCH,       // tap light punch repeatedly for an automatic combo
+  assist2: false,      // the same for the second player on a shared machine
   haptics: true,
   padSize: 1,          // on-screen control size 0 small 1 medium 2 large
   padAlpha: 0.65,

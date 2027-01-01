@@ -4,7 +4,7 @@
 'use strict';
 const { api, ctx } = require('./load');
 
-const FRAMES = +process.argv[2] || 60 * 60 * 3;
+const FRAMES = +process.argv[2] || 60 * 60 * 6;
 const REPEATS = +process.argv[3] || 1;
 
 const results = [];
@@ -51,4 +51,4 @@ console.log(`\nmatches=${results.length} errors=${errors} stuck=${stuck} unfinis
 const avg = k => (results.reduce((s, r) => s + r[k], 0) / results.length).toFixed(1);
 console.log(`avg match ${(avg('frames') / 60).toFixed(1)}s · avg dmg ${avg('dmgA')} · avg supers ${avg('supA')} · avg best combo ${avg('comboA')} · avg specials ${avg('specA')}`);
 for (const [k, v] of Object.entries(tally).sort((x, y) => y[1].w / y[1].n - x[1].w / x[1].n)) console.log(`  ${k.padEnd(9)} win ${(100 * v.w / v.n).toFixed(0)}%  (${v.w}/${v.n})`);
-process.exit(errors || stuck ? 1 : 0);
+process.exit(errors || stuck || timeouts ? 1 : 0);

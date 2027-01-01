@@ -218,7 +218,7 @@ defChar({
   archetype: 'SHOTO · ALL-ROUNDER', reachP: 1.0, reachK: 1.04, rim: 'rgba(255,170,90,0.85)', handStyle: 'open',
   colors: { shirt: CL.robe, pants: CL.pants, shin: CL.cream, sleeve: CL.cream, arm: CL.cream, glove: CL.glove, shoe: CL.shoe, belt: null, neck: CL.void },
   style: 'karate', headR: 28, chestW: 50, hipW: 42, torsoLen: 0.92, legLen: 0.86, legW: 1.75, armW: 1.3, handSize: 1.15, noNeck: true, headSink: 0.05,
-  stats: { hp: 1000, walkF: 3.3, walkB: 2.6, jumpV: 15.5, jumpX: 4.3, dmg: 1.0 },
+  stats: { hp: 1035, walkF: 3.4, walkB: 2.7, jumpV: 15.5, jumpX: 4.3, dmg: 1.09 },
   poses: {
     // calm, open hands low and turned up, knees soft
     stance: P({ lean: 6, head: -4, fa: [44, 100], ba: [30, 112], fl: [32, -6], bl: [-28, -18] }),
@@ -502,7 +502,7 @@ function jipSneaker(ctx, rig, L, legAng, back) {
 }
 defChar({
   id: 'gpt', name: 'JIPITY', title: 'The Know-It-All', color: '#FFD21F', color2: '#141416',
-  archetype: 'ZONER · KEEP-AWAY', ai: { keepAway: true, proj: 1.3, aggro: 0.75 },
+  archetype: 'ZONER · KEEP-AWAY', ai: { keepAway: true, proj: 1.3, aggro: 0.95 },
   colors: { shirt: JIP.mid, pants: JIP.limb, shin: JIP.limb, sleeve: JIP.limb, arm: JIP.limb, glove: '#FFFFFF', shoe: JIP.mid, belt: null, neck: JIP.limb },
   style: 'zoner', scale: 1.14, torsoLen: 1.9, chestW: 130, hipW: 100, legLen: 0.72, legW: 1.6, armLen: 0.82, armW: 0.95, gloveCuff: true,
   headR: 24, noNeck: true, footSize: 2.1, handSize: 1.85, shoulderDrop: 0.6, shoulderSpread: 6.6, hipSpread: 4.8, bodyBottom: 13,
@@ -513,7 +513,7 @@ defChar({
     const s = rig.s, h = rig.L.torso;
     jipBody(ctx, 2 * s, -h - 16 * s, 13 * s, 132 * s, opts.expr || 'normal');
   },
-  stats: { hp: 1000, walkF: 2.8, walkB: 2.7, jumpV: 15, jumpX: 4.0, dmg: 1.01 },
+  stats: { hp: 1020, walkF: 3.0, walkB: 2.8, jumpV: 15, jumpX: 4.0, dmg: 1.07 },
   drawSkirt(ctx, rig) {
     // chunky yellow sneakers with white soles, toe caps and sock cuffs
     for (const [L, ang, back] of [[rig.BL, rig.legA[1], true], [rig.FL, rig.legA[0], false]]) jipSneaker(ctx, rig, L, ang, back);
@@ -536,7 +536,7 @@ defChar({
     jipBody(ctx, 0, -R * 1.3, R * 0.95, R * 2.3, expr);
   },
   specials: {
-    qcf: { name: 'Token Stream', kind: 'proj', proj: 'tokens', speed: [4.5, 6.8], dmg: 34, hits: 3, y: -122, pose: 'fireball' },
+    qcf: { name: 'Token Stream', kind: 'proj', proj: 'tokens', speed: [4.5, 6.8], dmg: 30, hits: 3, y: -122, pose: 'fireball' },
     dp: { name: 'Reasoning Rise', kind: 'rise', dmg: [95, 118], vy: [-12.5, -15], vx: [1.8, 2.6], hits: [1, 2], fx: '#FFE45C' },
     qcb: { name: 'Hallucination', kind: 'teleport' },
     super: { name: 'Omni Beam', kind: 'beam', dmg: 320, fx: '#DDE6FF' },
@@ -656,7 +656,7 @@ defChar({
   drawFront(ctx, rig) {
     gemBand(ctx, rig.FA[1], rig.FA[2], 0.4, 0.68, 13 * rig.s * 1.12 + 2, GEM.gold);
   },
-  stats: { hp: 1010, walkF: 3.8, walkB: 3.0, jumpV: 16.2, jumpX: 4.7, dmg: 1.06 },
+  stats: { hp: 1030, walkF: 3.8, walkB: 3.0, jumpV: 16.2, jumpX: 4.7, dmg: 1.06 },
   poses: {
     // low, coiled guard: front claw up, rear fist loaded at the hip
     stance: P({ lean: 9, head: 2, fa: [64, 128], ba: [-34, 112], fl: [44, 0], bl: [-40, -22] }),
@@ -1059,12 +1059,12 @@ function whaleIcon(ctx, x, y, r, col) {
 }
 defChar({
   id: 'deepseek', name: 'SEEKDEEP', title: 'The Leviathan', color: '#4D6BFE', color2: '#7B3FD6',
-  archetype: 'GRAPPLER · BIG BODY', ai: { aggro: 1.2, proj: 0.6, grab: 2 }, rim: 'rgba(200,190,255,0.85)',
+  archetype: 'GRAPPLER · BIG BODY', ai: { aggro: 1.2, proj: 0.6, grab: 1.15 }, rim: 'rgba(200,190,255,0.85)',
   style: 'whale', scale: 1.1, headR: 52, torsoLen: 0.95, chestW: 80, hipW: 62, legLen: 0.76, legW: 1.9, armLen: 1.24, armW: 1.6, nearBack: true,
   handSize: 1.35, footSize: 1.6, footStyle: 'toes', handStyle: 'mitt', cuffCol: '#B82522', fingerCol: SD.body, noNeck: true, headSink: 0.2, shoulderDrop: 0.26, shoulderSpread: 2.4, hipSpread: 2.2,
   bodyW: 1.3, hurtH: 1.02, reachP: 1.25, reachK: 1.15,
   colors: { shirt: SD.gi, pants: SD.gi, shin: SD.gi, sleeve: SD.body, arm: SD.body, glove: SD.glove, shoe: SD.body, belt: SD.belt, neck: SD.body },
-  stats: { hp: 1130, walkF: 2.7, walkB: 2.2, jumpV: 14, jumpX: 3.8, dmg: 1.14 },
+  stats: { hp: 1030, walkF: 2.7, walkB: 2.2, jumpV: 14, jumpX: 3.8, dmg: 0.95 },
   bars: { power: 5, speed: 1, range: 4, defense: 5 },
   stage: 'trench', music: 'deepseek',
   blurb: 'A huge blue whale in a battle-torn gi, risen from the abyss. Slow to start, impossible to move, and anything that gets close gets dragged under by the Deep Dive Slam.',
@@ -1178,7 +1178,7 @@ defChar({
   specials: {
     qcf: { name: 'Abyssal Spout', kind: 'proj', proj: 'whale', speed: [4.5, 6.5], dmg: 90, hits: 1, y: -105, pose: 'fireball' },
     dp: { name: 'Breach', kind: 'rise', dmg: [115, 140], vy: [-11, -13.5], vx: [1.5, 2.2], hits: [1, 2], fx: '#5CF0FF' },
-    qcb: { name: 'Deep Dive Slam', kind: 'cmdgrab', dmg: [170, 195], range: [100, 86] },
+    qcb: { name: 'Deep Dive Slam', kind: 'cmdgrab', dmg: [118, 136], range: [100, 86] },
     super: { name: 'Abyss Tsunami', kind: 'tsunami', dmg: 330, fx: '#5CF0FF' },
   },
 });
@@ -1206,7 +1206,7 @@ defChar({
   legLen: 0.34, legW: 2.4, armLen: 0.66, armW: 1.75, handSize: 1.22, footSize: 1.5, backShade: -0.1,
   headSink: 0.92, noNeck: true, shoulderDrop: 0.5, shoulderSpread: 9.5, hipSpread: 3.6,
   bodyW: 1.28, hurtH: 0.92, reachP: 1.0, reachK: 0.95,
-  stats: { hp: 1060, walkF: 3.0, walkB: 2.4, jumpV: 14.8, jumpX: 4.0, dmg: 1.06 },
+  stats: { hp: 1070, walkF: 3.1, walkB: 2.4, jumpV: 14.8, jumpX: 4.0, dmg: 1.06 },
   bars: { power: 4, speed: 2, range: 2, defense: 5 },
   stage: 'plaza', music: 'muse',
   blurb: 'A huge, impossibly soft plush who hugs first and asks questions never. Paw bops up close, but its real weapon is its fluffy bum: bumps, bounces, slides and a cannonball Bum Bomb.',
@@ -1246,7 +1246,7 @@ defChar({
   specials: {
     qcf: { name: 'Fluff Puff', kind: 'proj', proj: 'puff', speed: [4.5, 6.5], dmg: 82, hits: 1, y: -105, pose: 'fireball' },
     dp: { name: 'Boing Bounce', kind: 'rise', dmg: [100, 122], vy: [-12, -14.5], vx: [1.8, 2.6], hits: [1, 2], fx: '#FFC2D1' },
-    qcb: { name: 'Bum Bomb', kind: 'dive', dmg: [80, 96], vx: [5, 6.5], vy: [-9, -11], turn: true },
+    qcb: { name: 'Bum Bomb', kind: 'dive', dmg: [74, 88], vx: [5, 6.5], vy: [-9, -11], turn: true },
     super: { name: 'Bum Rush', kind: 'rushsuper', dmg: 330, fx: '#FFB3C7', turn: true },
   },
 });

@@ -197,6 +197,7 @@ function drawHudSide(ctx, f, side, t, g) {
   ctx.save(); barPath(ctx, bx, by, w, bh, sk); ctx.clip();
   const seg = (k, c) => { const ww = w * k + (k > 0 ? 9 : 0); ctx.fillStyle = c; barPath(ctx, R ? bx - 9 : bx + w - ww + 9, by, ww, bh, sk); ctx.fill(); };
   if (rd > r) seg(rd, f.combo > 0 ? '#FFFFFF' : '#FF4A3D');
+  if (f.grey > 0) seg(Math.min(1, (f.hp + f.grey) / f.maxHp), '#A79FBE'); // damage you can still win back
   const c = ctx.createLinearGradient(0, by, 0, by + bh); (low ? ((t >> 3) % 2 ? ['#FF7A50', '#E0281C', '#8E1210'] : ['#FFB070', '#FF6A2C', '#B03410']) : ['#FFF0A0', '#FFC21E', '#D9760A']).forEach((q, i) => c.addColorStop([0, .45, 1][i], q));
   if (r > 0) { seg(r, c); }
   ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(bx - 12, by, w + 24, 3);
@@ -208,11 +209,19 @@ function drawHudSide(ctx, f, side, t, g) {
   ctx.save(); barPath(ctx, mx, my, mw, mh, sk * .5); ctx.clip(); ctx.fillStyle = '#2B2440'; ctx.fillRect(mx - 9, my, mw + 18, mh);
   ctx.fillStyle = full ? ((t >> 2) % 3 ? '#4DE3FF' : '#FFFFFF') : '#2F9BFF';
   if (R) ctx.fillRect(mx + mw * (1 - mk), my, mw * mk + 9, mh); else ctx.fillRect(mx - 9, my, mw * mk + 9, mh);
-  if (need < 100) { ctx.fillStyle = OUT; ctx.fillRect(R ? mx + mw * (1 - need / 100) : mx + mw * need / 100, my, 2, mh); }
+  if (!full) { const k3 = Math.floor(f.meter / 33) * .33; ctx.fillStyle = '#4DE3FF'; if (k3 > 0) ctx.fillRect(R ? mx + mw * (1 - k3) : mx - 9, my, mw * k3 + 9, mh); }
+  for (const q of need < 100 ? [.33, need / 100] : [.33, .66]) { ctx.fillStyle = OUT; ctx.fillRect((R ? mx + mw * (1 - q) : mx + mw * q) - 1.5, my, 3, mh); }
   ctx.restore();
+  // what is special about this fighter, and whether Overclock is still there
+  const small = w < 260, py = my + mh + 12, pip = (i, on, col2) => { const x = R ? bx + w - 8 - i * 17 : bx + 8 + i * 17; ctx.fillStyle = OUT; ctx.beginPath(); ctx.arc(x, py + 3, 8, 0, 7); ctx.fill(); ctx.fillStyle = on ? col2 : '#4A4160'; ctx.beginPath(); ctx.arc(x, py + 3, 5, 0, 7); ctx.fill(); };
+  const res = { gpt: ['TOKENS', f.ammo, 4, '#7CF2C0'], gemini: ['HEAT', f.heat, 3, ['#FF8A3C', '#FF8A3C', '#FFB84D', '#6FB5FF'][f.heat]], grok: ['WILD', f.wild, 3, '#FF4D9D'] }[f.id]; let off = 0;
+  if (res) { for (let i = 0; i < res[2]; i++) pip(i, i < res[1], res[3]); off = res[2] * 17 + 6; disp(ctx, res[0], R ? bx + w - off : bx + off, py + 8, 14, '#fff', { align: R ? 'right' : 'left', sw: 3 }); off += res[0].length * 7.5 + 12; }
+  if (f.ocT > 0) { const ow = 84, ox = R ? bx + w - off - ow : bx + off; barPath(ctx, ox - 2, py - 3, ow + 4, 12, 3); ctx.fillStyle = OUT; ctx.fill(); ctx.fillStyle = (t >> 2) % 3 ? '#FF5A3C' : '#FFD02E'; ctx.fillRect(R ? ox + ow * (1 - f.ocT / SIM.OC) : ox, py, ow * f.ocT / SIM.OC, 6); }
+  else if (!f.ocUsed) disp(ctx, small ? 'OC' : 'OVERCLOCK', R ? bx + w - off : bx + off, py + 8, 14, '#FF9A5A', { align: R ? 'right' : 'left', sw: 3 });
   // name, round wins
-  const nx = R ? bx + w - mw - 14 : bx + mw + 16, small = w < 260;
-  if (full && !small) disp(ctx, 'SUPER', nx, my + 12, 17, '#4DE3FF', { align: R ? 'right' : 'left', sw: 4 });
+  const nx = R ? bx + w - mw - 14 : bx + mw + 16;
+  if (f.canLast && !g.training) disp(ctx, small ? 'LAST' : 'LAST STAND', nx, my + 12, 17, (t >> 3) % 2 ? '#FF5A3C' : '#fff', { align: R ? 'right' : 'left', sw: 4 });
+  else if (full && !small) disp(ctx, 'SUPER', nx, my + 12, 17, '#4DE3FF', { align: R ? 'right' : 'left', sw: 4 });
   else if (!small) disp(ctx, f.def.name, nx, my + 12, 17, '#fff', { align: R ? 'right' : 'left', sw: 4 });
   if (!g.training && g.roundsToWin > 1) for (let i = 0; i < g.roundsToWin; i++) winMark(ctx, W / 2 + dir * -1 * (tm + 14 + i * 21), my + 7, i < f.wins);
   ctx.restore();
