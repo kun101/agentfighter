@@ -152,7 +152,7 @@ export class Actor3D {
   recolor(o, src) {
     const sk = this.def.skin, fn = window.SKIN && window.SKIN[sk] && window.SKIN[sk].fn; if (!fn) return;
     const nm = src.name; if (/void|flame|aura|^eye$/.test(surfOf(nm)) || slotOf(nm) === 'face' && sk === 'remix') return; // skin and hair keep their colour in a recoloured suit
-    const geo = o.geometry = o.geometry.clone(); (this.ownGeo = this.ownGeo || []).push(geo); const c = geo.attributes.color, n = c.count, out = new Float32Array(n * 3), k = new THREE.Color(), cache = new Map();
+    const was = INFO.get(o.geometry), geo = o.geometry = o.geometry.clone(); INFO.set(geo, was); (this.ownGeo = this.ownGeo || []).push(geo); const c = geo.attributes.color, n = c.count, out = new Float32Array(n * 3), k = new THREE.Color(), cache = new Map();
     for (let i = 0; i < n; i++) {
       const ao = Math.max(c.getX(i), c.getY(i), c.getZ(i)) || 1e-4; k.setRGB(src.color.r * c.getX(i) / ao, src.color.g * c.getY(i) / ao, src.color.b * c.getZ(i) / ao);
       const key = Math.round(k.r * 60) + ',' + Math.round(k.g * 60) + ',' + Math.round(k.b * 60); let q = cache.get(key);

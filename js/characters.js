@@ -58,7 +58,7 @@ defChar({
     qcf: { name: 'RAM Throw', kind: 'proj', proj: 'ram', speed: [4.5, 6.8], dmg: 30, hits: 3, y: -122, pose: 'toss' },
     dp: { name: 'Reasoning Rise', kind: 'rise', dmg: [95, 118], vy: [-12.5, -15], vx: [1.8, 2.6], hits: [1, 2], fx: '#5CFFC9' },
     qcb: { name: 'Hallucination', kind: 'teleport' },
-    super: { name: 'Omni Beam', kind: 'beam', dmg: 320, fx: '#DDE6FF' },
+    super: { name: 'Omni Beam', kind: 'beam', dmg: 320, fx: '#2BE08A' },
   },
 });
 

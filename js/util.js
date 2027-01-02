@@ -93,6 +93,7 @@ const Settings = Object.assign({
   music: 0.5,
   announcer: true,
   shake: !REDUCED_MOTION,
+  cine: true, // dramatic cameras in the middle of a fight
   flashes: !REDUCED_MOTION, // full-screen impact frames
   inputDisplay: false,
   assist: TOUCH,       // tap light punch repeatedly for an automatic combo

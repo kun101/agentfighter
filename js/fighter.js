@@ -486,9 +486,9 @@ class Fighter {
   updateThrow(g) {
     const gr = this.grab, o = this.opp; if (!gr) { this.setState('stand'); return; }
     this.inv = Math.max(this.inv, 2); gr.t++; const t = gr.t; this.vx = 0;
-    if (!gr.cmd) { // hold through the break window, then swing over
+    if (!gr.cmd) { // hold through the break window, then swing over and let go
       const k = clamp((t - 15) / 16, 0, 1);
-      o.x = this.x + this.facing * 48 * (gr.back ? 1 - 2 * k : 1); o.y = GROUND - (gr.back ? 320 * k * (1 - k) : k * 30); o.throwRot = gr.back ? -k * 180 : -k * 60;
+      if (t <= gr.dur) { o.x = this.x + this.facing * 48 * (gr.back ? 1 - 2 * k : 1); o.y = GROUND - (gr.back ? 320 * k * (1 - k) : k * 30); o.throwRot = gr.back ? -k * 180 : -k * 60; }
       if (t === gr.dur) {
         const away = this.facing * (gr.back ? -1 : 1); if (gr.back) o.x = this.x - this.facing * 60; o.throwRot = 0;
         this.dealDirect(o, gr.dmg, g, { launch: [4.5 * away, -7] }); Sound.fall(o, 1.1, .8); if (gr.back) this.facing = -this.facing;

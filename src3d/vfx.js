@@ -85,7 +85,7 @@ export class VFX {
   }
   stage(k) { this.c.set(GROUND[k] || '#8A6A50'); this.gnd = [this.c.r, this.c.g, this.c.b]; }
   add(k, x, y, z, o) {
-    if (this.l.length >= CAP[this.tier] - 120) return null;
+    if (this.l.length >= CAP[this.tier] - 120 || k === 'spark' && this.mine && this.mine(x, y)) return null; // mine: shots.js has its own sparks there
     const p = { k: KIND[k], x, y, z, vx: 0, vy: 0, vz: 0, g: 0, d: 1, t: 0, life: 20, s: .1, st: 0, grow: 0, a: 1, c: null, c1: null, c2: null, rot: Math.random() * 6.3, rv: 0, e0: .05, e1: .05, as: 1, lit: LIT[k] || 0, add: 1, ex: 0, dec: 1, tr: 0, tw: 0, jit: 0, hot: 0, zb: 0 }; Object.assign(p, o); if (!p.c) p.c = [1, 1, 1]; if (p.c1 && !p.c2) p.c2 = p.c1;
     if (k === 'smoke') { p.k = 16; p.sm = 1; p.s0 = p.s; p.gs = p.grow * p.life; p.grow = 0; p.e1 = o.e1 || .9; if (!o.rv) p.rv = rnd(-.01, .01); }
     if (k === 'spark' && p.st) p.k = 5; if (MANY[k]) { p.k += Math.random() * MANY[k] | 0; } if (p.lit || k === 'leaf' || k === 'drop') p.add = 0; if (p.k > 15 && Math.random() < .5) p.as = -p.as;
@@ -159,7 +159,7 @@ export class VFX {
   }
   dust(x, n = 5, k = 1, c = this.gnd) { for (let i = 0; i < n; i++) { const q = rnd(-1, 1); this.add('smoke', x + q * .2, .12 + rnd(0, .03), rnd(-.3, .4), { vx: q * .045 * k, vy: rnd(.001, .006) * k, vz: rnd(-.005, .015), d: .93, s: rnd(.28, .42) * k, as: .62, grow: .013 * k, life: rnd(26, 44), c, a: .5 }); } }
   // energy let go in all directions: threads behind, splinters and glints in front
-  burst(x, y, h, n = 40, v = .12, k = 1) { const c = this.hue(h, .9, .05); this.fan(x, y, -.35, 0, PI, 6 + 10 * k, .5 + .9 * k, 10 + 6 * k, c); this.rods(x, y, .1, 1, Math.min(n * .5, 26), v * .35, v, h, { any: 1 }); this.glints(x, y, .1, Math.min(n * .6, 30), h, v * .6); this.add('glow', x, y, -.3, { s: .5 + k * .9, life: 9, c: this.hue(h, .55) }); if (k < .7) this.star(x, y, .1, .3, 3, h, 2.2); this.light(x, y, 1, h, 2 + 4 * k * k); }
+  burst(x, y, h, n = 40, v = .12, k = 1) { if (k < .5 && this.mine && this.mine(x, y)) return; const c = this.hue(h, .9, .05); this.fan(x, y, -.35, 0, PI, 6 + 10 * k, .5 + .9 * k, 10 + 6 * k, c); this.rods(x, y, .1, 1, Math.min(n * .5, 26), v * .35, v, h, { any: 1 }); this.glints(x, y, .1, Math.min(n * .6, 30), h, v * .6); this.add('glow', x, y, -.3, { s: .5 + k * .9, life: 9, c: this.hue(h, .55) }); if (k < .7) this.star(x, y, .1, .3, 3, h, 2.2); this.light(x, y, 1, h, 2 + 4 * k * k); }
   // the floor under a rising blow: dust pressed outwards, threads torn upwards, and the fighter's own matter
   rise(x, h, id, dir) { this.dust(x, 7, 1.3); this.fan(x, .05, -.3, PI / 2, .3, 5, 1.7, 16, this.hue(h, 1.1 * this.calm(h), .1)); this.fan(x, .05, .1, PI / 2, .8, 3, .6, 11, this.hue(h, .8 * this.calm(h), .1)); this.element(id, x, .3, .1, dir, 2); this.glints(x, .25, .1, 10, h, .07, { vy: .05 }); this.light(x, .5, 1.5, h, 2); }
   // quiet power: a few threads rising off a body (what used to be a hoop)
