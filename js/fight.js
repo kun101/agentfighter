@@ -36,7 +36,7 @@ class FightScene {
     this.round = 1; this.frame = 0; this.t = 0;
     this.projs = []; this.parts = [];
     this.camX = (STAGE_W - W) / 2; this.cx = STAGE_W / 2; this.shake = 0; this.slow = 0; this.freeze = 0; this.freezeBy = null; this.freezeMove = null; this.koInfo = null; this.endInfo = null; this.fd = null;
-    this.zoom = 1; this.fx = W / 2; this.flash = 0; this.frameFx = null; this.zb = 0; this.kick = null; this.kz = 0; this.wide = 0; this.sub = 1; this.rt = 0; this.koRt = 0; // rt counts real frames, pauses left out: only pictures read it
+    this.zoom = 1; this.fx = W / 2; this.flash = 0; this.frameFx = null; this.zb = 0; this.kick = null; this.kz = 0; this.wide = 0; this.sub = 1; this.duel = 0; this.duelR = 0; this.late = null; this.rt = 0; this.koRt = 0; // rt counts real frames, pauses left out: only pictures read it
     this.paused = false; this.view = null;
     this.combos = [{ n: 0, t: 0, dmg: 0 }, { n: 0, t: 0, dmg: 0 }];
     this.matchFrames = 0; this.hpLeft = 0;
@@ -64,7 +64,7 @@ class FightScene {
     this.camX = (STAGE_W - W) / 2; this.cx = STAGE_W / 2; this.fx = W / 2;
     this.timer = this.timerMax; this.timerF = 0;
     this.phase = this.training ? 'fight' : (first && !this.opts.quick ? 'intro' : 'call');
-    this.pt = 0; this.koInfo = null; this.slow = 0; this.freeze = 0; this.zb = 0; this.kick = null; this.kz = 0; this.wide = 0; this.sub = 1; this.tookHit = false;
+    this.pt = 0; this.koInfo = null; this.slow = 0; this.freeze = 0; this.zb = 0; this.kick = null; this.kz = 0; this.wide = 0; this.sub = 1; this.duel = 0; this.tookHit = false;
     if (this.phase === 'fight') { a.state = 'stand'; b.state = 'stand'; }
     this.camera();
   }
@@ -145,7 +145,7 @@ class FightScene {
     const s = Input.fightState(this.two ? f.side : -1);
     let h = (s.right ? 1 : 0) - (s.left ? 1 : 0); // both directions at once cancel out
     const v = (s.up ? 1 : 0) - (s.down ? 1 : 0);
-    if (f.facing < 0) h = -h;
+    if (f.facing < 0) h = -h; if (this.late) for (const b of this.late[f.side]) s.press[b] = true; // pressed while the picture was waiting
     return { dir: 5 + v * 3 + h, press: s.press, hold: s.hold, guard: s.hold.gd, assist: this.two ? f.side === 0 ? Settings.assist : Settings.assist2 : Settings.assist };
   }
   dummyIntent(f) {
@@ -225,7 +225,17 @@ class FightScene {
     // K.O.: the stop itself runs at full speed, then quarter speed, then half. sub = how far the picture is between the last two steps, so the body moves on every frame
     this.sub = 1;
     if (this.slow > 0 && !(this.koInfo && this.koInfo.def.hitstop > 1)) { const n = --this.slow > 36 ? 4 : 2, r = this.slow % n; this.sub = r ? (n + 1 - r) / n : this.slow ? 1 / n : 1; if (r) { this.camera(); return; } }
-    this.step(); if (!this.opts.headless) Sound.watch(this);
+    if (!this.duel && this.crossing()) { this.duel = 1; this.duelR = this.round; Sound.duck(.5); }
+    if (this.duel) {
+      if (this.phase !== 'fight' || this.freeze > 0 || this.duel > 26 || this.fighters.some(f => f.hitstop > 0)) this.duel = 0; else if (this.duel++ % 2) this.sub = .5;
+      else { this.late = this.fighters.map((f, i) => f.human && !this.opts.replay ? Object.entries(Input.fightState(this.two ? i : -1).press).filter(q => q[1]).map(q => q[0]) : []); this.camera(); return; }
+    }
+    this.step(); this.late = null; if (!this.opts.headless) Sound.watch(this);
+  }
+  // who gets it? Both nearly beaten, both swinging, both about to land: once a round the picture runs at half speed until one of them does. The rules only wait, they never know
+  crossing() {
+    const [a, b] = this.fighters, near = f => { const m = f.move, n = m ? m.su - f.mt : 99; return f.state === 'attack' && m && m.box && n >= 0 && n <= 8 && f.hp <= f.maxHp * .22; };
+    return this.phase === 'fight' && !this.training && !this.opts.headless && !REDUCED_MOTION && this.duelR !== this.round && !(this.freeze > 0) && Math.abs(a.x - b.x) < 150 && near(a) && near(b);
   }
   // one input word per player: read from a person, a CPU, the dummy, or a saved match
   gather() {
@@ -304,9 +314,10 @@ class FightScene {
     let z = Math.min(fit, clamp(W * .92 / (d + 260), 1, P ? 1.3 : 1.55)), k = this.phase === 'call' ? .14 : .08;
     const tall = Math.max(...this.fighters.map(f => GROUND - f.y + (f.state === 'juggle' ? 165 : TALL[(f.def.base || f.def).id] || 200) * f.s)), up = (GROUND + 34 - 92) / (tall + 34); z = Math.min(z, Math.max(up, .8)); // and up, when somebody is high in the air
     if (this.wide > 0) { if (--this.wide < 46) z *= .9; }
+    if (this.duel) { z = Math.min(z * 1.14, fit, up * 1.06); k = .2; } else if (this.freeze > 0 && Settings.cine === false) z = Math.min(z + .12, fit, up); // the short camera option: no cut for a super, only a step closer
     if (this.phase === 'roundEnd' && e && !e.winner) z = Math.min(z, 1.15); if (calm) z = Math.min(z, 1.2);
     if (!this.zb) this.zb = this.phase === 'call' && !calm ? z * .86 : z; else if (z < this.zb && this.zb > Math.min(fit, up)) k = Math.max(k, .2); // never lose a fighter off the edge
-    this.zb = clamp(lerp(this.zb, z, k), .5, 1.6);
+    this.zb = clamp(lerp(this.zb, z, k), .5, 1.76);
     const K = this.kick; if (K) { if (++K.n < 3) this.kz = lerp(this.kz, K.p, K.n === 1 ? .6 : 1); else if (!(a.hitstop > 0 || b.hitstop > 0)) { this.kz *= .86; if (this.kz < .0008) { this.kz = 0; this.kick = null; } } } // in within two frames, held for the whole stop, then away
     this.zoom = Math.min(this.zb * (1 + this.kz * (calm ? 0 : Settings.shake ? 1 : .4)), Math.max(this.zb, Math.min(fit, up * 1.06)));
     const hw = W / 2 / this.zb, m = Math.min(hw, STAGE_W / 2), over = 70, c = this.cx = clamp(lerp(this.cx, (a.x + b.x) / 2, Math.max(.16, k)), m - over, STAGE_W - m + over);

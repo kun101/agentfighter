@@ -229,7 +229,7 @@ function hudBust(f, expr, G) {
   return hudSprite('b' + id + expr, G.pw + 40, top + G.ph, x => {
     const sk = (G.ph - 6) * SLANT, cut = cutout(im); x.translate(20, 0); x.beginPath(); x.moveTo(3, top + G.ph - 3); x.lineTo(3 + sk, top + 3);
     if (cut) { x.lineTo(-20, top + 3); x.lineTo(-20, 0); x.lineTo(G.pw + 20, 0); x.lineTo(G.pw + 20, top + 3); } x.lineTo(G.pw - 3 + sk, top + 3); x.lineTo(G.pw - 3, top + G.ph - 3); x.closePath(); x.clip();
-    if (cut) { const z = BUST[(d.base || d).id] || 1, q = G.B * z, y = Math.min(0, 5 - (UI.headTop ? UI.headTop(im) : 0) / im.height * q); x.drawImage(im, (G.pw + sk) / 2 - q * .53 + G.B * .01, y, q, q); } else { const s = G.pw * 1.16; x.drawImage(im, (G.pw + sk - s) / 2, top + 1 - s * .14, s, s); }
+    if (cut) { const z = BUST[(d.base || d).id] || 1, q = G.B * z, y = Math.min(0, 5 - (UI.headTop ? UI.headTop(im) : 0) / im.height * q) - ((d.base || d).id === 'claude' ? q * .1 : 0); /* his halo may leave the screen, his face not */ x.drawImage(im, (G.pw + sk) / 2 - q * .53 + G.B * .01, y, q, q); } else { const s = G.pw * 1.16; x.drawImage(im, (G.pw + sk - s) / 2, top + 1 - s * .14, s, s); }
     x.fillStyle = vramp(x, top + G.ph * .55, top + G.ph, 0, 'rgba(13,11,17,0)', 1, 'rgba(13,11,17,.55)'); x.globalCompositeOperation = 'source-atop'; x.fillRect(-20, top, G.pw + 40, G.ph);
   });
 }

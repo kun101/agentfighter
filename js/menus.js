@@ -72,7 +72,7 @@ class TitleScene extends MenuBase {
     // the whole roster in the arena, camera pushing in
       const L = P ? [['claude', .1, 1.25, 1], ['gemini', -.66, -.3, 1], ['grok', .84, -.2, -1], ['gpt', .02, -2.9, 1], ['muse', 1.26, -4.1, -1], ['deepseek', -1.3, -4, 1]] : [['claude', -.35, .7, 1], ['grok', .62, .35, -1], ['gpt', -1.65, -.2, 1], ['gemini', 2.72, .05, -1], ['deepseek', -2.75, -1.1, 1], ['muse', 1.82, -1.2, -1]];
       const e = Ease.outCubic(clamp(t / 120, 0, 1)), dr = REDUCED_MOTION ? 0 : Math.sin(t * .005) * .35;
-      Menu3.custom = { id: this, stage: 'core', dim: .62, actors: L.map(([id, x, z, f], i) => ({ def: CHARS[id], pose: idlePose(t + i * 17, CHARS[id]), x, z, face: f, yaw: 40, look: 50, expr: 'angry', reset: t < 3 })), cam: P ? { p: [dr, 3.3, 10 - e * 1.1], t: [0, 1.75, 0], fov: 36 } : { p: [dr, .45, (8.1 - e * 1.2) * Math.max(1, 1.74 * H / W)], t: [0, 1.82, 0], fov: 34 } };
+      Menu3.custom = { id: this, stage: 'core', dim: .62, actors: L.map(([id, x, z, f], i) => ({ def: CHARS[id], pose: idlePose(t + i * 17, CHARS[id]), x, z, face: f, yaw: 40, look: 50, expr: 'angry', reset: t < 3 })), cam: P ? { p: [dr, 3.3, 10 - e * 1.1], t: [0, 1.75, 0], fov: 36 } : { p: [dr, .45, (8.5 - e * 1.2) * Math.max(1, 1.74 * H / W)], t: [0, 1.74, 0], fov: 34 } };
       const g = ctx.createLinearGradient(0, 0, 0, H * .45); g.addColorStop(0, 'rgba(6,4,10,.75)'); g.addColorStop(1, 'rgba(6,4,10,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * .45);
   }
 }
@@ -206,8 +206,9 @@ class SelectScene extends MenuBase {
     if (this.fresh) this.fresh--;
     Menu3.custom = { id: this, stage: this.bg, dim: this.fade ? .04 : .6, actors: L, cam: { plane: [x0, x0 + w, y0, y0 + h, eye + (REDUCED_MOTION ? 0 : Math.sin(t * .006) * .12), 1, h * (P ? 1.7 : 2.35)] } };
     // the picture stays open; only the edges that carry text are shaded
-    if (P) { const g = ctx.createLinearGradient(0, 0, 0, H * .2); g.addColorStop(0, 'rgba(13,11,17,.8)'); g.addColorStop(1, 'rgba(13,11,17,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * .2); }
-    else { const e = col * W * 1.45, g = ctx.createLinearGradient(two ? W : 0, 0, two ? W - e : e, 0); g.addColorStop(0, 'rgba(13,11,17,.84)'); g.addColorStop(.6, 'rgba(13,11,17,.66)'); g.addColorStop(1, 'rgba(13,11,17,0)'); ctx.fillStyle = g; ctx.fillRect(two ? W - e : 0, 0, e, H); const y = H - 29 * u, f = ctx.createLinearGradient(0, y, 0, H); f.addColorStop(0, 'rgba(13,11,17,0)'); f.addColorStop(1, 'rgba(13,11,17,.7)'); ctx.fillStyle = f; ctx.fillRect(0, y, W, H - y); }
+    if (P) { const g = ctx.createLinearGradient(0, 0, 0, H * .2); g.addColorStop(0, 'rgba(13,11,17,.8)'); g.addColorStop(1, 'rgba(13,11,17,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * .2); const y = this.topOf('.tiles', H * .7, .8), f = ctx.createLinearGradient(0, y, 0, y + H * .16); f.addColorStop(0, 'rgba(13,11,17,0)'); f.addColorStop(1, 'rgba(13,11,17,.62)'); ctx.fillStyle = f; ctx.fillRect(0, y, W, H - y); }
+    else { const e = col * W * 1.45, g = ctx.createLinearGradient(two ? W : 0, 0, two ? W - e : e, 0); g.addColorStop(0, 'rgba(13,11,17,.84)'); g.addColorStop(.6, 'rgba(13,11,17,.66)'); g.addColorStop(1, 'rgba(13,11,17,0)'); ctx.fillStyle = g; ctx.fillRect(two ? W - e : 0, 0, e, H); const y = H - 29 * u, f = ctx.createLinearGradient(0, y, 0, H); f.addColorStop(0, 'rgba(13,11,17,0)'); f.addColorStop(1, 'rgba(13,11,17,.7)'); ctx.fillStyle = f; ctx.fillRect(0, y, W, H - y);
+      const q = ctx.createLinearGradient(0, 0, 0, 24 * u); q.addColorStop(0, 'rgba(13,11,17,.72)'); q.addColorStop(1, 'rgba(13,11,17,0)'); ctx.fillStyle = q; ctx.fillRect(0, 0, W, 24 * u); }
   }
 }
 
@@ -504,7 +505,7 @@ class OptionsScene extends MenuBase {
     return [
       ['h', 'Fighting'], ['assist', 'Auto-combo on Punch', on(S.assist), [false, true]], ['difficulty', 'CPU level', DIFF_NAMES[S.difficulty], [0, 1, 2, 3]], ['rounds', 'Rounds to win', S.rounds, [1, 2, 3]], ['timer', 'Round timer', S.timer || 'Off', [60, 99, 0]], ['inputDisplay', 'Show stick inputs', on(S.inputDisplay), [false, true]],
       ['h', 'Sound'], ['sfx', 'Effects', Math.round(S.sfx * 10), vol], ['music', 'Music', Math.round(S.music * 10), vol], ['announcer', 'Announcer', on(S.announcer), [false, true]],
-      ['h', 'Screen'], ['gfx', 'Graphics', ['Auto', 'High', 'Light'][S.gfx], [0, 1, 2]], ['shake', 'Screen shake', on(S.shake), [false, true]], ['flashes', 'Impact flashes', on(S.flashes), [false, true]], ...(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen ? [['fs', 'Full screen', on(isFullscreen())]] : []),
+      ['h', 'Screen'], ['gfx', 'Graphics', ['Auto', 'High', 'Light'][S.gfx], [0, 1, 2]], ['shake', 'Screen shake', on(S.shake), [false, true]], ['cine', 'Cinematic camera', S.cine === false ? 'Short' : 'Full', [false, true]], ['flashes', 'Impact flashes', on(S.flashes), [false, true]], ...(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen ? [['fs', 'Full screen', on(isFullscreen())]] : []),
       ...(TOUCH || navigator.maxTouchPoints ? [['h', 'Touch controls'], ['padSize', 'Button size', ['Small', 'Medium', 'Large'][S.padSize], [0, 1, 2]], ['padAlpha', 'Button opacity', Math.round(S.padAlpha * 100) + '%', [.35, .5, .65, .8, 1]], ['haptics', 'Vibration', on(S.haptics), [false, true]]] : []),
     ];
   }
@@ -519,7 +520,7 @@ class OptionsScene extends MenuBase {
     if (a === 'reset') {
       if (!this.sure) { this.sure = true; Sound.play('cursor'); } else { this.sure = false; Object.assign(Progress, { cleared: {}, wins: 0, losses: 0, xp: 0, coins: 0, owned: {}, equip: {}, mastery: {}, feats: {}, counters: {}, gBest: 0, gScore: 0, gBy: {}, daily: { day: '', best: 0, wave: 0 }, tutorial: false }); saveProgress(); Sound.play('back'); UI.toast('Progress erased', 'You are back at level 1.', '#FF5A3C'); }
     } else if (a === 'fs') { toggleFullscreen(); setTimeout(() => { if (UI.$('[data-a=fs]')) this.render(true); }, 400); return; } else {
-      const v = this.rows().find(r => r[0] === a)[3], i = v.findIndex(x => x === Settings[a] || Math.abs(x - Settings[a]) < .01), n = i + (d || 1);
+      const v = this.rows().find(r => r[0] === a)[3], at = Settings[a] === undefined ? true : Settings[a], i = v.findIndex(x => x === at || Math.abs(x - at) < .01), n = i + (d || 1);
       Settings[a] = a === 'sfx' || a === 'music' ? v[clamp(n, 0, v.length - 1)] : v[(n + v.length) % v.length];
       saveSettings(); Sound.applyVolume(); Sound.play(a === 'sfx' ? 'heavy' : 'cursor'); if (a === 'padSize' || a === 'padAlpha' || a === 'gfx') { window.TF_layout(); }
     }

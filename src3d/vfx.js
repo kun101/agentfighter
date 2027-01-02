@@ -42,23 +42,25 @@ void main(){ float r = length(vU), a = 0., al = 1. - vE.w, ad = step(.01, vE.w);
  else if (vK < 1.5) a = smoothstep(.14, 0., abs(r - .84)) * vC.a;
  else if (vK < 3.5) a = (smoothstep(1., .7, r) * (smoothstep(.55, .95, r) * .8 + .12) + smoothstep(.25, 0., length(vU - vec2(-.35, .4)))) * vC.a;
  else if (vK < 4.5) a = smoothstep(1., .85, max(abs(vU.x), abs(vU.y) * 1.7 + vU.x * .3)) * vC.a;
+ else if (vK > 7.5) { vec2 q = vec2(vU.x * 1.25, vU.y * 1.25 + .18); float k = q.x * q.x + q.y * q.y - .9, e = k * k * k - q.x * q.x * q.y * q.y * q.y; a = smoothstep(.04, -.04, e) * vC.a; c = c * (.62 + .5 * smoothstep(-.9, .9, vU.y - vU.x * .5)) + vec3(.5, .42, .42) * smoothstep(.26, .06, length(vU - vec2(-.34, .34))); }
  else if (vK > 6.5) { vec2 q = abs(vU) + .02; a = smoothstep(1.0, .55, pow(q.x, .5) + pow(q.y, .5)) * vC.a; a = min(vC.a, a + .55 * pow(max(0., 1. - r), 3.) * vC.a); c = mix(c, cream.bgr, smoothstep(.35, .0, r)); }
  else if (vK < 5.5) { a = smoothstep(1., .25, abs(vU.y)) * smoothstep(-1., .5, vU.x) * smoothstep(1., .82, vU.x) * vC.a; c = mix(c, cream, .5 * smoothstep(.2, .8, vU.x) * step(1., max(c.r, max(c.g, c.b)))); }
  else { float e = smoothstep(1., .8, r), rim = smoothstep(.45, .9, r) * e; vec2 k = vA * vU.x + vec2(-vA.y, vA.x) * vU.y; float hl = smoothstep(.34, .05, length(k - normalize(uKeyD.xy + 1e-4) * .42)); a = (.14 * e + .5 * rim) * vC.a; c = (c * (.25 * rim + .10 * e) * (uAmb + uKey * .5) * .318 + vec3(1.5) * hl * vC.a * e) / max(a, .01); }
  if (a < .004) discard;
  gl_FragColor = vec4(mix(c, c * a, ad), a * al);
  #ifdef TONE_MAPPING
-  gl_FragColor.rgb *= mix(1., .6, ad);
+  gl_FragColor.rgb *= mix(1., .42, ad);
  #endif
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  gl_FragColor.rgb *= mix(a, min(1., a * 14.), ad); }`;
-const KIND = { spark: 0, glow: 0, ring: 1, smoke: 2, bubble: 3, leaf: 4, rod: 5, drop: 6, quad: 7, strand: 20, star: 24, bolt: 26, drops: 28, fluff: 30, scrap: 31, arc: 36 };
+const KIND = { spark: 0, glow: 0, ring: 1, smoke: 2, bubble: 3, leaf: 4, rod: 5, drop: 6, quad: 7, heart: 8, strand: 20, star: 24, bolt: 26, drops: 28, fluff: 30, scrap: 31, arc: 36 };
 const MANY = { smoke: 4, strand: 4, star: 2, bolt: 2, drops: 2, arc: 4 }, LIT = { smoke: 1, fluff: 1, scrap: 1 };
 // what a struck body gives off, and the colour of the dust on each floor
 const SPRAY = { gpt: 'chips', gemini: 'volt', claude: 'lint', grok: 'grit', deepseek: 'water', muse: 'fluff' };
 const GROUND = { library: '#8A6A50', city: '#7F86A0', observatory: '#9A9CAE', launchpad: '#B5714A', plaza: '#A98AA0', runway: '#B9B9B4', trench: '#6F8F8C', paris: '#8F8478', core: '#6a5570' };
 const ELEM = { gemini: ['#6FD8FF', '#8A6FFF'], claude: ['#FFAE5A', '#FF8426'], gpt: ['#6FF2B8', '#2BDC90'], deepseek: ['#8FE6FF', '#3CC4F0'], grok: ['#E2F1F6', '#C4E2EC'], muse: ['#FFC7B0', '#FF9E8A'] }; // light and heavy blow of each attacker
+const BN = ['chest', 'head', 'hips', 'uarmL', 'uarmR', 'farmL', 'farmR', 'thighL', 'thighR', 'shinL', 'shinR']; // where overcharge comes out
 const EDGE = { hit: '#FFB45A', counter: '#FF3A55', punish: '#FFD02E', wall: '#FFC27A' };
 export class VFX {
   constructor(scene, r) {
@@ -127,14 +129,14 @@ export class VFX {
   // ---- recipes ----
   // kind: hit, special, counter, punish, wall, rapid (many blows in a row), final. who = struck fighter's id, h = the move's own colour
   hit(x, y, z, dir, pw, kind = 'hit', who = '', h, by = '') {
-    if (ELEM[by] && (kind === 'hit' || kind === 'special' && by === 'gemini')) h = ELEM[by][pw > 1 ? 1 : 0]; const e = EDGE[kind] && !(kind === 'hit' && h) ? EDGE[kind] : h && !/^#fff/i.test(h) ? h : EDGE.hit, c = kind === 'hit' && !h && pw > 1 ? '#FF8A2E' : e, i = pw - 1, rapid = kind === 'rapid', low = y < .5, body = !low && y < 1.2, base = dir > 0 ? 0 : PI, strong = pw > 2 || kind === 'counter' && pw > 1;
+    if (ELEM[by] && (kind === 'hit' || kind === 'special')) h = ELEM[by][pw > 1 || kind === 'special' ? 1 : 0]; const e = EDGE[kind] && !(kind === 'hit' && h) ? EDGE[kind] : h && !/^#fff/i.test(h) ? h : EDGE.hit, c = kind === 'hit' && !h && pw > 1 ? '#FF8A2E' : e, i = pw - 1, rapid = kind === 'rapid', soft = by === 'muse' ? .35 : 1, low = y < .5, body = !low && y < 1.2, base = dir > 0 ? 0 : PI, strong = pw > 2 || kind === 'counter' && pw > 1;
     if (!rapid) this.light(x - dir * .1, y + .1, 1.2, c, [1.6, 2.3, 3.2][i]);
     if (kind !== 'wall') this.star(x, y, z, [.42, .62, .84][i] * (body && pw < 3 ? .8 : 1), [4, 5, 6][i], c, 2.6, by === 'muse' ? .35 : 1);
     const tn = rapid ? [.7, -.44, .17][this.turn++ % 3] * dir : 0, w = low ? .35 : .96;
-    this.fan(x + dir * .05, y, z - .25, base + tn, w, [8, 12, 13][i] * (low ? .5 : 1), [.9, 1.35, 1.7][i], [10, 14, 17][i], this.hue(c, [1.9, 1.9, 1.6][i] * this.calm(c) * (low ? .7 : 1.1), .12), { zb: .1 });
+    this.fan(x + dir * .05, y, z - .25, base + tn, w, [8, 12, 13][i] * (low ? .5 : 1) * soft, [.9, 1.35, 1.7][i] * (soft < 1 ? .6 : 1), [10, 14, 17][i], this.hue(c, [1.9, 1.9, 1.6][i] * this.calm(c) * (low ? .7 : 1.1), .12), { zb: .1 });
     if (pw > 1 && !rapid) this.fan(x, y, z - .35, base + .3 * dir, w * 1.4, [0, 4, 7][i], [0, 1.15, 1.6][i], [0, 18, 25][i], [.56, .55, .54], { add: 0, lit: 1, a: .5, e0: .04, e1: .85, zb: .5, wide: 1 });
     if (strong) this.fan(x, y, z - .45, base, 1.5, kind === 'counter' ? 6 : 4, 1.7, 11, [.012, .01, .014], { add: 0, a: .8, s: .42, e1: .7 });
-    this.rods(x, y, z, dir, [12, 24, 38][i] * (rapid ? .5 : 1), .05, [.12, .16, .19][i], c);
+    this.rods(x, y, z, dir, [12, 24, 38][i] * (rapid ? .5 : 1) * soft, .05, [.12, .16, .19][i], c);
     this.glints(x, y, z, [10, 26, 44][i] * (rapid ? .5 : 1), c); if (kind === 'punish') this.glints(x, y, z + .1, 16, c, .12, { s: .036, vy: .07, g: .003, d: .95 });
     if (pw > 1) this.puffs(x + dir * .1, y, z - .3, [0, 4, 7][i] + (kind === 'wall' ? 2 : 0), [0, .34, .46][i], dir); if (body && !rapid) this.puffs(x, y, z - .05, 3, .2, dir, { a: .3, life: 22 }); if (low) this.dust(x, 3, .8);
     if (pw > 2 && this.tier) for (let j = 0; j < 3; j++) this.add('glow', x + dir * rnd(.1, .6), y + rnd(-.3, .4), rnd(2, 4), { vx: dir * rnd(.02, .05), vy: rnd(0, .02), vz: .02, s: .09, life: 16, c: this.hue(c, 1), a: .25 });
@@ -163,6 +165,64 @@ export class VFX {
   // quiet power: a few threads rising off a body (what used to be a hoop)
   pulse(x, y, h, k = 1) { this.fan(x, y, -.35, PI / 2, 2.2, 6 + 5 * k, .5 + .4 * k, 14, this.hue(h, .8)); this.glints(x, y, .1, 10 + 8 * k, h, .07); this.light(x, y, 1, h, 1.5 + k); }
   charge(x, y, h, r = 1.1) { const c = this.col(h, 2.2); for (let i = 0; i < 3; i++) { const a = rnd(0, 6.3), q = rnd(.6, 1) * r; this.add('spark', x + Math.cos(a) * q, y + Math.sin(a) * q, rnd(-.2, .5), { vx: -Math.cos(a) * q / 15, vy: -Math.sin(a) * q / 15, s: .01, st: .6, tr: 1, life: 14, c }); } }
+  // ---- supers, overcharge, knockout ----
+  // lightning that runs along a limb, from bone a to bone b
+  arc(B, a, b, h, k = 2.2, life = 3) { const p = B[a], q = B[b]; if (!p || !q) return; const e = p.matrixWorld.elements, f = q.matrixWorld.elements, x = f[12] - e[12], y = f[13] - e[13], l = Math.hypot(x, y); this.add('bolt', (e[12] + f[12]) / 2 + rnd(-.03, .03), (e[13] + f[13]) / 2 + rnd(-.03, .03), (e[14] + f[14]) / 2 + .08, { rot: Math.atan2(y, x) + rnd(-.25, .25), s: l * 1.15 + .16, as: rnd(.42, .7), life, c: this.hue(h, k), hot: 1, e0: .02, e1: .2, zb: .18, add: .7 }); }
+  // dust pressed outwards along the floor, all round
+  skirt(x, n = 16, v = .045, c = this.gnd, k = 1) { n = Math.ceil(n * [.5, .75, 1][this.tier]); for (let i = 0; i < n; i++) { const a = (i + rnd(0, .8)) / n * 2 * PI, q = v * rnd(.7, 1.2); this.add('smoke', x + Math.cos(a) * .22, .11, Math.sin(a) * .22, { vx: Math.cos(a) * q, vz: Math.sin(a) * q * .8, vy: rnd(.001, .004), d: .93, s: rnd(.26, .40) * k, as: .6, grow: .014 * k, life: rnd(28, 46), c, a: .5 }); } }
+  // the first picture of a super: a dark and a coloured tear in the air behind him, nothing in front of his face
+  ignite(x, y, h) { const c = this.hue(h, 1.5 * this.calm(h), .08); this.fan(x, y, -.55, 0, PI, 10, 1.9, 15, [.014, .012, .018], { add: 0, a: .7, e1: .7 }); this.fan(x, y, -.5, 0, PI, 12, 1.5, 13, c); this.rods(x, y, -.2, 1, 22, .06, .2, h, { any: 1 }); this.glints(x, y, -.1, 22, h, .09); this.light(x, y, 1.3, h, 4); }
+  // a super gathers, k pictures after it was called (0 to 46). The fighter's own matter turns in towards the chest, light runs along the arms, then the floor lets go. B: his bones
+  gather(k, B, h, id) {
+    const m = (B.chest || B.hips).matrixWorld.elements, X = m[12], Y = m[13] + .05, Z = m[14], q = [.5, .8, 1][this.tier], HF = B.hips.matrixWorld.elements[12], R = ['L', 'R'];
+    if (k < 32) { const n = Math.random() < q ? id === 'grok' ? 3 : 2 : 1; for (let i = 0; i < n; i++) { const a = rnd(0, 6.3), r = rnd(.9, 1.45), v = r / 17, c = Math.cos(a), s = Math.sin(a), z = Z + rnd(-.7, .12), o = { vx: (-c - s * .55) * v, vy: (-s * .9 + c * .55) * v, vz: (Z - .1 - z) / 18, life: 15 }, x = X + c * r, y = Math.max(.12, Y + s * r * .95);
+      if (id === 'grok') this.add('strand', x, y, z, Object.assign(o, { st: rnd(.26, .5), s: rnd(.12, .22), c: [.74, .84, .90], add: 0, lit: 1, a: .55, e0: .05, e1: .6 }));
+      else if (id === 'muse') this.add(i ? 'heart' : 'fluff', x, y, z, Object.assign(o, { s: i ? rnd(.05, .09) : rnd(.06, .12), rot: i ? rnd(-.35, .35) : rnd(0, 6), rv: i ? 0 : .05, c: i ? [.95, .16, .26] : [.96, .62, .54], a: .95, add: 0, e1: .3 }));
+      else if (id === 'deepseek') this.add('strand', x, y, z, Object.assign(o, { st: rnd(.2, .42), s: rnd(.10, .2), c: i ? this.hue('#39D8FF', 1, .05) : [.42, .78, .92], add: i ? .6 : 0, lit: i ? 0 : 1, a: .6, e0: .05, e1: .6 }));
+      else this.add('strand', x, y, z, Object.assign(o, { st: rnd(.2, .4), s: rnd(.08, .17), c: this.hue(h, i ? 1.3 : .7, .06), add: .6, a: .7, e0: .05, e1: .6 })); }
+      const a = rnd(0, 6.3), r = rnd(.7, 1.3), o = { vx: -Math.cos(a) * r / 20, vy: -Math.sin(a) * r / 20, life: 20, zb: .1 }, x = X + Math.cos(a) * r, y = Math.max(.1, Y + Math.sin(a) * r), z = Z + rnd(-.4, .3);
+      if (id === 'claude') this.add('glow', x, y, z, Object.assign(o, { s: rnd(.018, .034), c: this.hue('#FFA04A', 2.5, .2), c1: this.hue('#FF6A1E', 1.6), c2: this.hue('#B02A08', .4), tw: 1, add: .7 })); else if (id === 'gemini') this.add('quad', x, y, z, Object.assign(o, { s: rnd(.05, .11), rot: rnd(-.25, .25), c: this.hue(k & 1 ? '#8A6FFF' : '#7FE6FF', 2.2, .1), tw: 1, add: .7 })); else if (id === 'deepseek') this.add('drop', x, y, z, Object.assign(o, { s: rnd(.014, .034), st: .004, tr: .25, c: [.45, .85, 1] })); else if (id === 'grok') this.add('scrap', x, y, z, Object.assign(o, { s: rnd(.008, .02), rv: rnd(-.3, .3), c: [.36, .38, .42] })); else if (id === 'gpt') this.add('rod', x, y, z, Object.assign(o, { s: .009, st: rnd(.02, .05), c: this.hue('#3FF0A0', 2.4, .25), c1: this.hue('#1FC77E', 1.4), c2: this.hue('#0A6A40', .4), add: .7 })); }
+    if ((id === 'gpt' || id === 'gemini') && k > 6 && k < 44 && k % 3 === 0) for (let i = 0; i < 2; i++) { const s = R[Math.random() * 2 | 0], j = Math.random(); this.arc(B, j < .5 ? 'uarm' + s : 'farm' + s, j < .5 ? 'farm' + s : 'hand' + s, id === 'gpt' ? '#2BE08A' : i ? '#7A6CFF' : '#5FB8FF'); }
+    if (k === 1 || k === 30) this.light(X, Y + .1, 1.4, h, 2.2); if (k === 28) { this.skirt(HF, 18, .05); this.glints(HF, .3, .1, 20, h, .05, { vy: .035, d: .96, life: 34 }); this.fan(HF, .05, -.45, PI / 2, .75, 7, 1.7, 17, this.hue(h, .9 * this.calm(h), .05)); }
+  }
+  // overcharge: heat that licks off the body, mostly behind it, now and then an ember or a spark along a limb. t counts pictures
+  aura(t, B, h, id) {
+    const pick = BN[Math.random() * BN.length | 0], e = (B[pick] || B.hips).matrixWorld.elements, x = e[12] + rnd(-.1, .1), y = e[13] + rnd(-.1, .12), z = e[14];
+    if (t % 2 === 0 && this.tier) this.add('strand', x, y, z + (Math.random() < .75 ? -.26 : .16), { vx: rnd(-.003, .003), vy: rnd(.018, .030), d: .97, st: rnd(.12, .26), s: rnd(.11, .22), life: 21, c: this.hue(t % 4 ? '#FF5A2E' : h, .95, .05), c1: this.hue('#FF4A1E', .6), c2: this.hue('#A01E08', .18), e0: .06, e1: .85, a: .85, add: .7 });
+    if (t % 5 === 0) this.add('glow', x, y, z + .1, { vx: rnd(-.006, .006), vy: rnd(.012, .026), g: -.0002, d: .98, s: rnd(.014, .028), life: rnd(26, 50), c: this.hue('#FFA04A', 2.4, .2), c1: this.hue('#FF5A1E', 1.5), c2: this.hue('#A01E08', .4), tw: 1, add: .7 });
+    if (t % 20 === 0 && this.tier) { const s = Math.random() < .5 ? 'L' : 'R'; Math.random() < .5 ? this.arc(B, 'farm' + s, 'hand' + s, '#FF6A3A', 2, 4) : this.arc(B, 'thigh' + s, 'shin' + s, '#FF6A3A', 2, 4); }
+  }
+  // overcharge breaks out
+  blaze(x, y, h) { this.ignite(x, y, '#FF5A2E'); this.skirt(x, 16, .05); this.fan(x, .1, -.4, PI / 2, .6, 8, 1.8, 18, this.hue('#FF6A2E', 1.1, .08)); this.glints(x, y, .1, 18, h, .08); }
+  // the rush supers, blow n of 7 and the last one. Each is built from the fighter's own matter and grows from blow to blow
+  rush(id, n, x, y, z, dir, h) {
+    const side = n % 2 ? 1 : -1, up = this.tier;
+    if (id === 'claude') { // crossing cuts of fire, torn like cloth
+      this.add('arc', x + dir * .04, y, z - .05, { s: 1.05 + n * .05, as: side, rot: (dir > 0 ? 0 : PI) + side * .75, grow: .018, life: 11, c: this.hue('#FF7A22', 1.9), c1: this.hue('#FF4A12', 1.1), c2: this.hue('#7A1A06', .3), e0: .02, e1: .8, hot: 1, zb: .3, add: .7 }); if (up) this.puffs(x, y, z - .35, 1, .34, dir, { c: [.20, .15, .13], a: .34 }); }
+    else if (id === 'grok') { for (let i = 0; i < 3; i++) { const a = rnd(0, 6.3); this.add('arc', x - dir * .2 + rnd(-.1, .1), y + rnd(-.3, .35), z - .3 + i * .22, { s: 1.2 + rnd(0, .5), as: i % 2 ? .5 : -.5, rot: a, rv: side * .11, grow: .03, life: 15, c: [.78, .88, .93], lit: 1, add: 0, a: .55, e0: .05, e1: .8 }); } this.dust(x, 2, 1.1); }
+    else if (id === 'muse') { for (let i = 0; i < 2; i++) this.add('heart', x + rnd(-.2, .2), y + rnd(0, .3), z + .15, { vx: dir * rnd(-.006, .02), vy: rnd(.014, .028), d: .97, s: rnd(.07, .13), rot: rnd(-.35, .35), rv: rnd(-.01, .01), life: rnd(28, 42), c: [.95, .16, .26], a: .96, add: 0, zb: .5 }); this.puffs(x, y, z - .2, 2, .26, dir, { c: [.86, .60, .55], a: .36 }); }
+  }
+  finale(id, x, y, z, dir, h) {
+    if (id === 'claude') { // a pillar of torn fire, and embers that hang in the air long after it
+      this.fan(x, .1, -.35, PI / 2, .55, 11, 2.3, 24, this.hue('#FF6A1E', 1.5), { c1: this.hue('#FF3A10', .9), c2: this.hue('#5A1204', .2), wide: 1 }); this.fan(x, y, -.25, dir > 0 ? .5 : PI - .5, .5, 7, 1.7, 17, this.hue('#FFA04A', 1.7, .1)); for (const s of [1, -1]) this.add('arc', x, y, z + .05, { s: 1.7, as: s, rot: (dir > 0 ? 0 : PI) + s * .75, grow: .03, life: 15, c: this.hue('#FF7A22', 2), c1: this.hue('#FF4A12', 1.1), c2: this.hue('#7A1A06', .3), e0: .02, e1: .85, hot: 1, zb: .3, add: .7 });
+      this.glints(x, y, 0, 40, '#FF8A2E', .13, { life: 62, g: -.0003, d: .955 }); this.puffs(x, .5, -.4, 6, .5, dir, { c: [.15, .11, .10], a: .5, vy: .02, life: 46 }); this.skirt(x, 16, .06); this.light(x, 1, 1.2, '#FF8A3A', 5); }
+    else if (id === 'grok') { // a whirlwind: bands of wind round him at five heights, grit and stones in it
+      const q = [6, 12, 20][this.tier]; for (let i = 0; i < q; i++) { const a = i * 2.4, k = i / q, r = .25 + .55 * k, c = Math.cos(a), s = Math.sin(a); this.add('strand', x + c * r, .12 + k * 2.2, s * r * .8 - .05, { vx: -s * .055 + c * .01, vz: c * .05, vy: .012 + .012 * k, d: .97, s: .26 + .16 * k, st: .30 + .30 * k, life: rnd(20, 32), c: [.80, .89, .94], lit: 1, add: 0, a: .62, e0: .04, e1: .8 }); }
+      for (let i = 0; i < q * 1.4; i++) { const a = rnd(0, 6.3), v = rnd(.03, .1); this.add('scrap', x + Math.cos(a) * .3, rnd(.1, 1.2), Math.sin(a) * .3, { vx: -Math.sin(a) * v + dir * .02, vz: Math.cos(a) * v * .6, vy: rnd(.02, .08), g: .004, d: .98, s: rnd(.010, .032), rv: rnd(-.3, .3), life: rnd(34, 60), c: [.34, .36, .40] }); } this.skirt(x, 20, .075, this.gnd, 1.2); this.fan(x, y, -.4, dir > 0 ? .3 : PI - .3, .5, 7, 2.1, 20, [.80, .89, .94], { add: 0, lit: 1, a: .6, wide: 1, e1: .8 }); this.light(x, 1, 1.2, '#CFEAF2', 2.6); }
+    else if (id === 'muse') { for (let i = 0; i < [8, 16, 26][this.tier]; i++) { const a = rnd(-.3, PI + .3), v = rnd(.02, .11); this.add(i % 3 ? 'fluff' : 'heart', x + rnd(-.2, .2), y + rnd(-.2, .3), z + rnd(-.3, .25), { vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, vz: rnd(-.02, .02), d: .945, g: i % 3 ? .0009 : -.0002, s: i % 3 ? rnd(.06, .13) : rnd(.09, .2), rot: i % 3 ? rnd(0, 6) : rnd(-.35, .35), rv: i % 3 ? rnd(-.07, .07) : rnd(-.01, .01), life: rnd(50, 80), c: i % 3 ? [.96, .62, .54] : [.95, .16, .26], a: .96, add: 0, e1: .3, zb: .2 }); } this.puffs(x, y, -.3, 6, .5, dir, { c: [.90, .66, .60], a: .46 }); this.skirt(x, 18, .065, this.gnd, 1.15); this.light(x, 1, 1.3, '#FF9AA8', 3); }
+  }
+  // the blow that ends a round: everything a finisher has, black strokes round it and a second wave behind
+  ko(x, y, z, dir, h, by) { this.fan(x, y, z - .5, 0, PI, 9, 2.1, 20, [.010, .008, .012], { add: 0, a: .85, s: .5, e1: .75 }); this.fan(x, y, z - .45, dir > 0 ? 0 : PI, .8, 9, 2.3, 22, this.hue(h, 1.4 * this.calm(h), .1)); this.rods(x, y, z, dir, 16, .08, .24, h); this.glints(x, y, z, 26, h, .13, { life: 60, d: .95 }); this.puffs(x, y, z - .3, 4, .5, dir, { life: 48 }); this.skirt(x, 14, .055); this.element(by, x, y, z, dir, 3); }
+  // one of Gemi's stars comes down: a crystal burst, a ring of dust, shards that skip over the floor
+  starfall(x, y, ground) { const a = '#7FE6FF', b = '#8A6FFF'; this.star(x, ground ? .16 : y, .12, .62, 5, b, 2.6); if (!ground) { this.quad(x, y, .1, 1, 0); return; } this.fan(x, .05, .05, PI / 2, 1.25, 6, .75, 12, this.hue(b, 1.3, .05)); this.add('glow', x, .03, .1, { s: 1.1, as: .28, rot: 0, life: 12, c: this.hue(b, .9), add: 1 }); this.rods(x, .08, .1, 1, 7, .04, .11, a, { any: 1 }); for (let i = 0; i < 4; i++) { const w = rnd(0, 6.3), v = rnd(.02, .06); this.add('quad', x, .1, .1, { vx: Math.cos(w) * v, vy: rnd(.02, .06), g: .003, d: .97, s: rnd(.06, .13), rot: rnd(-.25, .25), life: rnd(18, 34), c: this.hue(i & 1 ? a : b, 2.2, .1), tw: 1, add: .7 }); } this.skirt(x, 6, .035, this.gnd, .8); }
+  // he calls them down: star dust climbs from his raised hand into the sky. t counts from the moment they start to fall
+  summon(B, t) {
+    const a = B.handL.matrixWorld.elements, b = B.handR.matrixWorld.elements, e = a[13] > b[13] ? a : b, s = e === a ? 'L' : 'R', x = e[12], y = e[13] + .08, z = e[14]; if (y < 1.2) return;
+    for (let i = 0; i < (this.tier ? 2 : 1); i++) this.add('quad', x + rnd(-.14, .14), y + rnd(0, .2), z + rnd(-.1, .15), { vx: rnd(-.006, .006), vy: rnd(.02, .085), d: .985, s: rnd(.05, .12), rot: rnd(-.25, .25), life: rnd(24, 40), c: this.hue(i ? '#8A6FFF' : '#7FE6FF', 2.2, .1), tw: 1, add: .7 }); this.add('strand', x + rnd(-.06, .06), y + .3, z - .12, { vx: rnd(-.004, .004), vy: .075, st: rnd(.3, .6), s: rnd(.14, .26), life: 16, c: this.hue(t & 1 ? '#8A6FFF' : '#6FD8FF', 1.3, .08), e0: .04, e1: .8, add: .6 });
+    if ((t & 3) === 0) { this.arc(B, 'farm' + s, 'hand' + s, '#7A6CFF', 2.3, 4); this.star(x, y, z + .05, .42, 4, '#8A7BFF', 2.2); } if (t === 0) { this.star(x, y, z + .05, 1, 7, '#8A7BFF', 2.6); this.fan(x, y, z - .2, PI / 2, .5, 9, 1.9, 18, this.hue('#8A6FFF', 1.4, .1)); this.light(x, y, .8, '#8A7BFF', 3.5); }
+  }
+  // spray thrown off a breaking wave at (x, y, z): heavy drops, torn sheets of water, and mist left hanging
+  surf(x, y, z, dir, k = 1) { const q = [.35, .65, 1][this.tier] * k, n = v => { v *= q; return (v | 0) + (Math.random() < v % 1 ? 1 : 0); }; for (let i = n(4); i--;) this.add('drop', x + rnd(-.15, .15), y + rnd(-.1, .12), z + rnd(-.2, .2), { vx: dir * rnd(.01, .085), vy: rnd(-.01, .06), vz: rnd(-.015, .03), g: .0055, d: .985, s: rnd(.016, .046), st: .004, tr: .25, life: rnd(26, 44), c: [.62, .90, 1], zb: .3 }); for (let i = n(2.4); i--;) this.add('drops', x + rnd(-.2, .2), y + rnd(-.1, .15), z + rnd(-.25, .25), { vx: dir * rnd(.015, .06), vy: rnd(-.005, .035), g: .003, d: .985, s: rnd(.18, .42), grow: .006, as: rnd(.7, 1), life: rnd(14, 24), c: [.86, .97, 1], lit: 1, add: 0, a: .95, e0: .02, e1: .7, zb: .3 }); for (let i = n(1); i--;) this.add('smoke', x - dir * .1, y, z - .05, { vx: -dir * rnd(.002, .012), vy: rnd(.002, .012), d: .97, s: rnd(.26, .46), grow: .016, life: rnd(26, 44), c: [.80, .90, .95], a: .26, zb: .1 }); }
   weather(kind, h, cx, lite) {
     const A = this.air; if (this.ak !== kind) { A.length = 0; this.ak = kind; const n = { dust: 46, rain: 110, petals: 34, bubbles: 40, embers: 60 }[kind] * (lite ? .4 : 1) | 0; for (let i = 0; i < n; i++) A.push({ x: rnd(-9, 9), y: rnd(0, 6), z: rnd(-7, 3.4), p: rnd(0, 6.3), q: rnd(.5, 1.5) }); }
     if (this.ah !== h) { this.ah = h; this.ac = this.col(h, 1); } this.cx = cx;
@@ -227,7 +287,7 @@ void main(){ float cell = floor(vU.w + .01), age = clamp(vU.z, 0., 1.); vec2 p =
  vec3 g = mix(vG.rgb, max(vG.r, max(vG.g, vG.b)) * vec3(1., .93, .84), .4 * hot * hot) * (.35 + 1.3 * hot) * (1. - age * .7);
  gl_FragColor = vec4(c + g, a * vG.a);
  #ifdef TONE_MAPPING
-  gl_FragColor.rgb = c + g * .6;
+  gl_FragColor.rgb = c + g * .45;
  #endif
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
