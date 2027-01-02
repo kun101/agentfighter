@@ -1,0 +1,5 @@
+# Requests from style_boxing_review (none blocks anything)
+1. src3d/actor.js or js/fighter.js (spin): in a `turn: 360` move both feet turn about the body's middle, so the standing foot skates about 2 m in all over the spin (gpt fHK and q3). Wanted: turn about the ball of the planted foot (the foot with lift 0) while the spin runs, then hand over at the end.
+2. Throw (victim placement): between throw frames 30 and 55 the victim lies through the thrower's body at waist height (gpt throwing claude). Wanted: move the victim about .5 m further out, or turn it to the far side.
+3. Shared reaction to the low body hook (w1): the victim's head folds forward through gpt's head when they stand closer than about 1 m. Wanted: push the victim's root back by the depth of the fold.
+4. Effects: the white impact flash at contact hides the whole fist and most of the foe's head for that frame in every move (see pv/bxr_r4_0.jpg, third column), so the contact pose cannot be read. Wanted: about half the size.

@@ -4,7 +4,7 @@ This file makes the body, the rig, the colours and the rest shape of everything 
 Quick pictures beside the owner's picture: /home/user/work3d/grk/grk.sh look <module> [views]"""
 from grk_tools import *
 import types, importlib
-MODULES = ('head', 'coat', 'arms', 'legs', 'core'); SHARE = dict(core=3000, head=6500, coat=15000, arms=10500, legs=12500)
+MODULES = ('head', 'coat', 'arms', 'legs'); SHARE = dict(head=6500, coat=15000, arms=10500, legs=12500)
 def materials():
     """Colour comes from the vertex paint (all bases are white), so one material carries many colours and the game draws few pieces."""
     W = (1, 1, 1); M = dict(shell=material('head_enamel', W, .045), steel=material('trim_metal', W, .34, .8), silver=material('accent_metal', W, .30, .45), gun=material('glove_metal', W, .42, .5), rub=material('seal_rubber', W, .5), coat=material('main_ripstop', W, .78),
@@ -52,7 +52,7 @@ def build(out, prev=None):
     only = [m for m in os.environ.get('ONLY', '').split(',') if m] or MODULES; x = context(); parts = []; bake.POST = plates.post
     for m in only:
         q = importlib.import_module('grk_' + m).build(x); [o.__setitem__('mod', m) for o in q]; parts += q; print('module', m, len(q), 'parts')
-    sweep(parts); budget(parts, 47500 if only == MODULES else sum(SHARE[m] for m in only)); sweep(parts)
+    sweep(parts); budget(parts, 44500 if only == MODULES else sum(SHARE[m] for m in only)); sweep(parts)
     for m in only: print('module', m, 'tris', sum(len(o.data.polygons) for o in parts if o.get('mod') == m))
     bake_ao(parts, 32, .3, skip=('glow', 'glass', 'enamel'))
     if prev: preview(prev, ((0, 1.0, 4.2, None), (-35, 1.15, 2.0, None), (-60, .55, 2.4, None), (165, 1.0, 4.2, None)), res=(620, 900), samples=8)

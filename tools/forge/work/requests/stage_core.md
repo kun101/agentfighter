@@ -1,0 +1,2 @@
+- stagekit.py / stage.js: the disc of the black hole stands still (only its light flickers and flares in supers). A slow turn needs a small addition to the card shader (shift the streaks along the disc). Whoever owns stage.js: optional.
+- vfx.js: GROUND.core '#6a5570' (dust) may go to '#6a6672', the floor is now grey steel. The embers of core (parts: 'embers') could be 20 instead of 60.

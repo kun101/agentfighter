@@ -1,0 +1,4 @@
+const { chromium } = require('playwright'); const path = require('path');
+(async () => { const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 960, height: 540 } }), err = []; p.on('pageerror', e => err.push(e.message.slice(0, 200))); p.on('console', m => m.type() === 'error' && err.push('C ' + m.text().slice(0, 200)));
+  await p.goto('file://' + path.resolve(process.argv[2])); await p.waitForTimeout(18000); await p.mouse.click(480, 270); await p.waitForTimeout(6000); await p.keyboard.press('Enter'); await p.waitForTimeout(9000);
+  await p.screenshot({ path: process.argv[3] }); console.log('frames', await p.evaluate(() => window.G3 && G3.ready !== undefined ? 'ready ' + G3.ready : 'no G3')); console.log('errors', err.length, [...new Set(err)].slice(0, 5)); await b.close(); })();

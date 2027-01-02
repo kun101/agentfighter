@@ -81,8 +81,7 @@ def field(P, full=False):
     q = half(P) - (0, Y0 + .37 * HL, AZ + .135); bh = (np.sqrt((q[:, 0] / .0165) ** 2 + (q[:, 1] / .028) ** 2 + (q[:, 2] / .040) ** 2) - 1) * .016; return smax(b, -bh, .006)                # eye holes, blowhole
 def mesh(h=.0045):
     """The fused skin: fine blocks only where a coarse look says the surface runs."""
-    k = 5; H = h * k; lo, hi = np.array((0, -.49, .80 - 3 * H)), np.array((.66, .84, 1.78))       # the underside of the tail reaches down to .795
-    nc = np.ceil((hi - lo) / H).astype(int); g = np.stack(np.meshgrid(*[np.arange(n + 1) for n in nc], indexing='ij'), -1).reshape(-1, 3); Dc = field(lo + g * H).reshape(nc + 1)
+    lo, hi = np.array((0, -.49, .80)), np.array((.66, .84, 1.78)); k = 5; H = h * k; nc = np.ceil((hi - lo) / H).astype(int); g = np.stack(np.meshgrid(*[np.arange(n + 1) for n in nc], indexing='ij'), -1).reshape(-1, 3); Dc = field(lo + g * H).reshape(nc + 1)
     full = np.repeat(np.repeat(np.repeat(Dc[:-1, :-1, :-1], k, 0), k, 1), k, 2).astype(np.float32); mn = Dc[:-1, :-1, :-1].copy(); mx = mn.copy()
     for o in np.ndindex(2, 2, 2): q = Dc[tuple(slice(o[i], nc[i] + o[i]) for i in range(3))]; mn = np.minimum(mn, q); mx = np.maximum(mx, q)
     r = max(.026, H * 1.0); z = np.argwhere((mn < r) & (mx > -r)); off = np.stack(np.meshgrid(*[np.arange(k)] * 3, indexing='ij'), -1).reshape(-1, 3); q = (z[:, None] * k + off).reshape(-1, 3)
