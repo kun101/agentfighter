@@ -1,8 +1,8 @@
-// do the fighters load and can they be drawn? usage: node loadchk.js muse,claude : prints each step with its time
+// does every stage load, with two fighters, the way a fight asks for it? usage: node loadst.js city,paris
 const { chromium } = require('playwright'); const t0 = Date.now(), say = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1), ...a);
 (async () => { const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 320, height: 180 } }), err = [];
   p.on('pageerror', e => err.push(e.message)); p.on('console', m => (m.type() === 'error' || /\[3D\]/.test(m.text())) && err.push(m.text()));
   await p.addInitScript(() => { const r = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = f => window.__hold ? 0 : r(f); });
-  await p.goto('file:///home/user/agentfighter/index.html'); await p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 60000 }); say('game is up'); await p.evaluate(() => { window.__hold = 1; return G3.preload(['muse']); });
-  for (const id of process.argv[2].split(',')) { const r = await p.evaluate(async id => { await G3.stage(id); return G3.loaded ? 'loaded ' + G3.loaded(['muse', 'muse'], id) : 'ok'; }, id); say(id, r); }
+  await p.goto('file:///home/user/agentfighter/index.html'); await p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 60000 });
+  for (const st of process.argv[2].split(',')) { const r = await p.evaluate(async st => { window.__hold = 1; await Promise.all([G3.preload(['muse', 'claude']), G3.stage(st)]); const ctx = document.getElementById('game').getContext('2d'), sc = new FightScene(CHARS.muse, CHARS.claude, st, { mode: 'training', seed: 7 }); Game.go(sc); let n = 0; while (!G3.loaded(['muse', 'claude'], st) && n < 120) { n++; sc.update(); sc.draw(ctx); await new Promise(r => setTimeout(r, 30)); } for (let i = 0; i < 2; i++) { sc.update(); sc.draw(ctx); } return 'loaded ' + G3.loaded(['muse', 'claude'], st) + ' after ' + n + ' pictures'; }, st); say(st, r); }
   say('errors', err.length, err.slice(0, 3)); await b.close(); })().catch(e => { say('FAIL', e.message.slice(0, 200)); process.exit(1); });
