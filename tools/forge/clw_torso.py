@@ -103,6 +103,15 @@ def trunk(K):
     col = mixa(C['trous'] * .50, C['trous'] * .90, np.clip(.4 + .5 * fb(P, 26, 3, 3), 0, 1)); o = sheet_of('trunk', P, col, K.M['dark'], (16, 22), True, t=0, out=lambda p: np.c_[p[:, :2] - c0, 0 * p[:, 2]], soft=.2, texel=.45)
     def fix(x): copy_weights(K.body, x, 3); m, W = weights_of(x); W = np.asarray(W).copy(); m, W = move(m, W, ('uarm', 'farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4'), 'chest', 1.); m, W = move(m, W, ('clav',), 'chest', .7); m, W = move(m, W, ('thigh', 'shin'), 'hips', 1.); set_weights(x, m, W, smooth=2)
     fix(o); h = bpy.data.objects.get(o.get('hi', '')); h and fix(h); o['tris'] = 99999; o['nocull'] = 1; print('trunk', len(o.data.polygons), co(o).min(0).round(3), co(o).max(0).round(3)); return o
+def neckcore(K):
+    """A closed dark neck from the shirt up into the hood: bent forward, one looked between scarf and vest through where his neck should be."""
+    Q = co(K.body); zs = np.array([1.415, 1.440, 1.465, 1.490, 1.515, 1.540, 1.560]); ce = []; rr = []
+    for z in zs:
+        q = Q[(abs(Q[:, 2] - z) < .008) & (abs(Q[:, 0]) < .075)]; bk = q[abs(q[:, 0]) < .02][:, 1].max() - .007; w = min(.056, np.percentile(abs(q[:, 0]), 92) - .006); ce.append((0, bk - w, z)); rr.append(w)                       # back edge just under the skin of the nape
+    ce, rr = np.array(ce), np.array(rr); print('neck core', rr.round(3), ce[:, 1].round(3)); T = np.r_[zs[0] - .012, zs, zs[-1] + .012]; ce = np.vstack([ce[:1], ce, ce[-1:]]); rr = np.r_[rr[0] * .3, rr, rr[-1] * .3]; t2 = np.linspace(0, len(T) - 1, 40); f = lambda v: np.interp(t2, np.arange(len(T)), v); A = np.arange(40) / 40 * 2 * pi; R = f(rr)[:, None]
+    P = np.stack([np.sin(A) * R, f(ce[:, 1])[:, None] - np.cos(A) * R, f(T)[:, None] + 0 * A], -1); o = sheet_of('neckcore', P, np.broadcast_to(C['trous'] * .7, P.shape), K.M['dark'], (8, 11), True, t=0, out=lambda p: np.c_[p[:, 0], p[:, 1] - ce[:, 1].mean(), 0 * p[:, 2]], soft=.05, texel=.3)
+    def fix(x): z = co(x)[:, 2]; a, b = smoothstep(1.425, 1.465, z), smoothstep(1.490, 1.540, z); set_weights(x, ['chest', 'neck', 'head'], np.stack([1 - a, a * (1 - b), a * b], 1))
+    fix(o); h = bpy.data.objects.get(o.get('hi', '')); h and fix(h); o['tris'] = 99999; o['nocull'] = 1; return o
 def armcore(K):
     """A plain arm inside the sleeve and the wraps, in stiff pieces with round ends that turn in one another like ball joints: behind a sleeve that gapes at the armpit, or a wrist bent hard, there is an arm and not the sky."""
     Q = co(K.body); out = []; sh, el, wr = [np.array(K.J[k], float) for k in ('shoulder', 'elbow', 'wrist')]; pal = wr + (wr - el) / np.linalg.norm(wr - el) * .034
@@ -194,4 +203,4 @@ def steel(K):
     S = Shell((.158, .004, 1.349), (.80, 0, -.60), .090, .085, .006, 62, -1, .9); out.append(armour('spauld', S, 2 * 62 * D2R * .08, .088, M['bronze'], 'clav.R', bronzeplate(50, [(-.045, .05, .6, 1)], .006, C['bronze'] * .8), (5, 9), None, .005, texel=1.4)); S = Shell((.230, .006, 1.265), (.46, 0, -.88), .125, .0800, -.0125, 42, -1, 1.)
     out.append(armour('spauld', S, 2 * 42 * D2R * .078, .125, M['bronze'], 'uarm.R', bronzeplate(51, (), .006, C['bronze'] * .7), (6, 6), None, .005, lambda v: np.interp(v, [0, .7, 1], [1, 1, .86]), texel=1.3)); return out
 def parts(K):
-    v = vest(K); s = sleeves(K); K.over = [bvh_of(v), bvh_of(s)]; K.sleeve = s; lp = lapels(K, v); out = [v, s, undershirt(K), trunk(K)] + armcore(K) + lp; out += strapring(K, [v] + lp); out += [armstrap(K, s, 1, .66), armstrap(K, s, -1, .56)]; return out
+    v = vest(K); s = sleeves(K); K.over = [bvh_of(v), bvh_of(s)]; K.sleeve = s; lp = lapels(K, v); out = [v, s, undershirt(K), trunk(K), neckcore(K)] + armcore(K) + lp; out += strapring(K, [v] + lp); out += [armstrap(K, s, 1, .66), armstrap(K, s, -1, .56)]; return out

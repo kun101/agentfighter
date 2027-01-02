@@ -35,7 +35,7 @@ def hands(K):
     Pl, Nl = co(lo), normals(lo); _, f2, a2, d2 = local(Pl); g2 = np.where(d2 > .02, 1, smoothstep(np.array(cutd)[f2] - .002, np.array(cutd)[f2] + .002, a2)); set_co(lo, Pl + Nl * (.0024 * g2)[:, None]); setcol(lo, M['skin'], (1, 1, 1)); lo.name = 'hands'; mod(lo, 'TRIANGULATE'); lo['tris'] = 4200; lo['texel'] = 1.7; lo['nocull'] = 1; print('hands', len(lo.data.polygons), len(hi.data.polygons)); out.append(setpair(lo, hi)); return out
 def chains(J): return [dict(name='clavpad' + 'LR'[s < 0], parent='clav.' + 'LR'[s < 0], pts=[(J['shoulder'][0] * s, J['shoulder'][1], J['shoulder'][2]), (J['shoulder'][0] * s, J['shoulder'][1], J['shoulder'][2] + .03)]) for s in (1, -1)] + [dict(name='wristpad' + 'LR'[s < 0], parent='farm.' + 'LR'[s < 0], pts=[(J['wrist'][0] * s, J['wrist'][1], J['wrist'][2]), (J['wrist'][0] * s, J['wrist'][1], J['wrist'][2] + .03)]) for s in (1, -1)]
 def cuffed(K, parts):
-    """Between forearm and hand lies a bone that takes half the turn of the hand (claw.js): the cuff and the root of the glove hang on it, so a hand turned right over does not wring the wrist."""
+    """Between forearm and hand lies a bone that turns with the hand but takes only half its bend (claw.js): the cuff and the root of the glove hang on it."""
     a, b = np.array(K.J['elbow'], float), np.array(K.J['wrist'], float); ln = np.linalg.norm(b - a); d = (b - a) / ln
     for o in parts:
         if o.get('rigid') or o.name.startswith('armcore'): continue

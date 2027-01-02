@@ -20,7 +20,7 @@ export function claw(a) {
     if (/^copper_/.test(n)) m.userData.u.uRimM.value = .55;
     if (/_(canvas|linen|rope|leather|flesh)$/.test(n)) warm(m, fist);
     if (/_eye$/.test(n)) glow(m, eye, '{ vec2 w = vec2(0.); outgoingLight += uClwC * (gIris * (.55 + .75 * smoothstep(.25, .75, length(diffuseColor.rgb)))) * uClw.x; outgoingLight = outgoingLight * .7 + uClwC * .035 * uClw.x; }');
-    else if (/^copper_/.test(n)) glow(m, hot, `{ vec3 h = vRest - vec3(0., ${HALO.y}, ${HALO.z}); float r = length(h.xy), back = smoothstep(-.02, -.06, vRest.z + .06), ring = exp(-pow((r - .178) / .030, 2.)); float n = cn(vRest * 34. + vec3(0., -uClw.z * .012, uClw.z * .006)), v = smoothstep(.50, .86, n); outgoingLight += uClwC * back * ring * (v * v * 1.5 + .05) * uClw.y; }`);
+    else if (/^copper_/.test(n)) glow(m, hot, `{ vec3 h = vRest - vec3(0., ${HALO.y}, ${HALO.z}); float r = length(h.xy), back = smoothstep(-.02, -.06, vRest.z + .06), ring = exp(-pow(abs(r - .178) / .030, 2.)); float n = cn(vRest * 34. + vec3(0., -uClw.z * .012, uClw.z * .006)), v = smoothstep(.50, .86, n); outgoingLight += uClwC * back * ring * (v * v * 1.5 + .05) * uClw.y; }`);
   }
   for (const ch of a.cs || []) if (/^(skirt[LM]|capeE)/.test(ch.n) && Array.isArray(ch.P)) { ch.P = ch.P.slice(); ch.P[1] *= 2.6; } // the coat stands away from his lead leg, the long end flies behind him
   // the long coat tail and the sash end sweep out to his left when he poses; in a fight that is where the opponent stands, so there they stream out behind his back
@@ -36,13 +36,18 @@ export function claw(a) {
 const SWEEP = { skirtT: 1, skirtM: .95, skirtL: .30, capeE: .95, tabB: .45 }; // how far a breeze in the scene turns each piece to the side he faces
 const RISE = { skirtT: .62, skirtM: 1.18 }; // and how steeply it falls there: the long edge high, the torn edge below it
 const AWAY = { skirtT: 1, capeE: 1, skirtM: .55, skirtL: .15, tabB: .5 };
-// three helper bones on each side: the shoulder plates and the top of the sleeve follow the swing of the arm without its turning, the knee cap takes half the bend of the knee, and the cuff half the turn of the hand
+// three helper bones on each side: the shoulder plates and the top of the sleeve follow the swing of the arm without its turning, the knee cap takes half the bend of the knee, and the cuff half the bend of the wrist
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion();
 function helpers(a) {
   const b = a.bones, R = a.R; for (const s of ['L', 'R']) {
     const pad = b[`clavpad${s}0`], cap = b[`shincap${s}0`], u = R['uarm' + s], c = R['clav' + s], t = R['thigh' + s], k = R['shin' + s], w = b[`wristpad${s}0`], f = R['farm' + s], h = R['hand' + s];
     if (pad) { q0.copy(c.q).multiply(b['uarm' + s].quaternion).multiply(q1.copy(u.q).invert()); p.copy(a.dir['uarm' + s]).normalize(); q.copy(p).applyQuaternion(q0); q0.setFromUnitVectors(p, q); pad.quaternion.copy(c.q).invert().multiply(q0).multiply(R[`clavpad${s}0`].q); }
-    if (w) { q0.copy(f.q).multiply(b['hand' + s].quaternion).multiply(q1.copy(h.q).invert()); if (q0.w < 0) q0.set(-q0.x, -q0.y, -q0.z, -q0.w); q1.identity().slerp(q0, .5); w.quaternion.copy(f.q).invert().multiply(q1).multiply(R[`wristpad${s}0`].q); } // a hand turned right over no longer wrings the wrist to a thread
+    const x = a.tw && a.tw[s], fa = b['farm' + s], ha = b['hand' + s], A = b['twa' + s], B = b['twb' + s];
+    if (x && A && B) { // a hand turned nearly right over wrings the forearm to a thread: the elbow end takes its share of the turn. The cuff turns with the hand and takes half its bend
+      q0.copy(f.lq).invert().multiply(fa.quaternion); const e = a.twist(q0, x); q0.copy(ha.quaternion).multiply(q1.copy(h.lq).invert()); let d = a.twist(q0, x); const g = Math.max(0, Math.min(1, (Math.abs(d) - .9) / .8)) * (d - e) / 2;
+      if (Math.abs(g) > .001) { fa.quaternion.multiply(q1.setFromAxisAngle(x, g)); ha.quaternion.premultiply(q1.setFromAxisAngle(x, -g)); d -= g; A.quaternion.setFromAxisAngle(x, -e - g); B.quaternion.setFromAxisAngle(x, d); }
+      if (w) { q0.copy(ha.quaternion).multiply(q1.copy(h.lq).invert()).multiply(q1.setFromAxisAngle(x, -d)); if (q0.w < 0) q0.set(-q0.x, -q0.y, -q0.z, -q0.w); w.quaternion.identity().slerp(q0, .5).multiply(q1.setFromAxisAngle(x, d)).multiply(R[`wristpad${s}0`].lq); }
+    }
     if (cap) { q0.copy(t.q).multiply(b['shin' + s].quaternion).multiply(q1.copy(k.q).invert()); if (q0.w < 0) q0.set(-q0.x, -q0.y, -q0.z, -q0.w); q1.identity().slerp(q0, .55); cap.quaternion.copy(t.q).invert().multiply(q1).multiply(R[`shincap${s}0`].q); const o = R[`shincap${s}0`]; q.set(0, 0, 1).applyQuaternion(q1).applyQuaternion(q0.copy(t.q).invert()); cap.position.copy(o.lp).addScaledVector(q, -.042 * Math.min(1, 2.2 * Math.acos(Math.min(1, Math.abs(q1.w))) / .9)); } // a bent knee is flatter: the cap comes closer
   }
 }

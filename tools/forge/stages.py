@@ -964,46 +964,250 @@ def trench():
     return dict(water=dict(y=70, w=1200, q=66), wall2=dict(y=52, w=1200, q=64), whale=dict(y=44, w=1200, q=50, soft=2.5, move=dict(mode='pass', x0=58, x1=-58, every=80, dur=46)), wall1=dict(y=26, w=1500, q=66), ray=dict(y=21, w=1600, q=60, soft=1., move=dict(mode='pass', x0=32, x1=-32, every=55, dur=34)), hall=dict(y=12, w=2040, q=68), wreck=dict(y=9.4, q=74), weed=dict(y=8., w=1600, q=60, sway=(.10, 1., 0., 5.)), near=dict(y=4.7, q=70), ground=0)
 
 def paris():
-    cob = tx('cobblestone_floor_04', 2.6, '#b8a8a0', gloss=(.1, .55), bump=1.2); ground(cob); wall = [tx('beige_wall_001', 3.2, c) for c in ('#f0dcc0', '#e6ccb4', '#eedfd0')]; trim = tx('plastered_wall', 3, '#f4e8d6', bump=.3); zinc = tx('roof_slates_02', 2, '#7a88a8'); iron = pm('iron', '#15161c', .4, .7); lit = [room('win%d' % i, c, e * 1.25, .55) for i, (c, e) in enumerate((('#ffc878', 3.2), ('#ffb060', 2.2), ('#ffe0a8', 2.6)))]; dkw = pm('dw', '#1d2636', .1, .3); navy = pm('navy', '#1c2c56', .35, 0, 0, .5); burg = pm('burg', '#6a1a28', .35, 0, 0, .5); gold = pm('gold', '#d8a23e', .28, 1); leaf = pm('leaf', '#3f6a35', .7, vary=.5)
-    bx('ground', (80, 8, .16), (0, 9.4, .0), tx('slate_floor', 2.4, '#b8aca8', gloss=(.2, .6)), bev=.02)
-    T = lambda z: 7.2 * (1 - z / 40) ** 2.1 + .5                        # lattice tower on the skyline
+    """A small square at dusk just after rain: the cafe on a cut corner with its terrace, a street that bends away uphill towards an iron tower in the haze, shops on the other side."""
+    from mathutils import Euler
+    key = 'paris'; iron = pm('iron', '#16181c', .45, .6); brass = pm('brass', '#a8813c', .3, 1); gilt = pm('gilt', '#c8a050', .38, .7); cream = pm('cream', '#a59b88', .6); glas = pm('ware', '#c8ccd0', .08); white = pm('white', '#b8b4ac', .5); wood = pm('wood', '#5a4030', .55, vary=.5); marb = tx('marble_01', 1.2, '#b8b4ac', gloss=(.2, .4)); green = pm('green', '#1e352c', .4, .2, vary=.4)
+    stone = [grime(tx('beige_wall_001', 3.2, c), k) for c, k in (('#c0bab2', .5), ('#aaa39c', .6), ('#a2a0a0', .55), ('#bcb0a2', .65))]; old = grime(tx('plastered_wall', 2.2, '#a89c8c'), .75); trim = grime(tx('plastered_wall', 3, '#b4aa9c', bump=.5), .5); kerb = grime(tx('concrete_wall_008', 2.5, '#a09a98'), .5); zinc = grime(pm('zinc', '#565b64', .45, .3, vary=.45), .5); pot = grime(pm('pot', '#8a5a44', .85), .5); joint = pm('joint', '#4a433c', .9); joinery = pm('join', '#8f8a7e', .55)
+    street = lambda X, Y: rect(X, Y, -1.55, 4.15, 4.3, 99, .05)
+    floor('cobblestone_floor_08', 2.15, '#8b8c8a', gloss=.5, puddles=[(-4.7, 1.4, 1.5, 1), (2.9, -1.0, 1.2, .9), (6.1, 2.2, 1.9, 1), (-8.4, -.6, 1.3, .9), (.3, 3.5, 1.5, .9), (1.6, 7.6, 1.7, 1), (-2.3, -1.6, 1.1, .8), (.2, 5.6, 1.2, .9)], cover=.08, mark='crack', relief=.03, sat=.45,
+          b=dict(name='square_concrete_pavers', size=2.4, sat=.35, tint='#8a8684', gloss=.42, where=lambda X, Y: rect(X, Y, -99, 99, 4.45, 99) * (1 - street(X, Y))))
+    for cx, cy in ((1.3, 1.9), (-6.6, 2.9)): hoop(cx, cy, .33, .05, '#3c3c40', gloss=.5); hoop(cx, cy, .20, .03, '#3c3c40', gloss=.5); hoop(cx, cy, .08, .03, '#3c3c40', gloss=.5)
+    for x in (-3.6, 7.9): [paint([(x + i * .07, 4.1), (x + i * .07 + .035, 4.1), (x + i * .07 + .035, 4.32), (x + i * .07, 4.32)], '#1c1c1e', gloss=.3) for i in range(9)]                  # drains at the kerb
+    for x in (-1.62, 4.22): [line(x, y, x, y + .98, .17, c_, gloss=.25) for y, c_ in zip(np.arange(4.72, 15, 1.), ('#77726e', '#7f7a76', '#726d6a') * 4)]           # granite edge of the side street
+    q_ = random.Random(4)
+    for i in range(260):                                                         # petals lying in the joints, thick at the kerb under the trees
+        s = i % 2 * 2 - 1; x, y = s * 8.6 + q_.gauss(0, 2.8), min(4.3, 4.3 - abs(q_.gauss(0, 1.1))); a = q_.random() * 6.3; r = q_.uniform(.012, .022); paint([(x + math.cos(a + t) * r * k, y + math.sin(a + t) * r * k) for t, k in ((0, 1), (1.57, .6), (3.14, 1), (4.71, .6))], q_.choice(('#9a7078', '#a88488', '#8a6068')))
+
+    # many thousand small pieces: boxes with a broken edge, rods and balls go straight into one mesh per material, so the set builds in seconds
+    def raw(l, m, P, F): vs, fs = BOX.setdefault((l, m.name), (m, [], []))[1:]; i = len(vs); vs.extend(map(tuple, P)); fs.extend(tuple(i + q for q in f_) for f_ in F)
+    SG = [(a, b, c) for a in (-1, 1) for b in (-1, 1) for c in (-1, 1)]; BF = []
+    for ax in range(3):
+        o1, o2 = [q for q in range(3) if q != ax]
+        for s in (-1, 1): BF.append([next(i for i, c in enumerate(SG) if c[ax] == s and c[o1] == u and c[o2] == v) * 3 + ax for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+        for u in (-1, 1):
+            for v in (-1, 1): i, j = [next(i for i, c in enumerate(SG) if c[ax] == s and c[o1] == u and c[o2] == v) for s in (-1, 1)]; BF.append([i * 3 + o1, j * 3 + o1, j * 3 + o2, i * 3 + o2])
+    BF += [[i * 3, i * 3 + 1, i * 3 + 2] for i in range(8)]; C0 = np.array([[c[k] * (1 if k == ax else .8) for k in range(3)] for c in SG for ax in range(3)], float); BF = [f_ if np.dot(np.cross(C0[f_[1]] - C0[f_[0]], C0[f_[2]] - C0[f_[1]]), C0[f_].mean(0)) > 0 else f_[::-1] for f_ in BF]
+    def bx(l, dims, loc, m, rot=None, bev=0.):
+        if not bev and not rot: return qb(l, dims, loc, m)
+        h = np.array(dims, float) / 2; b = min(bev, h.min() * .9); P = np.array([[c[k] * (h[k] - (0 if k == ax else b)) for k in range(3)] for c in SG for ax in range(3)])
+        if rot: P = P @ np.array(Euler(rot).to_matrix()).T
+        raw(l, m, P + np.array(loc), BF)
+    def rod(l, pts, r, m, seg=8):
+        P = np.array([tuple(p) for p in pts], float); n = len(P); T = np.zeros_like(P); T[1:-1] = P[2:] - P[:-2]; T[0] = P[1] - P[0]; T[-1] = P[-1] - P[-2]; T /= np.maximum(np.linalg.norm(T, axis=1)[:, None], 1e-9); A = np.linspace(0, 2 * math.pi, seg, endpoint=False); R_ = list(r) if hasattr(r, '__len__') else [r] * n; out = []; u = np.array((0, 0, 1.))
+        for p, t_, r_ in zip(P, T, R_): s = np.cross(t_, u); s = s if np.linalg.norm(s) > 1e-3 else np.cross(t_, (1, 0, 0)); s = s / np.linalg.norm(s); u = np.cross(s, t_); out.append(p + (np.cos(A)[:, None] * s + np.sin(A)[:, None] * u) * r_)
+        raw(l, m, np.vstack(out), [(i * seg + k, i * seg + (k + 1) % seg, (i + 1) * seg + (k + 1) % seg, (i + 1) * seg + k) for i in range(n - 1) for k in range(seg)] + [tuple(range(seg))[::-1], tuple(range((n - 1) * seg, n * seg))])
+    def ball(l, r, c, m, k=(1, 1, 1), sg=10, rg=7): raw(l, m, [(c[0] + math.cos(a) * math.sin(b) * r * k[0], c[1] + math.sin(a) * math.sin(b) * r * k[1], c[2] + math.cos(b) * r * k[2]) for b in np.linspace(.02, math.pi - .02, rg) for a in np.linspace(0, 2 * math.pi, sg, endpoint=False)], [((j + 1) * sg + i, (j + 1) * sg + (i + 1) % sg, j * sg + (i + 1) % sg, j * sg + i) for j in range(rg - 1) for i in range(sg)])
+    def loop(l, r, t, c, m, n=12, seg=4): rod(l, [(c[0] + math.cos(a) * r, c[1], c[2] + math.sin(a) * r) for a in np.linspace(0, 2 * math.pi, n + 1)], t, m, seg)
+    def leaves(l, blobs, n, mats, s=.05, seed=1):
+        """Clouds of small leaves, in as many materials as given."""
+        r = np.random.default_rng(seed); k = len(mats)
+        for j, m in enumerate(mats):
+            P = []
+            for (cx, cy, cz, rx, ry, rz) in blobs: d = r.normal(size=(n // k, 3)); d /= np.linalg.norm(d, axis=1)[:, None]; P.append(d * (r.random((n // k, 1)) ** .45) * (rx, ry, rz) + (cx, cy, cz))
+            P = np.vstack(P); u = r.normal(size=P.shape); u /= np.linalg.norm(u, axis=1)[:, None]; v = np.cross(u, r.normal(size=P.shape)); v /= np.linalg.norm(v, axis=1)[:, None]; z = s * r.uniform(.6, 1.2, (len(P), 1)); Q = np.stack([P - u * z, P + v * z * .6, P + u * z, P - v * z * .6], 1).reshape(-1, 3); add(l, setm(from_data('lf', Q, np.arange(len(Q)).reshape(-1, 4), False), m))
+    leaf = [pm('lf%d' % i, c, .7) for i, c in enumerate(('#3c5234', '#2c4028', '#4c6038'))]; flo = [pm('fl' + c, c, .7) for c in ('#8a3a40', '#a8707a', '#b0a294')]; blos = [pm('bl%d' % i, c, .75) for i, c in enumerate(('#a87a84', '#8c5c68', '#b8949a', '#4a5638'))]
+
+    def bistro(l, x, y, rz, c='#7a2c30', z=.13):
+        """A woven cafe chair facing the camera at rz 0."""
+        M = lambda a, b, h: (x + a * math.cos(rz) - b * math.sin(rz), y + a * math.sin(rz) + b * math.cos(rz), z + h); ra = pm('rattan', '#8a6844', .6); wv = pm('weave' + c, c, .6, vary=.6)
+        for a, b in ((-.17, -.16), (.17, -.16)): rod(l, [M(a * 1.15, b * 1.15, 0), M(a, b, .45)], .013, ra, 6)
+        rod(l, [M(-.20, .22, 0), M(-.19, .17, .45), M(-.19, .22, .72), M(-.12, .25, .90), M(0, .26, .94), M(.12, .25, .90), M(.19, .22, .72), M(.19, .17, .45), M(.20, .22, 0)], .014, ra, 7); rod(l, [M(-.17, -.16, .22), M(.17, -.16, .22)], .008, ra, 5)
+        o = sheet('st', 9, 5, lambda u, v: M((u - .5) * .38, (v - .5) * .36, .45 + .015 * abs(u - .5))); add(l, setm(o, wv)); o = sheet('bk', 9, 7, lambda u, v: M((u - .5) * (.37 - .14 * max(0, v - .6) / .4), .19 + .06 * v, .52 + v * .38 * (1 - .25 * abs(2 * u - 1) ** 2))); add(l, setm(o, wv))
+    def table(l, x, y, kind=0, z=.13):
+        """Marble top, iron foot, and what stands on it."""
+        lathe(l, [(.0, .735), (.31, .735), (.315, .745), (.315, .762), (.30, .77), (0, .77)], (x, y, z), marb, 40); add(l, setm(torus('tr', .316, .009, (x, y, z + .752), 40, 6), brass)); lathe(l, [(.20, 0), (.19, .025), (.05, .07), (.028, .14), (.022, .4), (.035, .5), (.022, .55), (.03, .7), (.09, .735)], (x, y, z), iron, 16); t = z + .77
+        cup = lambda a, b: (lathe(l, [(0, 0), (.055, .004), (.062, .012)], (x + a, y + b, t), white, 16), lathe(l, [(.0, .012), (.022, .012), (.036, .035), (.038, .065), (.034, .065), (.0, .05)], (x + a, y + b, t), white, 16))
+        def wine(a, b, c): lathe(l, [(0, 0), (.032, .003), (.004, .01), (.004, .085), (.026, .11), (.034, .145), (.028, .185)], (x + a, y + b, t), glas, 14); lathe(l, [(0, .1), (.022, .112), (.030, .14), (0, .141)], (x + a, y + b, t), pm('wine' + c, c, .15), 12)
+        if kind == 0: cup(-.15, -.05); cup(.14, .06); lathe(l, [(.045, 0), (.05, .1), (.03, .19), (.035, .22)], (x + .02, y - .1, t), glas, 14)
+        if kind == 1: wine(-.14, 0, '#5a1420'); wine(.15, -.04, '#5a1420'); lathe(l, [(0, 0), (.037, 0), (.038, .2), (.015, .25), (.014, .31), (0, .31)], (x, y + .1, t), pm('btl', '#16261a', .1), 14)
+        if kind == 2: lathe(l, [(.07, 0), (.095, .2), (.1, .21), (.09, .2), (0, .17)], (x - .05, y + .02, t), pm('cool', '#a0a4a8', .25, 1), 20); wine(.15, -.08, '#a88c40'); o = lathe(l, [(0, .15), (.03, .2), (.015, .33), (0, .34)], (x - .06, y + .02, t), pm('btl', '#16261a', .1), 12)
+        lathe(l, [(.0, 0), (.035, 0), (.036, .055), (.033, .055)], (x + .03, y - .17, t), pm('vot', '#a8762c', .2, 0, .8), 12); ball(l, .011, (x + .03, y - .17, t + .05), pm('flame', '#ffc070', .4, 0, 9), (1, 1, 1.9)); lamp((x + .03, y - .2, t + .16), 2.2, '#ffb060', .04)
+    def post(l, x, y, h=4.1, z=0):
+        """Cast-iron lantern of the old kind: fluted foot, slim shaft, four panes."""
+        lathe(l, [(.17, 0), (.17, .10), (.13, .14), (.12, .5), (.15, .56), (.10, .62), (.055, .75), (.045, 1.2), (.06, 1.24), (.042, 1.3), (.032, h - .95), (.07, h - .88), (.03, h - .82), (.03, h - .72), (.10, h - .66)], (x, y, z), iron, 16); rod(l, [(x - .28, y, z + h - 1.05), (x + .28, y, z + h - 1.05)], .013, iron, 6); a, b, z0, z1 = .11, .20, z + h - .66, z + h - .18
+        [rod(l, [(x + s * a, y + q * a, z0), (x + s * b, y + q * b, z1)], .011, iron, 5) for s in (-1, 1) for q in (-1, 1)]; lathe(l, [(.30, 0), (.27, .03), (.13, .17), (.10, .22), (.03, .24), (.03, .30), (.0, .33)], (x, y, z1), iron, 4)
+        for s, q in ((0, -1), (-1, 0), (1, 0)): u = (1, 0) if q else (0, 1); add(l, setm(from_data('pn', [(x + s * a - u[0] * a, y + q * a - u[1] * a, z0), (x + s * a + u[0] * a, y + q * a + u[1] * a, z0), (x + s * b + u[0] * b, y + q * b + u[1] * b, z1), (x + s * b - u[0] * b, y + q * b - u[1] * b, z1)], [(0, 1, 2, 3)], False), pm('milk', '#e0a868', .4, 0, .5)))
+        ball(l, .055, (x, y - .17, (z0 + z1) / 2), pm('gas', '#ffc888', .4, 0, 9), (1, .6, 1.5)); lamp((x, y - .35, (z0 + z1) / 2 - .05), 95, '#ffbe84', .12)
+    def balcony(l, x0, x1, y, z, dep=.32, h=.92):
+        """Wrought iron: rails, bars, a scroll in every third field, on a thin stone slab."""
+        bx(l, (x1 - x0 + .1, dep + .08, .09), ((x0 + x1) / 2, y - dep / 2, z - .05), trim, bev=.02); f = y - dep; n = max(4, int((x1 - x0) / .105))
+        for zz, r in ((.06, .009), (h * .78, .008), (h, .017)): rod(l, [(x0, y, z + zz), (x0, f, z + zz), (x1, f, z + zz), (x1, y, z + zz)], r, iron, 6)
+        for i in range(n + 1):
+            x = x0 + (x1 - x0) * i / n; rod(l, [(x, f, z + .06), (x, f, z + h)], .0065, iron, 4)
+            if i < n and i % 3 == 1: loop(l, .036, .006, (x + (x1 - x0) / n / 2, f, z + h * .89), iron); loop(l, .045, .006, (x + (x1 - x0) / n / 2, f, z + h * .42), iron)
+    def flowers(l, x0, x1, y, z, seed):
+        bx(l, (x1 - x0, .17, .15), ((x0 + x1) / 2, y, z), pot, bev=.01); k = max(1, int((x1 - x0) / .3)); B = [(x0 + (i + .5) * (x1 - x0) / k, y - .02, z + .13 + .03 * (i % 2), .2, .12, .13) for i in range(k)]; leaves(l, B, 90, leaf[:2], .035, seed); leaves(l, B, 36, [flo[seed % 3]], .026, seed + 50)
+    SH = [pm('sh%d' % i, c, .65, vary=.3) for i, c in enumerate(('#6a7a80', '#8a8678', '#56645c'))]
+    def house(l, cx, y, w, h, m, deg=0, shop=None, name=None, col='#1e2c44', awn=None, n=3, g=3.55, roof=2.3, fh=2.85, lit=.34, long_=0, d=3.4, dorm=True, size=.34, idep=2.2, shut=.7, seed=0, stack=1):
+        """One town house: painted timber shop front, cut stone above with real window openings, iron balconies, zinc mansard with dormers and chimney stacks. Everything turns about the middle of its front."""
+        with turned(l, cx, y, deg):
+            x0, x1 = cx - w / 2, cx + w / 2; k = max(1, int((h - g) / fh + .15)); W = [(x0 + (i + .5) * w / n, g + 1.36 + j * fh, min(1.0, w / n * .46), 2.1 - .12 * j) for j in range(k) for i in range(n)]; wall(l, x0, x1, g, h, y, .3, m, W); bx(l, (w - .02, d - .34, h - g), (cx, y + .34 + (d - .34) / 2, (h + g) / 2), m)
+            for j in range(k): bx(l, (w + .1, .42, .15), (cx, y, g + j * fh), trim, bev=.03)
+            for z in np.arange(g + .5, h - .3, .48):                            # courses of cut stone: thin shadow lines between the windows
+                X = [x0] + [v for a, zz, b, c in W if abs(z - zz) < c / 2 + .1 for v in (a - b / 2 - .14, a + b / 2 + .14)] + [x1]; [qb(l, (b - a, .012, .014), ((a + b) / 2, y - .002, z), joint) for a, b in zip(X[::2], X[1::2]) if b - a > .1]
+            bx(l, (w + .12, .62, .16), (cx, y - .06, h - .02), trim, bev=.04); bx(l, (w + .04, .4, .14), (cx, y - .02, h - .17), trim, bev=.03); [qb(l, (.11, .2, .12), (x0 + (i + .5) * w / int(w / .3), y - .19, h - .17), trim) for i in range(int(w / .3))]
+            for i, (a, z, b, c) in enumerate(W):
+                flatwin(l, a, y + .05, z, b, c, lit, joinery); [qb(l, (b, .05, .035), (a, y + .05, z + q * c), joinery) for q in (-.14, .18)]; qb(l, (.07, .06, c), (a, y + .05, z), joinery)
+                [bx(l, (.13, .10, c + .1), (a + s * (b / 2 + .065), y - .03, z), trim, bev=.015) for s in (-1, 1)]; bx(l, (b + .4, .16, .17), (a, y - .05, z + c / 2 + .10), trim, bev=.03); bx(l, (.2, .2, .24), (a, y - .06, z + c / 2 + .09), trim, bev=.03)
+                if R.random() < shut:
+                    for s in (-1, 1):
+                        sw = min(b / 2, (w / n - b) / 2 - .17); o = bx(l, (sw, .045, c - .04), (a + s * (b / 2 + .15 + sw / 2), y - .07, z), SH[seed % 3], bev=.006); [qb(l, (sw * .8, .02, .018), (a + s * (b / 2 + .15 + sw / 2), y - .098, z - c / 2 + .14 + q * .085), pm('shl%d' % (seed % 3), ('#4c5a60', '#6a675c', '#3e4a44')[seed % 3], .7)) for q in range(int((c - .2) / .085))]
+                j = i // n
+                if not (long_ and j == 0): balcony(l, a - b / 2 - .08, a + b / 2 + .08, y, z - c / 2 + .02, .16, .8)
+                if R.random() < .42: flowers(l, a - b / 2, a + b / 2, y - (.16 if not (long_ and j == 0) else .46) - .02, z - c / 2 + .14, i + seed * 7)
+            if long_: balcony(l, x0 + .25, x1 - .25, y, g + .31, .62, .95); [bx(l, (.14, .5, .3), (x0 + .5 + i * (w - 1) / n, y - .22, g + .1), trim, bev=.04) for i in range(n + 1)]
+            # roof: a steep zinc front with standing seams, dormers, party walls, chimneys
+            y1, z0, z1 = y + .95, h + .06, h + roof; add(l, setm(from_data('mans', [(x0, y - .12, z0), (x1, y - .12, z0), (x1, y1, z1), (x0, y1, z1), (x1, y + d, z1 + .25), (x0, y + d, z1 + .25)], [(0, 1, 2, 3), (3, 2, 4, 5)], False), zinc)); [rod(l, [(x0 + (i + .5) * w / int(w / .55), y - .14, z0), (x0 + (i + .5) * w / int(w / .55), y1 - .02, z1)], .016, zinc, 4) for i in range(int(w / .55))]; rod(l, [(x0, y1, z1), (x1, y1, z1)], .05, zinc, 8)
+            if dorm:
+                for i in range(n):
+                    a = x0 + (i + .5) * w / n; bx(l, (.98, 1.1, 1.5), (a, y + .55, h + .92), trim, bev=.03); bx(l, (1.14, 1.2, .1), (a, y + .5, h + 1.70), zinc, bev=.03); [bx(l, (.11, .1, 1.35), (a + s * .36, y - .03, h + .9), trim, bev=.015) for s in (-1, 1)]; on = R.random() < lit; bx(l, (.62, .04, 1.16), (a, y - .01, h + .92), pm('dorm1', '#a87c50', .4, 0, .35) if on else pm('dorm0', '#10141c', .12), bev=0); [qb(l, (.62, .04, .03), (a, y - .04, h + .92 + q), joinery) for q in (-.2, .2)]; qb(l, (.04, .04, 1.16), (a, y - .04, h + .92), joinery)
+            for s in ((-1, 1) if stack else ()):
+                X = cx + s * (w / 2 - .17); bx(l, (.34, d - .2, roof + .5), (X, y + d / 2 + .2, h + roof / 2 + .25), old, bev=.02)
+                if stack == 1 and s < 0: continue
+                bx(l, (.5, 1.5, 1.0), (X, y + 1.5, z1 + .75), pm('brk', '#7a5a4c', .9, vary=.5), bev=.02); bx(l, (.58, 1.6, .1), (X, y + 1.5, z1 + 1.28), trim, bev=.02); [lathe(l, [(.10, 0), (.085, .3), (.11, .32), (.1, .36), (.07, .36)], (X, y + 1.0 + q * .33, z1 + 1.32), pot, 12) for q in range(4)]
+            x = x0 + .14; rod(l, [(x, y - .1, .1), (x, y - .1, h - .25)], .05, pm('pipe', '#5a6068', .5, .5), 8); [qb(l, (.16, .11, .045), (x, y - .09, z), iron) for z in np.arange(.9, h, 1.5)]
+            if not shop:                                                       # plain ground floor: stone, a door, a barred window
+                H_ = [(x0 + (i + .5) * w / n, 1.25 if i % 2 else 1.85, .95, 2.5 if i % 2 else 1.3) for i in range(n)]; wall(l, x0, x1, 0, g, y, .3, m, H_); [qb(l, (w, .012, .016), (cx, y - .002, z), joint) for z in (.5, 3.0)]
+                for i, (a, z, b, c) in enumerate(H_):
+                    if i % 2: bx(l, (b, .06, c), (a, y + .16, z), pm('door%d' % (i + seed), ('#33463c', '#4a2a2c', '#2c3a50')[(i + seed) % 3], .4, vary=.3), bev=.01); [bx(l, (.3, .03, .8), (a + s * .22, y + .12, z + q), pm('door%d' % (i + seed), '#333333'), bev=.015) for s in (-1, 1) for q in (-.6, .45)]
+                    else: flatwin(l, a, y + .05, z, b, c, lit, joinery)
+                return
+            p1, p2 = pm('pt' + col, col, .32, 0, 0, .35, .3), pm('ptd' + col, '#%02x%02x%02x' % tuple(int(int(col[i:i + 2], 16) * .6) for i in (1, 3, 5)), .4); iw = w - .5; bw = iw / max(2, round(iw / 1.15)); kb = max(2, round(iw / 1.15)); dr = kb // 2 if kb > 2 else 0
+            for s in (-1, 1): bx(l, (.25, .5, g - .1), (cx + s * (w / 2 - .125), y + .2, (g - .1) / 2), trim, bev=.02); bx(l, (.2, .16, 2.85), (cx + s * (iw / 2 - .06), y - .05, 1.5), p1, bev=.015); bx(l, (.10, .03, 2.2), (cx + s * (iw / 2 - .06), y - .13, 1.55), p2, bev=.01); bx(l, (.24, .2, .22), (cx + s * (iw / 2 - .06), y - .05, .2), p1, bev=.02)
+            interior(l, cx, y + .14, iw - .2, 2.7, idep, shop, z=.12, light=2.6)
+            bx(l, (iw + .1, .2, .62), (cx, y - .04, 3.16), p1, bev=.015); bx(l, (iw + .2, .34, .09), (cx, y - .08, 3.50), p1, bev=.025); bx(l, (iw + .1, .26, .06), (cx, y - .06, 2.86), p1, bev=.02)
+            if name: text(l, name, (cx, y - .145, 3.16), size, gilt, depth=.012, font='PlayfairDisplaySC-Bold.ttf'); [qb(l, (iw - .3, .012, .012), (cx, y - .146, z), gilt) for z in (2.95, 3.38)]
+            for i in range(kb):
+                a = cx - iw / 2 + (i + .5) * bw; door = i == dr
+                if not door: bx(l, (bw - .04, .14, .56), (a, y + .05, .38), p1, bev=.01); bx(l, (bw - .3, .03, .32), (a, y - .03, .40), p2, bev=.012)
+                else: bx(l, (bw - .1, .05, .72), (a, y + .12, .5), p1, bev=.01); bx(l, (bw - .4, .03, .46), (a, y + .08, .5), p2, bev=.012); rod(l, [(a - bw / 2 + .18, y + .04, 1.05), (a - bw / 2 + .18, y + .04, 1.4)], .013, brass, 6); bx(l, (bw, .5, .12), (a, y - .1, .06), trim, bev=.02)
+                [qb(l, (.06, .1, 2.7), (a + s * bw / 2, y + .06, 1.5), p1) for s in (-1, 1)]; [qb(l, (bw, .09, .055), (a, y + .06, z), p1) for z in (2.2, 2.8)]
+            lamp((cx, y - .9, 2.3), 48, '#ffc080', .15)
+            if awn:
+                wl = 'awn' if l == 'shop' else l
+                a0, a1, N_ = cx - iw / 2 - .05, cx + iw / 2 + .05, max(6, int(iw / .34)); N_ += 1 - N_ % 2
+                for i in range(N_):
+                    u0, u1 = a0 + (a1 - a0) * i / N_, a0 + (a1 - a0) * (i + 1) / N_; F = lambda u, t: (u, y - .2 - 1.15 * t, 2.84 - .46 * t - .05 * math.sin(math.pi * t)); mt = pm('aw' + awn[i % 2], awn[i % 2], .85, vary=.4); o = sheet('aw', 2, 7, lambda a, b: F(u0 + (u1 - u0) * a, b)); add(wl, setm(o, mt)); um = (u0 + u1) / 2
+                    o = from_data('va', [(u0, y - 1.355, 2.38), (u1, y - 1.355, 2.38), (u1, y - 1.36, 2.2), (um + (u1 - um) * .6, y - 1.36, 2.15), (um, y - 1.36, 2.13), (um - (u1 - um) * .6, y - 1.36, 2.15), (u0, y - 1.36, 2.2)], [(0, 1, 2, 3, 4, 5, 6)], False); add(wl, setm(o, mt))
+                [rod(wl, [(x, y - .02, 2.2), (x, y - 1.33, 2.37)], .012, iron, 5) for x in (a0 + .04, a1 - .04)]
+            x = cx + w / 2 - .2                                                 # bracket lamp: washes the stone beside the shop
+            rod(l, [(x, y, g + .55), (x, y - .25, g + .72), (x, y - .42, g + .6)], .014, iron, 6); lathe(l, [(.02, .1), (.12, 0), (.11, 0), (.0, .08)], (x, y - .42, g + .48), iron, 14); ball(l, .038, (x, y - .42, g + .49), pm('wl', '#ffc98c', .4, 0, 6)); lamp((x, y - .5, g + .42), 20, '#ffbe84', .06)
+
+    burg, navy, moss, plum = '#4c1a22', '#1c2a44', '#22382e', '#3a2a3c'; AWB, AWN, AWG = ('#6a2a2e', '#8a7f6c'), ('#2c3c58', '#8a7f6c'), ('#2e4a3c', '#867d6c')
+    # left: the cafe, its corner cut, the wall running back along the street; beyond it a taller house that comes towards us
+    house('shop', -8.0, 11.2, 7.0, 6.5, stone[0], 0, 'cafe', 'CAFÉ DU MISTRAL', burg, AWB, n=4, long_=1, lit=.4, size=.40, idep=2.6, stack=0)
+    house('shop', -3.5, 12.2, 2.83, 6.5, stone[0], 45, 'cafe', 'CAFÉ', burg, None, n=1, lit=.4, size=.36, idep=1.3, d=2.2, long_=1, stack=0, seed=1)
+    house('shop', -2.5, 15.3, 4.2, 6.5, stone[0], 90, None, None, n=2, lit=.4, d=2.4, seed=1, stack=1)
+    for x in (-10.2, -8.7, -7.2): bx('shop', (1.3, .05, 1.25), (x, 13.6, 2.05), brass, bev=.02); bx('shop', (1.2, .05, 1.15), (x, 13.58, 2.05), pm('mirror', '#8a8272', .34, 1))                     # mirrors and bottles behind the bar
+    for i in range(44): x = -10.85 + i * .099; lathe('shop', [(0, 0), (.032, .004), (.033, .17), (.012, .22), (.011, .28), (0, .285)], (x, 13.45 - .05 * (i % 2), 1.40), pm('btl%d' % (i * 7 % 4), ('#1c3422', '#6a3a14', '#5a5444', '#3a1418')[i * 7 % 4], .12), 8)
+    bx('shop', (4.6, .2, .03), (-8.7, 13.42, 1.385), wood); rod('shop', [(-10.9, 12.55, 1.24), (-6.6, 12.55, 1.24)], .015, brass, 6)
+    for x, r, k in ((-10.3, .5, 3), (-7.2, -.4, 4), (-5.6, .2, 11)): figure('shop', x, 12.6, .13, rz=r, seed=k)
+    with turned('shop', -11.5, 11.2, 14), turned('awn', -11.5, 11.2, 14): house('shop', -14.3, 11.2, 5.6, 9.4, stone[1], 0, 'florist', 'FROMAGES', navy, AWN, n=3, seed=2, stack=2, size=.34)
+    # right: bookshop on the corner, florist, bakery; the row comes a little towards us
+    with turned('shop', 7, 11.6, -9), turned('awn', 7, 11.6, -9):
+        house('shop', 6.0, 12.6, 2.83, 6.35, old, -45, 'library', 'LIVRES', moss, None, n=1, d=2., idep=1.3, size=.32, stack=0, seed=5)
+        house('shop', 9.6, 11.6, 5.2, 6.35, stone[3], 0, 'library', 'LE PETIT MODÈLE', moss, AWG, n=3, size=.34, seed=5, stack=1)
+        house('shop', 14.9, 11.6, 5.4, 9.3, stone[2], 0, 'noodle', 'TOKENS & FILS', plum, AWB, n=3, size=.36, seed=3, stack=2)
+        house('shop', 5.0, 16.4, 5.4, 6.35, old, -90, None, None, n=3, d=2.2, seed=5, stack=1)
+    # the street: bends to the right, uphill, every front a little more turned to us
+    house('side', -2.3, 20.6, 6.0, 7.4, stone[2], 86, None, None, n=3, seed=0, d=3, roof=2.0); house('side', -1.7, 26.4, 5.6, 6.3, stone[3], 82, 'cafe', None, moss, AWG, n=3, seed=2, d=3)
+    house('side', 6.6, 23.0, 6.5, 7.8, stone[1], -88, 'noodle', None, navy, AWN, n=3, seed=1, d=3)
+    house('end', -.6, 32.4, 6.2, 6.6, stone[0], 72, None, None, n=3, seed=2, d=3, roof=1.9); house('end', 2.9, 38.6, 5.8, 5.9, stone[3], 30, 'florist', None, burg, AWB, n=3, seed=1, d=3, roof=1.7); house('end', 9.6, 38.6, 6.4, 5.6, stone[2], -6, None, None, n=3, seed=5, d=3, stack=1, roof=1.7)
+    for x, y, z in ((-.6, 23.2, 4.3), (4.9, 20.6, 4.2), (3.2, 33.5, 4.2)): l = 'side' if y < 28 else 'end'; post(l, x, y, 3.7)
+    def gable(xa, xb, y, h, m):                                                 # blind side walls: seen only when the camera stands far to one side
+        W = [(a, z, .95, 1.5) for a in np.arange(xa + 1.5, xb - .6, 2.1) for z in (2.0, 5.3)]; wall('side', xa, xb, 0, h, y, .25, m, W); bx('side', (xb - xa, .5, .2), ((xa + xb) / 2, y, h), trim, bev=.04); bx('side', (xb - xa, .36, .14), ((xa + xb) / 2, y, 3.6), trim, bev=.03); [flatwin('side', a, y, z, b, c, .5, joinery) for a, z, b, c in W]; [qb('side', (xb - xa, .012, .014), ((xa + xb) / 2, y - .002, z), joint) for z in np.arange(.5, h - .3, .48)]; lamp((xa + 1.3 if xa > 0 else xb - 1.3, y - 1.1, 4.0), 60, '#ffcf9a', .2)
+    gable(7.0, 14.5, 19.5, 7.7, stone[1]); gable(-10.2, -2.75, 17.5, 7.2, stone[2])
+    # roofs behind, then the tower, then the far hill
+    for i in range(17):
+        x = -44 + i * 5.6 + R.uniform(-1, 1); h = R.uniform(5.5, 9.5) if not 0 < x < 14 else R.uniform(4., 5.4); y = 50 + R.uniform(-4, 4); m = R.choice(stone); bx('roofs', (5.7, 5, h), (x, y, h / 2), m); add('roofs', setm(from_data('rf', [(x - 2.9, y - 2.6, h), (x + 2.9, y - 2.6, h), (x + 2.8, y - 1.5, h + 1.8), (x - 2.8, y - 1.5, h + 1.8), (x + 2.8, y + 2, h + 2.2), (x - 2.8, y + 2, h + 2.2)], [(0, 1, 2, 3), (3, 2, 4, 5)], False), zinc))
+        for q in range(4): [qb('roofs', (.75, .1, 1.3), (x - 2.1 + q * 1.4, y - 2.52, z), pm('rw1', '#c08a58', .5, 0, .42) if R.random() < .26 else pm('rw0', '#2c3038', .3)) for z in np.arange(1.2, h - .6, 2.1)]
+        bx('roofs', (.5, 1.8, 2.0), (x + 2.6, y - .2, h + 2.0), old); [lathe('roofs', [(.13, 0), (.11, .5), (.09, .5)], (x + 2.6, y - .8 + q * .5, h + 3), pot, 8) for q in range(3)]
+    tw = pm('tower', '#4a3c38', .7, .2); H_ = 27.5; TX = 7.6; T = lambda z: 6.4 * (1 - z / (H_ + 1.2)) ** 2.05 + .26; A_ = lambda z: V((TX, 78, z))
     for s in (-1, 1):
         for d in (-1, 1):
-            rod('tower', [(7 + s * T(z), 78 + d * T(z), z) for z in np.linspace(0, 38, 16)], .4, iron, 6)
-            for i in range(22): z0, z1 = 37 * (i / 22) ** .9, 37 * ((i + 1) / 22) ** .9; rod('tower', [(7 - T(z0), 78 + d * T(z0), z0), (7 + T(z1), 78 + d * T(z1), z1)], .13, iron, 4); rod('tower', [(7 + T(z0), 78 + d * T(z0), z0), (7 - T(z1), 78 + d * T(z1), z1)], .13, iron, 4)
-    for z in (9, 17, 37): bx('tower', (T(z) * 2.5, T(z) * 2.5, .9), (7, 78, z), iron)
-    rod('tower', [(7, 78, 38), (7, 78, 43)], .2, iron, 6)
-    for z in np.linspace(1, 37, 26): [add('tower', setm(sphere('tl', .24, (7 + s * T(z), 78 - T(z) - .3, z), 6, 5), pm('tl', '#ffc860', .4, 0, 14))) for s in (-1, 1)]
-    for i in range(14): x = -48 + i * 7.2; h = R.uniform(5, 9); bx('roofs', (7, 6, h), (x, 45, h / 2), R.choice(wall)); add('roofs', setm(from_data('rf', [(x - 3.6, 42, h), (x + 3.6, 42, h), (x + 3, 44, h + 2), (x - 3, 44, h + 2)], [(0, 1, 2, 3)], False), zinc)); [qb('roofs', (.8, .1, 1.3), (x - 2.4 + q * 1.6, 41.95, z), R.choice(lit + [dkw])) for q in range(4) for z in np.arange(1.5, h - 1, 2)]; [bx('roofs', (.5, .5, 1.3), (x + q, 46, h + 2.2), pm('chim', '#a8604a', .8)) for q in (-1.5, .2, 1.8)]
-    def house(x, w, m, shop, name, aw):
-        Y = 12; cx = x + w / 2; H = 9.6; bx('fac', (w, 3, H), (cx, Y + 1.5, H / 2), m); n = max(2, int(w / 2.0)); nx = lambda q: x + (q + .5) * w / n
-        for z in (3.55, 6.5, 9.5): bx('fac', (w + .16, .5, .2), (cx, Y - .05, z), trim, bev=.04)
-        for q in range(-1, 2, 2): [bx('fac', (.42, .14, .44), (cx + q * (w / 2 - .22), Y - .04, z), trim, bev=.03) for z in np.arange(3.95, 9.3, .52)]
-        for fz in (5.0, 7.95):
-            for q in range(n):
-                X = nx(q); on = R.random() < .62; bx('fac', (.92, .06, 1.9), (X, Y - .02, fz), R.choice(lit) if on else dkw); [bx('fac', (a, .1, b), (X + c, Y - .06, fz + d), trim) for a, b, c, d in ((.05, 1.9, 0, 0), (.92, .05, 0, .45), (.92, .05, 0, -.3), (.1, 2.06, -.5, 0), (.1, 2.06, .5, 0))]; bx('fac', (1.3, .22, .16), (X, Y - .08, fz + 1.08), trim, bev=.03)
-                for s in (-1, 1): bx('fac', (.48, .07, 1.9), (X + s * .8, Y - .05, fz), pm('shut', '#8fa8b8', .6)); [qb('fac', (.4, .02, .03), (X + s * .8, Y - .095, fz - .85 + k * .1), pm('shut2', '#6f8898', .6)) for k in range(18)]
-                [rod('rail', [(X - .62 + k * .124, Y - .42, fz - .95), (X - .62 + k * .124, Y - .42, fz - .3)], .012, iron, 4) for k in range(11)]; rod('rail', [(X - .64, Y - .05, fz - .3), (X - .64, Y - .42, fz - .3), (X + .64, Y - .42, fz - .3), (X + .64, Y - .05, fz - .3)], .024, iron, 6); bx('rail', (1.34, .42, .07), (X, Y - .24, fz - .98), trim)
-                if R.random() < .6:
-                    P = []; F = []
-                    for _ in range(170): c = V((X + R.uniform(-.58, .58), Y - .46 + R.gauss(0, .07), fz - .38 + R.gauss(.04, .11))); u = V((R.uniform(-1, 1), R.uniform(-1, 1), R.uniform(-1, 1))).normalized() * .055; v = u.cross(V((.2, .9, .3))).normalized() * .055; i = len(P); P += [c - u - v, c + u - v, c + u + v, c - u + v]; F.append((i, i + 1, i + 2, i + 3))
-                    add('rail', setm(from_data('fl', P[:400], F[:100], False), leaf)); add('rail', setm(from_data('fl2', P, F[100:], False), pm('ger' + str(q % 2), ('#e0384a', '#f08ab0')[q % 2], .6)))
-        add('fac', setm(from_data('mans', [(x - .05, Y - .1, H), (x + w + .05, Y - .1, H), (x + w - .1, Y + 1.1, H + 2.6), (x + .1, Y + 1.1, H + 2.6)], [(0, 1, 2, 3)], False), zinc)); [(bx('fac', (1.0, 1, 1.5), (nx(q), Y + .35, H + .95), trim, bev=.03), bx('fac', (.7, .04, 1.1), (nx(q), Y - .17, H + .95), R.choice(lit))) for q in range(n)]
-        pc = navy if aw == '#1f3a78' else burg; bx('fac', (w - .1, .3, 3.3), (cx, Y - .06, 1.75), pc, bev=.02); k = max(3, int(w / 1.35))
-        for q in range(k): X = x + (q + .5) * w / k; bx('fac', (w / k * .8, .05, 2.0), (X, Y - .22, 1.65), lit[q % 3] if q != k // 2 else lit[2]); [bx('fac', (.045, .08, 2.0), (X + o, Y - .25, 1.65), pc) for o in (-.2, .2)]; bx('fac', (w / k * .8, .08, .05), (X, Y - .25, 2.15), pc)
-        bx('fac', (w - .1, .14, .62), (cx, Y - .26, 3.12), pc, bev=.03); text('fac', name, (cx, Y - .36, 3.12), .46, pm('glt', '#ffd070', .3, .4, 2.4)); nn = int(w / .36)
-        for q in range(nn): a, b = x + .1 + q * (w - .2) / nn, x + .1 + (q + 1) * (w - .2) / nn; add('awn', setm(from_data('aw', [(a, Y - .3, 2.78), (b, Y - .3, 2.78), (b, Y - 1.75, 2.28), (a, Y - 1.75, 2.28), (b, Y - 1.76, 2.06), ((a + b) / 2, Y - 1.76, 1.99), (a, Y - 1.76, 2.06)], [(0, 1, 2, 3), (3, 2, 4, 5, 6)], False), pm('a' + (aw if q % 2 else 'w'), aw if q % 2 else '#f6ecdc', .8)))
-        lamp((cx - w * .25, Y - 1.2, 1.9), 120, '#ffb868', .6); lamp((cx + w * .25, Y - 1.2, 1.9), 120, '#ffb868', .6)
-    x = -29.4
-    for i, (w, nm, aw) in enumerate(((8.4, 'BOULANGERIE', '#1f3a78'), (9.4, 'LA FENÊTRE', '#b01f2c'), (10.6, 'CAFÉ DU MISTRAL', '#b01f2c'), (8.8, 'LE PETIT MODÈLE', '#1f3a78'), (9.4, 'TOKENS & FILS', '#b01f2c'), (8.6, 'FROMAGES', '#1f3a78'))):
-        house(x, w, wall[i % 3], i, nm, aw); x += w + (.0 if i != 2 else 4.4)
-    for x in (-12.6, -8.4, -4.2, 4.4, 8.8, 13): put('ter', 'outdoor_table_chair_set_01', (x, 8.2, .08), .95, R.uniform(-.5, .5)); lathe('ter', [(.03, .8), (.03, .9), (.045, .92), (0, 1.0)], (x, 8.2, .08), pm('cndl', '#ffd080', .4, 0, 14), 8); lamp((x, 7.9, 1.25), 12, '#ffb060', .1)
-    for x in (-10.5, 10.9): rod('ter', [(x, 8.6, .1), (x, 8.6, 2.7)], .035, trim, 8); add('ter', setm(from_data('par', [(x, 8.6, 3.0)] + [(x + math.cos(a) * 1.5, 8.6 + math.sin(a) * 1.5, 2.45) for a in np.linspace(0, 2 * math.pi, 9)[:-1]], [(0, i, i % 8 + 1) for i in range(1, 9)], False), pm('parc', '#c02a34', .8)))
-    for x in (-14.8, -6.4, 2.2, 6.6, 15): put('ter', 'planter_box_01', (x, 7.4, .08), .55, 0); P = []; F = []; [(lambda c, u, v: (P.extend([c - u - v, c + u - v, c + u + v, c - u + v]), F.append((len(P) - 4, len(P) - 3, len(P) - 2, len(P) - 1))))(V((x + R.gauss(0, .3), 7.4 + R.gauss(0, .2), .95 + R.gauss(0, .2))), V((.06, .01, .03)), V((.01, .03, .06))) for _ in range(420)]; add('ter', setm(from_data('bush', P, F, False), leaf))
-    for x in (-9.2, -.6, 8.4): put('near', 'street_lamp_01', (x, 5, 0), 4.3, 0); lamp((x, 4.6, 3.8), 190, '#ffbe78', .2)
-    for i in range(7): a = -24 + i * 7; c = [(a + 7 * t, 7.0, 5.6 - 1.1 * math.sin(math.pi * t)) for t in np.linspace(0, 1, 13)]; rod('bulb', c, .012, iron, 4); [add('bulb', setm(sphere('bb', .065, (p[0], p[1], p[2] - .09), 10, 8), pm('bulb', '#ffcf80', .4, 0, 24))) for p in c]
-    sky('belfast_sunset_puresky', .8, 2.6, vis=.42, tint=(1.15, .72, .95)); lamp((14, -9, 11), 900, '#ffb080', 6, 'AREA', (0, 10, 2)); lamp((-12, -7, 9), 420, '#90a0ff', 6, 'AREA', (0, 10, 2))
-    return dict(far=95, tower=78, roofs=42, fac=12, rail=11.6, awn=10.4, ter=8, bulb=7, near=5, ground=0)
+            Z = np.linspace(0, H_ - 2, 24); rod('tower', [(TX + s * T(z), 78 + d * T(z), z) for z in Z], .17, tw, 5); inn = [z for z in Z if z < 16]; rod('tower', [(TX + s * T(z) * (.5 + .4 * (1 - z / 16) * .2), 78 + d * T(z), z) for z in inn], .11, tw, 4)
+        for d in (-1, 1):
+            zs = [(H_ - 2) * (i / 26) ** .92 for i in range(27)]
+            for a, b in zip(zs, zs[1:]):
+                if b < 16: [rod('tower', [(TX + s * T(a) * u, 78 + d * T(a), a), (TX + s * T(b) * v, 78 + d * T(b), b)], .05, tw, 4) for u, v in ((1, .56), (.56, 1))]
+                else: rod('tower', [(TX - s * T(a), 78 + d * T(a), a), (TX + s * T(b), 78 + d * T(b), b)], .05, tw, 4)
+                rod('tower', [(TX + s * T(b), 78 + d * T(b), b), (TX + s * T(b) * (.56 if b < 16 else -1), 78 + d * T(b), b)], .045, tw, 4)
+    for z, k in ((6.0, 1.25), (13.0, 1.35), (24.6, 1.9)): bx('tower', (T(z) * 2 * k, T(z) * 2 * k, .42), (TX, 78, z), tw, bev=.05); bx('tower', (T(z) * 2 * k * 1.06, T(z) * 2 * k * 1.06, .12), (TX, 78, z + .34), tw)
+    rod('tower', [(TX + math.cos(a) * 4.3, 78 - T(3.5), 1.3 + math.sin(a) * 4.0) for a in np.linspace(.15, math.pi - .15, 20)], .16, tw, 5); lathe('tower', [(.42, 0), (.42, .7), (.25, 1.0), (.1, 1.2), (.06, 3.2), (0, 3.4)], (TX, 78, H_ - 2.2), tw, 10)
+    for i in range(46): x = -84 + i * 3.8 + R.uniform(-1, 1); h = R.uniform(3, 6.5) + 5 * math.exp(-((x + 26) / 20) ** 2); bx('far', (R.uniform(3, 5), 3, h), (x, 92 + R.uniform(-2, 2), h / 2), stone[i % 4])
+    for dx, r, z in ((0, 2.5, 13.), (-4, 1.2, 11.5), (4, 1.2, 11.5)): x = -27 + dx; bx('far', (r * 1.9, 3, z), (x, 90, z / 2), stone[0]); lathe('far', [(r, 0), (r * .98, r * .9), (r * .75, r * 1.9), (r * .35, r * 2.6), (r * .12, r * 2.75), (r * .12, r * 3.1), (0, r * 3.3)], (x, 90, z), stone[0], 20)                 # a white church of our own on the far hill
+    m, t, b = nt('skyback'); N, L = t.nodes.new, t.links.new; g = N('ShaderNodeNewGeometry'); mp = N('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (.010, .01, .045); ns = N('ShaderNodeTexNoise'); ns.inputs['Detail'].default_value = 7; ns.inputs['Scale'].default_value = 2.0; sp = N('ShaderNodeSeparateXYZ'); q = N('ShaderNodeMapRange'); q.inputs['From Min'].default_value = 4; q.inputs['From Max'].default_value = 58; ad = N('ShaderNodeMath'); ad.operation = 'MULTIPLY_ADD'; ad.inputs[1].default_value = .62; su = N('ShaderNodeMath'); su.operation = 'SUBTRACT'; su.inputs[1].default_value = .30; cr = N('ShaderNodeValToRGB'); e = cr.color_ramp.elements; e[0].position, e[0].color = .0, (.95, .50, .25, 1); e[1].position, e[1].color = 1., (.060, .066, .135, 1)
+    for p, c in ((.27, (.68, .33, .22, 1)), (.52, (.33, .19, .21, 1)), (.76, (.14, .115, .19, 1))): k = e.new(p); k.color = c
+    L(g.outputs['Position'], mp.inputs[0]); L(mp.outputs[0], ns.inputs['Vector']); L(g.outputs['Position'], sp.inputs[0]); L(sp.outputs[2], q.inputs['Value']); L(ns.outputs[0], ad.inputs[0]); L(q.outputs[0], ad.inputs[2]); L(ad.outputs[0], su.inputs[0]); L(su.outputs[0], cr.inputs[0]); L(cr.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1.45; b.inputs['Base Color'].default_value = (0, 0, 0, 1); o = from_data('sky', [(-220, 130, -5), (220, 130, -5), (220, 130, 140), (-220, 130, 140)], [(0, 1, 2, 3)], False); o.visible_diffuse = False; add('far', setm(o, m))
+    for k in range(7): x, z = 9 + k * .9 * (1 if k % 2 else -.8), 8.8 + (k * 37 % 7) * .22; [add('bird', setm(from_data('bd', [(x, 26, z), (x + s * .12, 26.05, z + .05 + .02 * (k % 3)), (x + s * .30, 26, z + .03 + .05 * (k % 3 - 1)), (x + s * .13, 26, z - .03)], [(0, 1, 2, 3)], False), pm('bird', '#2a2a30', .8))) for s in (-1, 1)]; ball('bird', .05, (x, 26, z - .01), pm('bird', '#2a2a30', .8), (.8, 2.2, .8))
+
+    # terrace: second row of tables, chairs of the guests, parasols
+    def parasol(x, y, open_=True, c=('#6a2a2e', '#9c907c')):
+        rod('ter', [(x, y, .14), (x, y, 2.95 if not open_ else 2.6)], .02, wood, 8); lathe('ter', [(.24, .14), (.24, .2), (.05, .24), (.04, .4)], (x, y, 0), iron, 20)
+        if open_:
+            for i in range(8): a0, a1 = [(i + e) * math.pi / 4 + .2 for e in (0, 1)]; f = lambda u, v: (x + (math.cos(a0) * (1 - u) + math.cos(a1) * u) * 1.42 * v, y + (math.sin(a0) * (1 - u) + math.sin(a1) * u) * 1.42 * v, 2.57 - .42 * v ** 1.25 - .05 * v * math.sin(math.pi * u)); o = sheet('ps', 7, 7, f); add('ter', setm(o, pm('ps' + c[0], c[0], .85, vary=.4))); o = sheet('pv', 7, 2, lambda u, v: (lambda p: (p[0], p[1], p[2] - v * (.13 + .03 * math.sin(math.pi * u * 3))))(f(u, 1.))); add('ter', setm(o, pm('ps' + c[1], c[1], .85, vary=.4)))
+        else: o = sheet('pc', 33, 9, lambda u, v: (x + math.cos(u * 6.283) * (.05 + .10 * v * (1 - .55 * v) * (1.1 + .4 * math.sin(u * 50))), y + math.sin(u * 6.283) * (.05 + .10 * v * (1 - .55 * v) * (1.1 + .4 * math.sin(u * 50))), 2.95 - 1.75 * v)); add('ter', setm(o, pm('ps' + c[0], c[0], .85, vary=.4)))
+    lamp((-9.3, 7.2, 2.2), 14, '#ffc080', .3); lamp((-5.5, 8.4, 2.5), 14, '#ffc080', .3); parasol(-9.3, 7.7); parasol(-12.0, 8.3, False); parasol(-4.1, 8.0, False, ('#8c826e', '#6a2a2e'))
+    seats = [(-9.45, 6.55, 0), (-6.75, 6.45, 1), (-4.15, 6.6, 2)]
+    for x, y, k in seats: table('near', x, y - .25, k); bistro('ter', x - .66, y + .12, 1.25); bistro('ter', x + .66, y + .12, -1.25)
+    for x, y, r in ((-8.2, 8.3, .3), (-5.6, 8.6, -.4)): table('ter', x, y, 0); bistro('ter', x - .55, y + .15, .9 + r); bistro('ter', x + .5, y + .25, -.8 + r)
+    table('near', 7.35, 6.3, 1); bistro('ter', 6.7, 6.75, 1.1, '#2e4a3c'); bistro('ter', 7.95, 6.7, -1.2, '#2e4a3c')
+    # in front of the shops: flower stand, bread crates, a poster column of our own, a bookseller's green box
+    for i in range(3): bx('ter', (1.9, .34, .05), (9.0, 9.6 + i * .32, .45 + i * .26), wood, bev=.01)
+    for i in range(12): x, j = 8.25 + (i % 4) * .5, i // 4; lathe('ter', [(.10, 0), (.13, .26), (.14, .27), (.12, .25)], (x, 9.6 + j * .32, .48 + j * .26), pm('zn', '#7a8088', .4, .8), 14); leaves('ter', [(x, 9.6 + j * .32, .92 + j * .26, .17, .14, .15)], 60, leaf[:1], .04, i); leaves('ter', [(x, 9.58 + j * .32, .98 + j * .26, .17, .13, .11)], 60, [flo[i % 3]], .034, i + 30)
+    X, Y = 9.9, 7.7; lathe('ter', [(.66, .13), (.66, .3), (.60, .34), (.58, .7), (.56, .74), (.56, 2.72), (.62, 2.76), (.62, 2.84)], (X, Y, 0), green, 12); lathe('ter', [(.86, 2.84), (.84, 2.96), (.66, 3.06), (.60, 3.14), (.58, 3.3), (.42, 3.55), (.16, 3.72), (.06, 3.76), (.05, 3.9), (.08, 3.95), (.0, 4.1)], (X, Y, 0), green, 24); [lathe('ter', [(.0, 0), (.045, .02), (.05, .1), (0, .16)], (X + math.cos(a) * .8, Y + math.sin(a) * .8, 2.94), green, 8) for a in np.linspace(0, 6.283, 13)[:-1]]
+    def poster(a, w, z0, z1, back, lines):
+        r = .568; f = lambda u, v: (X + math.sin(a + (u - .5) * w / r) * r, Y - math.cos(a + (u - .5) * w / r) * r, z0 + (z1 - z0) * v); add('ter', setm(sheet('po', 13, 2, f), pm('po' + back, back, .75, vary=.4)))
+        for s, z, sz, c, fo in lines: o = text('ter', s, (0, 0, z), sz, pm('pt' + c, c, .7), depth=0, font=fo); p = co(o); th = a + p[:, 0] / r; set_co(o, np.stack([X + np.sin(th) * (r + .006), Y - np.cos(th) * (r + .006), p[:, 2]], 1))
+    O_, B_, P_ = 'Oswald.ttf', 'BebasNeue-Regular.ttf', 'PlayfairDisplaySC-Bold.ttf'; poster(-.95, .62, 1.0, 2.5, '#8c6a3a', [('BAL', 2.2, .30, '#2a1a20', P_), ('DES', 1.9, .16, '#2a1a20', P_), ('BOTS', 1.6, .24, '#5a1c20', P_), ('samedi', 1.2, .11, '#2a1a20', P_)]); poster(.22, .62, .9, 2.55, '#24384a', [('GRAND', 2.25, .2, '#a89a80', B_), ('TOURNOI', 2.0, .185, '#a89a80', B_), ('5', 1.55, .5, '#a0523a', B_), ('SEPT', 1.12, .18, '#a89a80', B_)]); poster(1.35, .6, 1., 2.4, '#5a2a30', [('OPÉRA', 2.1, .2, '#b0a48c', P_), ('0/1', 1.6, .3, '#b0a48c', P_)])
+    lamp((X - .5, Y - 1.1, 2.9), 12, '#ffcf9a', .1)
+    X2, Y2 = -12.9, 6.5; bx('ter', (2.1, .7, .55), (X2, Y2, 1.1), green, bev=.02); bx('ter', (2.14, .06, .62), (X2, Y2 + .42, 1.72), green, (-.35, 0, 0), .015); [bx('ter', (.07, .07, .85), (X2 + s * .95, Y2 + q * .26, .5), iron) for s in (-1, 1) for q in (-1, 1)]; books('ter', X2 - .98, X2 + .98, 1.38, Y2 + .2, .22, .30, [pm('bq%d' % i, c, .7) for i, c in enumerate(('#6a2a2a', '#2c4058', '#8a7a58', '#3c5040', '#9a8e78'))]); [bx('ter', (.3, .015, .42), (X2 - .7 + i * .48, Y2 - .36, 1.1), pm('pr%d' % i, c, .8), bev=0) for i, c in enumerate(('#8c8068', '#6a4a3c', '#54686c', '#8a7048'))]
+
+    # front row: kerb, hedge boxes, bollards and a chain, lamps, bicycle, menu board, fountain, trees
+    bx('near', (40, .3, .15), (-21.55, 4.55, .055), kerb, bev=.02); bx('near', (40, .3, .15), (24.15, 4.55, .055), kerb, bev=.02); [qb('near', (.008, .31, .155), (x, 4.55, .055), joint) for x in np.arange(-14.5, 15, 1.03) if not -1.6 < x < 4.2]
+    for x, w in ((-10.9, 1.5), (-8.05, 1.3), (-5.45, 1.1)):
+        bx('near', (w, .42, .46), (x, 5.45, .36), pm('box', '#2a3a34', .5, .1, vary=.3), bev=.02); [bx('near', (.05, .46, .5), (x + s * w / 2, 5.45, .38), pm('boxd', '#1c2824', .5), bev=.01) for s in (-1, 1)]; B = [(x - w / 2 + (i + .5) * w / 5, 5.45, .76, w / 7, .17, .17) for i in range(5)]; leaves('near', B, 520, leaf, .030, int(-x)); leaves('near', B, 26, [flo[1]], .024, int(-x) + 9)
+    B = [x for x in (-12.4, -10.1, -7.8, -5.5, -3.75, 5.6, 7.9, 10.2, 12.5)]; [lathe('near', [(.075, .12), (.075, .2), (.05, .24), (.045, .78), (.06, .81), (.045, .84), (.062, .92), (.04, .99), (0, 1.0)], (x, 4.85, 0), iron, 14) for x in B]
+    for a, b_ in zip(B, B[1:]): (b_ - a < 3) and rod('near', [(a + (b_ - a) * t, 4.85, .80 - .22 * 4 * t * (1 - t)) for t in np.linspace(0, 1, 15)], .012, iron, 5)
+    for x, y in ((-2.35, 5.0), (4.95, 5.0), (-13.1, 5.0), (13.4, 5.)): post('near', x, y, 4.1, .12)
+    put('near', 'standing_chalkboard_01', (-3.02, 5.35, .13), 1.05, .35)
+    with turned('near', -3.02, 5.35, 20): [text('near', s_, (-3.02, 5.35 - .235 + (z - .55) * .30, z), sz, pm('chalk', '#c0bcb0', .9), rot=(math.pi / 2 - .29, 0, 0), depth=0, font='PermanentMarker-Regular.ttf') for s_, z, sz in (('plat du jour', .98, .085), ('soupe 7', .84, .07), ('tarte 5', .73, .07), ('vin 4', .62, .07))]
+    def bike(x, y, c, tilt=.10):
+        Q = lambda a, h: (x + a, y + h * tilt, .13 + h); fr = pm('bk' + c, c, .3, .3, coat=.5); blk = pm('blk', '#141416', .6)
+        for a in (-.52, .52): o = add('near', setm(torus('wh', .33, .016, (0, 0, 0), 40, 8, rot=(math.pi / 2, 0, 0)), blk)); o.matrix_world = Matrix.Translation(Q(a, .345)) @ Matrix.Rotation(-tilt, 4, 'X'); [rod('near', [Q(a + math.cos(t) * .31, .345 + math.sin(t) * .31), Q(a - math.cos(t) * .31, .345 - math.sin(t) * .31)], .0022, pm('spk', '#9a9ca0', .3, .9), 3) for t in np.linspace(0, math.pi, 10)[:-1]]
+        for a, b in (((-.52, .345), (-.10, .30)), ((-.10, .30), (-.20, .80)), ((-.52, .345), (-.19, .74)), ((-.10, .30), (.36, .72)), ((-.19, .74), (.34, .80)), ((.33, .88), (.40, .64)), ((.40, .64), (.52, .345))): rod('near', [Q(*a), Q(*b)], .014, fr, 7)
+        rod('near', [Q(-.20, .80), Q(-.22, .90)], .011, brass, 6); bx('near', (.25, .13, .06), Q(-.23, .93), pm('sad', '#4a2c1c', .5), bev=.025); rod('near', [Q(.33, .88), Q(.32, .98)], .011, brass, 6); [rod('near', [(x + .32, y + .098 + s * .02, 1.11), (x + .36, y + .098 + s * .20, 1.13), (x + .24, y + .098 + s * .25, 1.12)], .011, blk, 6) for s in (-1, 1)]; add('near', setm(torus('cr', .09, .008, Q(-.10, .30), 24, 6, rot=(math.pi / 2, 0, 0)), brass)); bx('near', (.30, .30, .22), (x + .52, y + .09, .99), pm('bask', '#7a5a38', .8, vary=.6), bev=.03); leaves('near', [(x + .52, y + .07, 1.16, .17, .14, .11)], 110, [leaf[0], flo[2]], .035, 5)
+    bike(8.9, 5.2, '#3c5a58')
+    X, Y = 6.35, 5.35; lathe('near', [(.36, .12), (.36, .2), (.28, .24), (.26, .55), (.30, .6), (.42, .74), (.43, .80), (.38, .80), (.2, .74), (0, .73)], (X, Y, 0), green, 8); [lathe('near', [(.04, .78), (.03, .86), (.028, 1.5), (.045, 1.58)], (X + math.cos(a) * .2, Y + math.sin(a) * .2, 0), green, 10) for a in np.linspace(.78, 7.06, 5)[:-1]]; lathe('near', [(.32, 1.58), (.33, 1.66), (.25, 1.74), (.24, 1.84), (.14, 2.02), (.05, 2.10), (.05, 2.2), (.07, 2.25), (0, 2.36)], (X, Y, 0), green, 16); rod('near', [(X, Y, 1.58), (X, Y, .76)], .008, pm('water', '#a8b4b8', .1), 6)                         # a drinking fountain of our own design
+    for x, s in ((-10.6, 1), (12.0, -1)):                                        # two blossoming trees, one on each side
+        y = 6.2; bark = grime(pm('bark', '#3a302a', .9, vary=.6), .5); P0 = V((x, y, .05)); rod('tree', [(x, y, .05), (x + .02, y, .4), (x - .05 * s, y, 1.4), (x + .05 * s, y, 2.5), (x + .12 * s, y, 3.2)], [.17, .12, .105, .095, .08], bark, 12); r = random.Random(3 + s); C = []
+        for i in range(9): a = i * 2.4; ln = r.uniform(.9, 1.7); e = V((x + .1 * s + math.cos(a) * ln, y + math.sin(a) * ln * .6, 3.5 + r.uniform(.1, 1.7))); rod('tree', [(x + .08 * s, y, 2.6 + i * .07), (x + .1 * s + math.cos(a) * ln * .5, y + math.sin(a) * ln * .3, 3.1 + i * .06), tuple(e)], [.05, .035, .012], bark, 7); C.append((e.x, e.y, e.z + .1, r.uniform(.5, .8), r.uniform(.45, .7), r.uniform(.32, .5)))
+        leaves('tree', C, 760, blos, .052, 7 + s)
+    def bulbs(a, b, sag, n):
+        P = [V(a).lerp(V(b), t) - V((0, 0, sag * 4 * t * (1 - t))) for t in np.linspace(0, 1, n)]; rod('tree', P, .012, iron, 4); [(ball('tree', .036, (p.x, p.y, p.z - .07), pm('bulb', '#ffc078', .4, 0, 3.4), (1, 1, 1.25)), rod('tree', [p, p - V((0, 0, .04))], .012, iron, 5)) for p in P[1:-1]]
+    bulbs((-10.5, 6.2, 4.6), (-2.35, 6.0, 4.5), .62, 20); bulbs((-2.35, 6.0, 4.5), (4.95, 6.0, 4.5), .55, 17); bulbs((4.95, 6.0, 4.5), (11.9, 6.2, 4.7), .5, 16)
+    for x in (-9, -5, -1, 3, 7): lamp((x, 6.3, 3.9), 9, '#ffc080', .6)
+
+    # people: guests at the tables, a waiter, couples, neighbours at the shops
+    c = Cast('evening', 10, seed=5); sit = {'drop': .44, 'thigh.L': (.16, -1, -.06), 'thigh.R': (-.16, -1, -.02), 'shin.L': (.02, .06, -1), 'shin.R': (-.02, -.1, -1)}; S_ = dict(act='work', pose=sit); [q.update(u) for q, u in zip(c, (
+        dict(act='work', kit='shirt', sex='male', do='quiff', hat=None, top='#a8a49a', low='#17181c', print=None, beard=.35, skin='#c68f6c', yaw=.3), dict(act='fold', kit='jacket', sex='male', top='#232e48', do='short', hat=None, yaw=-.3), dict(act='phone', kit='coat', sex='female', top='#8a6c48', do='bob', hat=None, beard=0, yaw=.25),
+        dict(act='hips', kit='skirt', sex='female', top='#5a222c', do='long', hat=None, beard=0), dict(act='pocket', kit='coat', sex='male', top='#3c3f46', hat='beanie', trim='#4a2a2c', beard=.85), dict(act='clap', kit='knit', sex='female', top='#9a907c', do='bun', hat=None, beard=0, print='stripe'),
+        dict(S_, kit='jacket', sex='male', top='#2a3448', do='short', hat=None, cheer='clap', yaw=.95), dict(S_, act='phone', kit='coat', sex='female', top='#8c7048', do='long', hat=None, beard=0, cheer='phone', yaw=.9), dict(S_, kit='knit', sex='male', top='#5a2a30', do='afro', hat=None, cheer='fists', yaw=.75), dict(S_, kit='jacket', sex='female', top='#7a7468', do='bob', hat=None, beard=0, cheer='clap', yaw=.85)))]
+    up = list(range(6)); pl = crowd(key, c, [(-10.5, -2.6, 8.9, .13, 7, dict(rows=up)), (-1.2, .2, 9.6, 0, 2, dict(rows=[1, 2, 4])), (8.9, 13, 6.6, .13, 5, dict(rows=up)), (5.6, 13, 8.6, .13, 5, dict(rows=up))], lite=14, mid=.6, lum=.060, cap=70)
+    for (x, y, k), (a, b_) in zip(seats + [(7.33, 6.6, 0)], ((6, 7), (8, 9), (9, 6), (8, 7))): pl[:0] = [[round(x - .62, 2), y + .05, .13, 1., a, 1, .95, 0], [round(x + .62, 2), y + .05, .13, .98, b_, -1, 1.02, 0]]
+    # end walls: park railings on a low stone wall, with a box of flowers
+    def own(fn, *a, **k): flush(); n = len(LAY.get('_w', [])); fn('_w', *a, **k); flush(); o = LAY['_w'][n:]; del LAY['_w'][n:]; return o
+    st = grime(tx('beige_wall_001', 2.4, '#b4a898'), .6); X = WALL_X
+    for a, b_, p in ((-3.2, -.8, 'fixed'), (-.8, .8, 'mid'), (.8, 2.9, 'fixed'), (2.9, 5., 'fixed')):
+        cc, ln = (a + b_) / 2, b_ - a; wall_add(own(bx, (.34, ln - .01, .40), (-X - .2, cc, .20), st), 'fixed'); wall_add(own(bx, (.42, ln - .01, .09), (-X - .2, cc, .445), st), p)
+        n = round(ln / .3); [wall_add(own(rod, [(-X - .2, a + (i + .5) * ln / n, .47), (-X - .2, a + (i + .5) * ln / n, 1.55)], .014, green, 3), p) for i in range(n)]; [wall_add(own(rod, [(-X - .2, a, z), (-X - .2, b_, z)], .018, green, 4), p) for z in (.58, 1.38)]; [wall_add(own(lathe, [(.03, 0), (0, .12)], (-X - .2, a + (i + .5) * ln / n, 1.54), green, 3), p) for i in range(n)]
+    for y in (-3.1, -.86, .86, 2.9, 4.9): wall_add(own(bx, (.46, .34, 1.35), (-X - .2, y, .675), st, bev=.03), 'fixed'); wall_add(own(bx, (.56, .44, .12), (-X - .2, y, 1.40), st), 'fixed'); wall_add(setm(from_data('cap', [(-X + .06, y - .2, 1.46), (-X + .06, y + .2, 1.46), (-X - .46, y + .2, 1.46), (-X - .46, y - .2, 1.46), (-X - .2, y, 1.64)], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], False), st), 'fixed')
+    r = random.Random(5); wall_add([setm(sphere('rk', r.uniform(.07, .16), (-X - r.uniform(.05, .5), r.uniform(-.7, .7), r.uniform(.05, .16)), 6, 4, (1, 1.3, .8)), st) for q in range(6)], 'broken'); wall_add([o for k in range(6) for o in own(rod, [(-X - .2, -.6 + k * .24, .47), (-X - .26 - .1 * (k % 2), -.6 + k * .24, .75), (-X - .2 - r.uniform(.2, .5), -.6 + k * .24 + r.uniform(-.2, .2), .9 + r.uniform(0, .2))], .012, green, 4)], 'broken'); shards('stone', ('#b4a898', '#8a7e70', '#1e352c'), 24)
+    air(-6.2, 10.2, 2.9, 1.2, 2.2, 'steam', '#c8b4a8', .07); air(1.4, 24, 0, 7, 1.6, 'mist', '#c8a89c', .07); air(0, 10.4, 0, 30, .7, 'mist', '#b8a098', .05)
+    for x, y, k in seats[:2]: live('near', x + .03, y - .42, .96, .16, .2, 'flame')
+    live('near', -2.35, 4.9, 3.8, .7, .7, 'breathe', .7, amt=.08)
+    sky('belfast_sunset_puresky', .62, 2.6, tint=(.72, .80, 1.10)); sun(key, 1.0, '#ffe2c4', size=.5); lamp((-9, -6, 9), 460, '#b4c0ec', 6, 'AREA', (-2, 7, 1)); lamp((9, -5, 8), 480, '#e8dce4', 6, 'AREA', (2, 7, 1)); lamp((3, 30, 26), 4200, '#ffb890', 10, 'AREA', (2, 20, 2)); lamp((3, 66, 40), 30000, '#ffb088', 20, 'AREA', (0, 48, 4))
+    return dict(far=dict(y=92, soft=1.6, w=1500), tower=dict(y=78, soft=.9, w=1500), roofs=dict(y=49, soft=1., w=1500, q=62), end=dict(y=35, w=1700, q=64), bird=dict(y=26, w=1500, q=60, move=dict(mode='pass', x0=-34, x1=26, every=34, dur=16)), side=dict(y=20, q=66, soft=.5), shop=dict(y=11.8, q=74, soft=.3), awn=dict(y=10.3, w=2300, q=68, sway=(.015, 1.8, 1.2, 2.4)), ter=dict(y=7.8, w=2400, q=70), tree=dict(y=6.2, w=2400, q=64, sway=(.035, 1.1, 2.4, 5.)), near=dict(y=5.2, w=2700, q=74, hi=.44), ground=0)
 
 def core():
     plate = tx('metal_plate', 2.6, '#4a3a6a', metal=.85, gloss=(.1, .4)); ground(plate); blk = pm('blk', '#0b0812', .18, .7); hot, cy, vi = pm('hot', '#ff2f6a', .4, 0, 9), pm('cyc', '#3fe0ff', .4, 0, 8), pm('vio', '#9a4fff', .4, 0, 8); met = tx('metal_plate', 1.6, '#6a5a8a', metal=.8, gloss=(.15, .5))

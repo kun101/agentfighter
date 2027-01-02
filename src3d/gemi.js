@@ -26,7 +26,7 @@ function ghost(u, depth) {
     vertexShader: SKINV + 'uniform mat4 uTwin; varying vec3 vN, vV, vW; void main(){\n' + SKINB + `#include <skinning_vertex>
       vec4 w = uTwin * modelMatrix * vec4(transformed, 1.); vW = w.xyz; vN = mat3(viewMatrix) * mat3(uTwin) * mat3(modelMatrix) * objectNormal; vec4 m = viewMatrix * w; vV = -m.xyz; gl_Position = projectionMatrix * m; ${depth ? 'gl_Position.z += .0004 * gl_Position.w;' : ''} }`,
     fragmentShader: depth ? 'uniform float uK; void main(){ if (uK < .02) discard; gl_FragColor = vec4(0.); }' : 'varying vec3 vN, vV, vW; uniform float uT, uK; uniform vec3 uA, uB;\n' + H + `void main(){ float nv = abs(dot(normalize(vN), normalize(vV))), f = min(1. - nv, 1.22 - abs(dot(normalize(cross(dFdx(vV), dFdy(vV))), normalize(vV)))), edge = smoothstep(.45, .95, f);
-      float line = .86 + .14 * sin(vW.y * 260. - uT * .12), sweep = exp(-pow((fract(vW.y * .42 - uT * .0035) - .5) * 9., 2.)); vec2 g = vW.xy * 30.; vec2 id = floor(g); float s = h2(id), star = step(.955, s) * smoothstep(.22, .0, length(fract(g) - .5)) * (.5 + .5 * sin(uT * .1 + s * 90.));
+      float line = .86 + .14 * sin(vW.y * 260. - uT * .12), sweep = exp(-pow(abs(fract(vW.y * .42 - uT * .0035) - .5) * 9., 2.)); vec2 g = vW.xy * 30.; vec2 id = floor(g); float s = h2(id), star = step(.955, s) * smoothstep(.22, .0, length(fract(g) - .5)) * (.5 + .5 * sin(uT * .1 + s * 90.));
       vec3 c = mix(uA, uB, smoothstep(.1, 1.1, vn(vW.xy * 2.6 + uT * .004)) * .75); float a = (.055 + .22 * f * f + .80 * edge) * line + sweep * .07; c = c * a * 1.25 + vec3(.85, .97, 1.) * (star * .8 + edge * edge * .35); gl_FragColor = vec4(c * uK, a * .30 * uK);` + END });
 }
 let STARS, BOLTS;
