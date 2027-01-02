@@ -36,13 +36,13 @@ function heroShot(s, d, pose, at, h, o = {}) {
   h *= F[3];
   // the text column stays free of hands, snout and sparks: he moves aside first, then the camera steps back
   if (o.clear) { const id = (d.base || d).id, R = REACH[id] || REACH.gpt, D = h / 2 / Math.tan(13 * D2R), m = o.clear < 0 ? -1 : 1; let r = R[0]; if (A && A.id === id && A.ready && s.t > 1) for (const b of ['handL', 'handR', 'f20L', 'f20R']) { const e = A.bones[b] && A.bones[b].matrixWorld.elements; if (e) r = Math.max(r, (hd[0] - e[12]) * m * D / Math.max(D * .5, D - e[14]) + R[1]); }
-    s.rch = s.rch == null || s.t < 4 ? r : s.rch + (r - s.rch) * (r > s.rch ? .14 : .012); const w = h * W / H, c = Math.max(0, o.clear), x = m > 0 ? at[0] : 1 - at[0], a = clamp(c + s.rch / w, x, o.far); h = clamp(s.rch / Math.max(.05, a - c) / W * H, h, h * (m > 0 ? 1.5 : 1.3)); at = [m > 0 ? a : 1 - a, at[1]]; }
+    s.rch = s.rch == null || s.t < 4 ? r : s.rch + (r - s.rch) * (r > s.rch ? .14 : .012); const w = h * W / H, c = Math.max(0, o.clear), x = m > 0 ? at[0] : 1 - at[0], a = clamp(c + s.rch / w, x, o.far); h = clamp(s.rch / Math.max(.05, a - c) / W * H, h, h * (m > 0 ? 1.6 : 1.3)); at = [m > 0 ? a : 1 - a, at[1]]; }
   o = { ...CLOSE[(d.base || d).id], ...o }; if (o.expr === 'happy' && /^(claude|gpt)$/.test((d.base || d).id)) o.expr = 'normal'; /* these two smile with closed eyes, so they win with a straight face */ const f = o.face || -1, x = hd[0] + (.5 - at[0]) * h * W / H, y = hd[1] + (at[1] - .5) * h;
   Menu3.custom = { id: s, stage: Menu3.stage, dim: o.dim || .5, actors: [{ def: d, pose, x: 0, z: 0, face: f, yaw: o.yaw || 60, look: o.look == null ? 44 : o.look, expr: o.expr, reset: fresh }], cam: { p: [x + (REDUCED_MOTION ? 0 : Math.sin(s.t * .005) * .13 * h) - f * .15, Math.max(.25, y - .06), h / 2 / Math.tan(13 * D2R)], t: [x, y, 0], fov: 26 } };
 }
 const short = () => typeof innerHeight !== 'undefined' && innerHeight <= 520 && !Render.portrait; // a phone held sideways
 // smoked steel under a column of text, clear again where the picture starts
-function smoke(ctx, x, k) { const g = ctx.createLinearGradient(0, 0, x, 0); for (const [q, a] of [[0, .95], [.5, .93], [.68, .82], [.82, .5], [.93, .16], [1, 0]]) g.addColorStop(q, `rgba(17,15,22,${a * k})`); ctx.fillStyle = g; ctx.fillRect(0, 0, x, H); }
+function smoke(ctx, x, k) { const g = ctx.createLinearGradient(0, 0, x, 0); for (const [q, a] of [[0, .95], [.5, .93], [.68, .86], [.82, .64], [.93, .22], [1, 0]]) g.addColorStop(q, `rgba(17,15,22,${a * k})`); ctx.fillStyle = g; ctx.fillRect(0, 0, x, H); }
 class MenuBase {
   constructor() { this.t = 0; }
   update() { this.t++; if (Input.pressed('fullscreen')) toggleFullscreen(); }
@@ -109,7 +109,7 @@ class MenuScene extends MenuBase {
     const cut = P ? this.topOf('nav', H * .5) - 6 : 0;
     if (P) glass(ctx, [[-20, cut - 2], [W + 20, cut - 22], [W + 20, H + 20], [-20, H + 20]]); else smoke(ctx, 128 * Math.min(H, W * .57) / 100, 1);
     // he stands nearly as tall as the screen, and every nine seconds he shows off for a moment
-    const k = Ease.outCubic(clamp(t / 18, 0, 1)), v = t % 540 - 420, q = Ease.inOut(clamp(Math.min(v, 100 - v) / 26, 0, 1)), T = framing(d)[0], room = P ? cut - 12 - 78 - (Render.insT || 0) : H * .92, h = T * H / room, y0 = -(P ? H - cut + 12 : H * .035) / H * h, w = h * W / H, x0 = -(P ? .5 : .72) * w;
+    const k = Ease.outCubic(clamp(t / 18, 0, 1)), v = t % 540 - 420, q = Ease.inOut(clamp(Math.min(v, 100 - v) / 26, 0, 1)), T = framing(d)[0], room = P ? cut - 12 - 78 - (Render.insT || 0) : H * .92, h = T * H / room, y0 = -(P ? H - cut + 12 : H * .035) / H * h, w = h * W / H, F = framing(d), x0 = -(P ? .5 : clamp(88 * Math.min(H, W * .57) / 100 / W + F[2] * .9 / w, .72, 1 - F[1] / w)) * w; // his front hand stays clear of the buttons
     Menu3.custom = { id: this, stage: Menu3.stage, dim: Menu3.dim, actors: [{ def: d, pose: q > 0 ? lerpPose(idlePose(t, d), taunt(d), q) : idlePose(t, d), x: (1 - k) * .5, z: 0, face: P ? 1 : -1, yaw: 48, look: 52, expr: 'normal', reset: t < 3 }], cam: { plane: [x0, x0 + w, y0, y0 + h, REDUCED_MOTION ? 0 : Math.sin(t * .006) * .16, 1.05, h * 2.35] } };
   }
 }
@@ -195,7 +195,7 @@ class SelectScene extends MenuBase {
     if (this.key !== d) { this.key = d; this.fresh = 2; this.from = this.C; }
     // the picture: w by h metres of the line they stand on, from height y0 up, and the place x of the one being chosen
     let w, h, y0, x = 0, x0, one = 0;
-    if (P) { const floor = this.topOf('.tiles', H * .7, .8) - 18, room = floor - Math.min(H * .5, this.edgeOf('.detail', 'bottom', H * .25)) - (two ? 14 : -8); w = Math.max(two ? 2.95 : back * .55 + front + .5, (two ? 2.4 : T) * W / room); h = w * H / W; y0 = -(1 - floor / H) * h; x0 = two ? -w / 2 : Math.max(front + .07 - w, -.58 * w); }
+    if (P) { const floor = this.topOf('.tiles', H * .7, .8) - 18, room = floor - Math.min(H * .5, this.edgeOf('.detail', 'bottom', H * .25)) - (two ? 14 : 24); w = Math.max(two ? 2.95 : back * .55 + front + .5, (two ? 2.4 : T) * W / room); h = w * H / W; y0 = -(1 - floor / H) * h; x0 = two ? -w / 2 : Math.max(front + .07 - w, -.58 * w); }
     else { const top = Math.max(...(two ? [T, framing(this.p1)[0]] : [T])), m = lerp(top, 2.3, .4); h = m * .655 / (1 - 27 * u / H - .065); if (two) h = Math.max(h, 2.75 / (1 - col) * H / W); w = h * W / H; y0 = top * .6 + m * .4 + .065 * h - h; x0 = -(two ? .5 - col / 2 : .5 + col * .42) * w; }
     if (two) { const gap = P ? .75 : .74; x = gap; one = -gap; }
     const slide = (1 - k) * h / 6, L = [], mv = Ease.inOut(clamp((t - this.p2t) / 24, 0, 1)); let eye = two ? 0 : x;
@@ -235,7 +235,7 @@ class VsScene extends MenuBase {
     const t = this.t, P = Render.portrait, a = this.p1, b = this.p2, shot = t < CUT[0] ? 0 : t < CUT[1] ? 1 : 2, t0 = shot ? CUT[shot - 1] : 0, k = clamp((t - t0) / (shot > 1 ? 90 : 44), 0, 1), calm = REDUCED_MOTION;
     posterBg(ctx, { stage: this.stage }); if (this.shot !== shot) { this.shot = shot; this.fresh = 2; }
     const pose = (d, i) => shot === i ? lerpPose(idlePose(t + i * 20, d), taunt(d), Math.sin(Math.PI * clamp((t - t0) / 50, 0, 1))) : shot > 1 ? tuck(d, idlePose(t + i * 20, d)) : idlePose(t + i * 20, d), split = P && shot === 2;
-    const gap = d => shot < 2 || P ? 3 : framing(d)[4] + .16 + framing(d)[3] * .6 + ((d.base || d).id === 'muse' ? .16 : 0), wide = gap(a) + gap(b), look = { yaw: shot < 2 ? 62 : 55, look: shot < 2 ? 60 : 52, expr: 'angry', z: 0, reset: !!this.fresh }; if (this.fresh) this.fresh--;
+    const gap = d => shot < 2 || P ? 3 : framing(d)[4] + .16 + framing(d)[3] * .6 + ((d.base || d).id === 'muse' ? .32 : 0), wide = gap(a) + gap(b), look = { yaw: shot < 2 ? 62 : 55, look: shot < 2 ? 60 : 52, expr: 'angry', z: 0, reset: !!this.fresh }; if (this.fresh) this.fresh--;
     const S = Menu3.custom = { id: this, stage: this.stage, dim: .42, edge: [b.color, a.color], actors: [{ def: a, pose: pose(a, 0), x: -gap(a), face: 1, ...look }, { def: b, pose: pose(b, 1), x: gap(b), face: -1, ...look }] };
     if (split) { S.cam = this.close(0, [.42, .535], 1.16, k); S.half = { ...S, cam: this.close(1, [.42, .16], 1.16, k) }; }
     else if (shot < 2) S.cam = P ? this.close(shot, [.46, .15], 1.2, k) : this.close(shot, [.42, .15], 2.5, k);
@@ -268,7 +268,7 @@ class VsScene extends MenuBase {
     ctx.save(); ctx.beginPath(); ctx.rect(side ? W - L * k : 0, 0, L * k, H); ctx.clip();
     ctx.save(); ctx.translate(x, y - z * .4); ctx.scale(1, up * 1.15 / L); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, L); g.addColorStop(0, 'rgba(20,18,25,.85)'); g.addColorStop(.5, 'rgba(20,18,25,.6)'); g.addColorStop(1, 'rgba(20,18,25,0)'); ctx.fillStyle = g; ctx.fillRect(-L, -L, L * 2, L * 2); ctx.restore();
     const e = ctx.createLinearGradient(x + f * m, 0, x + f * (m + w * 1.2), 0), c = d.color; e.addColorStop(0, c); e.addColorStop(.75, c); e.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = e; ctx.fillRect(Math.min(x + f * m, x + f * (m + w * 1.2)), y + 9, w * 1.2, 3);
-    disp(ctx, kindOf(d), x + f * (m + 2), y - z * .9 - 8, 20, '#d9d5de', { font: 'ui', skew: 0, align: side ? 'right' : 'left' }); disp(ctx, nm(d).toUpperCase(), x + f * m + (side ? z * .06 : 0), y, z, '#fff', { align: side ? 'right' : 'left' }); ctx.restore();
+    disp(ctx, kindOf(d), x + f * (m + 2), y - z * .9 - 8, 20, '#d9d5de', { font: 'ui', skew: 0, align: side ? 'right' : 'left' }); disp(ctx, nm(d).toUpperCase(), x + f * m - (side ? z * .04 : 0), y, z, '#fff', { align: side ? 'right' : 'left' }); ctx.restore();
   }
   // four frames of brushed steel rushing past: that is the cut
   wipe(ctx, i) {
@@ -303,7 +303,7 @@ class ReportScene extends MenuBase {
     // the win ritual goes on from where the fight left it; one that ends upside down is no portrait, so that fighter beckons instead
     let pose = idlePose(t, d); const w = o.idle ? null : seqPose(d, 'win', t + L) || d.winPose || [].concat(poseOf(d, 'win'))[0], u = Math.min(H, W * .57) / 100; if (w) pose = Math.abs(w.rot || 0) % 360 > 50 ? lerpPose(pose, taunt(d), .8) : w;
     if (P) { const c = Math.min(H * .56, this.edgeOf('.card', 'top', H * .42)), room = c - 46 - (Render.insT || 0); heroShot(this, d, pose, [.5, (46 + (Render.insT || 0) + room * .46) / H], 1.25 * H / room, { expr: o.expr, face: 1, clear: -1, far: .66 }); if (k) { ctx.globalAlpha = k; glass(ctx, [[-20, c + 14], [W + 20, H + 20]]); ctx.globalAlpha = 1; } }
-    else { const c = (short() ? 122 : 79) * u / W; /* right edge of the card */ heroShot(this, d, pose, [short() ? .79 : .71, .36], 1.42, { expr: o.expr, clear: c + .012, far: short() ? .87 : .8 }); if (k) smoke(ctx, (short() ? 150 : 116) * u * (.8 + .2 * k), k); }
+    else { const c = (short() ? 122 : 79) * u / W; /* right edge of the card */ heroShot(this, d, pose, [short() ? .79 : .71, .36], 1.42, { expr: o.expr, clear: c + .012, far: short() ? .87 : (d.base || d).id === 'deepseek' ? .84 : .8 }); if (k) smoke(ctx, (short() ? 150 : 116) * u * (.8 + .2 * k), k); }
   }
 }
 function nextSkinHint(def) {

@@ -90,8 +90,8 @@ const POSES = {
   down: P({ lean: 0, head: 2, fa: [152, 176], ba: [12, 2], hf: .25, hb: .45, fl: [40, -38], bl: [5, -4], zf: .06, zb: .1, rot: -90, go: .6 }),
   // thrown up: the limbs trail below. Coming down: they trail above. Then the back slaps the floor, one knee stays up, and he gets up over a hand and a foot
   airUp: P({ lean: -16, head: -26, fa: [58, 34], ba: [4, -18], hf: .1, fl: [26, -16], bl: [-10, -44], rot: -34, fit: 0, go: .7 }),
-  airTop: P({ lean: -28, head: -34, fa: [146, 136], ba: [108, 96], hf: .15, hb: .25, fl: [6, -28], bl: [-14, -58], rot: -74, fit: 0, go: .7 }), // the highest point: bent back over the blow, head and shins hang
-  airFall: P({ lean: -4, head: -18, fa: [112, 128], ba: [78, 100], hf: .35, hb: .45, fl: [64, 8], bl: [32, -18], rot: -84, fit: 0, go: .7 }),
+  airTop: P({ lean: -28, head: -34, fa: [156, 168], ba: [74, 40], hf: .1, hb: -.45, fl: [6, -28], bl: [-14, -58], rot: -74, fit: 0, go: .7 }), // the highest point: bent back over the blow, head and shins hang
+  airFall: P({ lean: -4, head: -18, fa: [126, 146], ba: [72, 62], hf: .3, hb: -.25, fl: [64, 8], bl: [32, -18], rot: -84, fit: 0, go: .7 }),
   slump: P({ lean: 16, head: 30, fa: [26, 12], ba: [-4, -12], fl: [84, 2], bl: [66, -34], zf: .08, zb: .12, rot: -12, dy: 50, fit: 0, go: .6 }), // sits against the wall he was thrown into
   slap: P({ lean: 10, head: 20, fa: [118, 92], ba: [72, 58], hf: .6, hb: .7, fl: [62, 24], bl: [40, -4], rot: -90, go: 1 }),
   up1: P({ lean: 34, head: 14, fa: [70, 66], ba: [-38, -30], hb: .3, pb: 1, fl: [104, -14], bl: [74, -44], rot: -58, go: .6 }),

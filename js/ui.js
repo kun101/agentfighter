@@ -20,6 +20,7 @@ const UI = (() => {
   if (!root) return { mount() {}, clear() {}, update() {}, toast() {}, heads() {}, live: false, $: () => null, $$: () => [] };
   let scene = null, sel = null, last = null, streak = null;
   const CROP = { claude: .74, gpt: .54, gemini: .58, grok: .63, deepseek: .72, muse: .78 };
+  const FACE = { claude: [.58, .42, .7], gpt: [.55, .32, .62], gemini: [.57, .32, .64], grok: [.53, .28, .62], deepseek: [.64, .54, .82], muse: [.57, .33, .76] }; // where the face is in the portrait (from the left, from the top) and how wide a flat little picture of it is
   const headTop = im => { if (im._top == null) { const N = im.width, d = im.getContext('2d').getImageData(0, 0, N, N >> 1).data; let y = 0; for (; y < N >> 1; y++) { let n = 0; for (let i = 0; i < N; i += 2) n += d[(y * N + i) * 4 + 3] > 128; if (n > 2) break; } im._top = y; } return im._top; };
   const toasts = document.getElementById('toasts');
   const items = () => [...root.querySelectorAll('[data-a]')].filter(e => !e.disabled && e.offsetParent !== null);
@@ -103,8 +104,8 @@ const UI = (() => {
       if (!im) continue;
       if (!cutout(im)) { const q = Math.max(c.width, c.height); x.drawImage(im, (c.width - q) / 2, (c.height - q) * .45, q, q); continue; }
       // small square tiles: crop close to the face, starting just over the head, so all six heads are about the same size
-      const N = im.width, a = c.width / c.height, tall = a < 1.25, sw = Math.min(N, N * (tall ? (CROP[c.dataset.head] || .7) * Math.min(1.1, a) : Math.max(.72, .64 * a))), sh = sw * c.height / c.width, sy = tall ? clamp(headTop(im) + sh * -.05, 0, N - sh) : 0;
-      x.imageSmoothingQuality = 'high'; x.drawImage(im, (N - sw) * .52, sy, sw, sh, 0, 0, c.width, c.height);
+      const N = im.width, a = c.width / c.height, tall = a < 1.25, F = FACE[c.dataset.head] || FACE.claude, sw = Math.min(N, N * (tall ? (CROP[c.dataset.head] || .7) * Math.min(1.1, a) : F[2])), sh = sw * c.height / c.width, sy = clamp(tall ? headTop(im) + sh * -.05 : F[1] * N - sh * .46, 0, N - sh);
+      x.imageSmoothingQuality = 'high'; x.drawImage(im, clamp(F[0] * N - sw / 2, 0, N - sw), sy, sw, sh, 0, 0, c.width, c.height);
     }
   }
 })();

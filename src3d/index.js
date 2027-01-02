@@ -1,33 +1,39 @@
 // Tech Fighter 3D: owns the WebGL canvas under the 2D overlay and mirrors whatever the fight or menu is doing into a lit 3D scene.
 // 100 game units = 1 metre, and the plane the fighters move in (z = 0) lines up with the 2D overlay to the pixel.
 import * as THREE from 'three';
-import { Actor3D, model, modelReady } from './actor.js';
+import { Actor3D, model, modelReady, quality, remap } from './actor.js';
 import { loadDetail, makeMaterial, RIG, rigOf } from './materials.js';
-import { data, hasData } from './assets.js';
+import { data, gpu, hasData } from './assets.js';
 import { Stage3D, LOOK, envScene, FLOOR_U, FLOOR_V, FLOOR_P, FLOOR_F } from './stage.js';
 import { Post } from './post.js';
 import { VFX, Trails } from './vfx.js';
 import { Shots } from './shots.js';
+import { meter } from './meter.js';
 
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), DIST = 9.2;
 const G3 = { ok: false, tier: 2, px: 1 }; window.G3 = G3;
-let R, canvas, post, scene, cam, key, vfx, trails, thrown, stage, stageKey, envs = new Map(), pm, floor, shadow, refl, detail, fightActors = [], fightScene = null, tFrame = 0, menu = null, vrest = 0;
+let R, canvas, post, scene, cam, key, vfx, trails, thrown, stage, stageKey, envs = new Map(), pm, floor, shadow, refl, detail, fightActors = [], fightScene = null, tFrame = 0, menu = null, vrest = 0, gauge = null, touch = false, flat = null;
 
 G3.init = function (cv, lite) {
   canvas = cv;
-  try { R = new THREE.WebGLRenderer({ canvas, antialias: !!lite, alpha: false, powerPreference: 'high-performance', stencil: false }); } catch (e) { return false; }
+  try { R = new THREE.WebGLRenderer({ canvas, antialias: false /* every level draws into its own smoothed picture first */, alpha: false, powerPreference: 'high-performance', stencil: false }); } catch (e) { return false; }
   if (!R.capabilities.isWebGL2) return false;
+  gpu.R = R; gpu.draw = R.render; if (/[?&]perf=1/.test(location.search)) gauge = G3.gauge = meter(G3, R);
+  // phones get half-size maps: 500 texels a metre, more than they have pixels for even in the closest shot
+  touch = !!lite; quality.texW = lite || typeof Settings !== 'undefined' && Settings.gfx === 2 ? 1024 : 2048;
   R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.setClearColor(0x07060c, 1); R.info.autoReset = true;
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); G3.lost = true; }); canvas.addEventListener('webglcontextrestored', restored);
   pm = new THREE.PMREMGenerator(R); scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(30, 1, .1, 200); // never parented: three strips mirroring from a camera it updates itself
   key = new THREE.DirectionalLight(0xffffff, 3); key.castShadow = true; key.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048); Object.assign(key.shadow.camera, { left: -4.6, right: 4.6, top: 4.2, bottom: -2.2, near: 1, far: 22 }); key.shadow.bias = -.0004; key.shadow.normalBias = .02; key.shadow.radius = lite ? 3 : 4; scene.add(key, key.target);
+  try { R.shadowMap.render([key], scene, cam); const m = key.shadow.map; m.texture.format = THREE.RedFormat; m.dispose(); } catch (e) { console.warn('[3D] shadow', e); } // three.js keeps a colour picture beside the depth one that nobody reads: one byte a pixel is enough for it, not four
   vfx = new VFX(scene, R); trails = new Trails(scene, vfx); thrown = new Shots(scene); post = new Post(R); G3.tier = lite ? 1 : 2;
   floor = new THREE.Mesh(PLANE, floorMat()); floor.receiveShadow = true; floor.renderOrder = -5; scene.add(floor);
   detail = loadDetail().catch(e => console.error('[3D] detail', e)); G3.ok = true; return true;
 };
 // what was baked on the graphics chip (room light, mirrors, the portrait studio) is gone after a loss: bake it again on next use
-function restored() { G3.lost = false; envs.clear(); pm.dispose(); pm = new THREE.PMREMGenerator(R); refl = null; studio = null; vfx.bake(R); if (stageKey) scene.environment = envOf(stageKey); }
-function envOf(k) { if (!envs.has(k)) envs.set(k, pm.fromScene(envScene(k), .03).texture); return envs.get(k); }
+function restored() { G3.lost = false; envs.clear(); pm.dispose(); pm = new THREE.PMREMGenerator(R); refl = null; studio = null; vfx.bake(R); remap(true); const k = stageKey; stageKey = null; if (k) setStage(k); } // the pictures themselves are read again from the strings they came in
+// room light of the last three arenas stays, older ones are given back
+function envOf(k) { const t = envs.get(k) || pm.fromScene(envScene(k), .03); envs.delete(k); envs.set(k, t); for (const [o, q] of envs) if (envs.size > 3) { q.dispose(); envs.delete(o); } return t.texture; }
 // what stands on or near the floor darkens it: a few balls per fighter (ankles, toes and hips; then chest and head, which phones leave out)
 const CON = Array.from({ length: 14 }, () => new THREE.Vector4()), BALLS = [['footL', .12], ['footR', .12], ['toeL', .11], ['toeR', .11], ['hips', .26], ['chest', .24], ['head', .15]], cv = new THREE.Vector3();
 function contact() {
@@ -74,9 +80,11 @@ const PLANE = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 function floorKit(f) {
   const m = floor.material; floor.geometry = f ? f.geo : PLANE; floor.scale.set(f ? 1 : 60, 1, f ? 1 : 60); floor.position.z = f ? 0 : -24; if (f) f.set(m.userData.u); m.defines = f ? Object.assign({ FKIT: 1, STANDARD: '' }, f.b && { TILEB: 1 }, G3.tier > 0 && { LIVELY: 1 }) : { STANDARD: '' }; m.needsUpdate = true;
 }
-G3.size = function (w, h) { G3.w = Math.max(2, w | 0); G3.h = Math.max(2, h | 0); R.setPixelRatio(1); R.setSize(G3.w, G3.h, false); if (G3.tier > 0) post.size(G3.w, G3.h, G3.tier > 1 ? 4 : 2); else post.free(); };
+// phones keep light in 4 bytes a pixel and not in 8: half the memory and half the traffic of the biggest pictures of all. The film grain hides the coarser steps
+const TENBIT = { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat }, SMALL = () => R.extensions.has('EXT_color_buffer_float');
+G3.size = function (w, h) { G3.w = Math.max(2, w | 0); G3.h = Math.max(2, h | 0); R.setPixelRatio(1); R.setSize(G3.w, G3.h, false); if (flat) { flat.dispose(); flat = null; } if (G3.tier > 0) { post.size(G3.w, G3.h, G3.tier > 1 ? 4 : 2); if (G3.tier < 2 && SMALL()) for (const t of [post.hdr, ...post.mips]) Object.assign(t.texture, TENBIT); } else post.free(); };
 // t: 0 light, 1 phone, 2 full. bare: no shadows either, for devices with almost no graphics power
-G3.setTier = function (t, bare) { if (!G3.ok) return; key.castShadow = !bare; if (G3.tier === t) return; G3.tier = t; G3.size(G3.w || 2, G3.h || 2); };
+G3.setTier = function (t, bare) { if (!G3.ok) return; key.castShadow = !bare; if (G3.tier === t) return; G3.tier = t; G3.size(G3.w || 2, G3.h || 2); if (t > 1 && !touch && quality.texW < 2048) { quality.texW = 2048; remap(); } };
 // without a renderer (the rule tests) there is nothing to fetch or wait for
 G3.preload = ids => !G3.ok ? Promise.resolve() : detail.then(() => Promise.all(ids.map(i => model(i))));
 G3.stage = k => !G3.ok ? Promise.resolve() : detail.then(() => data('stage_' + (k in LOOK ? k : 'library'))).catch(e => { console.warn('[3D]', e.message); });
@@ -122,10 +130,12 @@ const mir = new THREE.PerspectiveCamera(), FLIP = new THREE.Matrix4().makeScale(
 function reflect() {
   const fu = floor.material.userData.u, wet = stage.floor ? stage.floor.wet : stage.look.gloss; if (G3.tier < 1 || wet < .2) { fu.uGloss.value = 0; return; } fu.uGloss.value = wet;
   const half = G3.tier > 1 ? 1 : 2, w = G3.w >> half, h = G3.h >> half; if (!refl || refl.width !== w || refl.height !== h) { if (refl) refl.dispose(); refl = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); } fu.uRef.value = refl.texture; fu.uRes.value.set(G3.w, G3.h);
-  // draw the world upside down through the floor; the winding flips with it
+  // draw the world upside down through the floor; the winding flips with it. It comes out soft, so bodies go in with fewer triangles
+  for (const a of fightActors) if (a) a.detail(1, 1); weave(0);
   const v = floor.visible, sh = key.castShadow, V = cam.matrixWorldInverse.clone(), M = cam.matrixWorld.clone(); floor.visible = false; cam.matrixAutoUpdate = false; R.shadowMap.autoUpdate = false; const P = cam.projectionMatrix.clone(); cam.matrixWorldInverse.copy(V).multiply(FLIP); cam.matrixWorld.copy(cam.matrixWorldInverse).invert();
   cam.projectionMatrix.premultiply(new THREE.Matrix4().makeScale(-1, 1, 1)); cam.matrixWorldAutoUpdate = false; R.setRenderTarget(refl); R.render(scene, cam); R.setRenderTarget(null); fu.uRef.value = refl.texture;
   cam.projectionMatrix.copy(P); cam.matrixWorld.copy(M); cam.matrixWorldInverse.copy(V); cam.matrixAutoUpdate = true; cam.matrixWorldAutoUpdate = true; floor.visible = v; R.shadowMap.autoUpdate = true;
+  for (const a of fightActors) if (a) a.detail(0); weave(near());
 }
 // light cues: what the stage, the key and the edge lights do in the big moments. All eased, and with nothing going on everything rests at 1
 const cue = { d: 1, k: 1, r: 1, l: 0, rr: 0, c: new THREE.Color(1, 1, 1) }, cc = new THREE.Color(), BASE = [new THREE.Color(), new THREE.Color()];
@@ -149,9 +159,17 @@ const LAMP = { claude: ['head', '#ff9a3c', .9], grok: ['head', '#8fdcea', .9], g
 function lamps() {
   for (const a of fightActors) if (a && a.ready) { const r = rigOf(a.sway), q = LAMP[a.id], c = r.uLampC.value, k = 1 + Math.min(1, a.glow || 0); if (a.fireP) { const t = tFrame / 60 % 3, i = t | 0; cv.copy(a.fireP); c.copy(FIRES[i]).lerp(FIRES[(i + 1) % 3], t - i).multiplyScalar(2.2 * k); } else if (q && a.bones[q[0]]) { cv.setFromMatrixPosition(a.bones[q[0]].matrixWorld); c.set(q[1]).multiplyScalar(q[2] * k); } else { c.setRGB(0, 0, 0); continue; } r.uLampP.value.copy(cv).applyMatrix4(cam.matrixWorldInverse); }
 }
+// threads and grain finer than a pixel cannot be seen and only cost: the tiling layer comes in between 240 and 320 pixels a metre (materials.js, uDetOn)
+const near = () => { if (G3.tier < 1) return 0; const t = clamp((cam.projectionMatrix.elements[5] * G3.h / 2 / Math.max(.5, cam.position.z) - 240) / 80, 0, 1); return t * t * (3 - 2 * t); }, weave = k => { if (RIG.uDetOn) RIG.uDetOn.value = k; };
+// the lightest level: the same film curve and colours as the others, without glow, and bodies with fewer triangles
+function plain() {
+  if (!flat) flat = new THREE.WebGLRenderTarget(G3.w, G3.h, Object.assign({ samples: 2 }, SMALL() ? TENBIT : { type: THREE.HalfFloatType }));
+  const U = post.fin.uniforms, was = U.bloom.value; for (const a of fightActors) if (a) a.detail(1); R.setRenderTarget(flat); R.render(scene, cam); for (const a of fightActors) if (a) a.detail(0);
+  U.t.value = flat.texture; U.b.value = null; U.px.value.set(G3.w, G3.h); U.bloom.value = 0; post.pass(post.fin, null); U.bloom.value = was;
+}
 function present() {
   fronts(); lamps(); contact(); blur(); vfx.tier = G3.tier; const gl = vrest > .01 ? vrest : 0, L = vfx.l; if (gl) for (const p of L) if (!p.ex) { p.x += p.vx * gl; p.y += p.vy * gl; p.z += p.vz * gl; } vfx.flush(tFrame, cam, key, G3.h); trails.flush(menu ? 9 : hid ? hid.side : -1); if (gl) for (const p of L) if (!p.ex) { p.x -= p.vx * gl; p.y -= p.vy * gl; p.z -= p.vz * gl; } const U = post.fin.uniforms; U.time.value = tFrame % 997; U.sharp.value = G3.tier > 1 ? .3 : 0; if (stage) { stage.time.value = tFrame; }
-  if (G3.tier > 0) { R.toneMapping = THREE.NoToneMapping; reflect(); post.render(scene, cam); } else { reflect(); R.toneMapping = THREE.CustomToneMapping; R.toneMappingExposure = 1; R.setRenderTarget(null); R.render(scene, cam); }
+  if (gauge) gauge.begin(); R.toneMapping = THREE.NoToneMapping; weave(near()); reflect(); if (G3.tier > 0) post.render(scene, cam); else plain(); if (gauge) gauge.end();
 }
 function actorFor(slot, def, opts) { let a = fightActors[slot]; if (!a || a.def !== def || a.lite !== (G3.tier < 2)) { if (a) a.dispose(); a = fightActors[slot] = new Actor3D(def, Object.assign({ lite: G3.tier < 2 }, opts)); a.lite = G3.tier < 2; scene.add(a.root); } return a; }
 const EMBER = ['#FF3A4A', '#FF9A2A', '#FFE04A', '#3FE08A', '#3FB8FF', '#A05BFF', '#FF4FB0'];
@@ -182,7 +200,6 @@ G3.fight = function (g, view) { // view: { W, H, GROUND, zoom, fx, sx, sy }
   });
   const sh = (dir.dr = dr, pick(g)); hid = sh && sh.hide || null; if (hid && fightActors[hid.side]) fightActors[hid.side].root.visible = false; // whoever a shot is not about stands out of the picture, so nobody is cropped in front of the lens
   for (const a of fightActors) if (a) embers(a, nf ? 1 : 0);
-  if (sh && /^K[23]$/.test(sh.id)) { const d = g.koInfo.def; if ((d.bounced || /^(down|ko)$/.test(d.state)) && !dir.fell) { dir.fell = 1; if (!calmCam()) lensDust(d); } } else dir.fell = 0;
   effects(g, Xw, Yw, nf ? 1 : 0, view, sub, df); vrest += df; const vn = Math.floor(vrest + 1e-4); vfx.step(vn); vrest -= vn; vfx.weather(stage.look.parts, stage.look.pc, mid, G3.tier < 2);
   fightCues(g, df); floor.material.userData.u.uDim.value = lerp(.25, 1, stage.dim.value);
   const E = fightEye(g, z, dr); lights((g.fighters[0].x + g.fighters[1].x) / 200, Math.abs(g.fighters[0].x - g.fighters[1].x) / 200 + 1.7); planeCam(Xw(lx(0) + g.camX), Xw(lx(W) + g.camX), Yw(ly(H)), Yw(ly(0)), mid + (view.fx - W / 2) / 100 * (1 - 1 / z) + E.x, E.y, DIST / z); if (E.r) { cam.rotation.z = E.r; cam.updateMatrixWorld(); }
@@ -198,11 +215,6 @@ function walkPoseIn(f, p, cm, x) {
   const [, , L, sw] = WALK[who(f)], foot = u => { u -= Math.floor(u); return u < .4 ? [2 * sm3(u / .4) - 1, Math.sin(Math.PI * u / .4)] : [1 - 2 * (u - .4) / .6, 0]; }, k = Math.min(1, cm / 14), A = Math.asin(.3 * L / 90) * 57.3, [a, la] = foot(.4 - cm / L), [b, lb] = foot(.9 - cm / L);
   const leg = (q, l, was) => [lerp(was[0], A * q + 5 + 20 * l, k), lerp(was[1], A * q - 5 - 26 * l, k)], push = q => 26 * Math.max(0, -q - .35), d = a - b;
   return Object.assign({}, p, { src: Object.create(f, { x: { value: x } }), fl: leg(a, la, p.fl), bl: leg(b, lb, p.bl), ul: 6 * la * k, ur: 6 * lb * k, hl: lerp(p.hl, push(a), k), hr: lerp(p.hr, push(b), k), lean: p.lean + 2 * k, yh: p.yh + 4 * d * k, yc: p.yc - 5 * d * k, dy: (p.dy || 0) + 1.5 * Math.abs(d) * k, fa: [p.fa[0] - sw * a * k, p.fa[1] - sw * .6 * a * k], ba: [p.ba[0] - sw * .25 * b * k, p.ba[1]] });
-}
-// the beaten body comes down: dust rolls up right in front of the lens, soft and thin
-function lensDust(d) {
-  const p = dir.last.p, h = fightActors[d.side].bones.hips.getWorldPosition(new THREE.Vector3()).sub(p).normalize(), rx = -h.z, rz = h.x, n = [3, 5, 8][G3.tier];
-  for (let i = 0; i < n; i++) { const q = (i + Math.random()) / n * 2 - 1, D = 1.5 + Math.random() * .8; vfx.add('smoke', p.x + h.x * D + rx * q * 1.1, Math.max(.06, p.y + h.y * D - .55 + Math.random() * .12), p.z + h.z * D + rz * q * 1.1, { vx: rx * q * .012, vz: rz * q * .012, vy: .006 + Math.random() * .008, d: .95, s: .3 + Math.random() * .2, grow: .012, life: 34 + Math.random() * 16, c: vfx.gnd, a: .20 }); }
 }
 // menus and fights sample the pose curves continuously; the rules step them
 function smoothPose(f, frame) { window.POSE_SMOOTH = true; try { return f.currentPose(frame); } finally { window.POSE_SMOOTH = false; } }
@@ -230,6 +242,7 @@ const WIDE = { claude: [1, 1.12, 1], muse: [1.12, 1.5, 1.15], deepseek: [1, 1.1,
 // each fighter's own touch, added to the row of the table: az, h, size (x), lens, hx, hy, roll
 const ACC = {
   deepseek: { S2: [0, -.24, 1.04, 4, 0, .04, 0], I2: [0, -.26, 1, 4, 0, .04, -2], W2: [0, -.30, 1, 4, 0, .04, 2], W1: [0, -.06, 1, 4, 0, 0, 0] }, // a giant: always looked up at
+  muse: { R1: [-40, 0, 1.04, 0, 0, 0, 0], R3: [-54, 0, 1.06, 0, 0, 0, 0], R4: [-22, 0, 1, 0, 0, 0, 0] }, // the super is thrown with his back to the foe: seen from his own side, so his face is in the picture
 };
 const who = f => (f.def.base || f.def).id, calmCam = () => typeof REDUCED_MOTION !== 'undefined' && REDUCED_MOTION, V3 = () => new THREE.Vector3(), view3 = () => ({ p: V3(), q: new THREE.Quaternion(), P: new THREE.Matrix4() });
 const BROAD = /deepseek|muse/, figK = f => fightActors[f.side].b.k * f.def.scale * 1.08 * (f.scaleMul || 1), fig = (f, i) => FIG[who(f)][i] * figK(f), headH = f => fightActors[f.side].R.head.p.y * figK(f) + fig(f, 0), crown = f => fig(f, 1) - fig(f, 0); // standing, constant: no bobbing; crown: how far he reaches above his face
@@ -279,7 +292,7 @@ function direct(g, s, dr) {
     }
     const ln = s.f.lock ? s.f.lock.n : 0; if (id[0] === 'R' && ln > D.ln) { D.ln = ln; D.jerk = ln % 2 ? .8 : -.8; } o[6] += D.jerk; D.jerk *= Math.pow(.8, dr); if (calm) o[6] = 0; // every blow of the flurry tips the horizon
     if (s.beat && !D.beat && D.n > dr && !calm) D.thud = 1; D.beat = s.beat; D.thud = (D.thud || 0) * Math.pow(.82, dr); // a foot comes down and the ground jumps
-    frameShot(D.H, D.hh, D.side, o, s.face ? D.H.y - D.hh : 0, id === 'C' ? 1.45 : s.hide ? 1.12 : 1.25); if (!calm) { shot.p.x += .02 * Math.sin(g.rt * .02); shot.p.y += .02 * Math.sin(g.rt * .017 + 1); const j = .05 * D.thud * Math.cos(g.rt * 1.9); shot.p.y += j; shot.t.y += j; } lookCam(shot.p, shot.t, shot.f, shot.r);
+    frameShot(D.H, D.hh, D.side, o, s.face ? D.H.y - D.hh : 0, id === 'C' ? 1.45 : id === 'T' ? 1.85 : s.hide ? 1.12 : 1.25); if (!calm) { shot.p.x += .02 * Math.sin(g.rt * .02); shot.p.y += .02 * Math.sin(g.rt * .017 + 1); const j = .05 * D.thud * Math.cos(g.rt * 1.9); shot.p.y += j; shot.t.y += j; } lookCam(shot.p, shot.t, shot.f, shot.r);
   }
   const e = D.bl ? ease(Math.min(1, D.n / D.bl)) : 1;
   if (e < 1) { cam.position.lerpVectors(D.from.p, cam.position, e); cam.quaternion.slerpQuaternions(D.from.q, cam.quaternion.clone(), e); cam.updateMatrixWorld(); const M = cam.projectionMatrix.elements; for (let i = 0; i < 16; i++) M[i] = lerp(D.from.P.elements[i], M[i], e); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
@@ -370,7 +383,8 @@ function snap(e) {
   const N = 448, BG = [13, 11, 17]; if (!studio) { const sc = new THREE.Scene(), L = (c, i, x, y, z) => { const l = new THREE.DirectionalLight(c, i); l.position.set(x, y, z); sc.add(l); return l; };
     studio = { post: new Post(R), rt: new THREE.WebGLRenderTarget(N, N, { depthBuffer: false }), cut: new THREE.WebGLRenderTarget(N, N, { samples: 4 }), sc, cam: new THREE.PerspectiveCamera(20, 1, .1, 30), bg: new THREE.Color('#0d0b11') }; studio.post.size(N, N); studio.post.fin.uniforms.vig.value = 0;
     sc.environment = pm.fromScene(envScene('observatory'), .03).texture; L('#ffe6c4', 4.2, 2.5, 4, 5); studio.rim = L('#fff', 7, -4, 2.5, -4); L('#7fb4ff', 4.5, 5, 2.5, -3); }
-  const { sc, post: P, rt, cut } = studio, a = new Actor3D(e.def, { lite: true, shells: 10 }); studio.rim.color.set(e.def.color).lerp(new THREE.Color('#fff'), .4); sc.background = studio.bg; sc.add(a.root); const pose = idlePose(20, e.def);
+  const { sc, post: P, rt, cut } = studio; P.size(N, N); clearTimeout(studio.rest); studio.rest = setTimeout(() => { P.free(); rt.dispose(); cut.dispose(); }, 3000); // 20 MB that nobody needs during a fight
+  const a = new Actor3D(e.def, { lite: true, shells: 10 }); studio.rim.color.set(e.def.color).lerp(new THREE.Color('#fff'), .4); sc.background = studio.bg; sc.add(a.root); const pose = idlePose(20, e.def);
   for (let i = 0; i < 3; i++) a.update(pose, { dt: 1, speed: 1, face: 1, x: 0, y: 0, z: 0, scale: 1, grounded: true, strike: false, expr: e.expr, blink: false, t: 20, yaw: 58, yawK: 1, look: 40, reset: true });
   a.root.updateMatrixWorld(true); const h = a.bones.head.getWorldPosition(new THREE.Vector3()), f = FRAME[e.id] || [0, -.03, 4.2]; studio.cam.position.set(h.x + f[0] + .25, h.y + f[1] + .02, f[2]); studio.cam.lookAt(h.x + f[0], h.y + f[1], 0); studio.cam.updateMatrixWorld();
   // two pictures: the finished one on a near-black ground, and the bare figure, whose alpha is the cut-out

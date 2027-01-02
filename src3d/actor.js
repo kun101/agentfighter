@@ -18,8 +18,10 @@ const X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1);
 const MODELS = new Map(), INFO = new WeakMap();
 // the baked surface of a fighter: base colour, tangent normal, and occlusion / roughness / metal. Half size on weak devices
 // Maps are read one fighter after the other: six at a time would fill hundreds of megabytes with unpacked pictures
-let turn = Promise.resolve();
-function skinMaps(id, old) { return turn = turn.catch(() => {}).then(() => readMaps(id, old)); }
+const todo = []; let busy = false;
+function skinMaps(id, old) { return new Promise((ok, no) => { todo.push({ id, old, ok, no }); next(); }); }
+function next() { const q = !busy && todo.shift(); if (!q) return; busy = true; readMaps(q.id, q.old).then(q.ok, q.no).finally(() => { busy = false; next(); }); }
+const hurry = id => { const i = todo.findIndex(q => q.id === id); if (i > 0) todo.unshift(todo.splice(i, 1)[0]); }; // somebody waits for him on a stage: he comes next
 async function readMaps(id, old) {
   await data(id); const d = window.A3D[id + '_tex']; if (!d) return null; const W = quality.texW, o = { aniso: 4, up: false }, w = 'image/webp', m = old || {}; // the third map holds soft things only, half the size is enough
   const [c, r, n] = await Promise.all([texture(d.c, w, { ...o, maxW: W, srgb: true }, m.c).then(upload), texture(d.o, w, { ...o, maxW: W >> 1 }, m.o).then(upload), d.xy ? normals(d.xy, w, W, m.rt) : texture(d.n, w, { ...o, maxW: W }, m.n).then(upload)]);
@@ -28,7 +30,7 @@ async function readMaps(id, old) {
 export const quality = { texW: 0 };
 // all maps again, into the same textures: after the graphics chip was taken away (lost), or when the size changed
 export function remap(lost) { for (const [id, m] of MODELS) m.p.then(g => { const q = g.maps; if (!q || !lost && q.W === quality.texW) return; if (lost) blank(q.rt ? [q.c, q.o] : [q.c, q.o, q.n], q.rt); return skinMaps(id, q); }).catch(e => console.error('[3D] maps', e)); }
-export function model(id) { if (!MODELS.has(id)) MODELS.set(id, { p: Promise.all([gltf(id), skinMaps(id)]).then(async ([g, maps]) => { g.maps = maps; limber(g, id); prepare(g); await thin(g, o => INFO.get(o.geometry).rest).catch(e => console.warn('[3D] thin', e)); MODELS.get(id).g = g; return g; }).catch(e => { MODELS.delete(id); throw e; }) }); return MODELS.get(id).p; }
+export function model(id) { if (!MODELS.has(id)) MODELS.set(id, { p: Promise.all([gltf(id), skinMaps(id)]).then(async ([g, maps]) => { g.maps = maps; limber(g, id); prepare(g); await thin(g, o => INFO.get(o.geometry).rest).catch(e => console.warn('[3D] thin', e)); MODELS.get(id).g = g; return g; }).catch(e => { MODELS.delete(id); throw e; }) }); else hurry(id); return MODELS.get(id).p; }
 export function modelReady(id) { const m = MODELS.get(id); return m && m.g; }
 function prepare(g) {
   g.scene.updateMatrixWorld(true); let rest;
@@ -37,10 +39,13 @@ function prepare(g) {
 // frame whose Y runs along d and whose X is the hinge n
 function frame(out, d, n, m = new THREE.Matrix4()) { const y = d.clone().normalize(), x = n.clone().addScaledVector(y, -n.dot(y)); if (x.lengthSq() < 1e-6) x.set(1, 0, 0).addScaledVector(y, -y.x); x.normalize(); const z = new V3().crossVectors(x, y); m.makeBasis(x, y, z); return out.setFromRotationMatrix(m); }
 
+// the skin's own shader reads the normal map itself and does not know that Z is left to work out
+const MAPN = 'vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz * 2. - 1.;';
+function packed(m) { const f = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { f(s, r); s.fragmentShader = s.fragmentShader.replace(MAPN, MAPN + ' mapN.z = sqrt(max(0., 1. - dot(mapN.xy, mapN.xy)));'); }; }
 // how each fighter carries itself in 3D: chest = how far the chest opens to the camera, fist/palm hands, arm twist, scale over the sculpt
-// look / lookA = where the head points at rest / while striking (90 = at the foe), lookMax = never turned further away than this (her hair would hide the face), spot = finds the foe again first in a spin, knee = how much of a foot's pivot the knee follows, flat = soles never leave the floor, react = how far a blow moves him
+// look / lookA = where the head points at rest / while striking (90 = at the foe), lookMax = never turned further away than this (her hair would hide the face), spot = finds the foe again first in a spin, knee = how much of a foot's pivot the knee follows, flat = soles never leave the floor, react = how far a blow moves him, room = how far he reaches forward from his middle, in metres
 export const BUILD = {
-  claude: { k: 1.02, chest: 50, hands: 'open', look: 36, spot: 1, lookA: 54, thick: .15, out: .50 }, gpt: { k: 1.095, chest: 38, hands: 'fist', look: 42, lookA: 58, lookMax: 58, spot: 1 }, gemini: { k: 1.08, chest: 58, hands: 'fist', look: 50, lookA: 62, spot: 1, react: .9, claw: 1, shut: 6, near: .6 }, grok: { k: 1.04, chest: 58, hands: 'fist', look: 26, wind: 1 }, deepseek: { k: 1.37, chest: 40, out: .62, hands: 'fist', look: 64, lookA: 66, spot: 1, knee: 1, flat: 1, react: .7, thick: .24, pec: 1, lid: 62, lidYaw: 36 }, muse: { k: 1.12, chest: 26, hands: 'fist', stiff: 1, stub: 1, react: 1.25, fur: .040, lean: .7, look: 24 },
+  claude: { k: 1.02, chest: 50, hands: 'open', look: 36, spot: 1, lookA: 54, thick: .15, out: .50 }, gpt: { k: 1.095, chest: 38, hands: 'fist', look: 42, lookA: 58, lookMax: 58, spot: 1 }, gemini: { k: 1.08, chest: 58, hands: 'fist', look: 50, lookA: 62, spot: 1, react: .9, claw: 1, shut: 6, near: .6 }, grok: { k: 1.04, chest: 58, hands: 'fist', look: 26, wind: 1 }, deepseek: { k: 1.37, chest: 40, out: .62, hands: 'fist', look: 64, lookA: 66, spot: 1, knee: 1, flat: 1, react: .7, thick: .24, pec: 1, lid: 62, lidYaw: 36, room: 1.05 }, muse: { k: 1.12, chest: 26, hands: 'fist', stiff: 1, stub: 1, react: 1.25, fur: .040, lean: .7, look: 24, room: .52 },
 };
 const RAWS = /^(eye|aura|glow|flame|void|crystal|holo|fur|plush)$/;
 const KEYS = ['lean', 'head', 'fa0', 'fa1', 'ba0', 'ba1', 'fl0', 'fl1', 'bl0', 'bl1', 'dy', 'dx', 'hf', 'hb', 'zf', 'zb', 'grip', 'rot', 'tw', 'fit', 'yh', 'yc', 'yw', 'sd', 'ro', 'lk', 'tip', 'rl', 'tl', 'hl', 'hr', 'pl', 'pr', 'ul', 'ur', 'wl', 'wr', 'vl', 'vr', 'kl', 'kr', 'go', 'pf', 'pb', 'jn'];
@@ -108,11 +113,12 @@ export class Actor3D {
     const extra = []; let hot = 0; this.wearU = wearU();
     for (const o of this.meshes) {
       const info = INFO.get(o.geometry), src = Object.assign({}, info.src, { color: info.src.color.clone(), name: trueName(this.id, info.src.name, this.meshes.map(q => q.material.name), o, info.rest) }), rest = info.rest, maps = g.maps && o.geometry.attributes.uv && !RAWS.test(surfOf(src.name)) ? g.maps : null; let lut = null; const fur = (SURF[surfOf(src.name)] || {}).fur; if (fur) groom(o.geometry, rest, o.skeleton); if (maps) lut = this.lutFor(src.name); else this.recolor(o, src);
-      const fire = /^(flame|aura)$/.test(surfOf(src.name)); o.material = /aura$/.test(src.name) ? auraMaterial(this) : makeMaterial(src, rest, { lite, time: this.time, sway: this.sway, fire: fire && this.firePal(), maps, lut, mesh: o, id: this.id, wear: this.wearU, gold: this.def.skin === 'gold' }); if (maps && this.def.skin === 'gold' && slotOf(src.name) !== 'face' && !/glass/.test(surfOf(src.name))) { o.material.metalnessMap = null; o.material.metalness = .85; }; o.castShadow = !fire; if (fire && !/aura$/.test(src.name)) hot = 1; o.receiveShadow = !lite; o.frustumCulled = false; this.mats.push(o.material);
+      const fire = /^(flame|aura)$/.test(surfOf(src.name)); o.material = /aura$/.test(src.name) ? auraMaterial(this) : makeMaterial(src, rest, { lite, time: this.time, sway: this.sway, fire: fire && this.firePal(), maps, lut, mesh: o, id: this.id, wear: this.wearU, gold: this.def.skin === 'gold' }); if (maps && this.def.skin === 'gold' && slotOf(src.name) !== 'face' && !/glass/.test(surfOf(src.name))) { o.material.metalnessMap = null; o.material.metalness = .85; }; o.castShadow = !fire; if (maps) packed(o.material); if (fire && !/aura$/.test(src.name)) hot = 1; o.receiveShadow = !lite; o.frustumCulled = false; this.mats.push(o.material);
       if (fur) { this.fur = coat(this, o, src, rest, { lite, shells: this.opts.shells, len: this.b.fur || .026, sway: this.sway, RIG, rig: rigOf(this.sway) }); this.mats.push(o.material); for (const q of this.fur.layers) { this.mats.push(q.material); extra.push([o.parent, q]); } }
     }
     // all pieces of a fighter share one set of bones, so it is worked out and sent to the graphics chip once and not once per material. What differs between them (how each was packed) moves into the bind matrix
-    if (!this.fur) { const a = this.meshes[0].skeleton, r = o => INFO.get(o.geometry).rest, iv = r(this.meshes[0]).clone().invert(), sk = new THREE.Skeleton(a.bones, a.boneInverses.map(m => m.clone().multiply(iv))); if (this.meshes.every(o => INFO.get(o.geometry) && o.skeleton.bones.length === a.bones.length && o.skeleton.bones.every((b, i) => b === a.bones[i]))) for (const o of this.meshes) o.bind(sk, r(o).clone()); }
+    if (!this.fur) { const a = this.meshes[0].skeleton, r = o => INFO.get(o.geometry).rest, iv = r(this.meshes[0]).clone().invert(), sk = new THREE.Skeleton(a.bones, a.boneInverses.map(m => m.clone().multiply(iv))); if (this.meshes.every(o => INFO.get(o.geometry) && o.skeleton.bones.length === a.bones.length && o.skeleton.bones.every((b, i) => b === a.bones[i]))) { for (const o of this.meshes) o.bind(sk, r(o).clone()); if (g.hull) { for (const o of this.meshes) if (o.geometry.userData.hull) o.castShadow = false; this.hull = shade(g.hull, sk, this.meshes[0].parent); } } }
+    if (this.fur) for (const o of this.meshes) if (!/_fur$/.test(INFO.get(o.geometry).src.name)) o.castShadow = false; // eyes, nose and mouth lie inside the shadow of the plush
     for (const [p, q] of extra) { p.add(q); this.meshes.push(q); }
     // rest pose in character space (facing +Z, left = +X)
     sc.updateMatrixWorld(true); this.R = {}; const inv = new THREE.Matrix4().copy(this.body.matrixWorld).invert();
@@ -132,6 +138,7 @@ export class Actor3D {
     this.bodies(); this.fingers(); if (this.id === 'grok') this.gale = new Wind(this);
     if (hot) { this.fire = flameCard(this.time, this.firePal()); this.root.add(this.fire); this.mats.push(this.fire.material); this.fireL = this.bones.head.worldToLocal(this.body.localToWorld(new V3(0, 1.655, -.03))); { const e = this.bones.head.matrixWorld.elements; this.fireS = 1 / Math.hypot(e[0], e[1], e[2]); } }
     if (this.id === 'gemini') gemi(this); if (this.id === 'claude') claw(this); if (this.id === 'gpt') jip(this); if (this.id === 'deepseek') seek(this);
+    for (const q of this.gemi && this.gemi.twin || []) { const o = [q]; q.onBeforeRender = () => coarse(o, 1); q.onAfterRender = () => coarse(o, this.low); } // a see-through twin needs no full detail
     this.ready = true; this.sc = sc; this.W = {}; this.bare = this.mats.some(m => m.userData.u && m.userData.u.uSt); this.eyeU = (this.mats.find(m => m.userData.u && m.userData.u.uLookL) || { userData: {} }).userData.u;
   }
   firePal() { // the blaze follows the skin too
@@ -190,6 +197,8 @@ export class Actor3D {
     c.hand = held ? 'clutch' : c.ko || S === 'down' || S === 'juggle' || S === 'thrown' ? this.pain > 2 ? 'pain' : 'limp' : hurt && S !== 'block' && this.pain > 2 ? 'pain' : S === 'throwing' && f.t < 30 || S === 'attack' && m.anim === 'grab' ? 'grab' : S === 'attack' && f.mt < m.su - 3 || S === 'stand' || S === 'crouch' || S === 'dash' || S === 'run' ? 'loose' : S === 'lose' || S === 'timeout' ? 'rest' : null; c.palmR = c.up && f.t < 14;
     PAIR[f.side] = this; const O = PAIR[1 - f.side], on = E && O && O !== this && O.ready && !O.dead && O.root.parent && O.def === E.def ? O : null, far = Math.max(.6, Math.abs(E ? E.x - f.x : 0) / 100), K = this.b.k * (c.scale || 1), up = on ? on.R.head.p.y * on.body.scale.y : 0;
     c.lp = !E || hurt || p.twist || /win|lose|intro|timeout/.test(S) ? 0 : clamp(on ? Math.atan2(on.bones.head.matrixWorld.elements[13] - up - c.y, far) * 28.6 + Math.atan2(up - this.R.head.p.y * K, far) * 11 : Math.atan2(f.y - E.y, far * 100) * 28.6, -20, 22); // his head follows the other one's: up into the air, down to the floor, a little up to a giant
+    // big bodies need more room than the rules give them: a snout or a belly does not stand inside the other one
+    { const cl = on && !/^(juggle|down|ko|getup|air|superlock|win|lose|intro|timeout)$/.test(S) && !(f.grab && f.grab.t > 12 || E.grab && E.grab.t > 12) ? clamp(((this.b.room || .37) + (on.b.room || .37) - Math.abs(E.x - f.x) / 100) / 2, 0, S === 'locked' ? .3 : .22) : 0, w = (f.x < E.x ? -1 : 1) * cl; this.crowd = c.reset ? w : (this.crowd || 0) + (w - (this.crowd || 0)) * (1 - Math.pow(.86, df)); c.x += this.crowd; }
     this.lunge(f, c, m, S, on, df); this.apart(f, c, S, E, on, df); return this.limp(f, p, S);
   }
   // what the rules do not say: a man who was hit gives in his knees and fights his way back up, and a body in the air hangs over the blow, then folds as it comes down. Each further hit lays him differently
@@ -197,8 +206,13 @@ export class Actor3D {
     if (typeof poseOf === 'undefined') return p; const t = f.t, off = (q, o) => { for (const k in o) q[k] = Array.isArray(q[k]) ? [q[k][0] + o[k], q[k][1] + o[k] * 1.3] : (q[k] || 0) + o[k]; return q; };
     if (S === 'hit' && !f.crumpled && !f.crouching && !(f.hitstop > 0)) { const st = poseOf(f.def, 'stance'), k = .42 * sm(1, 15, t), q = lerpPose(p, st, k); q.fl = lerpPose(p, st, k * .5).fl; q.bl = lerpPose(p, st, k * .5).bl; return off(q, { dy: 4.5 * Math.sin(Math.PI * clamp(t / 18, 0, 1)), sd: 5 * Math.sin(t * .32) * Math.exp(-t / 14) }); }
     if (S === 'juggle' && !f.hitFrozen && !f.bounced && !(f.spinT > 0) && !this.b.stub && !(f.opp && f.opp.state === 'throwing')) {
-      const v = f.vy, w = sm(-10, -4, v) * sm(7, 1, v) * (this.b.thick ? .5 : .85), j = (f.jug || 0) % 4, u = sm(0, 8, t), q = lerpPose(p, poseOf(f.def, 'airTop'), w);
+      const v = f.vy, w = sm(-10, -4, v) * sm(7, 1, v) * (this.b.thick ? .5 : .85) * sm(0, 9, t), j = (f.jug || 0) % 4, u = sm(0, 8, t), q = lerpPose(p, poseOf(f.def, 'airTop'), w);
       return off(q, { rl: [0, 13, -15, 8][j] * u, rot: [0, -7, 6, -12][j] * u, fa: 7 * Math.sin(t * .31) * u, ba: 7 * Math.sin(t * .27 + 2) * u, fl: 5 * Math.sin(t * .24 + 1) * u, bl: 5 * Math.sin(t * .29 + 3) * u }); }
+    const g = f.grab, h = f.opp && f.opp.grab;
+    if (S === 'ko' && !this.b.stub && !this.b.thick) { const k = sm(2, 22, t), d = poseOf(f.def, 'down'), o = [20, 30]; p.ba = [0, 1].map(i => lerp(d.ba[i], o[i], k)); p.hb = lerp(d.hb, .92, k); return p; } // out cold: the near arm lies across the belly
+    if (S === 'throwing' && g && !g.cmd && g.t < 15) { const k = sm(0, 5, g.t) * (1 - sm(11, 15, g.t)); return off(p, { lean: -8 * k, head: 6 * k, dy: 6 * k, yc: -9 * k }); }                  // takes hold, sinks and heaves
+    if (S === 'thrown' && h && !h.cmd) { const k = 1 - sm(13, 18, h.t), u = sm(0, 4, h.t) * k, q = off(p, { lean: 7 * Math.sin(h.t * .5) * u, sd: 6 * Math.sin(h.t * .36) * u, fa: 14 * Math.sin(h.t * .6) * u, ba: 12 * Math.sin(h.t * .6 + 2.4) * u }); // the other one fights the grip; once he flies his limbs drag behind
+      if (this.b.stub || k > .99) return q; const w = .8 * (1 - k), o = lerpPose(q, poseOf(f.def, 'airTop'), w); o.rot = q.rot; o.lean = lerp(q.lean, -18, w); return o; }
     this.slid = S === 'splat' ? 1 : (S === 'juggle' || S === 'down') && this.slid ? 1 : 0; const sit = this.b.stub ? 'crumple' : 'slump';
     if (S === 'splat') { const e = 40 - f.wallN * 5; return off(lerpPose(p, poseOf(f.def, sit), sm(e - 22, e - 3, t)), { head: 16 * sm(3, 9, t) * (1 - sm(e - 22, e - 10, t)) }); } // stuck to the wall for a moment, then his knees go and he slides down it
     if (S === 'juggle' && this.slid && f.vy >= 0) return lerpPose(p, poseOf(f.def, sit), 1);
@@ -213,12 +227,13 @@ export class Actor3D {
   // Two bodies cannot be in one place. The rules let them pass through each other, so in the picture whoever falls, lies, tumbles over or is swung about goes by on the far side. From the front that hardly moves him
   apart(f, c, S, E, O, df) {
     const gr = E && E.state === 'throwing' && E.grab, fling = gr && !gr.back && !gr.cmd && (S === 'thrown' || S === 'juggle' && f.t < 2) ? (O && O.b.stub ? .95 : .78) * sm(O && O.b.stub ? gr.dur - 8 : 18, gr.dur, gr.t) : 0; // a forward throw lets go at arm's length, not inside the thrower
-    const leap = f.x - (this.fx == null ? f.x : this.fx), o0 = this.out || 0; this.fx = f.x; this.out = c.reset ? 0 : fling ? (f.x < E.x ? -1 : 1) * Math.max(fling, Math.abs(o0)) : o0 * Math.pow(gr && gr.back ? .86 : S === 'juggle' ? .975 : S === 'down' || S === 'ko' ? 1 : .88, f.hitstop > 0 ? 0 : df); if (gr && gr.back && S === 'juggle' && Math.abs(leap) > 40) this.out = -leap / 100; // after a back throw the rules set him down in front again: he tumbles there, he does not jump
+    const roll = gr && gr.back && !gr.cmd && S === 'juggle' ? (f.x < E.x ? -1 : 1) * Math.max(0, (this.b.thick || O && O.b.stub ? 1.5 : 1.2) - Math.abs(f.x - E.x) / 100) : 0; // and a back throw sends him tumbling clear of the other one's feet
+    const leap = f.x - (this.fx == null ? f.x : this.fx), o0 = this.out || 0; this.fx = f.x; this.out = c.reset ? 0 : fling ? (f.x < E.x ? -1 : 1) * Math.max(fling, Math.abs(o0)) : roll + (o0 - roll) * Math.pow(gr && gr.back ? .9 : S === 'juggle' ? .975 : S === 'down' || S === 'ko' ? 1 : .88, f.hitstop > 0 ? 0 : df); if (gr && gr.back && S === 'juggle' && Math.abs(leap) > 40) this.out = -leap / 100; // after a back throw the rules set him down in front again: he tumbles there, he does not jump
     if (Math.abs(this.out) > .002) c.x += this.out;
     const was = this.side || 0; let need = 0, cap = 0; if (c.reset) this.side = 0;
-    if (O && !c.reset) { const g = E.grab; if (FALL.test(S) && !f.hitFrozen) cap = FALL.test(E.state) && f.side === 0 ? 0 : 1; else if (S === 'thrown' && g && !g.cmd && g.t > (O.b.stub && !g.back ? g.dur - 7 : 15)) cap = 1; else if (S === 'air') cap = .5; else if (S === 'hit' || S === 'juggle') cap = .25; }
+    if (O && !c.reset) { const g = E.grab; if (FALL.test(S) && !f.hitFrozen) cap = FALL.test(E.state) && f.side === 0 ? 0 : 1; else if (S === 'thrown' && g && !g.cmd && g.t > (O.b.stub && !g.back ? g.dur - 7 : 15)) cap = 1; else if (S === 'air') cap = .5; else if (S === 'hit' || S === 'juggle') cap = .25; else if (S === 'locked') cap = .24; }
     if (cap) {
-      const n = this.bulk(PT, c.x - this.root.position.x), m = O.bulk(SG), far = cap === .25 ? 2 : n; // a man who doubles over only has trunk and head in the way
+      const n = this.bulk(PT, c.x - this.root.position.x), m = O.bulk(SG), far = cap < .3 ? 2 : n; // a man who doubles over only has trunk and head in the way
       for (let i = 0; i < far; i++) for (let u = 0; u < 4; u++) { const a = i * 7, x = PT[a] + PT[a + 3] * u / 3, y = PT[a + 1] + PT[a + 4] * u / 3, z = PT[a + 2] + PT[a + 5] * u / 3 + was;
         for (let j = 0; j < m; j++) { const b = j * 7, ux = SG[b + 3], uy = SG[b + 4], t = clamp(((x - SG[b]) * ux + (y - SG[b + 1]) * uy) / (ux * ux + uy * uy + 1e-6), 0, 1), dx = x - SG[b] - ux * t, dy = y - SG[b + 1] - uy * t, R = (PT[a + 6] + SG[b + 6]) * .88, d = Math.hypot(dx, dy); if (d >= R) continue;
           const q = (Math.sqrt(R * R - d * d) + z - SG[b + 2] - SG[b + 5] * t) * sm(0, .10, R - d); if (q > need) need = q; } }
@@ -484,6 +499,10 @@ export class Actor3D {
       }
     }
     const sw = this.sway.value; if (this.bones.chest) { const o = e0(this.bones.chest), p = this.pc; if (p) { v2.set(p.x - o[0], p.y - o[1], p.z - o[2]).clampLength(0, .12); sw.lerp(v2.multiplyScalar(14), .25); } (this.pc || (this.pc = new V3())).set(o[0], o[1], o[2]); sw.applyQuaternion(q0.copy(rs).multiply(W.chest.q).invert().premultiply(this.R.chest.q)); }
+  }
+  // low: the short triangle lists, for the lightest graphics level. mirror: the floor shows him upside down and soft, so the smallest pieces and the shadow's hull stay out of it
+  detail(low, mirror) {
+    if (!this.ready) return; this.low = low; coarse(this.meshes, low); if (mirror) { this.out3 = this.meshes.filter(o => o.visible && o.geometry.userData.solo); if (this.hull) this.out3.push(this.hull); for (const o of this.out3) o.visible = false; } else if (this.out3) { for (const o of this.out3) o.visible = true; this.out3 = null; }
   }
   dispose() {
     this.dead = true; for (const i of [0, 1]) if (PAIR[i] === this) PAIR[i] = null; if (this.gale) this.gale.dispose(); this.root.removeFromParent(); for (const m of this.mats || []) m.dispose();
