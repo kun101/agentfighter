@@ -130,11 +130,11 @@ function reflect() {
   const fu = floor.material.userData.u, wet = stage.floor ? stage.floor.wet : stage.look.gloss; if (G3.tier < 1 || wet < .2) { fu.uGloss.value = 0; return; } fu.uGloss.value = wet;
   const half = G3.tier > 1 ? 1 : 2, w = G3.w >> half, h = G3.h >> half; if (!refl || refl.width !== w || refl.height !== h) { if (refl) refl.dispose(); refl = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); } fu.uRef.value = refl.texture; fu.uRes.value.set(G3.w, G3.h);
   // draw the world upside down through the floor; the winding flips with it. It comes out soft, so bodies go in with fewer triangles
-  for (const a of fightActors) if (a) a.detail(1, 1); weave(0);
+  for (const a of fightActors) if (a) a.detail(1, 1); weave(0); const away = G3.tier < 2 ? [...thrown.live.values()].filter(o => o.visible) : []; for (const o of away) o.visible = false; // phones: flying things are up to 20 draws more, for a smudge on the floor
   const v = floor.visible, sh = key.castShadow, V = cam.matrixWorldInverse.clone(), M = cam.matrixWorld.clone(); floor.visible = false; cam.matrixAutoUpdate = false; R.shadowMap.autoUpdate = false; const P = cam.projectionMatrix.clone(); cam.matrixWorldInverse.copy(V).multiply(FLIP); cam.matrixWorld.copy(cam.matrixWorldInverse).invert();
   cam.projectionMatrix.premultiply(new THREE.Matrix4().makeScale(-1, 1, 1)); cam.matrixWorldAutoUpdate = false; R.setRenderTarget(refl); R.render(scene, cam); R.setRenderTarget(null); fu.uRef.value = refl.texture;
   cam.projectionMatrix.copy(P); cam.matrixWorld.copy(M); cam.matrixWorldInverse.copy(V); cam.matrixAutoUpdate = true; cam.matrixWorldAutoUpdate = true; floor.visible = v; R.shadowMap.autoUpdate = true;
-  for (const a of fightActors) if (a) a.detail(0); weave(near());
+  for (const a of fightActors) if (a) a.detail(0); weave(near()); for (const o of away) o.visible = true;
 }
 // light cues: what the stage, the key and the edge lights do in the big moments. All eased, and with nothing going on everything rests at 1
 const cue = { d: 1, k: 1, r: 1, l: 0, rr: 0, c: new THREE.Color(1, 1, 1) }, cc = new THREE.Color(), BASE = [new THREE.Color(), new THREE.Color()];
@@ -264,7 +264,8 @@ function pick(g) {
   if (K && !K.double && (ph === 'ko' || ph === 'roundEnd' && K.att.state !== 'win')) {
     const d = K.def, at = K.att, way = { side: Math.sign(A(d).wx - A(at).wx) || at.facing, az: BROAD.test(who(at)) ? 42 : 0 /* seen from behind, his back would hide the other one */ }, hit = d.hitstop > 0, t = g.rt - (g.koRt || 0);
     if (ph === 'ko') { if (D.id === 'R4' && hit) return mid('R4', at, { len: 40, low: 1 }); if (D.id !== 'R4' && D.id !== 'K2' && (hit || t < 18) && D.id !== 'K3') return Settings.cine === false ? null : mid('K1', at, Object.assign(way, { len: 18, low: 2, k: who(at) === 'muse' ? 1.3 : 1 /* long arms */ })); if (g.slow > 0) return bone('K2', at, d, 'hips', Object.assign(way, { hh: 2.05, len: 64, k: clamp((headH(at) + (A(at).fire ? .4 : 0)) / 1.75, 1, 1.35) * Math.max(wide(at, 0), wide(d, 0)), y: Math.max(.5, A(d).bones.hips.getWorldPosition(hv).y) })); }
-    return mid('K3', at, Object.assign(way, { az: 0, y: headH(at), hh: headH(at), cr: crown(at), k: Math.max(1, Math.abs(A(a).wx - A(b).wx) / 2.6), fire: A(at).fire ? 1 : 0, len: 60 }));
+    if (D.id !== 'K3') D.near = clamp(1.8 - Math.abs(A(a).wx - A(b).wx), 0, 1); // he fell at the winner's feet, or against the wall: seen from straight in front, or the legs hide him
+    return mid('K3', at, Object.assign(way, { az: 30 * D.near, y: headH(at), hh: headH(at), cr: crown(at), k: Math.max(1, Math.abs(A(a).wx - A(b).wx) / 2.6), fire: A(at).fire ? 1 : 0, len: 60 }));
   }
   const full = typeof Settings === 'undefined' || Settings.cine !== false; // the option for a short camera: no cut while somebody can still act
   if (full && g.freeze > 0 && g.freezeBy) { const z = g.freeze; const c = g.freezeBy, hair = { gpt: 46, claude: 42, gemini: 26 }[who(c)] || 0; /* long hair, a raised arm: the face shows only from his front */ return z > 28 ? face('S1', c, { u: (46 - z) / 18, az: hair }) : z > 8 ? face('S2', c, { u: (28 - z) / 20, k: wide(c, 1) * (who(c) === 'muse' ? 1.15 : 1), az: { muse: -52, gpt: 2, gemini: -14 }[who(c)] /* past raised arms (his super is drawn turned round, so his front is the other way), never over 42 degrees: the stage ends there */ }) : null; }
