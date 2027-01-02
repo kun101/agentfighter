@@ -58,7 +58,10 @@ def hood(K):
     F0, F1 = [], []
     for i in range(420): c0 = rn.uniform(.02, .98); p = at(P, 0., c0); d = np.array((rn.normal(0, .5), rn.uniform(-.4, .2), rn.uniform(-1, .25))); F0.append(p); F1.append(p + d * rn.uniform(.002, .006))
     ex.append(capsules('fray', np.array(F0), np.array(F1), .00035, M['rope'], C['coalw'] * .95, 4)); extra(o, *ex)
-    n = len(o.data.vertices); W = smoothstep(1.500, 1.435, co(o)[:, 2]); set_weights(o, ['head', 'neck'], np.stack([1 - W, W], 1)); return [o]
+    gap = np.linalg.norm(P[-1, :Q // 2] - P[-1, ::-1][:Q // 2], axis=1); print('hood: the two halves at the back are apart by', gap.round(4)[::20]); kr = [int(np.argmin(abs(S[-1].mean() - S.mean(1) - w_))) for w_ in (.020, .010, .003)]      # a strip sewn in behind that seam, so nobody looks through it
+    ins = lambda X, r_: X - N2[r_] * .0060; L_, R_ = [ins(P[r_], r_)[:Q // 2] for r_ in kr], [ins(P[r_], r_)[::-1][:Q // 2] for r_ in kr]; G = gaussian_filter1d(np.stack(L_ + R_[::-1], 1), 5, axis=0, mode='nearest'); b = sheet_of('hoodback', G, np.broadcast_to(C['coal'] * .55, G.shape), M['dark'], (12, 6), t=0, out=(0, -.02, 1.56), soft=.1, texel=.5); b['nocull'] = 1
+    for q in (o, b): W = smoothstep(1.500, 1.435, co(q)[:, 2]); set_weights(q, ['head', 'neck'], np.stack([1 - W, W], 1))
+    return [o, b]
 # ---------------------------------------------------------------- scarf: four heavy turns and the end that hangs down his left chest
 def turn(K, name, rx, ryf, ryb, zf, zs, zb, dx, r, h, ske=0., ph=0., seed=0, amp=1., lo=(40, 9), base='chest', over=None):
     """One turn of the scarf: an oval round the neck that droops in front. r, h = half thickness and half height of the roll."""

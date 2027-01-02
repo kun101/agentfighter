@@ -19,8 +19,8 @@ const MODELS = new Map(), INFO = new WeakMap();
 // the baked surface of a fighter: base colour, tangent normal, and occlusion / roughness / metal. Half size on weak devices
 // Maps are read one fighter after the other: six at a time would fill hundreds of megabytes with unpacked pictures
 const todo = []; let busy = false;
-function skinMaps(id, old) { return new Promise((ok, no) => { todo.push({ id, old, ok, no }); next(); }); }
-function next() { const q = !busy && todo.shift(); if (!q) return; busy = true; readMaps(q.id, q.old).then(q.ok, q.no).finally(() => { busy = false; next(); }); }
+function skinMaps(id, old, m) { return new Promise((ok, no) => { todo.push({ id, old, ok, no, m }); next(); }); }
+function next() { const q = !busy && todo.shift(); if (!q) return; if (q.m && q.m.cold) { q.ok(); return next(); } busy = true; readMaps(q.id, q.old).then(r => { if (q.m && q.m.cold) drop(r); return r; }).then(q.ok, q.no).finally(() => { busy = false; next(); }); }
 const hurry = id => { const i = todo.findIndex(q => q.id === id); if (i > 0) todo.unshift(todo.splice(i, 1)[0]); }; // somebody waits for him on a stage: he comes next
 async function readMaps(id, old) {
   await data(id); const d = window.A3D[id + '_tex']; if (!d) return null; const W = quality.texW, o = { aniso: 4, up: false }, w = 'image/webp', m = old || {}; // the third map holds soft things only, half the size is enough
@@ -31,9 +31,12 @@ export const quality = { texW: 0 };
 // phones get half-size maps (500 texels a metre, as many as they have pixels for in the closest shot), and a quarter when the player himself chose light graphics. True when that changed
 export function fit(touch) { const low = typeof Settings !== 'undefined' && Settings.gfx === 2, w = touch ? low ? 512 : 1024 : low ? 1024 : 2048, was = quality.texW; quality.texW = w; return was !== w; }
 // all maps again, into the same textures: after the graphics chip was taken away (lost), or when the size changed
-export function remap(lost) { for (const [id, m] of MODELS) m.p.then(g => { const q = g.maps; if (!q || !lost && q.W === quality.texW) return; if (lost) blank(q.rt ? [q.c, q.o] : [q.c, q.o, q.n], q.rt); return skinMaps(id, q); }).catch(e => console.error('[3D] maps', e)); }
-export function model(id) { if (!MODELS.has(id)) MODELS.set(id, { p: Promise.all([gltf(id), skinMaps(id)]).then(async ([g, maps]) => { g.maps = maps; limber(g, id); prepare(g); await thin(g, o => INFO.get(o.geometry).rest, id === 'gemini').catch(e => console.warn('[3D] thin', e)); MODELS.get(id).g = g; return g; }).catch(e => { MODELS.delete(id); throw e; }) }); else hurry(id); return MODELS.get(id).p; }
-export function modelReady(id) { const m = MODELS.get(id); return m && m.g; }
+export function remap(lost) { for (const [id, m] of MODELS) if (!m.cold) m.p = m.p.then(async g => { const q = g.maps; if (!q || m.cold || !lost && q.W === quality.texW) return g; if (lost) blank(q.rt ? [q.c, q.o] : [q.c, q.o, q.n], q.rt); await skinMaps(id, q, m).catch(e => console.error('[3D] maps', e)); return g; }); }
+// a fight needs the maps of two fighters only: the others give theirs back (10 MB each on a phone, 33 on a computer). model() reads them again, in the background as soon as a menu is up
+const drop = q => { q.c.dispose(); q.o.dispose(); (q.rt || q.n).dispose(); }; let kept = null; export function keep(ids) { kept = ids; for (const [id, m] of MODELS) { const q = m.g && m.g.maps; if (!q || ids.includes(id)) continue; drop(q); m.cold = m.g; m.g = null; } }
+export function warm() { kept = null; for (const [id, m] of MODELS) if (m.cold && !m.again) model(id).then(() => kept && keep(kept)).catch(e => console.error('[3D] maps', e)); }
+export function model(id) { const c = MODELS.get(id); if (c && c.cold && !c.again) { c.again = c.p = skinMaps(id, c.cold.maps).then(() => { c.g = c.cold; c.cold = c.again = null; return c.g; }, e => { c.again = null; throw e; }); return c.p; } if (!MODELS.has(id)) MODELS.set(id, { p: Promise.all([gltf(id), skinMaps(id)]).then(async ([g, maps]) => { g.maps = maps; limber(g, id); prepare(g); await thin(g, o => INFO.get(o.geometry).rest, id === 'gemini').catch(e => console.warn('[3D] thin', e)); MODELS.get(id).g = g; return g; }).catch(e => { MODELS.delete(id); throw e; }) }); else hurry(id); return MODELS.get(id).p; }
+export function modelReady(id) { const m = MODELS.get(id); if (m && m.cold && !m.again) model(id).catch(e => console.error('[3D] maps', e)); return m && m.g; }
 function prepare(g) {
   g.scene.updateMatrixWorld(true); let rest;
   g.scene.traverse(o => { if (o.isSkinnedMesh) { rest = new THREE.Matrix4().multiplyMatrices(o.skeleton.bones[0].matrixWorld, o.skeleton.boneInverses[0]); INFO.set(o.geometry, { rest, src: { name: o.material.name, color: o.material.color.clone(), roughness: o.material.roughness, metalness: o.material.metalness } }); o.frustumCulled = false; } });

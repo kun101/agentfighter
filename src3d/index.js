@@ -1,7 +1,7 @@
 // Tech Fighter 3D: owns the WebGL canvas under the 2D overlay and mirrors whatever the fight or menu is doing into a lit 3D scene.
 // 100 game units = 1 metre, and the plane the fighters move in (z = 0) lines up with the 2D overlay to the pixel.
 import * as THREE from 'three';
-import { Actor3D, model, fit, modelReady, remap } from './actor.js';
+import { Actor3D, model, fit, keep, modelReady, remap, warm } from './actor.js';
 import { loadDetail, makeMaterial, RIG, rigOf } from './materials.js';
 import { data, gpu, hasData } from './assets.js';
 import { Stage3D, LOOK, envScene, FLOOR_U, FLOOR_V, FLOOR_P, FLOOR_F } from './stage.js';
@@ -31,8 +31,8 @@ G3.init = function (cv, lite) {
 };
 // what was baked on the graphics chip (room light, mirrors, the portrait studio) is gone after a loss: bake it again on next use
 function restored() { G3.lost = false; envs.clear(); pm.dispose(); pm = new THREE.PMREMGenerator(R); refl = null; studio = null; vfx.bake(R); remap(true); const k = stageKey; stageKey = null; if (k) setStage(k); } // the pictures themselves are read again from the strings they came in
-// room light of the last three arenas stays, older ones are given back
-function envOf(k) { const t = envs.get(k) || pm.fromScene(envScene(k), .03); envs.delete(k); envs.set(k, t); for (const [o, q] of envs) if (envs.size > 3) { q.dispose(); envs.delete(o); } return t.texture; }
+// room light of the last arenas stays, older ones are given back
+function envOf(k) { const t = envs.get(k) || pm.fromScene(envScene(k), .03); envs.delete(k); envs.set(k, t); for (const [o, q] of envs) if (envs.size > (touch ? 2 : 3)) { q.dispose(); envs.delete(o); } return t.texture; }
 // what stands on or near the floor darkens it: a few balls per fighter (ankles, toes and hips; then chest and head, which phones leave out)
 const CON = Array.from({ length: 14 }, () => new THREE.Vector4()), BALLS = [['footL', .12], ['footR', .12], ['toeL', .11], ['toeR', .11], ['hips', .26], ['chest', .24], ['head', .15]], cv = new THREE.Vector3();
 function contact() {
@@ -180,7 +180,7 @@ function dropActors(n = 0) { for (let i = n; i < fightActors.length; i++) if (fi
 
 // ---------- fight ----------
 G3.fight = function (g, view) { // view: { W, H, GROUND, zoom, fx, sx, sy }
-  if (G3.lost) return; const { W, H, GROUND: GR } = view, first = fightScene !== g; if (first) { fightScene = g; menu = null; dropActors(); thrown.clear(); trails.clear(); g._f3 = null; g._r3 = g.rt; g._fx = new Set(); Object.assign(dir, { id: null, fresh: true, rush: null, bl: 0 }); Object.assign(eye, { e: 0, h: 0, wall: 0, was: [] }); vrest = 0; G3.cine = 0; hudTo(g.phase === 'intro' ? 0 : 1); }
+  if (G3.lost) return; const { W, H, GROUND: GR } = view, first = fightScene !== g; if (first) { fightScene = g; menu = null; dropActors(); keep(g.fighters.map(who)); thrown.clear(); trails.clear(); g._f3 = null; g._r3 = g.rt; g._fx = new Set(); Object.assign(dir, { id: null, fresh: true, rush: null, bl: 0 }); Object.assign(eye, { e: 0, h: 0, wall: 0, was: [] }); vrest = 0; G3.cine = 0; hudTo(g.phase === 'intro' ? 0 : 1); }
   setStage(g.stageId in LOOK ? g.stageId : 'library'); stage.g.visible = true; floor.visible = true; stage.g.position.x = floor.position.x = floor.material.userData.u.uGoff.value = 8.2;
   // the rules step in whole frames; after a knockout the picture shows the way between the last two steps (sub), so time here comes in fractions. dr counts real frames, nf: the rules have just moved
   const sub = g.sub == null ? 1 : g.sub, now = g.frame - 1 + sub, df = clamp(now - (g._f3 == null ? now : g._f3), 0, 4), nf = g.frame !== g._n3, skip = g.frame - g._n3 > 1, dr = clamp(g.rt - g._r3, 0, 4); g._f3 = now; g._n3 = g.frame; g._r3 = g.rt; tFrame += df; stage.react(g, df, G3.tier, vfx); const Xw = x => x / 100, Yw = y => (GR - y) / 100;
@@ -363,7 +363,7 @@ function effects(g, Xw, Yw, df, view, sub = 1, df0 = df) { // df is 1 when the r
 // ---------- menus: one or two fighters posed on their home stage ----------
 // o: { stage, actors: [{ def, pose, x, y, z, yaw, face, expr, slot }], cam: { p:[], t:[], fov, roll }, dt }
 G3.scene = function (o) {
-  if (G3.lost) return; const nw = menu !== o.id; menu = o.id; if (fightScene) { fightScene = null; dropActors(); thrown.clear(); vrest = 0; G3.cine = 0; G3.cineId = null; hudTo(1); } setStage(o.stage in LOOK ? o.stage : 'library'); stage.g.position.x = floor.position.x = floor.material.userData.u.uGoff.value = 0; const df = o.dt == null ? 1 : o.dt; tFrame += df; stage.react(null, df, G3.tier); stage.dim.value += ((o.dim == null ? .55 : o.dim) - stage.dim.value) * (nw ? 1 : .15); floor.material.userData.u.uDim.value = lerp(.3, 1, stage.dim.value); cues({}, 99, stage.look);
+  if (G3.lost) return; const nw = menu !== o.id; menu = o.id; if (fightScene) { fightScene = null; warm(); dropActors(); thrown.clear(); vrest = 0; G3.cine = 0; G3.cineId = null; hudTo(1); } setStage(o.stage in LOOK ? o.stage : 'library'); stage.g.position.x = floor.position.x = floor.material.userData.u.uGoff.value = 0; const df = o.dt == null ? 1 : o.dt; tFrame += df; stage.react(null, df, G3.tier); stage.dim.value += ((o.dim == null ? .55 : o.dim) - stage.dim.value) * (nw ? 1 : .15); floor.material.userData.u.uDim.value = lerp(.3, 1, stage.dim.value); cues({}, 99, stage.look);
   o.actors.forEach((q, i) => { const a = actorFor(i, q.def); if (!a.ready) return; a.update(q.pose, { dt: df, spin: q.pose.twist || 0, speed: q.speed || .2, face: q.face || 1, x: q.x || 0, y: q.y || 0, z: q.z || 0, scale: q.def.scale * 1.08, grounded: true, strike: false, expr: q.expr || 'normal', blink: tFrame % 230 < 7, t: tFrame, yaw: q.yaw == null ? 22 : q.yaw, yawK: q.yawK == null ? .9 : q.yawK, look: q.look == null ? 30 : q.look, reset: q.reset, glow: q.glow || 0, glowC: q.glowC });
     const r = rigOf(a.sway), ec = o.edge && o.edge[i], b = BASE[i ? 0 : 1]; r.uOwnL.value.setRGB(0, 0, 0); r.uOwnR.value.setRGB(0, 0, 0); if (ec) { cc.set(ec).multiplyScalar(7); r[i ? 'uOwnL' : 'uOwnR'].value.setRGB(cc.r - b.r, cc.g - b.g, cc.b - b.b); } }); // edge: the rival's colour on the side that faces him
   dropActors(o.actors.length);
