@@ -35,7 +35,7 @@ def trousers(K):
         for w in ('outseam', 'inseam'):
             try: q = [p for p in seamline(o, J, w, s) if .44 < p[2] < .95]; seam(o, q); topstitch(o, q, M['rope'], .004, 1, tone=.5) if w == 'outseam' else None
             except Exception as e: print('seam', w, e)
-    wrinkle(o, .0002, .007); o['tris'] = 6000; o['texel'] = .95; return [o]
+    wrinkle(o, .0002, .007); o['tris'] = 5500; o['texel'] = .95; return [o]
 # ---------------------------------------------------------------- lower leg
 LEN = .385
 def leggings(K):

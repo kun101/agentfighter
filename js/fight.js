@@ -424,7 +424,7 @@ class FightScene {
     if (!this.loaded3 && (this.wait3 || 0) > 20) this.drawLoading(ctx);
     if (this.freeze > 0) this.superTitle(ctx);
     this.drawHUD(ctx);
-    if (this.phase === 'intro') { if (pt > 8 && pt < 74) this.subtitle(ctx, this.p1def, (pt - 8) / 66); if (pt > 82 && pt < 146) this.subtitle(ctx, this.p2def, (pt - 82) / 64); }
+    if (this.phase === 'intro') { if (pt > 8 && pt < 74) this.subtitle(ctx, this.p1def, (pt - 8) / 66, this.beside(a)); if (pt > 82 && pt < 146) this.subtitle(ctx, this.p2def, (pt - 82) / 64, this.beside(b)); }
     if (this.phase === 'call') {
       const go = this.roundsToWin > 1 || this.opts.boss ? 62 : 26;
       if (pt < go) {
@@ -433,14 +433,16 @@ class FightScene {
         bigText(ctx, s, pt / go, { size: 92, y: H * .78, /* under the faces */ col: this.opts.boss ? '#FF3B5C' : this.p2def.color });
       } else bigText(ctx, 'FIGHT!', (pt - go) / 20 * .8, { size: 150, col: '#FF4A3D', text: '#FFD02E' });
     }
-    const kr = this.rt - this.koRt - 46; if (this.phase === 'ko' && this.koInfo && kr >= 0 && kr < 44) bigText(ctx, this.koInfo.sup ? 'SUPER K.O.' : 'K.O.', kr / 44, { size: 110, y: H * .84, band: false, hot: 1, col: '#FF4A3D' }); // after the blow has been seen, and under the bodies
+    const kr = this.rt - this.koRt - 46; if (this.phase === 'ko' && this.koInfo && kr >= 0 && kr < 44) bigText(ctx, this.koInfo.sup ? 'SUPER K.O.' : 'K.O.', kr / 44, { size: 110, y: H * .84, band: false, hot: 1, col: this.koInfo.sup ? this.koInfo.att.def.color : '#FF4A3D' }); // after the blow has been seen, and under the bodies
     if (this.phase === 'roundEnd' && pt > 12) {
       const e = this.endInfo, w = e.winner;
       const s = e.double ? 'DOUBLE K.O.' : !w ? 'DRAW' : this.two && !e.perfect && !e.time ? `PLAYER ${w.side + 1} WINS` : w === a || this.opts.demo ? (e.perfect ? 'PERFECT' : e.time ? 'TIME UP' : 'YOU WIN') : 'YOU LOSE';
-      bigText(ctx, s, Math.min(.84, (pt - 12) / 60), { size: 84, y: H * .86, col: w ? w.def.color : '#fff', text: w === b && !this.opts.demo && !this.two ? '#B9B2C9' : '#fff' });
+      ctx.save(); ctx.translate(w ? this.beside(w) * W * .21 : 0, 0); bigText(ctx, s, Math.min(.84, (pt - 12) / 60), { size: 84, fit: w ? .56 : .8, y: H * .86, col: w ? w.def.color : '#fff', text: w === b && !this.opts.demo && !this.two ? '#B9B2C9' : '#fff' }); ctx.restore(); // in the free half of the picture, so the winner keeps his legs
     }
     if (this.overlay) this.overlay(ctx);
   }
+  // which half of a dramatic picture is free: the camera leaves it where the fighter looks. An upright phone has no room beside him
+  beside(f) { return Render.portrait || W < 850 ? 0 : f.drawFacing; }
   view3() { const s = Settings.shake && !REDUCED_MOTION ? Math.min(9, this.shake) : 0, t = this.rt; return { W, H, GROUND, zoom: this.zoom, fx: this.fx, sx: s ? (Math.sin(t * 2.3) * .65 + Math.sin(t * 3.7) * .35) * s : 0, sy: s ? (Math.cos(t * 3.1) * .65 + Math.cos(t * 1.9) * .35) * s * .55 : 0 }; }
   // the 3D world lives on its own canvas underneath; this layer only adds what belongs on the glass
   drawWorld(ctx) {
@@ -473,14 +475,14 @@ class FightScene {
   }
   // the camera is already on the fighter, so the super only needs its name
   // what a fighter says on the way in, as a film subtitle so it never covers a face
-  subtitle(ctx, def, k) {
-    const P = Render.portrait, a = clamp(k * 8, 0, 1) * clamp((1 - k) * 8, 0, 1), y = H * (P ? .74 : .82), g = ctx.createLinearGradient(0, H * .6, 0, H);
+  subtitle(ctx, def, k, side = 0) {
+    const P = Render.portrait, x = W * (.5 + .16 * side), a = clamp(k * 8, 0, 1) * clamp((1 - k) * 8, 0, 1), y = H * (P ? .74 : .82), g = ctx.createLinearGradient(0, H * .6, 0, H);
     g.addColorStop(0, 'rgba(6,4,10,0)'); g.addColorStop(1, 'rgba(6,4,10,.9)'); ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = g; ctx.fillRect(0, H * .6, W, H * .4);
-    disp(ctx, def.name, W / 2, y, P ? 46 : 42, '#fff', { align: 'center', sw: 6 }); ctx.font = `600 ${P ? 25 : 22}px ${FONT_UI}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#F2ECFF';
-    wrapLines(ctx, def.intro, Math.min(W * .88, 640)).forEach((l, i) => ctx.fillText(l, W / 2, y + 32 + i * 28)); ctx.restore();
+    disp(ctx, def.name, x, y, P ? 46 : 42, '#fff', { align: 'center', sw: 6 }); ctx.font = `600 ${P ? 25 : 22}px ${FONT_UI}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#F2ECFF';
+    wrapLines(ctx, def.intro, Math.min(W * (side ? .56 : .88), 640)).forEach((l, i) => ctx.fillText(l, x, y + 32 + i * 28)); ctx.restore();
   }
   superTitle(ctx) {
-    const f = this.freezeBy, k = 46 - this.freeze, inn = Ease.outCubic(clamp(k / 10, 0, 1)), out = clamp((k - 38) / 8, 0, 1), left = f.side === 0, name = this.freezeMove ? this.freezeMove.name.toUpperCase() : '', P = Render.portrait;
+    const f = this.freezeBy, k = 46 - this.freeze, inn = Ease.outCubic(clamp(k / 10, 0, 1)), out = clamp((k - 38) / 8, 0, 1), left = f.drawFacing < 0 /* the free half of both close-ups, so face and hands stay clear */, name = this.freezeMove ? this.freezeMove.name.toUpperCase() : '', P = Render.portrait;
     ctx.save(); ctx.globalAlpha = inn * (1 - out); const size = Math.min(P ? 64 : 84, W * (P ? .84 : .6) / (name.length * .43)), y = H * .84, c = _lum(f.def.color) < .2 ? '#fff' : f.def.color, x = left ? 34 + (1 - inn) * 200 : W - 34 - (1 - inn) * 200;
     const g = ctx.createLinearGradient(0, H * .62, 0, H); g.addColorStop(0, 'rgba(6,4,10,0)'); g.addColorStop(1, 'rgba(6,4,10,.85)'); ctx.fillStyle = g; ctx.fillRect(0, H * .62, W, H * .38);
     disp(ctx, name, x, y, size, '#fff', { align: left ? 'left' : 'right', sw: 8 }); ctx.fillStyle = c; const w = Math.min(W * .7, name.length * size * .43) * inn; ctx.fillRect(left ? x : x - w, y + 14, w, 5); ctx.restore();
@@ -497,18 +499,7 @@ class FightScene {
     if (this.mode === 'gauntlet') drawTimer(ctx, String(this.opts.wave), false, t);
     else drawTimer(ctx, endless ? '--' : String(this.timer).padStart(2, '0'), !endless && this.timer <= 10, this.timerF);
     ctx.restore();
-    this.combos.forEach((c, i) => {
-      if (c.t <= 0 || c.n < 2 || on <= 0) return;
-      const left = i === 0, pad = !Render.portrait && typeof Touch !== 'undefined' && Touch.visible, x = left ? 26 + (Render.insL || 0) : W - 26 - (Render.insR || 0) - (pad ? 150 : 0), al = left ? 'left' : 'right', r = COMBO_RANKS.find(q => c.n >= q[0]);
-      const pop = 1 + (c.pop / 8) * .35, y = Render.portrait ? 168 : 178, size = 58 + Math.min(16, c.n);
-      ctx.save(); ctx.globalAlpha = Math.min(1, c.t / 14) * on;
-      ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop); disp(ctx, String(c.n), 0, 0, size, '#fff', { align: al }); ctx.restore();
-      ctx.font = `400 ${size}px ${FONT}`; const nw = ctx.measureText(String(c.n)).width + 14;
-      disp(ctx, 'HITS', x + (left ? nw : -nw), y, lab(20), '#fff', { align: al });
-      if (r[1]) disp(ctx, r[1], x, y + 30, lab(24), r[2], { align: al });
-      if (c.t < 85 && c.dmg > 0) disp(ctx, c.dmg + ' damage', x, y + (r[1] ? 55 : 27), lab(20), '#ffc247', { align: al, font: 'ui' });
-      ctx.restore();
-    });
+    this.combos.forEach((c, i) => hudCombo(ctx, c, i, on));
     if (this.training && !this.steps) { const tr = this.tr; disp(ctx, `${tr.curHits || tr.lastHits} ${(tr.curHits || tr.lastHits) === 1 ? 'hit' : 'hits'}   ${tr.curHits ? tr.curDmg : tr.lastDmg} damage`, W / 2, 112, lab(20), '#fff', { align: 'center', font: 'ui' });
       if (tr.rec) disp(ctx, tr.rec.length ? `Recording ${((300 - tr.rec.length) / 60).toFixed(1)}` : 'Recording starts with your first input', W / 2, 186, lab(20), '#FF5A3C', { align: 'center', font: 'ui' });
       const d = this.fd; if (tr.data && d && this.frame - d.t < 400) { const L = { high: 'high', mid: 'mid', low: 'low', over: 'overhead', any: 'any height' }[d.lv]; disp(ctx, `${d.name}: hits on frame ${d.su}, ${L}`, W / 2, 138, lab(17), '#CFE9FF', { align: 'center', font: 'ui' }); disp(ctx, d.adv == null ? (d.kind === 'hit' ? 'knocks down' : d.kind + ', knocks down') : `${d.kind}, ${d.side ? 'foe' : 'you'} ${d.adv >= 0 ? '+' : ''}${d.adv}`, W / 2, 160, lab(17), d.adv == null || d.adv > 0 ? '#7CF28A' : d.adv < -9 ? '#FF7A5A' : '#FFD02E', { align: 'center', font: 'ui' }); } }

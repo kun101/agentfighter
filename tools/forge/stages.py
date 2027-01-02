@@ -91,8 +91,8 @@ def city():
     key = 'city'; road = lambda X, Y: rect(X, Y, 1.5, 5.6, 4.3, 99, .05); night = pm('night', '#15161c', .5, .4); steel = pm('steel', '#8a8f98', .42, .85); iron = pm('iron', '#23252b', .5, .6); tw = pm('tw', '#1b1d28', .5, .3)
     floor('asphalt_02', 3.2, '#8a8a90', gloss=.32, puddles=[(-4.9, 1.2, 1.5, 1), (2.6, -1.0, 1.15, .9), (6.4, 2.4, 1.8, 1), (-8.6, -.7, 1.3, .9), (-.4, 3.2, 1.5, .85), (3.4, 6.6, 1.6, 1)], cover=.05, rain=1, mark='crack', relief=.014,
           b=dict(name='concrete_pavement', size=2.2, tint='#6c7684', gloss=.28, where=lambda X, Y: rect(X, Y, -99, 99, 4.4, 99) * (1 - road(X, Y))))
-    for i in range(-6, 7): line(i * 2.6 - .7, 3.3, i * 2.6 + .7, 3.3, .12, '#b9b4a4')
-    for x in (-7.4, 7.4): [paint([(x + q - .22, -1.4), (x + q + .22, -1.4), (x + q + .22, 2.3), (x + q - .22, 2.3)], '#b4b0a2') for q in (-1.1, -.37, .37, 1.1)]
+    for i in range(-6, 7): line(i * 2.6 - .7, 3.3, i * 2.6 + .7, 3.3, .12, '#8f8c80')
+    for x in (-7.4, 7.4): [paint([(x + q - .22, -1.4), (x + q + .22, -1.4), (x + q + .22, 2.3), (x + q - .22, 2.3)], '#908d83') for q in (-1.1, -.37, .37, 1.1)]
     hoop(1.0, 1.7, .33, .05, '#4a4b50', gloss=.5); hoop(1.0, 1.7, .18, .04, '#4a4b50', gloss=.5)
     conc, kerb = grime(tx('concrete_wall_008', 3.5, '#85838a'), .7), grime(tx('concrete_wall_008', 2.5, '#8f8c94'), .6); brick, dark = grime(tx('brick_wall_10', 2.4, '#b08a7a'), .55), grime(tx('brick_wall_10', 2.2, '#77706e'), .6); tile, plas, tin = grime(tx('concrete_tile_facade', 3., '#ffffff'), .6), grime(tx('plastered_wall', 3, '#8f8672'), .75), grime(tx('corrugated_iron_02', 2., '#8a8f94'), .6)
     def house(l, cx, y, w, h, m, kind, sg=None, deg=0, n=2, fh=3., lit=.34, trim=conc, awn=None, tag=None, d=2.4, pipe=True, g=3.9):
@@ -145,6 +145,7 @@ def city():
     for a, b, z0, z1, y in ((-14, -3, 5.9, 6.6, 10.2), (-3, 8, 7.2, 6.9, 11.4), (8, 19, 6.3, 6.0, 10.6)): [rod('shop', [(a + (b - a) * t, y, z0 + (z1 - z0) * t - (.55 + .12 * q) * 4 * t * (1 - t) + q * .22) for t in np.linspace(0, 1, 13)], .016, pm('cable', '#0b0b0e', .8), 5) for q in range(2)]
     # the side street: fronts run back on the right, a house steps out on the left, signs hang over it one behind the other
     house('side', 6.25, 17.3, 6.4, 10.5, brick, 'noodle', None, deg=-90, n=4, awn=('#5a4a2c', '#8f8672'), d=1.8); house('side', 6.05, 23.6, 6.0, 13, plas, 'workshop', None, deg=-90, n=3, d=1.8); house('side', -1.1, 20.5, 6.6, 12, tile, 'flat', box('LOCAL HOST HOTEL', .34, '#e8dcc4', '#3a2430', 0), n=5, lit=.45)
+    bx('side', (5.2, .1, 10.4), (8.86, 14.04, 5.2), brick); lamp((7.9, 13.4, 6.5), 34, '#b4bcd4', .4)      # the end of that wall, seen only from the far left
     blade('side', 'NOODLES', 5.35, 15.6, 5.2, .42, '#2a1a14', '#c08a48', 1.25); blade('side', 'AGENT', 5.3, 18.8, 6.4, .46, '#e8e2d4', '#2c4a5c', 1.5); blade('side', 'BOOKS', 5.1, 22.2, 5.0, .5, '#d8d0bc', '#5a2c34', 1.5); blade('side', 'ROOMS', 2.6, 20.0, 6.6, .42, '#d8cfba', '#3a4a44', 1.5)
     for y, z in ((14.6, 5.9),):                                              # bulbs on a cable across the street
         P = [(1.4 + 4.7 * t, y, z - .5 * 4 * t * (1 - t)) for t in np.linspace(0, 1, 12)]; rod('side', P, .012, night, 4); [add('side', setm(sphere('bb', .042, (a, b, c - .08), 8, 6), pm('bulbs', '#ffc98c', .4, 0, 4))) for a, b, c in P[1:-1]]; lamp((3.7, y, z - 1), 60, '#ffc890', .5)
@@ -155,9 +156,9 @@ def city():
     for i in range(36): x = -30 + i * 1.7; rod('via', [(x, 29.9, 6.1), (x + .85, 29.9, 7.5), (x + 1.7, 29.9, 6.1)], .06, iron, 5); qb('via', (.08, .1, 1.3), (x, 29.85, 6.8), iron)
     bx('via', (60, 4, .3), (0, 32, 6.1), iron); [bx('via', (.5, .5, 6), (x, 30.2, 3), iron, bev=.03) for x in (-12, -3.4, 1.0, 7.2, 15)]; [bx('via', (1.5, .7, .5), (x, 30.2, 5.8), iron, bev=.05) for x in (1.0, 7.2)]
     for c in range(3):
-        x = c * 9.4 - 9.4; bx('tram', (9.1, 2.4, 2.7), (x, 33, 8.9), pm('tr', '#7c8288', .35, .6), bev=.12); bx('tram', (9.12, 2.42, .22), (x, 33, 8.05), pm('trb', '#8a3a34', .4, .2)); [bx('tram', (1.0, .05, .8), (x + (q - 2.5) * 1.45, 31.78, 9.2), pm('trw', '#ffd9a6', .4, 0, 1.15), bev=.02) for q in range(6)]; [lathe('tram', [(.0, 0), (.15, .02), (.2, .3), (.06, .42), (.1, .52), (.08, .66), (0, .7)], (x + R.uniform(-3.8, 3.8), 31.75, 8.72), night, 10) for _ in range(4)]
+        x = c * 9.4 - 9.4; bx('tram', (9.1, 2.4, 2.7), (x, 33, 8.9), pm('tr', '#7c8288', .35, .6), bev=.12); bx('tram', (9.12, 2.42, .22), (x, 33, 8.05), pm('trb', '#8a3a34', .4, .2)); [bx('tram', (1.0, .05, .8), (x + (q - 2.5) * 1.45, 31.78, 9.2), pm('trw', '#ffcf94', .4, 0, .62), bev=.02) for q in range(6)]; [lathe('tram', [(.0, 0), (.15, .02), (.2, .3), (.06, .42), (.1, .52), (.08, .66), (0, .7)], (x + R.uniform(-3.8, 3.8), 31.75, 8.72), night, 10) for _ in range(4)]
     # mid and far city: real window grids, mostly dark
-    gl = [pm('g%d' % i, c, .5, 0, e) for i, (c, e) in enumerate((('#ffc27a', 1.1), ('#ffd9a8', .8), ('#9fb8d8', .7), ('#c8d4e0', .55), ('#ff9f6a', .9)))]
+    gl = [pm('g%d' % i, c, .5, 0, e) for i, (c, e) in enumerate((('#ffbe78', .5), ('#f0c898', .36), ('#8fa6c4', .3), ('#aeb8c4', .24), ('#e08f60', .42)))]
     for i in range(12): x = -34 + i * 6.2 + R.uniform(-1, 1); tower('tow', x, 50 + R.uniform(-5, 5), R.uniform(4, 5.8), 5, R.uniform(13, 27) * (.8 if 3 < x < 9 else 1), tw, gl, .95, .24, cols=7)
     for i in range(22): x = -5 + i * .95; qb('tow', (.6, .1, R.uniform(.8, 1.9)), (x, 42, 1.6), R.choice(gl[:2] + [tw, tw])); i % 5 or bx('tow', (4.6, 3, R.uniform(4.2, 6)), (x + 1.9, 43.7, 2.4), tw)
     for x in (-2, 3, 9): lamp((x, 38.5, 4.6), 420, '#ffc48a', .3); qb('tow', (.35, .1, .1), (x, 40, 4.9), pm('led', '#ffe2b8', .4, 0, 12))
@@ -230,40 +231,215 @@ def delete_low(o, z):
     bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().z < z], context='FACES'); bm.to_mesh(o.data); bm.free()
 
 def launchpad():
-    sand = tx('red_sand', 3.2, '#e08a58'); ground(tx('concrete_floor_worn_001', 4, '#c98a66', gloss=(.45, .9))); met = tx('metal_plate', 1.8, '#a89a90', metal=.7, gloss=(.3, .6)); dark = pm('dk', '#2b2422', .5, .6); white = tx('plastered_wall', 4, '#f2ece2', bump=.15); red = pm('rd', '#c8341e', .45); steel = pm('st', '#8a7a70', .4, .8); cliff = tx('aerial_rocks_02', 10, '#c8683c'); hz = pm('hz', '#f0b020', .6)
-    for i in range(-20, 21): bx('ground', (1.0, .22, .01), (i * 1.5, 3.4, .004), hz if i % 2 else dark, (0, 0, 0))
-    for cx in (-8, 0, 8): add('ground', setm(torus('r', 2.6, .09, (cx, .2, 0), 64, 6), pm('mk', '#e8dccb', .8))); bx('ground', (.2, 1.5, .01), (cx, .2, .004), pm('mk', '#e8dccb', .8)); bx('ground', (1.5, .2, .01), (cx, .2, .004), pm('mk', '#e8dccb', .8))
-    ridge('ridge2', 75, 15, cliff, 1.7); ridge('ridge1', 45, 6, cliff, 5.2, rough=1.4); add('ridge1', setm(sheet('dune', 120, 20, lambda u, v: ((u - .5) * 130, 30 + v * 20, -.4 + v * 1.6 + .5 * noise.noise(V((u * 14, v * 3, 2))))), sand))
-    def rocket(layer, x, y, h, r):
-        lathe(layer, [(r * .55, 1.2), (r, 2.2), (r, h * .72), (r * .97, h * .78), (r * .8, h * .87), (r * .45, h * .95), (r * .12, h * .995), (0, h)], (x, y, 0), white, 48)
-        for z in (.34, .36, .6, .72): lathe(layer, [(r * 1.012, h * z), (r * 1.012, h * z + (.5 if z in (.34, .6) else .15))], (x, y, 0), red if z in (.34, .6) else dark, 48)
-        for k in range(4): a = k * math.pi / 2 + .5; c, s = math.cos(a), math.sin(a); add(layer, setm(solidify(from_data('fin', [(x + c * r * .9, y + s * r * .9, 1.0), (x + c * r * 2.1, y + s * r * 2.1, .5), (x + c * r * 2.1, y + s * r * 2.1, 2.3), (x + c * r * .95, y + s * r * .95, 5)], [(0, 1, 2, 3)], False), .16, 0), red))
-        for k in range(5): a = k * 1.256; lathe(layer, [(.18, 1.5), (.42, .55)], (x + math.cos(a) * r * .5, y + math.sin(a) * r * .5, 0), dark, 18)
-        for i in range(5): add(layer, setm(sphere('w', .2, (x - r * .02, y - r * .98, h * (.66 + .016 * i) - i * .1 + i * .55), 14, 10, (1, .35, 1)), pm('port', '#ffd9a0', .2, 0, 4))) if i < 3 else None
-    def gantry(layer, x, y, h, w):
-        for a in (-1, 1):
-            for b in (-1, 1): rod(layer, [(x + a * w, y + b * w, 0), (x + a * w, y + b * w, h)], .12, steel, 6)
-        n = int(h / (w * 1.9))
-        for i in range(n):
-            z0, z1 = i * h / n, (i + 1) * h / n
-            for b in (-1, 1): rod(layer, [(x - w, y + b * w, z0), (x + w, y + b * w, z1)], .06, steel, 5); rod(layer, [(x + w, y + b * w, z0), (x - w, y + b * w, z1)], .06, steel, 5)
-            bx(layer, (w * 2.2, w * 2.2, .12), (x, y, z1), dark); add(layer, setm(sphere('l', .11, (x - w, y - w, z1 - .3), 8, 6), pm('gl', '#ffe2b0', .4, 0, 22)))
-        for z in (.45, .78): bx(layer, (5, .6, .5), (x + 2.6 * (1 if x < 0 else -1), y, h * z), steel)
-        add(layer, setm(sphere('bc', .25, (x, y, h + .4), 12, 8), pm('beacon', '#ff2030', .5, 0, 30)))
-    gantry('rocket', 9.2, 27, 21, 1.6); rocket('rocket', 14.4, 27, 23, 1.9); rocket('rocket', -25, 30, 17, 1.4)
-    for x, w, h, n in ((-9.5, 13, 5.4, 'MEGACLUSTER'), (19.5, 8, 4.2, 'FUEL: TOKENS')):   # bunker halls
-        y = 13.2; bx('hall', (w, 4, h), (x, y + 2, h / 2), met, bev=.1); bx('hall', (w + .5, 4.6, .35), (x, y + 2, h), dark, bev=.05)
-        for i in range(int(w / 1.3)): bx('hall', (.18, .25, h), (x - w / 2 + (i + .5) * 1.3, y - .05, h / 2), dark, bev=.03)
-        text('hall', n, (x, y - .22, h - .85), 1.0 if w > 10 else .62, pm('let', '#fff2e0', .4, 0, 5)); bx('hall', (w * .36, .2, h * .55), (x, y - .1, h * .275), pm('door', '#3a2c26', .5, .5)); [bx('hall', (w * .36, .04, .08), (x, y - .22, .35 + q * .5), hz) for q in range(int(h * .5 / .5))]
-        for s in (-1, 1): add('hall', setm(bx('hall', (.5, .1, .3), (x + s * w * .3, y - .3, h * .62), pm('fl', '#ffdca8', .4, 0, 14)), pm('fl', '#ffdca8', .4, 0, 14))); lamp((x + s * w * .3, y - 1.2, h * .6), 220, '#ffc890', .4)
-    for x in (4.3, 6.1): lathe('hall', [(1.0, 0), (1.05, .1), (1.05, 3.4), (.9, 3.8), (.45, 4.1), (0, 4.15)], (x, 14, .5), white, 32); [bx('hall', (.1, .1, .6), (x + q * .7, 13.4, .3), dark) for q in (-1, 1)]; lathe('hall', [(1.06, 2), (1.06, 2.35)], (x, 14, .5), red, 32)
-    rod('hall', [(-3, 13, 1), (1, 13, 1), (3.2, 13.4, 1.2)], .16, steel, 10); rod('hall', [(-3, 13, 1.5), (1.4, 13, 1.5), (3.2, 13.4, 1.8)], .1, red, 10)
-    for x in (-13, 13): mast(x, 6, 4.2)
-    for x in (-8.3, -6, 6, 8.3): put('near', 'concrete_road_barrier', (x, 5.6, 0), .85, 0)
-    rocks('near', ['namaqualand_boulder_02', 'namaqualand_boulder_05', 'boulder_01'], (-17, -10.8, 10.8, 17), 6.2, (.7, 1.3), seed=4)
-    for x in (-3.6, -2.7, 3.2): lathe('near', [(.3, 0), (.32, .05), (.3, .1), (.3, .45), (.32, .5), (.3, .55), (.3, .88), (0, .9)], (x, 5.4, 0), red if x > 0 else pm('brl', '#3a5a6a', .5, .3), 22)
-    sky('kloofendal_48d_partly_cloudy_puresky', .75, 2.4, vis=1.35, tint=(1.5, .72, .42)); lamp((-30, -14, 22), 6., '#ffc08a', .03, 'SUN', (4, 12, 0))
-    return dict(far=90, ridge2=73, ridge1=40, rocket=26, hall=13.2, near=5.6, ground=0)
+    """GK-9: a working Mars base at low sun. Left a hall with its workshop open, right the rocket on its table and the service tower, between them a dusty gap to the mesas."""
+    tube_ = tube; key = 'launchpad'; rr = random.Random(11); pi = math.pi; Eul = __import__('mathutils').Euler
+    # ---- node helpers: M = one math node on numbers or sockets, over = paint a colour on top of what a material has
+    def M(t, op, a, b=0., c=None):
+        n = t.nodes.new('ShaderNodeMath'); n.operation = op
+        for i, v in enumerate((a, b) if c is None else (a, b, c)): (t.links.new(v, n.inputs[i]) if hasattr(v, 'links') else setattr(n.inputs[i], 'default_value', v))
+        return n.outputs[0]
+    def mr(t, v, a, b, c=0., d=1.): n = t.nodes.new('ShaderNodeMapRange'); t.links.new(v, n.inputs['Value']); [setattr(n.inputs[k], 'default_value', q) for k, q in zip(('From Min', 'From Max', 'To Min', 'To Max'), (a, b, c, d))]; return n.outputs[0]
+    def wpos(t): g = t.nodes.new('ShaderNodeNewGeometry'); s = t.nodes.new('ShaderNodeSeparateXYZ'); t.links.new(g.outputs['Position'], s.inputs[0]); return g.outputs['Position'], s.outputs
+    def nz(t, p, scale, k=(1, 1, 1), detail=6): mp = t.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = k; t.links.new(p, mp.inputs[0]); n = t.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = scale; n.inputs['Detail'].default_value = detail; t.links.new(mp.outputs[0], n.inputs['Vector']); return n.outputs[0]
+    def over(m, fac, col, rough=None, metal=None):
+        t = m.node_tree; b = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED')
+        for k, v in (('Base Color', col), ('Roughness', rough), ('Metallic', metal)):
+            if v is None: continue
+            s = b.inputs[k]; x = t.nodes.new('ShaderNodeMix'); x.data_type = 'RGBA' if k == 'Base Color' else 'FLOAT'; i, j, o = (6, 7, 2) if k == 'Base Color' else (2, 3, 0); (t.links.new(s.links[0].from_socket, x.inputs[i]) if s.links else setattr(x.inputs[i], 'default_value', s.default_value)); (t.links.new(v, x.inputs[j]) if hasattr(v, 'links') else setattr(x.inputs[j], 'default_value', (*hexc(v), 1) if k == 'Base Color' else v)); t.links.new(fac, x.inputs[0]); t.links.new(x.outputs[o], s)
+        return m
+    def dusty(m, k, z1, col='#c4a084', e=.62):                               # air between us and far things: always k, more near the ground
+        t = m.node_tree; o = next(n for n in t.nodes if n.type == 'OUTPUT_MATERIAL'); s = o.inputs[0].links[0].from_socket; p, x = wpos(t); f = M(t, 'ADD', x[2], M(t, 'MULTIPLY', nz(t, p, .05), z1 * .8)); f = mr(t, f, 0, z1 * 1.4, 1., k); em = t.nodes.new('ShaderNodeEmission'); em.inputs[0].default_value = (*hexc(col), 1); em.inputs[1].default_value = e; mx = t.nodes.new('ShaderNodeMixShader'); t.links.new(f, mx.inputs[0]); t.links.new(s, mx.inputs[1]); t.links.new(em.outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], o.inputs[0]); return m
+    def sanded(m, h=.5, k=.8): t = m.node_tree; p, x = wpos(t); return over(m, mr(t, M(t, 'ADD', x[2], M(t, 'MULTIPLY', nz(t, p, 2.2), h)), h * .35, h * 1.3, k, 0), '#a8623e', .95, 0.)   # rust-red dust on everything near the ground
+    def hull(name, cx, cy, n, ring, col='#b9b4ac', soot=None, frost=None, metal=.85, rough=.46):
+        """Steel skin of a round tank: rings and n panels round, each a little different, welds, streaks; burnt below soot, iced in the band frost."""
+        m, t, b = nt(name); p, x = wpos(t); a = M(t, 'MULTIPLY', M(t, 'ARCTAN2', M(t, 'SUBTRACT', x[1], cy), M(t, 'SUBTRACT', x[0], cx)), n / (2 * pi)); v = M(t, 'DIVIDE', x[2], ring); fv = M(t, 'FLOOR', v); a = M(t, 'ADD', a, M(t, 'MULTIPLY', fv, .5)); cb = t.nodes.new('ShaderNodeCombineXYZ'); t.links.new(M(t, 'FLOOR', a), cb.inputs[0]); t.links.new(fv, cb.inputs[1]); w = t.nodes.new('ShaderNodeTexWhiteNoise'); t.links.new(cb.outputs[0], w.inputs['Vector']); w = w.outputs['Value']
+        b.inputs['Base Color'].default_value = (*hexc(col), 1); b.inputs['Metallic'].default_value = metal; t.links.new(M(t, 'ADD', M(t, 'MULTIPLY', w, .16), M(t, 'ADD', M(t, 'MULTIPLY', nz(t, p, 1.5, (1, 1, .2)), .3), rough - .2)), b.inputs['Roughness'])
+        over(m, mr(t, w, 0, 1, 0, .45), '#6e6a66'); over(m, mr(t, nz(t, p, 2.4, (1, 1, .10)), .5, .75, 0, .5), '#4a3c34')
+        half = lambda u, k: M(t, 'MULTIPLY', M(t, 'ABSOLUTE', M(t, 'SUBTRACT', M(t, 'FRACT', u), .5)), k); sc_ = 1.; eu = mr(t, half(a, 1), .488, .5); ev = mr(t, half(v, 1), .488, .5); e = M(t, 'MAXIMUM', eu, ev); over(m, M(t, 'MULTIPLY', e, .75), '#2a2422', .7); bp = t.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = .6; bp.inputs['Distance'].default_value = .03; t.links.new(M(t, 'ADD', M(t, 'MULTIPLY', e, -1), M(t, 'MULTIPLY', nz(t, p, .9), .8)), bp.inputs['Height']); t.links.new(bp.outputs[0], b.inputs['Normal'])
+        if soot: f = M(t, 'ADD', x[2], M(t, 'MULTIPLY', nz(t, p, 1.3, (1.6, 1.6, .16)), 3.2)); over(m, mr(t, f, soot[0] + 1.6, soot[1] + 1.6, .92, 0), '#3b2a22', .62, .5)
+        if frost: q = M(t, 'MULTIPLY', nz(t, p, 2.2, (1.8, 1.8, .2)), 2.4); f = M(t, 'MULTIPLY', mr(t, M(t, 'ADD', x[2], q), frost[0] + 1.1, frost[0] + 1.7), mr(t, M(t, 'ADD', x[2], M(t, 'MULTIPLY', nz(t, p, 6), .5)), frost[1], frost[1] + .35, 1, 0)); over(m, M(t, 'MULTIPLY', f, .8), '#c9cdd0', .85, 0.)
+        return m
+    def wrap(o, cx, cy, r, a0):                                              # bends flat lettering round an upright cylinder; a0 = where its middle sits
+        p = co(o); a = a0 + p[:, 0] / r; q = r + .015 - p[:, 1]; set_co(o, np.stack([cx + np.cos(a) * q, cy + np.sin(a) * q, p[:, 2]], 1)); return o
+    def put_at(o, loc, rot): o.matrix_world = Matrix.Translation(loc) @ Eul(rot).to_matrix().to_4x4(); return bake(o)
+    def hlathe(layer, prof, loc, m, rot=(0, pi / 2, 0), seg=28): return put_at(lathe(layer, prof, (0, 0, 0), m, seg), loc, rot)
+    def bar(layer, p, q, w, m): return rod(layer, [p, q], w * .7, m, 4)        # square section
+    def pipe(layer, pts, r, m, every=2.4):                                   # a pipe with flanges
+        P = [V(p) for p in pts]; [rod(layer, [a, b], r, m, 14) for a, b in zip(P, P[1:])]; [add(layer, setm(sphere('el', r * 1.04, tuple(q), 14, 8), m)) for q in P[1:-1]]      # straight lengths and elbows: one swept tube would pinch in the corners
+        for a, b in zip(P, P[1:]):
+            L = (b - a).length; d = (b - a) / max(L, 1e-4)
+            if L < .8: continue
+            for i in range(1, max(2, int(L / every))): c = a + d * (i * L / max(2, int(L / every))); rod(layer, [c - d * .025, c + d * .025], r * 1.5, m, 14)
+    def wheelv(layer, c, r, m): add(layer, setm(torus('vw', r, .018, c, 20, 6, (pi / 2, 0, 0)), m)); [rod(layer, [(c[0] + math.cos(a) * r, c[1], c[2] + math.sin(a) * r), (c[0] - math.cos(a) * r, c[1], c[2] - math.sin(a) * r)], .010, m, 5) for a in (.4, 1.5, 2.6)]; rod(layer, [c, (c[0], c[1] + .22, c[2])], .016, m, 6)
+
+    # ---- materials
+    conc = sanded(grime(tx('concrete_wall_008', 2.6, '#a89a8e'), .55)); clad = grime(tx('corrugated_iron_03', 2.2, '#a39686', gloss=(.45, .8)), .55, 1.6, 1.0, '#3a2418'); roofm = tx('corrugated_iron_02', 2., '#8a7c70', gloss=(.45, .8)); rust = tx('rusty_metal_04', 2.2, '#b5a69a', metal=.25, gloss=(.5, .9)); plate = grime(tx('metal_plate_02', 2.6, '#c8b8a8', metal=.35, gloss=(.4, .75)), .4); shut = grime(tx('painted_metal_shutter', 1.9, '#9a8f84', gloss=(.45, .75)), .6, .8, 1.2, '#3a2418')
+    steel = grime(pm('stl', '#6f6861', .45, .75), .5, .6, .6, '#3a2418'); dark = pm('dks', '#2a2624', .6, .4); galv = pm('glv', '#9a958e', .42, .85, vary=.5); white = grime(pm('wht', '#bdb4a8', .55, .1, vary=.35), .6, .9, .8, '#4a2c1c'); oxide = grime(pm('oxd', '#8a3a26', .6, .1, vary=.4), .5, .7, .6, '#2a1610'); ochre = grime(pm('och', '#a87a2c', .6, .1, vary=.4), .5, .7, .5, '#2a1c10'); hose = pm('hos', '#1c1a1a', .6); foil = pm('foi', '#a8987c', .42, .85, vary=.5); lit = pm('tub', '#fff0d8', .4, 0, 8)
+
+    # ---- floor: poured slabs, sand drifting in from the back, a worn landing mark
+    drift = lambda X, Y: np.clip((vnoise(X, Y * 1.9, 3.4, 5, 4) - (.83 - .095 * np.clip(Y - .5, 0, 5.2) - .05 * np.clip(abs(X) - 6.5, 0, 5))) / .10, 0, 1)
+    floor('hangar_concrete_floor', 4., '#fff0e0', gloss=.03, relief=.012, stain=.26, mark='crack', far=0, b=dict(name='red_sand', size=2.6, tint='#a08a7a', sat=.5, gloss=0, relief=.02, where=drift))
+    for i in range(-3, 4): line(i * 5. + 1.2, -6, i * 5. + 1.2, 11, .022, '#75655a', .0)
+    for y in (-2.6, 1.9, 6.4): line(-20, y, 20, y, .022, '#75655a', .0)
+    hoop(0, .1, 2.6, .17, '#b3a594'); hoop(0, .1, 2.22, .05, '#b3a594'); [line(math.cos(a) * 2.85, .1 + math.sin(a) * 2.85, math.cos(a) * 3.35, .1 + math.sin(a) * 3.35, .15, '#b3a594') for a in (0, pi / 2, pi, 1.5 * pi)]; [letters(*q, '#b3a594') or bpy.context.view_layer.update() for q in (('GK-9', 0, -.05, 1.25), ('PAD 2', -5.9, 2.55, .55), ('KEEP CLEAR', 6.3, 2.55, .45))]
+    for i in range(-22, 23): x = i * .62; paint([(x, 3.3), (x + .31, 3.3), (x + .53, 3.58), (x + .22, 3.58)], '#a8803a')
+    for o in (0, 1.02):                                                     # one set of wheel tracks swings out of the hall door and across to the rocket
+        Q = [(-9.5 + 1.0 * i, 6.3 + o * .95 - 4.6 * math.exp(-((i - 9.) / 5.2) ** 2)) for i in range(21)]; [paint([(a[0], a[1] - .09), (b[0], b[1] - .09), (b[0], b[1] + .09), (a[0], a[1] + .09)], '#6e5a4c') for a, b in zip(Q, Q[1:])]
+
+    # ---- far: sky, mesas, the next pad
+    def strata(name, k, z1):
+        m, t, b = nt(name); p, x = wpos(t); b.inputs['Roughness'].default_value = .95; b.inputs['Base Color'].default_value = (*hexc('#96583a'), 1); wv = M(t, 'ADD', M(t, 'MULTIPLY', x[2], 1.), M(t, 'MULTIPLY', nz(t, p, .08), 5)); cb = t.nodes.new('ShaderNodeCombineXYZ'); t.links.new(wv, cb.inputs[2]); n = nz(t, cb.outputs[0], .55, detail=3); over(m, mr(t, n, .42, .6), '#6e3a28'); over(m, mr(t, nz(t, cb.outputs[0], 1.4, detail=2), .55, .7, 0, .7), '#b9835c'); g = nz(t, p, .35, detail=9); over(m, mr(t, g, .5, .72, 0, .6), '#4f2c20'); bp = t.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 1; bp.inputs['Distance'].default_value = 1.2; t.links.new(g, bp.inputs['Height']); t.links.new(bp.outputs[0], b.inputs['Normal']); return dusty(m, k, z1)
+    def mesa(layer, y, h, seed, m, x=78, cut=.5, n=620):
+        nn = lambda a, b=0.: noise.noise(V((a, b + seed * 3.7, seed)))
+        def f(u, v):
+            X = (u - .5) * 2 * x; top = smoothstep(-.10, .10, nn(X * .035) + .25 * nn(X * .11, 5)); pk = .30 + .70 * top + .10 * nn(X * .3, 9) + .03 * nn(X * 1.4, 2); g = abs(nn(X * .22, 3)) * 1.7 + abs(nn(X * .7, 6)) * .6; H = h * pk; c = H * (.45 + .1 * nn(X * .5, 8))
+            if v < .55: q = v / .55; z = c * q ** 1.25; d = h * 1.1 * (1 - q)
+            elif v < .8: q = (v - .55) / .25; z = c + (H - c) * q; d = -h * .10 * q
+            else: q = (v - .8) / .2; z = H + .05 * h * nn(X * .2, q); d = -h * (.1 + q)
+            gy = g * h * .30 * (1 if v < .8 else .6) * min(1, .25 + v * 1.4); return (X + .6 * nn(X * .5, v * 4), y - d + gy, z - .4 + .25 * nn(X * .9, v * 9))
+        return add(layer, setm(sheet('mesa', n, 46, f), m))
+    mesa('ridge', 84, 17, 2.3, strata('str2', .62, 14)); mesa('base', 62, 7.5, 5.1, strata('str1', .34, 5.5))
+    dune = dusty(grime(tx('red_sand', 6, '#a8684a'), .25, 6, 0, '#5a3022', False), .25, .6); add('base', setm(sheet('dune', 200, 30, lambda u, v: ((u - .5) * 130, 40 + v * 18, -.5 + v * 1.5 + .55 * noise.noise(V((u * 15, v * 4, 2))) + .12 * noise.noise(V((u * 60, v * 14, 7))))), dune))
+    fm, fd = dusty(pm('farw', '#a89a8c', .6, .2), .34, 4), dusty(pm('fard', '#4a3c36', .7, .3), .34, 4)
+    lathe('base', [(.5, 1.6), (1.3, 1.9), (1.3, 15), (1.15, 17), (.75, 19), (0, 20.5)], (-8.6, 57, 0), fm, 30); bx('base', (5, 4, 1.6), (-8.6, 57, .8), fd); [lathe('base', [(1.32, z), (1.32, z + .5)], (-8.6, 57, 0), fd, 30) for z in (6, 11.5)]
+    for a in (-1, 1): [rod('base', [(-11.6 + a * .8, 57 + b * .8, 0), (-11.6 + a * .8, 57 + b * .8, 20)], .11, fd, 4) for b in (-1, 1)]
+    for i in range(10): bx('base', (1.9, 1.9, .12), (-11.6, 57, 2 * i + 2), fd); [rod('base', [(-11.6 - a * .8, 56.2, 2 * i), (-11.6 + a * .8, 56.2, 2 * i + 2)], .07, fd, 4) for a in (-1, 1)]
+    bx('base', (2.2, .5, .4), (-10.4, 57, 12.4), fd)
+    for x, y, r in ((3.6, 52, 2.6), (8.2, 54, 3.4), (-2.4, 55, 2.0)): add('base', setm(sphere('dm', r, (x, y, 0), 36, 20, (1, 1, .78)), fm)); [add('base', setm(torus('dr', r * 1.005, .07, (x, y, 0), 40, 6, (pi / 2, 0, a)), fd)) for a in (0, pi / 3, -pi / 3)]; bx('base', (1.3, 1.6, 1.5), (x - r * .9, y - r * .55, .7), fm, (0, 0, -.5), .15)
+    rod('base', [(5.9, 52.5, .9), (4.6, 52.3, .9)], .7, fm, 14); rod('base', [(14, 54, 0), (14, 54, 3.4)], .2, fd, 8); put_at(lathe('base', [(0, 0), (1.3, .32), (2.3, 1.0), (2.34, 1.0), (1.3, .25), (0, -.1)], (0, 0, 0), fm, 30), (14, 54, 4.2), (.75, .4, 0)); rod('base', [(14, 54, 4.2), (14.6, 52.6, 5.6)], .06, fd, 5)
+    m, t, b = nt('marssky'); t.nodes.remove(b); o_ = next(n for n in t.nodes if n.type == 'OUTPUT_MATERIAL'); em = t.nodes.new('ShaderNodeEmission'); t.links.new(em.outputs[0], o_.inputs[0]); p, x = wpos(t); rp = t.nodes.new('ShaderNodeValToRGB'); z_ = M(t, 'ADD', x[2], M(t, 'MULTIPLY', M(t, 'SUBTRACT', nz(t, p, .012, (1, 1, 5)), .5), 60)); t.links.new(mr(t, z_, 0, 130), rp.inputs[0]); cr = rp.color_ramp; cr.elements[0].color = (*hexc('#e0c6ac'), 1); cr.elements[1].color = (*hexc('#8a6656'), 1); e1 = cr.elements.new(.28); e1.color = (*hexc('#cfa584'), 1); e2 = cr.elements.new(.6); e2.color = (*hexc('#ab8068'), 1)
+    t.links.new(rp.outputs[0], em.inputs[0]); cl = nz(t, p, .016, (1, 1, 3.4), 9); t.links.new(mr(t, cl, .36, .78, .60, .92), em.inputs[1]); add('far', setm(from_data('bd', [(-420, 330, -20), (420, 330, -20), (420, 330, 320), (-420, 330, 320)], [(0, 1, 2, 3)], False), m)); add('far', setm(sphere('moon', 3.2, (52, 300, 118), 24, 16, (1.15, 1, .9)), dusty(pm('moon', '#a08a78', .9, vary=.6), .6, 1)))
+
+    # ---- the rocket on its table
+    X, Y, Rk = 11.6, 27., 2.; sk = hull('sk', X, Y, 24, 1.25, '#b4aea6', (3, 8.5), (14.2, 17.5)); skirt = grime(tx('rusty_metal_04', 2.4, '#8a7468', metal=.4, gloss=(.5, .9)), .5)
+    prof = [(Rk, 3.0)];
+    for i in range(14): z = 3.0 + i * 1.25; prof += [(Rk + .018, z + .03), (Rk + .018, z + .09), (Rk, z + .11), (Rk, z + 1.23)]
+    lathe('rocket', prof + [(Rk, 21), (Rk * .94, 23), (Rk * .76, 25), (Rk * .45, 26.8), (0, 28)], (X, Y, 0), sk, 96)
+    lathe('rocket', [(Rk * .80, 2.5), (Rk * 1.05, 2.55), (Rk * 1.05, 3.2), (Rk, 3.3)], (X, Y, 0), skirt, 72); lathe('rocket', [(0, 2.62), (Rk * .9, 2.62)], (X, Y, 0), dark, 40)
+    for k in range(6):                                                      # engine bells with cooling ribs
+        a = k * pi / 3 + .25; c = (X + math.cos(a) * 1.15, Y + math.sin(a) * 1.15, 0); q = [(.16, 2.75), (.20, 2.5), (.30, 2.2), (.40, 1.85), (.46, 1.5)]; lathe('rocket', q + [(.43, 1.5), (.14, 2.7)], c, rust, 26); [lathe('rocket', [(r_ + .0, z), (r_ + .03, z + .02), (r_ + .0, z + .05)], c, steel, 22) for r_, z in ((.445, 1.58), (.405, 1.82), (.345, 2.04), (.275, 2.28))]
+    for k in range(4):                                                      # fins: thin plates with a fairing at the root
+        a = k * pi / 2 + .42; c, s = math.cos(a), math.sin(a); W = lambda r, z: (X + c * r, Y + s * r, z); add('rocket', setm(solidify(from_data('fin', [W(Rk * .98, 2.9), W(Rk * 1.72, 2.5), W(Rk * 1.72, 4.2), W(Rk * .98, 7.4)], [(0, 1, 2, 3)], False), .07, 0), oxide)); rod('rocket', [W(Rk * 1.0, 2.9), W(Rk * 1.03, 5.4), W(Rk * .99, 7.6)], .13, sk, 8); rod('rocket', [W(Rk * 1.72, 2.45), W(Rk * 1.72, 4.25)], .05, steel, 6); [rod('rocket', [W(Rk, 3.2 + i * .9), W(Rk * 1.72, 2.9 + i * .42)], .045, oxide, 5) for i in range(4)]
+    for i in range(72): a = i * pi / 36; rod('rocket', [(X + math.cos(a) * (Rk + .02), Y + math.sin(a) * (Rk + .02), 8.1), (X + math.cos(a) * (Rk + .02), Y + math.sin(a) * (Rk + .02), 9.25)], .035, sk, 4)
+    for i in range(20):                                                     # roll pattern
+        for j in range(2):
+            a0 = i * pi / 10; P = [(X + math.cos(a0 + q * pi / 50) * (Rk + .022), Y + math.sin(a0 + q * pi / 50) * (Rk + .022), 12.9 + j * .55 + h_ * .55) for h_ in (0, 1) for q in range(6)]; (add('rocket', setm(from_data('rl', P, [(q, q + 1, q + 7, q + 6) for q in range(5)], True), oxide if False else dark)) if (i + j) % 2 else None)
+    for s_, z in (('G', 12.1), ('K', 11.1), ('-', 10.42), ('9', 9.85)): wrap(text('rocket', s_, (0, 0, z), 1.15, oxide, depth=.005, font='Oswald.ttf'), X, Y, Rk, -1.72)
+    for a, w_ in ((-2.35, .16), (-.95, .10)): c, s = math.cos(a), math.sin(a); rod('rocket', [(X + c * (Rk + .05), Y + s * (Rk + .05), 3.4), (X + c * (Rk + .05), Y + s * (Rk + .05), 20)], w_, sk, 4); [rod('rocket', [(X + c * (Rk + .05) - s * .22, Y + s * (Rk + .05) + c * .22, z), (X + c * (Rk + .1) + s * .22, Y + s * (Rk + .1) - c * .22, z)], .05, dark, 4) for z in np.arange(4, 19, 1.25)]      # cable trays
+    c_ = (X + math.cos(-1.16) * Rk, Y + math.sin(-1.16) * Rk, 7.2); add('rocket', setm(torus('ht', .46, .05, c_, 30, 8, (pi / 2, 0, -1.16 + pi / 2)), steel))
+    bx('rocket', (8.2, 6.6, .9), (X, Y, .45), conc, bev=.08); lathe('rocket', [(2.0, .9), (2.9, .9), (2.9, 1.25), (2.0, 1.25)], (X, Y, 0), rust, 40)
+    for k in range(6): a = k * pi / 3 + .78; c, s = math.cos(a), math.sin(a); bar('rocket', (X + c * 2.5, Y + s * 2.5, 1.2), (X + c * 2.12, Y + s * 2.12, 3.1), .22, steel); bar('rocket', (X + c * 2.9, Y + s * 2.9, 1.2), (X + c * 2.2, Y + s * 2.2, 2.6), .10, steel)
+    # service tower: square tube, grating floors, rails, stairs, lift shaft, pipes, two arms
+    gx, gy, w, fh, N = 6.1, 27.2, 1.65, 2.55, 8; H = fh * N; stw = grime(pm('stw', '#85675a', .6, .3, vary=.4), .5, .7, .6, '#2a1610')
+    bx('rocket', (4.4, 4.4, .5), (gx, gy, .25), conc, bev=.05); [bx('rocket', (.28, .28, H), (gx + a * w, gy + b_ * w, H / 2 + .4), stw) for a in (-1, 1) for b_ in (-1, 1)]
+    for i in range(N + 1):
+        z = .5 + i * fh
+        for b_ in (-1, 1): qb('rocket', (2 * w, .14, .22), (gx, gy + b_ * w, z), stw); qb('rocket', (.14, 2 * w, .22), (gx + b_ * w, gy, z), stw)
+        if i: 
+            qb('rocket', (2 * w + .5, 2 * w + .5, .05), (gx, gy, z + .14), dark)
+            for b_ in (-1, 1): [rod('rocket', [(gx - w - .22, gy + b_ * (w + .22), z + q), (gx + w + .22, gy + b_ * (w + .22), z + q)], .024, galv, 5) for q in (.68, 1.2)]; [rod('rocket', [(gx + b_ * (w + .22), gy - w - .22, z + q), (gx + b_ * (w + .22), gy + w + .22, z + q)], .024, galv, 5) for q in (.68, 1.2)]
+            [rod('rocket', [(gx + a * (w + .22), gy - w - .22, z + .1), (gx + a * (w + .22), gy - w - .22, z + 1.2)], .026, galv, 5) for a in (-1, -.5, 0, .5, 1)]
+        if i < N:
+            s = 1 if i % 2 else -1; bar('rocket', (gx - w, gy + w, z), (gx, gy + w, z + fh), .11, stw); bar('rocket', (gx + w, gy + w, z), (gx, gy + w, z + fh), .11, stw); bar('rocket', (gx - w, gy - w, z), (gx - w, gy + w, z + fh), .11, stw); bar('rocket', (gx + w, gy + w, z), (gx + w, gy - w, z + fh), .11, stw)
+            for q in (-.36, .36): bar('rocket', (gx - s * 1.2, gy - .9 + q, z + .15), (gx + s * 1.2, gy - .9 + q, z + fh + .15), .05, galv)
+            [qb('rocket', (.20, .72, .03), (gx - s * 1.2 + s * 2.4 * (k + .5) / 12, gy - .9, z + .15 + fh * (k + .5) / 12), galv) for k in range(12)]; rod('rocket', [(gx - s * 1.2, gy - 1.28, z + 1.1), (gx + s * 1.2, gy - 1.28, z + fh + 1.1)], .022, galv, 5)
+            if i in (1, 3, 4): qb('rocket', (.5, .07, .07), (gx - .7 * s, gy - w - .02, z + fh - .2), lit); lamp((gx - .5 * s, gy - w + .3, z + fh - .5), 55, '#ffd9a8', .2)
+    for q, r_, mm in ((-.5, .13, foil), (-.1, .09, white), (.2, .09, oxide), (.55, .15, galv)): pipe('rocket', [(gx + w + .35, gy + q, .6), (gx + w + .35, gy + q, H)], r_, mm, 2.55)
+    bx('rocket', (1.5, 1.3, H), (gx - .4, gy + .9, H / 2 + .4), grime(pm('shft', '#6a5a50', .7, .3), .5))
+    for z, ln in ((6.9, 3.3), (14.3, 3.3)):                                  # swing arms: a box truss with hoses sagging to the hull
+        x0 = gx + w; x1 = x0 + ln - .55
+        for a, b_ in ((0, -.5), (0, .5), (1.3, -.5), (1.3, .5)): bar('rocket', (x0, gy + b_, z + a), (x1, gy + b_, z + a), .11, stw)
+        n = 4; [bar('rocket', (x0 + (x1 - x0) * i / n, gy - .5, z + 1.3 * (i % 2)), (x0 + (x1 - x0) * (i + 1) / n, gy - .5, z + 1.3 * ((i + 1) % 2)), .07, stw) for i in range(n)]; [bar('rocket', (x0 + (x1 - x0) * i / n, gy - .5, z), (x0 + (x1 - x0) * i / n, gy - .5, z + 1.3), .07, stw) for i in range(n + 1)]; qb('rocket', (x1 - x0, 1.0, .05), ((x0 + x1) / 2, gy, z + .05), dark); bx('rocket', (.5, 1.1, 1.1), (x1, gy, z + .65), white, bev=.05)
+        for q, d in ((-.55, .7), (-.35, 1.05), (.2, .85)): rod('rocket', [(x0 + .1 + (x1 + .5 - x0) * u, gy + q - .1, z - .1 - d * math.sin(pi * u) + .3 * u) for u in np.linspace(0, 1, 15)], .05, hose, 7)
+    add('rocket', setm(sphere('bcn', .17, (gx - w, gy - w, .5 + 5 * fh + 1.35), 12, 8), pm('bcn', '#ff3a22', .5, 0, 16))); live('rocket', gx - w, gy - w, .5 + 5 * fh + 1.35, 1.2, 1.2, 'blink', .8)
+    # ground pipes from the hall to the pad, with a loop over the road
+    for i, (r_, mm, q) in enumerate(((.20, foil, 0), (.13, white, .5), (.13, oxide, .85))):
+        y = 20.5 + q; z = .62; pipe('rocket', [(-13, y, z), (1.2, y, z), (1.2, y, 3.5 + i * .02), (4.0, y, 3.5 + i * .02), (4.0, y, z), (9.4, y, z), (10.2, y + 1.6, z), (10.2, 24.5, 1.0)], r_, mm, 2.6)
+    for x in np.arange(-12, 9, 2.1): (qb('rocket', (.18, 1.5, .40), (x, 20.9, .2), conc) if not .9 < x < 4.3 else None)
+    for x in (1.2, 4.0): [bx('rocket', (.16, .16, 3.5), (x + .3 * (1 if x > 2 else -1), 20.3 + q, 1.75), steel) for q in (0, 1.2)]
+
+    def rover(layer, cx, cy, deg):
+        with turned(layer, cx, cy, deg):
+            G = lambda x, y_, z: (cx + x, cy + y_, z)
+            for s in (-1, 1):
+                for x in (-1.25, -.05, 1.2):
+                    c = G(x, s * .92, .42); put_at(lathe(layer, [(.14, -.15), (.30, -.16), (.385, -.15), (.40, -.10), (.40, .10), (.385, .15), (.30, .16), (.14, .15)], (0, 0, 0), hose, 30), c, (pi / 2, 0, 0)); put_at(lathe(layer, [(0, -.12), (.10, -.12), (.14, -.05), (.27, -.02), (.29, -.13)], (0, 0, 0), galv, 24), c, (pi / 2, 0, 0) if s < 0 else (-pi / 2, 0, 0))
+                    for k in range(20): a = k * pi / 10; qb(layer, (.05, .31, .045), (c[0] + math.cos(a) * .405, c[1], c[2] + math.sin(a) * .405), hose, math.atan2(-math.cos(a), -math.sin(a)))
+                    rod(layer, [G(x, s * .70, .42), G(x, s * .56, .44)], .07, steel, 10)
+                bar(layer, G(-1.25, s * .62, .46), G(-.65, s * .62, .86), .09, steel); bar(layer, G(-.05, s * .62, .46), G(-.65, s * .62, .86), .09, steel); bar(layer, G(-.65, s * .62, .86), G(1.2, s * .62, .50), .10, steel)
+            bx(layer, (3.1, 1.15, .34), G(0, 0, .86), dark, bev=.05); P = [(-1.45, 1.0), (1.35, 1.0), (1.62, 1.28), (1.42, 1.62), (.95, 2.02), (-1.25, 2.02), (-1.55, 1.75)]; n = len(P); o = from_data('cab', [G(a, s * .68, b_) for s in (-1, 1) for a, b_ in P], [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)], False); bevel(o, .06, 3); add(layer, setm(face_out(o), white))
+            gl = pm('rvg', '#15130f', .08, .2); o = from_data('ws', [G(a, s * .56, b_) for s in (-1, 1) for a, b_ in ((1.455, 1.60), (1.02, 1.98))], [(0, 1, 3, 2)], False); [v for v in [solidify(o, .03, 0)]]; add(layer, setm(o, gl))
+            for a, l_ in ((.55, .62), (-.25, .62)): bx(layer, (l_, 1.40, .36), G(a, 0, 1.70), gl, bev=.03)
+            bx(layer, (.03, 1.385, .8), G(.15, 0, 1.45), dark); bx(layer, (2.9, 1.39, .11), G(-.02, 0, 1.27), oxide, bev=.005); text(layer, 'GK-9', G(-1.02, -.70, 1.55), .24, oxide, depth=.004, font='Oswald.ttf')
+            bx(layer, (1.9, 1.1, .05), G(-.35, 0, 2.16), steel, bev=.01); [rod(layer, [G(a, s * .5, 2.0), G(a, s * .5, 2.16)], .02, steel, 5) for a in (-1.1, .4) for s in (-1, 1)]; bx(layer, (.62, .5, .3), G(-.9, .1, 2.33), ochre, bev=.03); bx(layer, (.5, .42, .24), G(-.2, -.15, 2.30), dark, bev=.03); rod(layer, [G(-1.3, .4, 2.1), G(-1.35, .4, 3.3)], .012, dark, 4); hlathe(layer, [(.11, -.5), (.13, -.45), (.13, .45), (.11, .5)], G(.35, .3, 2.31), foil)
+            for s in (-.45, .45): put_at(lathe(layer, [(.0, .0), (.08, .0), (.09, .07), (.07, .07)], (0, 0, 0), galv, 16), G(1.62, s, 1.12), (0, pi / 2, 0)); put_at(lathe(layer, [(0, 0), (.065, 0)], (0, 0, 0), pm('hl', '#ffe8c8', .3, 0, 3.), 14), G(1.695, s, 1.12), (0, pi / 2, 0))
+    rod('sock', [(.8, 20, .0), (.8, 20, 6.6)], .05, galv, 8); add('sock', setm(torus('so', .27, .02, (.98, 20, 6.35), 20, 6, (0, pi / 2, 0)), steel))      # windsock
+    for i in range(5): u = [V((1. + .36 * (i + q), 20 - .05 * (i + q), 6.35 - .018 * (i + q) ** 2)) for q in (0, .5, 1)]; add('sock', setm(tube_('ws', u, [.27 - .035 * (i + q) for q in (0, .5, 1)]), white if i % 2 else oxide))
+    # ---- the hall, turned so that its end runs back into the gap
+    lay = 'hall'; x0, x1, y, h = -19., -3.6, 13., 5.9
+    with turned(lay, -4, 13, 17):
+        holes = [(-9.6, 2.15, 5.0, 3.7), (-5.0, 1.45, 1.1, 2.3)]; wall(lay, x0, x1, .3, h, y, .25, clad, holes); bx(lay, (x1 - x0, 9, .25), ((x0 + x1) / 2, y + 4.6, h + .05), roofm); bx(lay, (.25, 9, h), (x1 - .12, y + 4.6, h / 2), clad)
+        for a, b_ in ((x0, -12.1), (-7.1, -5.55), (-4.45, x1)): bx(lay, (b_ - a, .36, .55), ((a + b_) / 2, y - .02, .27), conc, bev=.03)
+        for x in np.arange(x0 + .1, x1 + .1, 3.05):
+            if not -12 < x < -7.2: qb(lay, (.22, .05, h), (x, y - .17, h / 2), steel); qb(lay, (.05, .2, h), (x, y - .09, h / 2), steel); qb(lay, (.34, .16, .05), (x, y - .1, .58), steel)
+        for x in (-12.25, -6.95): bx(lay, (.32, .42, 4.15), (x, y - .1, 2.08), ochre, bev=.02); [qb(lay, (.325, .43, .28), (x, y - .1, .4 + k * .6), dark) for k in range(3)]
+        bx(lay, (5.6, .5, .55), (-9.6, y - .14, 4.25), steel, bev=.03); bx(lay, (5.0, .06, 1.35), (-9.6, y + .05, 3.4), shut); bx(lay, (5.0, .09, .14), (-9.6, y + .05, 2.74), ochre, bev=.01)
+        wk, wf = grime(pm('wkw', '#857868', .9, vary=.3), .5), pm('wkf', '#3c332c', .6, vary=.4); [bx(lay, d, c, m_) for d, c, m_ in (((6.4, .1, 4.4), (-9.6, y + 7.6, 2.2), wk), ((.1, 7.4, 4.4), (-12.8, y + 3.9, 2.2), wk), ((.1, 7.4, 4.4), (-6.4, y + 3.9, 2.2), wk), ((6.4, 7.4, .1), (-9.6, y + 3.9, 4.45), dark), ((6.4, 7.4, .1), (-9.6, y + 3.9, .0), wf))]
+        for q in (1.6, 4.6): [qb(lay, (1.5, .14, .07), (-9.6 + e, y + q, 4.2), lit) for e in (-1.5, 1.5)]; lamp((-9.6, y + q, 3.9), 75, '#ffe0b4', .9)
+        for z_ in (.55, 1.25, 1.95, 2.65): qb(lay, (4.6, .5, .05), (-9.9, y + 7.25, z_), steel); [qb(lay, (rr.uniform(.14, .42), .4, rr.uniform(.14, .46)), (-12. + k * .46, y + 7.2, z_ + .2), rr.choice((ochre, oxide, galv, white, dark, steel))) for k in range(10) if rr.random() < .8]
+        [qb(lay, (.07, .5, 3), (x, y + 7.25, 1.5), steel) for x in (-12.2, -9.9, -7.6)]; qb(lay, (6.3, .22, .3), (-9.6, y + 2.6, 3.75), ochre); rod(lay, [(-8.1, y + 2.6, 3.6), (-8.1, y + 2.6, 2.5)], .015, dark, 5); bx(lay, (.26, .2, .34), (-8.1, y + 2.6, 2.4), ochre, bev=.03); bx(lay, (1.6, .7, .9), (-7.3, y + 1.3, .5), oxide, bev=.02); bx(lay, (.7, .5, .5), (-7.4, y + 1.3, 1.2), steel, bev=.03); rover(lay, -10.1, y + 3.4, 62)
+        bx(lay, (1.1, .07, 2.2), (-5.0, y + .12, 1.4), oxide, bev=.01); bx(lay, (.34, .03, .42), (-5.0, y + .07, 1.95), pm('dw', '#c8a878', .3, 0, 1.0)); qb(lay, (.03, .08, .2), (-4.62, y + .05, 1.35), galv); bx(lay, (1.5, .8, .07), (-5.0, y - .4, 2.85), steel, (.1, 0, 0)); bx(lay, (1.5, 1.0, .28), (-5.0, y - .5, .14), conc, bev=.02)
+        text(lay, 'MEGACLUSTER', (-9.6, y - .09, 5.16), .78, pm('sgn', '#b8ab98', .7), depth=.03, font='Oswald.ttf'); text(lay, '09', (-14.3, y - .06, 3.2), 2.1, pm('sgo', '#8a5a40', .8), depth=.01, font='Oswald.ttf')
+        qb(lay, (x1 - x0 + .3, .24, .2), ((x0 + x1) / 2, y - .14, h + .02), steel); [pipe(lay, [(x, y - .14, h - .1), (x, y - .14, .5), (x + .3, y - .3, .25)], .07, galv, 1.8) for x in (-16.9, -4.05)]
+        for z_, mm in ((4.72, galv), (4.62, hose)): rod(lay, [(-7.0, y - .22, z_ - .3), (-3.7, y - .22, z_ - .3)], .04, mm, 6)
+        qb(lay, (3.2, .22, .05), (-5.3, y - .2, 4.25), galv); rod(lay, [(-6.3, y - .1, 4.2), (-6.3, y - .1, 1.8)], .03, hose, 5); bx(lay, (.55, .26, .75), (-6.3, y - .13, 1.55), white, bev=.02); bx(lay, (.4, .2, .5), (-13.1, y - .13, 1.5), oxide, bev=.02)
+        for x in (-16.4, -14.9): put(lay, 'exterior_aircon_unit', (x, y - .45, 1.0 if x < -16 else 1.0), .95, 0)
+        for x in (-12.9, -6.3): rod(lay, [(x, y - .05, 4.0), (x, y - .5, 4.15)], .025, steel, 6); lathe(lay, [(.04, .15), (.20, .0), (.19, -.01), (.02, .1)], (x, y - .5, 4.02), dark, 16); add(lay, setm(sphere('wb', .07, (x, y - .5, 4.0), 12, 8), lit)); lamp((x, y - .55, 3.85), 70, '#ffcf98', .15)
+        # roof: vents, a duct, rail, whip aerials
+        for x, r_ in ((-17, .45), (-12.6, .38), (-8.2, .45)): lathe(lay, [(r_ * .7, h), (r_ * .7, h + .5), (r_, h + .62), (r_ * 1.05, h + .85), (r_ * .8, h + 1.1), (0, h + 1.2)], (x, y + 2.2, 0), galv, 20)
+        bx(lay, (3.2, 2, 1.5), (-5.4, y + 3.2, h + .8), plate, bev=.04); [qb(lay, (.95, .05, .09), (-6.4 + k % 3 * 1.02, y + 2.17, h + .45 + k // 3 * .16), dark) for k in range(18)]; pipe(lay, [(-7, y + 3, h + .8), (-10.6, y + 3, h + .8), (-10.6, y + 3, h + .1)], .28, galv, 1.2)
+        [rod(lay, [(x0, y + .1, h + q), (x1, y + .1, h + q)], .022, galv, 5) for q in (.6, 1.1)]; [rod(lay, [(x, y + .1, h), (x, y + .1, h + 1.1)], .024, galv, 5) for x in np.arange(x0, x1, 1.5)]; rod(lay, [(-4.2, y + 1, h), (-4.2, y + 1, h + 5)], .035, steel, 6); [rod(lay, [(-4.2 - q, y + 1, h + 3.4 + q), (-4.2 + q, y + 1, h + 3.4 + q)], .015, galv, 4) for q in (.3, .5, .7)]
+        for s in (-.22, .22): rod(lay, [(-3.9 + s - .5, y - .3, .6), (-3.9 + s - .5, y - .3, h + .9)], .022, ochre, 5)
+        [rod(lay, [(-4.62, y - .3, .8 + k * .3), (-4.18, y - .3, .8 + k * .3)], .014, ochre, 4) for k in range(19)]
+    # ---- cryo tanks on the right edge
+    for cx, cy, r_, hh in ((15.2, 16.5, 1.45, 5.6), (18.9, 16.9, 1.45, 5.6)):
+        tk = hull('tk%d' % cx, cx, cy, 10, 1.4, '#b0a89c', metal=.25, rough=.5); lathe(lay, [(.0, .95), (r_ * .6, 1.02), (r_ * .93, 1.25), (r_, 1.6), (r_, hh), (r_ * .93, hh + .35), (r_ * .6, hh + .58), (0, hh + .66)], (cx, cy, 0), tk, 56)
+        for k in range(6): a = k * pi / 3 + .3; c, s = math.cos(a), math.sin(a); bar(lay, (cx + c * r_ * .98, cy + s * r_ * .98, 2.0), (cx + c * r_ * 1.02, cy + s * r_ * 1.02, 0), .16, steel); bx(lay, (.45, .45, .18), (cx + c * r_ * 1.02, cy + s * r_ * 1.02, .09), conc)
+        for z_ in (2.1, 4.9): add(lay, setm(torus('tr', r_ + .02, .05, (cx, cy, z_), 48, 8), steel))
+        add(lay, setm(torus('tr', r_ + .25, .025, (cx, cy, hh + 1.0), 40, 6), ochre)); [rod(lay, [(cx + math.cos(a) * (r_ + .1), cy + math.sin(a) * (r_ + .1), hh), (cx + math.cos(a) * (r_ + .25), cy + math.sin(a) * (r_ + .25), hh + 1.0)], .02, ochre, 4) for a in np.arange(0, 6.2, .52)]
+        pipe(lay, [(cx + 1.1, cy - 1.25, hh + .5), (cx + 1.1, cy - 1.25, .8), (cx - .6, cy - 1.9, .6)], .09, galv, 1.3); wheelv(lay, (cx + 1.1, cy - 1.6, 1.5), .2, oxide)
+    wrap(text(lay, 'FUEL: TOKENS', (0, 0, 3.6), .42, oxide, depth=.004, font='Oswald.ttf'), 15.2, 16.5, 1.45, -2.08); pipe(lay, [(16.4, 15.6, 1.2), (17.8, 15.6, 1.2)], .12, foil)
+
+    # ---- the yard: rover, container, lamp mast, generator
+    rover('yard', 7.9, 9.0, 205)
+    cont = grime(tx('worn_corrugated_iron', 2.6, '#a87460', gloss=(.5, .85)), .5, 1, .8, '#2a1610')
+    with turned('yard', -13.8, 7.7, 20):
+        bx('yard', (6.0, 2.4, 2.45), (-13.8, 7.7, 1.36), cont, bev=.02); [bx('yard', (.16, .16, 2.6), (-13.8 + a * 2.98, 7.7 + b_ * 1.18, 1.35), oxide, bev=.01) for a in (-1, 1) for b_ in (-1, 1)]; [qb('yard', (6.0, .14, .16), (-13.8, 6.52, z_), oxide) for z_ in (.16, 2.6)]
+        bx('yard', (1.6, 1.2, .9), (-12.4, 7.6, 3.1), ochre, bev=.03)
+    def mast_(x, y_, hh, m=steel):                                          # lamp mast on a trailer frame
+        for a, b_ in ((-.8, -.5), (.8, -.5), (-.8, .5), (.8, .5)): rod('yard', [(x, y_, .5), (x + a, y_ + b_, .06)], .03, m, 6); lathe('yard', [(.13, 0), (.13, .03), (.03, .07)], (x + a, y_ + b_, 0), m, 12)
+        for z0, z1, r_ in ((.3, hh * .5, .065), (hh * .48, hh, .045)): rod('yard', [(x, y_, z0), (x, y_, z1)], r_, galv, 12)
+        bx('yard', (.34, .3, .5), (x, y_ - .05, .75), ochre, bev=.03); rod('yard', [(x - .75, y_, hh), (x + .75, y_, hh)], .03, m, 6)
+        for q in (-.56, 0, .56): bx('yard', (.44, .16, .32), (x + q, y_ - .07, hh + .2), dark, (.35, 0, 0), .02); bx('yard', (.37, .015, .25), (x + q, y_ - .155, hh + .17), pm('fl3', '#ffe6c0', .4, 0, 6), (.35, 0, 0)); [qb('yard', (.02, .14, .28), (x + q + e, y_ + .06, hh + .22), dark) for e in (-.14, 0, .14)]
+        rod('yard', [(x + .05 * math.sin(k), y_ + .07, hh - k * hh / 14) for k in range(14)], .012, hose, 5); lamp((x, y_ - .8, hh), 60, '#ffe0b8', .5)
+    mast_(-11.6, 9.0, 4.6); mast_(11.6, 9.4, 4.8)
+    put('yard', 'portable_generator', (-5.0, 8.6, 0), .95, .5); rod('yard', [(-5.3, 8.4, .1), (-5.8, 8.1, .02), (-7.6, 8.3, .02), (-10.4, 8.1, .02), (-11.5, 8.8, .5)], .02, hose, 5); put('yard', 'old_military_crate', (4.3, 9.4, 0), .7, .5); put('yard', 'old_military_crate', (4.5, 9.6, .66), .55, -.2); put('yard', 'small_lpg_tank', (5.3, 8.6, 0), .85, 1); put('yard', 'small_lpg_tank', (5.68, 8.75, 0), .85, 2.2)
+    for a, k, c_ in (('concrete_road_barrier', .62, '#574538'), ('old_military_crate', .45, '#6e5442'), ('tool_cart', .5, '#4a4440'), ('portable_generator', .3, '#6a4c3c'), ('small_lpg_tank', .4, '#8a6a54')):   # the scans come clean and colourful: one coat of the same dust
+        for m in asset(a).data.materials: sanded(over(m, mr(m.node_tree, nz(m.node_tree, wpos(m.node_tree)[0], 1.7), .3, .7, k * .6, min(1, k * 1.4)), c_), .35, .7)
+    # ---- near: what the crew stands behind, dark things at the ends
+    for x, y_, r_, s in ((-6.7, 5.5, .22, .86), (-4.9, 5.75, -.12, .83), (5.1, 5.6, -.28, .86)): put('near', 'concrete_road_barrier', (x, y_, 0), s, r_)
+    put('near', 'tool_cart', (7.1, 5.5, 0), .95, .55); put('near', 'old_military_crate', (-9.0, 5.6, 0), .62, -.35); put('near', 'old_military_crate', (-9.2, 5.7, .6), .5, .2); rocks_ = [(-12.4, 5.9, 1.1, 1), (11.9, 6.1, 1.0, 4), (-10.9, 6.2, .5, 2), (13.4, 5.8, .6, 5)]; [put('near', ('namaqualand_boulder_02', 'namaqualand_boulder_05', 'boulder_01')[k % 3], (x, y_, -.08), h_, k) for x, y_, h_, k in rocks_]
+    with turned('near', 9.6, 5.8, -24):                                      # a valve stand
+        for k, (r_, mm) in enumerate(((.13, foil), (.10, white), (.10, oxide))): x = 8.9 + k * .55; pipe('near', [(x, 5.8, 0), (x, 5.8, 1.15), (x, 6.3, 1.45), (x, 6.9, 1.45)], r_, mm, .55); bx('near', (.26, .26, .22), (x, 5.78, .72), dark, bev=.03); wheelv('near', (x, 5.5, .72), .15, ochre)
+        [qb('near', (2.1, .1, .12), (9.45, 5.95, z_), steel) for z_ in (.3, 1.32)]; [bx('near', (.12, .12, 1.7), (x, 5.95, .85), steel, bev=.01) for x in (8.4, 10.5)]
+    for s, xs in ((-1, (-3.9, -2.55)), (1, (2.7, 3.9))): [rod('near', [(x, 5.6, 0), (x, 5.6, 1.0)], .025, ochre, 8) or lathe('near', [(.17, 0), (.17, .04), (.04, .07)], (x, 5.6, 0), dark, 16) for x in xs]; rod('near', [(xs[0] + (xs[1] - xs[0]) * u, 5.6, .94 - .16 * math.sin(pi * u)) for u in np.linspace(0, 1, 9)], .014, oxide, 5)
+    # people: suits only, no faces
+    C = Cast('crew', 8, 4); C[7].update(act='sit', pose=dict(drop=.40)); C[5].update(act='phone'); C[6].update(act='hips', prop='lamp'); C[1].update(act='fold'); [c.update(top='#8a5a44') for c in C[::4]]; [c.update(pose=dict(drop=-.03)) for c in C[:7]]
+    crowd(key, C, [(-9, -3., 6.7, -.03, 7, dict(rows=[0, 1, 2, 3, 4, 5, 6])), (2.8, 9.4, 6.7, -.03, 6, dict(rows=[0, 1, 2, 3, 4, 5, 6])), (-7.4, -5.2, 10.8, 0, 2, dict(rows=[0, 3, 4])), (4.1, 4.5, 9.0, .20, 1, dict(rows=[7]))], lite=9, lum=.045, rim=.5)
+    end_walls('barrier', grime(tx('concrete_wall_008', 2.5, '#a08a7a'), .6)); shards('stone', ('#9a8474', '#77604f', '#b39a86'), sparks=True)
+    air(11.6, 24, .8, 3.4, 4.2, 'steam', '#d8c8b8', .13); air(13.2, 14.5, .5, 1.3, 2.6, 'steam', '#d8cfc6', .12); [air(x, y, 0, w_, h_, 'mist', '#cfa68a', a) for x, y, w_, h_, a in ((0, 7.2, 30, .8, .08), (3, 12, 42, 1.1, .16), (-4, 19, 56, 1.8, .22), (2, 30, 80, 3.2, .30))]
+    sky('kloofendal_48d_partly_cloudy_puresky', .55, 2.4, tint=(1.35, .80, .55)); sun(key, 4.6, '#ffd0a0', elev=24, size=.009); lamp((-8, -8, 7), 260, '#d8dcff', 7, 'AREA', (-3, 8, 1))
+    return dict(far=90, ridge=78, base=52, rocket=26, sock=dict(y=20, sway=(.09, 2.2, 4.8, 6.6)), hall=14, yard=8.8, near=5.5, ground=0)
 
 def plaza():
     tile = tx('marble_01', 2.2, '#8a6fa8', gloss=(.05, .3)); ground(tile); pk, cy, vi = pm('np', '#ff4fa0', .4, 0, 7), pm('nc', '#4fd8ff', .4, 0, 6), pm('nv', '#9a6bff', .4, 0, 6); fr = pm('fr', '#1a1430', .2, .7); conc = tx('concrete_wall_008', 3, '#b79fd0'); m1 = tx('aerial_rocks_02', 9, '#6a4a8a')
@@ -375,27 +551,27 @@ def trench():
         """A seamless scan-like tile of our own: sand ripples with shell grit in the troughs. Kept with the other scans."""
         from PIL import Image; from scipy.ndimage import gaussian_filter as gf
         r = np.random.RandomState(12); pn = lambda s_: (lambda a: a / np.abs(a).max())(gf(r.randn(N, N), s_ * N, mode='wrap')); rd = lambda n, f, k: np.asarray(Image.open(f'{PH}/{n}/{f}.jpg').convert(k).resize((N, N), Image.LANCZOS)).astype(float) / 255; hp = lambda a, q_: a - gf(a, q_, mode='wrap')
-        v, u = np.meshgrid(np.arange(N) / N, np.arange(N) / N, indexing='ij'); ph = 2 * math.pi * (14 * v + .95 * pn(.13) + .30 * pn(.045)); amp = .62 + .38 * pn(.10); rip = (np.sin(ph) + .28 * np.sin(2 * ph + .9)) * amp; grit = np.zeros((N, N)); tone = np.zeros((N, N)); yy, xx = np.mgrid[-14:15, -14:15]
+        v, u = np.meshgrid(np.arange(N) / N, np.arange(N) / N, indexing='ij'); ph = 2 * math.pi * (10 * v + 1.25 * pn(.13) + .55 * pn(.05) + .16 * pn(.02)); amp = np.clip(.52 + .85 * pn(.11), .06, 1); rip = (np.sin(ph) + .28 * np.sin(2 * ph + .9)) * amp; grit = np.zeros((N, N)); tone = np.zeros((N, N)); yy, xx = np.mgrid[-14:15, -14:15]
         for _ in range(900):
             x, y = r.randint(0, N, 2)
             if rip[y, x] > -.15 and r.rand() > .25: continue
             a, b_, t_ = (1.5 + 4.2 * r.rand() ** 3) * (1.8 if r.rand() < .05 else 1), r.uniform(.5, .95), r.uniform(0, 3.14); q_ = np.clip(1.25 - np.hypot((xx * math.cos(t_) + yy * math.sin(t_)) / a, (yy * math.cos(t_) - xx * math.sin(t_)) / (a * b_)), 0, 1); ix = np.ix_((y + yy[:, 0]) % N, (x + xx[0]) % N); grit[ix] = np.maximum(grit[ix], q_ * min(1, a / 6)); tone[ix] = np.where(q_ > .25, r.choice((-.5, -.3, .35, .6)), tone[ix])
-        g_ = hp(rd('coast_sand_03', 'd', 'L'), 9); d_ = LIN(rd('sand_03', 'd', 'RGB')); d_ = d_ / d_.mean((0, 1)) * np.array((.205, .190, .165)); d_ = d_ * np.clip(1 + .17 * rip + .10 * pn(.06) + 1.5 * g_ + .5 * tone, .25, 2.4)[..., None]; h_ = .40 * rip + .9 * grit * .35 + .9 * hp(rd('coast_sand_03', 'h', 'L'), 8); h_ = (h_ - h_.min()) / np.ptp(h_); os.makedirs(f'{PH}/trench_sand', exist_ok=True)
+        g_ = hp(rd('coast_sand_03', 'd', 'L'), 9); d_ = LIN(rd('sand_03', 'd', 'RGB')); d_ = d_ / d_.mean((0, 1)) * np.array((.205, .190, .165)); d_ = d_ * np.clip(1 + .13 * rip + .10 * pn(.06) + 1.5 * g_ + .5 * tone, .25, 2.4)[..., None]; h_ = .40 * rip + .9 * grit * .35 + .9 * hp(rd('coast_sand_03', 'h', 'L'), 8); h_ = (h_ - h_.min()) / np.ptp(h_); os.makedirs(f'{PH}/trench_sand', exist_ok=True)
         for f_, a in (('d', SRGB(d_)), ('h', h_), ('r', .9 + 0 * h_)): Image.fromarray((np.clip(a, 0, 1) * 255).astype('uint8')).save(f'{PH}/trench_sand/{f_}.jpg', quality=93)
     if not os.path.exists(f'{PH}/trench_sand/d.jpg'): seabed()
     rock = sea(tx('aerial_rocks_02', 5, '#7f8f92'), .6); rock2 = sea(tx('aerial_rocks_02', 10, '#6f858c'), .5, ca=.2); rock3 = sea(tx('aerial_rocks_02', 16, '#6f858c'), .4, ca=0); conc = sea(grime(tx('concrete_wall_008', 3, '#8496a8'), .75, 1.6, .9, '#232c28'), .7); sandm = sea(tx('trench_sand', 2.4, '#aec0ce', bump=1.2), 0.); steel = sea(tx('rusty_metal_04', 2.2, '#7f8886', gloss=(.45, .8)), .5); dark = sea(pm('dkm', '#20282b', .55, .2, vary=.4), .55); black = pm('void', '#050809', .8); hose = pm('hose', '#171d20', .7); amber, cyan = pm('ledA', '#ffae4a', .4, 0, 5), pm('ledC', '#5fd8e8', .4, 0, 3.2)
     bare = lambda X, Y: ss(.46, .74, vnoise(X, Y, 2.3, 31, 4) + .30 * rect(X, Y, -11, -2.2, 1.6, 12, 1.5) - .22 * (1 - rect(X, Y, -12, -1, .4, 12, 1.5)))
-    floor('trench_sand', 2.4, '#97a9b5', gloss=0., caustic=.22, mark='scuff', relief=.030, stain=.26, soak=.8, cap=64, b=dict(name='concrete_wall_008', size=2.6, cap=20, tint='#6e7d98', gloss=.0, where=bare))
+    floor('trench_sand', 2.4, '#97a9b5', gloss=0., caustic=.22, mark='scuff', relief=.017, stain=.26, soak=.8, cap=52, b=dict(name='concrete_wall_008', size=2.6, cap=16, tint='#6e7d98', gloss=.0, where=bare))
     # ---- water: painted light falling through the gap
     W_, H_ = 1200, 620; X, Z = np.meshgrid(np.linspace(-86, 86, W_), np.linspace(-20, 53, H_)); cx0 = 5; g = np.exp(-(((X - cx0) / 34) ** 2 + ((Z - 56) / 27) ** 2)); g2 = np.exp(-(((X - cx0) / 52) ** 2 + ((Z - 56) / 44) ** 2)); an = np.arctan2(X - cx0, 92 - Z); ray = .6 * vnoise(an * 10, 0 * an, .55, 3, 3) + .4 * vnoise(an * 10, 0 * an, .17, 8, 2); ray = ss(.35, .8, ray); mur = vnoise(X, Z * 1.6, 26, 6, 4)
-    C_ = np.array(hexc('#06222e')) + (np.array(hexc('#175a6e')) - hexc('#06222e')) * (ss(-4, 46, Z) * .8 * np.exp(-((X - cx0) / 62) ** 2) + .12)[..., None]; C_ = C_ * (.8 + .4 * mur)[..., None] + np.array(hexc('#9fe2ea')) * (.62 * g ** 1.3 + .34 * g2 * ray * ss(2, 34, Z))[..., None]
+    C_ = np.array(hexc('#06222e')) + (np.array(hexc('#175a6e')) - hexc('#06222e')) * (ss(-4, 46, Z) * .8 * np.exp(-((X - cx0) / 62) ** 2) + .12)[..., None]; C_ = C_ * (.8 + .4 * mur)[..., None] + np.array(hexc('#9fe2ea')) * (.84 * g ** 1.3 + .46 * g2 * ray * ss(0, 30, Z))[..., None]
     im = bpy.data.images.new('water', W_, H_, alpha=False, float_buffer=True); im.colorspace_settings.name = 'Non-Color'; im.pixels.foreach_set(np.dstack([C_, np.ones_like(X)]).astype('f').ravel()); im.pack(); m, t, b = nt('water'); q = t.nodes.new('ShaderNodeTexImage'); q.image = im; em = t.nodes.new('ShaderNodeEmission'); em.inputs[1].default_value = 1.; t.links.new(q.outputs[0], em.inputs[0]); t.links.new(em.outputs[0], next(n for n in t.nodes if n.type == 'OUTPUT_MATERIAL').inputs[0]); o = from_data('water', [(-86, 70, -20), (86, 70, -20), (86, 70, 53), (-86, 70, 53)], [(0, 1, 2, 3)], False); uv = o.data.uv_layers.new(name='u'); [setattr(uv.uv[i], 'vector', c) for i, c in enumerate(((0, 0), (1, 0), (1, 1), (0, 1)))]; o.visible_diffuse = o.visible_glossy = o.visible_shadow = False; add('water', setm(o, m))
     # ---- cliffs on both sides of the gap
     def cliff(layer, y, xr, hf, m, s, seed, nx=460, nz=170):
         u, v = np.meshgrid(np.linspace(0, 1, nx), np.linspace(0, 1, nz)); X = -xr + 2 * xr * u; H = hf(X); H = np.maximum(H + s * (3.4 * (vnoise(X, 0 * X, s * 5, seed, 4) - .5) + 1.5 * .5 * (rid(X, 0 * X, s * 1.6, seed + 1, 3) - .5)), .4); Z = -2 + (H + 2) * v; wob = vnoise(X, Z, s * 4, seed + 2) * s * 2.2; led = ((Z + wob) / (s * 2.3)) % 1; dy = s * (2.6 * rid(X + Z * .15, Z * .4, s * 5.2, seed + 3) + 1.15 * rid(X, Z * .7, s * 1.9, seed + 4) + .5 * vnoise(X, Z, s * .55, seed + 5) + .30 * (1 - led) ** 1.6 * ss(0, .12, led)); Y = y + H * v * .30 - dy; X = X + s * .5 * (vnoise(X, Z, s * 1.2, seed + 6) - .5)
         P = np.dstack([X, Y, Z]).reshape(-1, 3); return add(layer, setm(from_data('cliff', P, [(j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i) for j in range(nz - 1) for i in range(nx - 1)]), m))
     for n_, k in (('mountainside', (.50, .62, .66)), ('namaqualand_cliff_02', (.60, .66, .66)), ('coast_rocks_05', (.55, .66, .66))): [sea(m, .35, tint=k, ca=.12, silt='#6d807c') for m in asset(n_).data.materials if m]
-    def crag(layer, n_, x, y, h, a, flip=1, z=-1.5, tl=0.): o = put(layer, n_, (x, y, z), h, math.radians(a), tilt=(0, math.radians(tl))); o.matrix_world = o.matrix_world @ Matrix.Diagonal((flip, 1, 1, 1)); o.data = o.data.copy(); p = co(o); hw, ht = np.abs(p[:, 0]).max(), p[:, 2].max(); u_, t_ = p[:, 0] / hw, p[:, 2] / ht; f_ = 1 - .62 * np.abs(u_ + .25 * math.sin(x)) ** 2.2 + .55 * (vnoise(u_ * 3 + x, 0 * u_ + y, 1., int(abs(x) * 7), 4) - .5); p[:, 2] *= np.clip(f_, .18, 1.2); p[:, 0] *= 1.12 - .30 * t_; set_co(o, p); return o        # a scan ends in square corners: this one becomes a crag
+    def crag(layer, n_, x, y, h, a, flip=1, z=-1.5, tl=0.): o = put(layer, n_, (x, y, z), h, math.radians(a), tilt=(0, math.radians(tl))); o.matrix_world = o.matrix_world @ Matrix.Diagonal((flip, 1, 1, 1)); o.data = o.data.copy(); p = co(o); hw, ht = np.abs(p[:, 0]).max(), p[:, 2].max(); u_, t_ = p[:, 0] / hw, p[:, 2] / ht; f_ = 1 - .62 * np.abs(u_ + .25 * math.sin(x)) ** 2.2 + .30 * (vnoise(u_ * 2.2 + x, 0 * u_ + y, 1., int(abs(x) * 7), 2) - .5); p[:, 2] *= np.clip(f_, .18, 1.2); p[:, 0] *= 1.12 - .30 * t_; set_co(o, p); return o        # a scan ends in square corners: this one becomes a crag
     cliff('wall2', 62, 52, lambda X: 4 + 32 * ss(4, 30, abs(X - 7)), rock3, 2.6, 11)
     for q in ((-44, 52, 38, 12, 1, 3), (-26, 54, 30, -14, -1, -4), (-13.5, 55, 17, 8, 1, 2), (21, 55, 17, -20, 1, 3), (32, 53, 30, 10, -1, 4), (47, 52, 38, -12, 1, -3)): crag('wall2', 'mountainside', *q[:5], tl=q[5])
     for q in ((-33, 29, 25, 20, -1, -2), (-20.5, 31, 15.5, -12, 1, 5), (-12.5, 32, 7.5, 18, -1, 3), (15.5, 32, 9.5, 15, -1, -5), (24.5, 30, 18, -16, 1, 2), (36, 29, 25, 8, -1, 0)): crag('wall1', 'mountainside', *q[:5], tl=q[5])
@@ -477,9 +653,9 @@ def trench():
         for e in (-1, 1): bx(L, (1.15, 1.0, .07), (-1.9, e * 1.6, .1), hullm, (0, .1 * e, 0), bev=.02); rod(L, [(-2.6, e * .62, -1.28), (2.1, e * .62, -1.22)], .09, steel, 10); rod(L, [(-2.35, e * .95, .86), (-2.6, e * 1.05, 1.1)], .04, steel, 6); lathe(L, [(.13, 0), (.15, .2), (.05, .26)], (-2.6, e * 1.05, 1.05), steel, 16)
         for x in np.arange(-2.6, 3.4, .9):                                     # bolts along the hoops
             for a in np.arange(0, 2 * math.pi, .2): q = rad(x) + .004; qb(L, (.035, .035, .035), (x + .06, math.cos(a) * q, math.sin(a) * q), steel)
-        text(L, 'KRILL 7', (-.90, -.47, 1.60), .34, pm('ltr', '#c9c6b2', .8), rot=(math.pi / 2 - .05, 0, 0), depth=.05, font='Oswald.ttf')
+        grp(L, T(-1.72, -.46, 1.62) @ Rz(-52) @ Rx(-4), lambda: box_sign(L, 'KRILL 7', (0, 0, 0), .27, '#c9c4a8', '#5c2f22', lit=0))
     hullm = sea(grime(tx('rusty_metal_04', 2.6, '#a89a6a', gloss=(.45, .8)), .8, 1.4, .8, '#2a1a12'), .75); glassm = pm('dome', '#0c1a1e', .38, .2); wo = grp('wreck', T(12.2, 11.6, .78) @ Rz(24) @ Rx(9) @ Ry(7), sub)
-    lamp((9.2, 8.2, 4.6), 260, '#cdeef0', 1.2, 'AREA', (12, 11.6, .8)); lamp((12.2, 11.3, 1.0), 10, '#ffb060', .15)
+    lamp((11.6, 7.2, 5.4), 230, '#cdeef0', .6, 'SPOT', (12, 11.6, .8), blur=1.1); lamp((12.2, 11.3, 1.0), 10, '#ffb060', .15)
     # ---- kelp: stalks with long wavy blades, leaning with the current
     def kelp(layer, x, y, h, m, seed):
         r = random.Random(seed); lean = r.uniform(.05, .13); P = [V((x + lean * z * z * .35 + .18 * math.sin(z * .9 + seed), y + .1 * math.sin(z * .7 + seed * 2), z)) for z in np.linspace(-.05, h, 26)]; o = tube('st', P, [.020 * (1 - .6 * i / 25) for i in range(26)], 6); add(layer, setm(o, m)); z = .5
@@ -513,7 +689,7 @@ def trench():
         r = random.Random(sd); lathe('near', [(.12 * s, 0), (.09 * s, .1 * s), (.13 * s, .2 * s), (0, .2 * s)], (x, y, 0), cc('an0', '#6a4a44'), 20)
         for i in range(70): a = r.uniform(0, 6.28); q = .11 * s * math.sqrt(r.random()); d = V((math.cos(a) * (.3 + q * 5), math.sin(a) * (.3 + q * 5), 1)).normalized(); p = V((x + math.cos(a) * q, y + math.sin(a) * q, .19 * s)); L_ = s * r.uniform(.14, .24); add('near', setm(tube('t', [p, p + d * L_ * .5, p + d * L_ + V((.05 * s, 0, -.03 * s))], [.011 * s, .010 * s, .007 * s], 6), cc('an' + c, c)))
     Y = 5.7; no = []
-    for n_, k in (('namaqualand_boulder_02', (.36, .50, .66)), ('namaqualand_boulder_05', (.66, .68, .66)), ('boulder_01', (.60, .66, .66)), ('moon_rock_02', (.8, .85, .85))): [sea(m, .45, tint=k, ca=.5) for m in asset(n_).data.materials if m]
+    for n_, k in (('namaqualand_boulder_02', (.36, .50, .66)), ('namaqualand_boulder_05', (.46, .58, .66)), ('boulder_01', (.48, .60, .66)), ('moon_rock_02', (.8, .85, .85))): [sea(m, .45, tint=k, ca=.5) for m in asset(n_).data.materials if m]
     for n_, x, y, h, a in (('boulder_01', -11.7, 6.2, 1.75, .5), ('namaqualand_boulder_02', -13.6, 5.6, 1.15, 2.2), ('namaqualand_boulder_05', -6.5, 6.0, .50, .4), ('moon_rock_02', -3.1, 6.1, .30, 1.), ('namaqualand_boulder_05', 4.7, 6.1, .42, 3.6), ('moon_rock_02', 5.5, 5.8, .22, 4.), ('namaqualand_boulder_02', 10.6, 6.3, .78, .2), ('boulder_01', 14.6, 5.8, 1.5, 3.5), ('namaqualand_boulder_05', 8.7, 5.9, .62, 5.), ('moon_rock_02', 1.4, 6.2, .18, 2.), ('boulder_01', -15.8, 5.8, 1.7, 4.4), ('namaqualand_boulder_02', 16.4, 5.9, 1.5, 3.)): no.append(put('near', n_, (x, y, -.10 - .06 * h), h * 1.1, a))
     for i, (x, y, a, b_, h) in enumerate(((-9.2, 5.9, 2.6, 1., .42), (-12.5, 5.8, 2.8, .95, .35), (-5.7, 5.9, 1.9, .9, .20), (-2.6, 6.1, 1.9, .8, .13), (4.9, 5.9, 2.1, .9, .22), (1.6, 6.3, 1.7, .8, .10), (9.6, 5.8, 3.2, 1., .40), (14.2, 5.8, 2.8, 1., .4), (-16, 5.8, 2.2, 1., .3), (17, 5.8, 2.2, 1., .3))): heap('near', x, y, a, b_, h, i)
     ro = grp('near', T(-9.0, 5.5, -.28) @ Rz(-20) @ Ry(27) @ Rx(-9), lambda: srv('near', 2.1, 75, .16, miss=.25)); [rod('near', spline([(-8.6 + U(-.1, .1), 5.3, U(.3, 1.)), (-7.6, 5.1 + U(-.2, .2), .1), (-6.9 + U(-.4, .5), 5.2 + U(-.3, .3), .03), (-5.6 + U(-.9, .9), 5.3 + U(-.3, .3), .02)], 20), .018, hose, 6) for _ in range(7)]; spill(); grow('near', no + ro, 420, 1., .25)
@@ -525,7 +701,7 @@ def trench():
     spill(); grow('hall', ho, 900, 1.5, .3); grow('wreck', wo, 420, 1.2, .35, seed=4); [heap('wreck', x, y, a, b_, h, i + 20) for i, (x, y, a, b_, h) in enumerate(((11.2, 10.6, 4.2, 1.3, .55), (15.2, 11, 2.6, 1.2, .6), (8.6, 10.9, 1.8, .9, .3)))]; [heap('hall', x, y, a, b_, h, i + 30) for i, (x, y, a, b_, h) in enumerate(((-16, 12.3, 3.4, 1.4, .6), (-9.4, 13.2, 3., 1., .35), (-4.6, 15, 3., 1.4, .7), (5.6, 18, 3.2, 1.3, .5)))]; spill()
     # ---- divers at work and one shoal that swims through
     c = Cast('diver', 4, 2); [q.update(act=a, prop='lamp', propcol='#ffb060', cheer=e, rest=0) for q, a, e in zip(c, ('work', 'hips', 'work', 'stand'), ('raise', 'wave', 'pump', 'wave'))]; f = Cast('fish', 3, 5); [q.update(col=k) for q, k in zip(f, ('#8fa8b0', '#a8a07a', '#7f98a8'))]
-    pl = crowd('trench', c + f, [(-12.5, -6.2, 11.4, .0, 2, dict(rows=[0, 1])), (8.0, 9.2, 8.9, .0, 1, dict(rows=[2])), (14.6, 16.2, 8.9, 0, 1, dict(rows=[3])), (-3, 3, 9.6, 3.9, 46, dict(rows=[4, 5, 6], roam=(.62, 21), gap=.01)), (-15, 15, 6.6, 1.0, 9, dict(rows=[4, 5], scale=.42, roam=(.16, 1.2), tall=.5, deep=.3))], lite=26, rim=.25, hop=False, mid=1., rest=0., lum=.045, cap=70); r = random.Random(9)
+    pl = crowd('trench', c + f, [(-12.5, -6.2, 11.4, .0, 2, dict(rows=[0, 1])), (8.0, 9.2, 8.9, .0, 1, dict(rows=[2])), (14.6, 16.2, 8.9, 0, 1, dict(rows=[3])), (-3, 3, 9.6, 3.9, 46, dict(rows=[4, 5, 6], roam=(.62, 21), gap=.01)), (-15, 15, 6.6, 1.0, 9, dict(rows=[4, 5], scale=.42, roam=(.16, 1.2), tall=.5, deep=.3))], lite=26, rim=.25, hop=False, mid=1., rest=0., lum=.045, cap=58); r = random.Random(9)
     for p in pl:
         if p[7] and p[7][1] > 5: a, b_ = r.gauss(0, 1), r.gauss(0, 1); p[0] = round(a * 1.8, 2); p[1] = round(9.2 + r.gauss(0, .8), 2); p[2] = round(4.0 + b_ * .48 - .10 * a * a * .5 + .12 * a, 2); p[3] = round(r.uniform(.42, .72), 3); p[5] = -1; p[7] = [round(.62 * r.uniform(.97, 1.03), 3), 21]
     pl.sort(key=lambda p: 0 if not p[7] else 1)
@@ -533,7 +709,7 @@ def trench():
     Xw = sk.WALL_X; cw = sea(tx('concrete_floor_damaged_01', 2, '#98a29c'), .6, ca=0); rw = sea(tx('aerial_rocks_02', 2.4, '#8a9896'), .6, ca=0)
     def low(n_, tr, y_, h, a, part, x=Xw - .04):                              # a scanned boulder, reduced; its own picture is baked onto it
         o = link(bpy.data.objects.new('wr', asset(n_).data.copy())); k = h / asset(n_)['dim'][2]; o.data.transform(Matrix.Rotation(math.radians(a), 4, 'Z') @ Matrix.Scale(k, 4)); weld(o, 1e-4 * h); decimate(o, tr / max(1, sum(len(p.vertices) - 2 for p in o.data.polygons))); p = co(o); set_co(o, p + [-x - p[:, 0].max(), y_ - p[:, 1].mean(), -.10 * h]); o.data.shade_smooth(); wall_add(o, part)
-    for q in (('namaqualand_boulder_02', 240, -2.75, .95, 80, 'fixed'), ('boulder_01', 280, -1.45, 1.35, 20, 'fixed'), ('namaqualand_boulder_05', 200, -.30, 1.05, 95, 'mid'), ('boulder_01', 200, .50, .95, 200, 'mid'), ('boulder_01', 280, 1.65, 1.45, 130, 'fixed'), ('namaqualand_boulder_02', 240, 3.0, 1.10, 100, 'fixed'), ('namaqualand_boulder_05', 200, 4.35, 1.35, 70, 'fixed')): low(*q)
+    for q in (('namaqualand_boulder_02', 200, -2.75, .95, 80, 'fixed'), ('boulder_01', 230, -1.45, 1.35, 20, 'fixed'), ('namaqualand_boulder_05', 160, -.30, 1.05, 95, 'mid'), ('boulder_01', 160, .50, .95, 200, 'mid'), ('boulder_01', 230, 1.65, 1.45, 130, 'fixed'), ('namaqualand_boulder_02', 190, 3.0, 1.10, 100, 'fixed'), ('namaqualand_boulder_05', 160, 4.35, 1.35, 70, 'fixed')): low(*q)
     wall_add([o for y_, a, t_ in ((-2.1, .5, .5), (2.35, -.4, -.42)) for o in sk._wl(bx, (.42, .42, 2.3), (-Xw - .62, y_, .72), cw, (t_, .28, a), .03)], 'fixed'); [wall_add(setm(tube('rb', [V((-Xw - .7 + .1 * k, y_, 1.55)), V((-Xw - .72 + .12 * k, y_ + .05, 1.95)), V((-Xw - .6 + .2 * k, y_ + .25 * k, 2.15))], .016, 4), steel), 'fixed') for y_ in (-2.65, 2.85) for k in (-1, 1)]
     [wall_add(setm(sk._rock((-Xw - U(.05, .5), U(-.7, .7), U(.05, .2)), U(.1, .24), q + 20), rw), 'broken') for q in range(7)]; shards('stone', ('#7c8a86', '#5f6d6a', '#93a09a'))
     # ---- light: one pale sun from the side of the game's key, a cool glow from the gap behind, blue water all around
@@ -541,7 +717,7 @@ def trench():
     for x, y, w, h, al, sh in ((-7.5, 20, 3.2, 15, .050, 1.1), (-1.5, 24, 4.5, 17, .055, .6), (4.5, 22, 2.6, 16, .060, .1), (9.5, 16, 3.4, 14, .045, -.5), (1.5, 8, 2.2, 10, .030, .4)): air(x, y, 0, w, h, 'shaft', '#a6dfe6', al, sh)
     air(0, 5.0, 0, 30, .8, 'mist', '#6f98a0', .10); air(5.9, 18.3, 3.9, 2.0, 5., 'steam', '#31444a', .30); air(5.0, 18.2, 2.7, 1.5, 4., 'steam', '#31444a', .24); air(-15.3, 11.8, 0, .9, 3.4, 'steam', '#a8c8cc', .08)
     live('hall', *(H_M @ V((-5.3, 1, 1.2))), .9, 2.2, 'blink', .5); live('hall', *(H_M @ V((-1.7, 1, 1.2))), .9, 2.2, 'breathe', 1.4); live('hall', *(H_M @ V((-.1, 1, 1.2))), .8, 2.2, 'window', 2.)
-    return dict(water=dict(y=70, w=1200, q=66), wall2=dict(y=52, q=66), whale=dict(y=44, w=1200, q=50, soft=2.5, move=dict(mode='pass', x0=58, x1=-58, every=80, dur=46)), wall1=dict(y=26, q=68), ray=dict(y=21, w=1600, q=60, soft=1., move=dict(mode='pass', x0=32, x1=-32, every=55, dur=34)), hall=dict(y=12, q=72), wreck=dict(y=9.4, q=74), weed=dict(y=8., q=68, sway=(.10, 1., 0., 5.)), near=dict(y=4.7), ground=0)
+    return dict(water=dict(y=70, w=1200, q=66), wall2=dict(y=52, q=66), whale=dict(y=44, w=1200, q=50, soft=2.5, move=dict(mode='pass', x0=58, x1=-58, every=80, dur=46)), wall1=dict(y=26, q=68), ray=dict(y=21, w=1600, q=60, soft=1., move=dict(mode='pass', x0=32, x1=-32, every=55, dur=34)), hall=dict(y=12, q=68), wreck=dict(y=9.4, q=74), weed=dict(y=8., w=2200, q=62, sway=(.10, 1., 0., 5.)), near=dict(y=4.7, q=74), ground=0)
 
 def paris():
     cob = tx('cobblestone_floor_04', 2.6, '#b8a8a0', gloss=(.1, .55), bump=1.2); ground(cob); wall = [tx('beige_wall_001', 3.2, c) for c in ('#f0dcc0', '#e6ccb4', '#eedfd0')]; trim = tx('plastered_wall', 3, '#f4e8d6', bump=.3); zinc = tx('roof_slates_02', 2, '#7a88a8'); iron = pm('iron', '#15161c', .4, .7); lit = [room('win%d' % i, c, e * 1.25, .55) for i, (c, e) in enumerate((('#ffc878', 3.2), ('#ffb060', 2.2), ('#ffe0a8', 2.6)))]; dkw = pm('dw', '#1d2636', .1, .3); navy = pm('navy', '#1c2c56', .35, 0, 0, .5); burg = pm('burg', '#6a1a28', .35, 0, 0, .5); gold = pm('gold', '#d8a23e', .28, 1); leaf = pm('leaf', '#3f6a35', .7, vary=.5)

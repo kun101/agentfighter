@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { blank, data, gltf, normals, texture, upload } from './assets.js';
-import { coarse, shade, thin } from './far.js';
+import { coarse, shade, single, thin } from './far.js';
 import { makeMaterial, skinLut, slotOf, surfOf, SURF, FIRE, flameCard, RIG, rigOf } from './materials.js';
 import { groom, coat } from './fur.js';
 import { Wind } from './grok3d.js';
@@ -28,9 +28,11 @@ async function readMaps(id, old) {
   return Object.assign(m, { c, o: r, n: d.xy ? n.texture : n, rt: d.xy ? n : null, W });
 }
 export const quality = { texW: 0 };
+// phones get half-size maps (500 texels a metre, as many as they have pixels for in the closest shot), and a quarter when the player himself chose light graphics. True when that changed
+export function fit(touch) { const low = typeof Settings !== 'undefined' && Settings.gfx === 2, w = touch ? low ? 512 : 1024 : low ? 1024 : 2048, was = quality.texW; quality.texW = w; return was !== w; }
 // all maps again, into the same textures: after the graphics chip was taken away (lost), or when the size changed
 export function remap(lost) { for (const [id, m] of MODELS) m.p.then(g => { const q = g.maps; if (!q || !lost && q.W === quality.texW) return; if (lost) blank(q.rt ? [q.c, q.o] : [q.c, q.o, q.n], q.rt); return skinMaps(id, q); }).catch(e => console.error('[3D] maps', e)); }
-export function model(id) { if (!MODELS.has(id)) MODELS.set(id, { p: Promise.all([gltf(id), skinMaps(id)]).then(async ([g, maps]) => { g.maps = maps; limber(g, id); prepare(g); await thin(g, o => INFO.get(o.geometry).rest).catch(e => console.warn('[3D] thin', e)); MODELS.get(id).g = g; return g; }).catch(e => { MODELS.delete(id); throw e; }) }); else hurry(id); return MODELS.get(id).p; }
+export function model(id) { if (!MODELS.has(id)) MODELS.set(id, { p: Promise.all([gltf(id), skinMaps(id)]).then(async ([g, maps]) => { g.maps = maps; limber(g, id); prepare(g); await thin(g, o => INFO.get(o.geometry).rest, id === 'gemini').catch(e => console.warn('[3D] thin', e)); MODELS.get(id).g = g; return g; }).catch(e => { MODELS.delete(id); throw e; }) }); else hurry(id); return MODELS.get(id).p; }
 export function modelReady(id) { const m = MODELS.get(id); return m && m.g; }
 function prepare(g) {
   g.scene.updateMatrixWorld(true); let rest;
@@ -138,7 +140,7 @@ export class Actor3D {
     this.bodies(); this.fingers(); if (this.id === 'grok') this.gale = new Wind(this);
     if (hot) { this.fire = flameCard(this.time, this.firePal()); this.root.add(this.fire); this.mats.push(this.fire.material); this.fireL = this.bones.head.worldToLocal(this.body.localToWorld(new V3(0, 1.655, -.03))); { const e = this.bones.head.matrixWorld.elements; this.fireS = 1 / Math.hypot(e[0], e[1], e[2]); } }
     if (this.id === 'gemini') gemi(this); if (this.id === 'claude') claw(this); if (this.id === 'gpt') jip(this); if (this.id === 'deepseek') seek(this);
-    for (const q of this.gemi && this.gemi.twin || []) { const o = [q]; q.onBeforeRender = () => coarse(o, 1); q.onAfterRender = () => coarse(o, this.low); } // a see-through twin needs no full detail
+    if (this.gemi && this.hull && g.body && this.gemi.twin.length) this.gemi.twin = single(this.gemi.twin, g.body, this.hull.skeleton); // 24 draws become 2
     this.ready = true; this.sc = sc; this.W = {}; this.bare = this.mats.some(m => m.userData.u && m.userData.u.uSt); this.eyeU = (this.mats.find(m => m.userData.u && m.userData.u.uLookL) || { userData: {} }).userData.u;
   }
   firePal() { // the blaze follows the skin too
@@ -198,7 +200,7 @@ export class Actor3D {
     PAIR[f.side] = this; const O = PAIR[1 - f.side], on = E && O && O !== this && O.ready && !O.dead && O.root.parent && O.def === E.def ? O : null, far = Math.max(.6, Math.abs(E ? E.x - f.x : 0) / 100), K = this.b.k * (c.scale || 1), up = on ? on.R.head.p.y * on.body.scale.y : 0;
     c.lp = !E || hurt || p.twist || /win|lose|intro|timeout/.test(S) ? 0 : clamp(on ? Math.atan2(on.bones.head.matrixWorld.elements[13] - up - c.y, far) * 28.6 + Math.atan2(up - this.R.head.p.y * K, far) * 11 : Math.atan2(f.y - E.y, far * 100) * 28.6, -20, 22); // his head follows the other one's: up into the air, down to the floor, a little up to a giant
     // big bodies need more room than the rules give them: a snout or a belly does not stand inside the other one
-    { const cl = on && !/^(juggle|down|ko|getup|air|superlock|win|lose|intro|timeout)$/.test(S) && !(f.grab && f.grab.t > 12 || E.grab && E.grab.t > 12) ? clamp(((this.b.room || .37) + (on.b.room || .37) - Math.abs(E.x - f.x) / 100) / 2, 0, S === 'locked' ? .3 : .22) : 0, w = (f.x < E.x ? -1 : 1) * cl; this.crowd = c.reset ? w : (this.crowd || 0) + (w - (this.crowd || 0)) * (1 - Math.pow(.86, df)); c.x += this.crowd; }
+    { const cl = on && !/^(juggle|down|ko|air|superlock|win|lose|intro|timeout)$/.test(S) && !(f.grab && f.grab.t > 12 || E.grab && E.grab.t > 12) ? clamp(((this.b.room || .37) + (on.b.room || .37) - Math.abs(E.x - f.x) / 100) / 2, 0, S === 'locked' ? .3 : .22) : 0, w = (f.x < E.x ? -1 : 1) * cl; this.crowd = c.reset ? w : (this.crowd || 0) + (w - (this.crowd || 0)) * (1 - Math.pow(.86, df)); c.x += this.crowd; }
     this.lunge(f, c, m, S, on, df); this.apart(f, c, S, E, on, df); return this.limp(f, p, S);
   }
   // what the rules do not say: a man who was hit gives in his knees and fights his way back up, and a body in the air hangs over the blow, then folds as it comes down. Each further hit lays him differently
@@ -228,7 +230,7 @@ export class Actor3D {
   apart(f, c, S, E, O, df) {
     const gr = E && E.state === 'throwing' && E.grab, fling = gr && !gr.back && !gr.cmd && (S === 'thrown' || S === 'juggle' && f.t < 2) ? (O && O.b.stub ? .95 : .78) * sm(O && O.b.stub ? gr.dur - 8 : 18, gr.dur, gr.t) : 0; // a forward throw lets go at arm's length, not inside the thrower
     const roll = gr && gr.back && !gr.cmd && S === 'juggle' ? (f.x < E.x ? -1 : 1) * Math.max(0, (this.b.thick || O && O.b.stub ? 1.5 : 1.2) - Math.abs(f.x - E.x) / 100) : 0; // and a back throw sends him tumbling clear of the other one's feet
-    const leap = f.x - (this.fx == null ? f.x : this.fx), o0 = this.out || 0; this.fx = f.x; this.out = c.reset ? 0 : fling ? (f.x < E.x ? -1 : 1) * Math.max(fling, Math.abs(o0)) : roll + (o0 - roll) * Math.pow(gr && gr.back ? .9 : S === 'juggle' ? .975 : S === 'down' || S === 'ko' ? 1 : .88, f.hitstop > 0 ? 0 : df); if (gr && gr.back && S === 'juggle' && Math.abs(leap) > 40) this.out = -leap / 100; // after a back throw the rules set him down in front again: he tumbles there, he does not jump
+    const leap = f.x - (this.fx == null ? f.x : this.fx), o0 = this.out || 0; this.fx = f.x; this.out = c.reset ? 0 : fling ? (f.x < E.x ? -1 : 1) * Math.max(fling, Math.abs(o0)) : roll + (o0 - roll) * Math.pow(gr && gr.back ? .8 : S === 'juggle' ? .975 : S === 'down' || S === 'ko' ? 1 : S === 'getup' ? .97 : .9, f.hitstop > 0 ? 0 : df); if (gr && gr.back && S === 'juggle' && Math.abs(leap) > 40) this.out = -leap / 100; // after a back throw the rules set him down in front again: he tumbles there, he does not jump
     if (Math.abs(this.out) > .002) c.x += this.out;
     const was = this.side || 0; let need = 0, cap = 0; if (c.reset) this.side = 0;
     if (O && !c.reset) { const g = E.grab; if (FALL.test(S) && !f.hitFrozen) cap = FALL.test(E.state) && f.side === 0 ? 0 : 1; else if (S === 'thrown' && g && !g.cmd && g.t > (O.b.stub && !g.back ? g.dur - 7 : 15)) cap = 1; else if (S === 'air') cap = .5; else if (S === 'hit' || S === 'juggle') cap = .25; else if (S === 'locked') cap = .24; }
