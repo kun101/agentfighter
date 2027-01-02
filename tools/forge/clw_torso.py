@@ -103,6 +103,19 @@ def trunk(K):
     col = mixa(C['trous'] * .50, C['trous'] * .90, np.clip(.4 + .5 * fb(P, 26, 3, 3), 0, 1)); o = sheet_of('trunk', P, col, K.M['dark'], (16, 22), True, t=0, out=lambda p: np.c_[p[:, :2] - c0, 0 * p[:, 2]], soft=.2, texel=.45)
     def fix(x): copy_weights(K.body, x, 3); m, W = weights_of(x); W = np.asarray(W).copy(); m, W = move(m, W, ('uarm', 'farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4'), 'chest', 1.); m, W = move(m, W, ('clav',), 'chest', .7); m, W = move(m, W, ('thigh', 'shin'), 'hips', 1.); set_weights(x, m, W, smooth=2)
     fix(o); h = bpy.data.objects.get(o.get('hi', '')); h and fix(h); o['tris'] = 99999; o['nocull'] = 1; print('trunk', len(o.data.polygons), co(o).min(0).round(3), co(o).max(0).round(3)); return o
+def armcore(K):
+    """A plain arm inside the sleeve and the wraps, in stiff pieces with round ends that turn in one another like ball joints: behind a sleeve that gapes at the armpit, or a wrist bent hard, there is an arm and not the sky."""
+    Q = co(K.body); out = []; sh, el, wr = [np.array(K.J[k], float) for k in ('shoulder', 'elbow', 'wrist')]; pal = wr + (wr - el) / np.linalg.norm(wr - el) * .034
+    def sec(a, b, t, k):                                                       # middle and free radius of the arm's own section there
+        c = a + (b - a) * t; d = (b - a) / np.linalg.norm(b - a); q = Q[Q[:, 0] > .10] - c; h = q @ d; f = q - h[:, None] * d; x = np.linalg.norm(f, axis=1); m = (abs(h) < .010) & (x < .062)
+        if m.sum() < 12: return c, .026
+        o_ = (f[m].max(0) + f[m].min(0)) / 2; o_ -= d * (o_ @ d); return c + o_, float(np.percentile(np.linalg.norm(f[m] - o_, axis=1), 6)) * k
+    for nm, bone, a, b, ts, k in (('root', 'clav', sh * (.42, 1, 1) - (0, 0, .020), sh, (0, .55, 1), 1.), ('upper', 'uarm', sh, el, (0, .35, .7, 1), .84), ('fore', 'farm', el, wr, (0, .3, .7, 1), .86), ('palm', 'hand', wr, pal, (0, .5, 1), .80)):
+        se = [sec(a, b, min(t, .97), k) for t in ts]; rr = np.clip([x[1] for x in se], .020, .056); ce = np.array([x[0] for x in se]); nm == 'root' and (rr.__setitem__(slice(None), (.045, .052, .050)), ce.__setitem__(slice(None), [a + (b - a) * t for t in ts])); nm == 'upper' and (rr.__setitem__(0, .052), ce.__setitem__(0, sh), rr.__setitem__(1, .045), ce.__setitem__(1, ce[0] * .5 + ce[2] * .5)); d = (b - a) / np.linalg.norm(b - a); print('arm core', nm, rr.round(3)); T = np.r_[[-rr[0] * .95, -rr[0] * .6], np.array(ts) * np.linalg.norm(b - a), [np.linalg.norm(b - a) + rr[-1] * .6, np.linalg.norm(b - a) + rr[-1] * .95]]; ce = np.concatenate([ce[:1], ce[:1], ce, ce[-1:], ce[-1:]]); RR = np.r_[[rr[0] * .30, rr[0] * .80], rr, [rr[-1] * .80, rr[-1] * .30]]
+        for s in (1, -1):
+            A = np.arange(28) / 28 * 2 * pi; u = _unit(np.cross(d, (0, 1, 0))); v = np.cross(d, u); t2 = np.linspace(0, len(T) - 1, 40); Tt, Rt = np.interp(t2, np.arange(len(T)), T), np.interp(t2, np.arange(len(T)), RR); Ct = np.stack([np.interp(t2, np.arange(len(T)), ce[:, q]) for q in range(3)], 1); Ct = a + (Ct - a) - ((Ct - a) @ d)[:, None] * d; P = (Ct + d * Tt[:, None])[:, None] + (u * np.cos(A)[None, :, None] + v * np.sin(A)[None, :, None]) * Rt[:, None, None]; P = P * (s, 1, 1); ax = a * (s, 1, 1)
+            o = sheet_of('armcore', P, np.broadcast_to(C['trous'] * .75 if nm in ('upper', 'root') else C['leather'] * .8, P.shape), K.M['dark'], (len(T), 7), True, t=0, out=lambda p, ax=ax, d=d * (s, 1, 1): p - ax - ((p - ax) @ d)[:, None] * d, soft=.05, texel=.35); rigid(o, bone + ('.L' if s > 0 else '.R')); h = bpy.data.objects.get(o.get('hi', '')); h and rigid(h, bone + ('.L' if s > 0 else '.R')); o['tris'] = 99999; o['nocull'] = 1; out.append(o)
+    return out
 def lapels(K, o):
     """The two broad bands that cross on his chest, folded double and stitched along both edges."""
     fr = Ray(bvh_of(o), 'front'); out = []
@@ -181,4 +194,4 @@ def steel(K):
     S = Shell((.158, .004, 1.349), (.80, 0, -.60), .090, .085, .006, 62, -1, .9); out.append(armour('spauld', S, 2 * 62 * D2R * .08, .088, M['bronze'], 'clav.R', bronzeplate(50, [(-.045, .05, .6, 1)], .006, C['bronze'] * .8), (5, 9), None, .005, texel=1.4)); S = Shell((.230, .006, 1.265), (.46, 0, -.88), .125, .0800, -.0125, 42, -1, 1.)
     out.append(armour('spauld', S, 2 * 42 * D2R * .078, .125, M['bronze'], 'uarm.R', bronzeplate(51, (), .006, C['bronze'] * .7), (6, 6), None, .005, lambda v: np.interp(v, [0, .7, 1], [1, 1, .86]), texel=1.3)); return out
 def parts(K):
-    v = vest(K); s = sleeves(K); K.over = [bvh_of(v), bvh_of(s)]; K.sleeve = s; lp = lapels(K, v); out = [v, s, undershirt(K), trunk(K)] + lp; out += strapring(K, [v] + lp); out += [armstrap(K, s, 1, .66), armstrap(K, s, -1, .56)]; return out
+    v = vest(K); s = sleeves(K); K.over = [bvh_of(v), bvh_of(s)]; K.sleeve = s; lp = lapels(K, v); out = [v, s, undershirt(K), trunk(K)] + armcore(K) + lp; out += strapring(K, [v] + lp); out += [armstrap(K, s, 1, .66), armstrap(K, s, -1, .56)]; return out

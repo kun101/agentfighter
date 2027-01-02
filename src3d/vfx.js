@@ -12,15 +12,15 @@ float bolt(vec2 p, float s, float k){ float e = .004, y = zig(p.x, s) * k, g = (
 void main(){ vec2 g = v * 4., c = floor(g), p = ((fract(g) - .03125) / .9375) * 2. - 1.; float id = c.x + c.y * 4., s = id * 17.3 + 2.1, d = 0., n = .5, H = 0.;
  float rim = smoothstep(1., .84, max(abs(p.x), abs(p.y)));
  if (id < 3.5) { vec2 q = p * 1.25 + s, w = vec2(fb(q * 1.1 + 3.1), fb(q * 1.1 + 9.7)) - .5; float m = fb(q * 1.2 + w * 2.6), b = 1. - abs(2. * fb(q * 2.1 + w * 2.2 + 5.) - 1.); b = b * b; n = clamp((m - .5) * 2.2 + .5, 0., 1.); float r = length(p * vec2(1.12, 1.24) + w * .5); d = smoothstep(.98, .10, r + (.5 - m) * 1.0 - (b - .6) * .22) * (.62 + .38 * b); H = d * (.45 + .8 * b); }
- else if (id < 7.5) { float x = p.x * .5 + .5; for (int i = 0; i < 13; i++) { float f = float(i), a = h(vec2(f, s)), b = h(vec2(f + 31., s)), k = h(vec2(f + 57., s)); if (f > 7. + mod(s, 5.)) break; float y = ((f + .5 + (a - .5)) / (8. + mod(s, 5.)) * 2. - 1.) * mix(.25, .78, pow(x, .8)) + (ns(vec2(p.x * 1.1 + f * 7.1, s)) - .5) * .34 + (ns(vec2(p.x * 3.4, f + s)) - .5) * .07;
-   float w = mix(.012, .050, b * b) * (.45 + .9 * ns(vec2(p.x * 2.3, f * 5. + s))), x0 = a * .34, x1 = 1. - k * .5, e = smoothstep(x0, x0 + .25, x) * smoothstep(x1, x1 - .45, x); float q = (p.y - y) / w; d = max(d, exp(-q * q) * e * (.4 + .6 * ns(vec2(p.x * 5., f * 3. + s))) * mix(1., 1.9, k)); }
-   float sh = fb(vec2(p.x * 1.1 + s, p.y * 8. + ns(vec2(p.x * 1.6, s)) * 3.)); d = max(d, smoothstep(.46, .8, sh) * .6 * smoothstep(0., .35, x) * smoothstep(1., .4, x) * smoothstep(.85, .3, abs(p.y))); n = clamp(.5 + (fb(p * vec2(2.2, 5.) + s) - .5) * 1.6, 0., 1.); H = d * .6; }
+ else if (id < 7.5) { float x = p.x * .5 + .5; for (int i = 0; i < 19; i++) { float f = float(i), a = h(vec2(f, s)), b = h(vec2(f + 31., s)), k = h(vec2(f + 57., s)); if (f > 12. + mod(s, 5.)) break; float y = ((f + .5 + (a - .5)) / (13. + mod(s, 5.)) * 2. - 1.) * mix(.25, .78, pow(max(x, 0.), .8)) + (ns(vec2(p.x * 1.1 + f * 7.1, s)) - .5) * .34 + (ns(vec2(p.x * 3.4, f + s)) - .5) * .07;
+   float x0 = a * .34, x1 = .97 - k * .5, e = smoothstep(x0, x0 + .25, x) * smoothstep(x1, x1 - .45, x), w = mix(.009, .038, b * b) * (.45 + .9 * ns(vec2(p.x * 2.3, f * 5. + s))) * (.10 + .90 * e); float q = (p.y - y) / w; d = max(d, exp(-q * q) * e * (.4 + .6 * ns(vec2(p.x * 5., f * 3. + s))) * mix(1., 1.9, k)); }
+   float sh = fb(vec2(p.x * 1.1 + s, p.y * 8. + ns(vec2(p.x * 1.6, s)) * 3.)); d = max(d, smoothstep(.46, .8, sh) * .42 * smoothstep(0., .35, x) * smoothstep(1., .4, x) * smoothstep(.85, .3, abs(p.y))); n = clamp(.5 + (fb(p * vec2(2.2, 5.) + s) - .5) * 1.6, 0., 1.); H = d * .6; }
  else if (id < 9.5) { float m = 0.; for (int i = 0; i < 13; i++) { float f = float(i); if (f > 11.5 + (id - 8.)) break; float a = (f + h(vec2(f, s)) * .9) / 12.5 * 6.2832, L = mix(.28, .95, pow(h(vec2(f + 9., s)), 1.5)); vec2 q = vec2(cos(a), sin(a)); float l = dot(p, q), o = abs(p.x * q.y - p.y * q.x), w = mix(.03, .065, h(vec2(f + 3., s))) * (1. - l / L) * smoothstep(-.02, .10, l); float k = l > 0. && l < L ? smoothstep(w, w * .15, o) * (1. - .55 * l / L) : 0.; if (f < 2.) k *= smoothstep(.03, .06, abs(l / L - .55)); m = max(m, k); } d = max(m, smoothstep(.17, .03, length(p) + (ns(p * 9. + s) - .5) * .07)); H = d * .3; }
  else if (id < 11.5) { float e = smoothstep(1., .8, abs(p.x)), b0 = bolt(p, s, .62), x1 = smoothstep(-.35, -.25, p.x) * smoothstep(.75, .35, p.x), x2 = smoothstep(.0, .1, p.x) * smoothstep(.95, .5, p.x); float b1 = bolt(p - vec2(0., (p.x + .3) * .62), s + 5., .5), b2 = bolt(p + vec2(0., p.x * .7), s + 11., .5); float w = .7 + .6 * ns(p * 6.);
    d = max(smoothstep(.030 * w, .004, b0) * e, max(smoothstep(.019 * w, .002, b1) * x1, smoothstep(.016 * w, .002, b2) * x2)); H = d * .3; }
  else if (id < 13.5) { for (int i = 0; i < 22; i++) { float f = float(i), a = h(vec2(f, s)) * 6.2832, r = sqrt(h(vec2(f + 9., s))) * .85; vec2 q = (p - vec2(cos(a), sin(a)) * r); float R = mix(.015, .085, pow(h(vec2(f + 4., s)), 3.)); float l = length(q * vec2(1., 1. + .5 * h(vec2(f, 3.)))); d = max(d, smoothstep(R, R * .7, l)); H = max(H, sqrt(max(0., 1. - l * l / (R * R))) * R * 4.); } }
  else if (id < 14.5) { vec2 q = p * 1.5 + s, w = vec2(fb(q + 3.), fb(q + 9.)) - .5; float m = fb(q * 1.3 + w * 3.), f = 1. - abs(2. * fb(q * 3.4 + w * 5.) - 1.), g1 = 1. - abs(2. * ns(q * 9. + w * 14.) - 1.); f = f * f * .65 + g1 * .35; d = smoothstep(1., .30, length(p * vec2(1., 1.12) + w * .5) + (.5 - m) * .6) * (.34 + .95 * f); n = f; H = d * (.6 + f * .5); } // a tuft: curled threads round a soft middle
- else { vec2 q = p + (vec2(ns(p * 4. + s), ns(p * 4. + s + 7.)) - .5) * .28; d = smoothstep(.72, .68, max(abs(q.x), abs(q.y * 1.35 + q.x * .2))); H = d * .2 + fb(p * 1.6) * .5; n = .6; }
+ else { vec2 q = p + (vec2(ns(p * 4. + s), ns(p * 4. + s + 7.)) - .5) * .28; float m = -1.; for (int i = 0; i < 6; i++) { float f = float(i), a = (f + h(vec2(f, s)) * .8) * 1.047; m = max(m, dot(mix(p, q, .5), vec2(cos(a), sin(a))) - mix(.26, .78, h(vec2(f + 9., s)))); } d = smoothstep(.02, -.02, m); H = d * .2 + fb(p * 1.6) * .5; n = .6; } // a splinter with six uneven sides
  gl_FragColor = vec4(H, n, d * rim, 1.); }`;
 const RELIEF = `varying vec2 v; uniform sampler2D t; void main(){ vec3 c = texture2D(t, v).rgb; float e = 1.5 / 1024.; vec2 d = vec2(texture2D(t, v + vec2(e, 0.)).r - texture2D(t, v - vec2(e, 0.)).r, texture2D(t, v + vec2(0., e)).r - texture2D(t, v - vec2(0., e)).r); gl_FragColor = vec4(normalize(vec3(-d * 9., 1.)).xy * .5 + .5, c.g, c.b); }`;
 // ---------- drawing ----------
@@ -31,13 +31,13 @@ void main(){ vU = position.xy * 2.; vC = iC; vK = iS.z; vE = iE; vec4 c = viewMa
  if (iS.y > 0.) { vec3 d = (viewMatrix * vec4(iV, 0.)).xyz; float l = length(d.xy); a = l > 1e-5 ? d.xy / l : vec2(1., 0.); if (w < m * 1.5) { vC.a *= max(.45, w / (m * 1.5)); w = m * 1.5; } q = a * position.x * (w * .5 + iS.y * (.3 + .7 * l / max(length(d), 1e-5))) * 2. + vec2(-a.y, a.x) * position.y * w; }
  else { a = vec2(cos(iV.x), sin(iV.x)); if (iE.w > .5) w = max(w, m * 2.6); q.y *= abs(iE.y); q = (a * q.x + vec2(-a.y, a.x) * q.y) * w; }
  vA = a; vY = iP.y + dot(viewMatrix[1].xyz, vec3(q, 0.)); vH = vec3(0.); for (int i = 0; i < 2; i++) { vec3 o = uHitP[i] - iP; vH += uHitC[i] / (.35 + dot(o, o) * 1.6); }
- c.xy += q; gl_Position = projectionMatrix * c; vec4 b = projectionMatrix * vec4(c.xy, c.z + iB, 1.); gl_Position.z = b.z / b.w * gl_Position.w; if (uMir > .5 && iE.z > .5) gl_Position = vec4(2., 2., 2., 1.); }`;
+ c.xy += q; gl_Position = projectionMatrix * c; vec4 b = projectionMatrix * vec4(c.xy, min(c.z + iB, -.2), 1.); gl_Position.z = b.z / b.w * gl_Position.w; if (uMir > .5 && iE.z > .5) gl_Position = vec4(2., 2., 2., 1.); }`;
 const FS = `uniform sampler2D uAtlas; uniform vec3 uAmb, uKey, uKeyD, uRim, uRim2; varying vec2 vU; varying vec4 vC; varying vec4 vE; varying float vK; varying float vY; varying vec2 vA; varying vec3 vH;
 vec4 cell(float id, vec2 p){ float l = clamp(log2(max(length(dFdx(vU)), length(dFdy(vU))) * 120.), 0., 4.); return textureLod(uAtlas, (vec2(mod(id, 4.), floor(id / 4.)) + (p * .5 + .5) * .9375 + .03125) * .25, l); }
 void main(){ float r = length(vU), a = 0., al = 1. - vE.w, ad = step(.01, vE.w); vec3 c = vC.rgb, cream = vec3(1., .87, .69) * max(c.r, max(c.g, c.b));
- if (vK > 15.5) { float id = vK - 16.; vec2 p = vU; if (id > 15.5) { id -= 16.; p = vec2(atan(vU.y, vU.x) / 1.3, (r - .74) / .25); } p.y *= sign(vE.y); float bd = abs(vE.y) - 1.; if (bd > 0.) p.y = p.y * (1. + bd) + bd * (p.x + 1.) * (p.x + 1.) * .5 - bd * .4; if (max(abs(p.x), abs(p.y)) > 1.) discard; vec4 t = cell(id, p); a = smoothstep(vE.x, vE.x + (id < 3.5 ? .75 : vE.z > .5 ? .5 : .22), t.a * (.55 + .9 * t.b)) * vC.a;
-  if (vE.z > .5) { vec2 n = t.rg * 2. - 1.; n.y *= sign(vE.y); vec3 N = normalize(vec3(vA * n.x + vec2(-vA.y, vA.x) * n.y + vU * .35, .6)); vec3 L = uAmb + uKey * pow(dot(N, uKeyD) * .5 + .5, 2.) + (uRim * pow(max(dot(N, vec3(-.859, .42, -.28)), 0.), 2.) + uRim2 * pow(max(dot(N, vec3(.859, .42, -.28)), 0.), 2.)) * (1. - .6 * t.a) + vH; c = min(c * L * .318, vec3(.8)); a *= smoothstep(0., .22, vY + .02); }
-  else if (vE.w > .5) c = mix(c, mix(c, cream, .6), smoothstep(.55, 1., t.a)); }
+ if (vK > 15.5) { float id = vK - 16.; vec2 p = vU; if (id > 15.5) { id -= 16.; p = vec2(atan(vU.y, vU.x + 1e-5) / 1.3, (r - .74) / .25); } p.y *= sign(vE.y); float bd = abs(vE.y) - 1.; if (bd > 0.) p.y = p.y * (1. + bd) + bd * (p.x + 1.) * (p.x + 1.) * .5 - bd * .4; if (max(abs(p.x), abs(p.y)) > 1.) discard; vec4 t = cell(id, p); a = smoothstep(vE.x, vE.x + (id < 3.5 ? .75 : vE.z > .5 || id < 7.5 ? .5 : .22), t.a * (.55 + .9 * t.b)) * vC.a;
+  if (vE.z > .5) { vec2 n = t.rg * 2. - 1.; n.y *= sign(vE.y); vec3 N = normalize(vec3(vA * n.x + vec2(-vA.y, vA.x) * n.y + vU * .35, .6)); vec3 L = uAmb + uKey * pow(max(dot(N, uKeyD) * .5 + .5, 0.), 2.) + (uRim * pow(max(dot(N, vec3(-.859, .42, -.28)), 0.), 2.) + uRim2 * pow(max(dot(N, vec3(.859, .42, -.28)), 0.), 2.)) * (1. - .6 * t.a) + vH * (id > 14.5 ? .25 : 1.); c = min(c * L * .318, vec3(.8)); a *= smoothstep(0., .22, vY + .02); }
+  else if (vE.w > .5) { c = mix(c, mix(c, cream, .6), smoothstep(.55, 1., t.a)); if (id > 3.5 && id < 7.5) { float u = p.x * .5 + .5; c *= 1.3 - .75 * u; a *= 1. - .35 * u; } } }
  else if (vK < .5) { a = pow(max(0., 1. - r), 2.2) * vC.a; c = mix(c, cream, pow(max(0., 1. - r), 5.)); }
  else if (vK < 1.5) a = smoothstep(.14, 0., abs(r - .84)) * vC.a;
  else if (vK < 3.5) a = (smoothstep(1., .7, r) * (smoothstep(.55, .95, r) * .8 + .12) + smoothstep(.25, 0., length(vU - vec2(-.35, .4)))) * vC.a;
@@ -46,7 +46,7 @@ void main(){ float r = length(vU), a = 0., al = 1. - vE.w, ad = step(.01, vE.w);
  else if (vK > 6.5) { vec2 q = abs(vU) + .02; a = smoothstep(1.0, .55, pow(q.x, .5) + pow(q.y, .5)) * vC.a; a = min(vC.a, a + .55 * pow(max(0., 1. - r), 3.) * vC.a); c = mix(c, cream.bgr, smoothstep(.35, .0, r)); }
  else if (vK < 5.5) { a = smoothstep(1., .25, abs(vU.y)) * smoothstep(-1., .5, vU.x) * smoothstep(1., .82, vU.x) * vC.a; c = mix(c, cream, .5 * smoothstep(.2, .8, vU.x) * step(1., max(c.r, max(c.g, c.b)))); }
  else { float e = smoothstep(1., .8, r), rim = smoothstep(.45, .9, r) * e; vec2 k = vA * vU.x + vec2(-vA.y, vA.x) * vU.y; float hl = smoothstep(.34, .05, length(k - normalize(uKeyD.xy + 1e-4) * .42)); a = (.14 * e + .5 * rim) * vC.a; c = (c * (.25 * rim + .10 * e) * (uAmb + uKey * .5) * .318 + vec3(1.5) * hl * vC.a * e) / max(a, .01); }
- if (a < .004) discard;
+ if (!(a > .004)) discard; // also throws away a broken number
  gl_FragColor = vec4(mix(c, c * a, ad), a * al);
  #ifdef TONE_MAPPING
   gl_FragColor.rgb *= mix(1., .42, ad);
@@ -95,7 +95,7 @@ export class VFX {
   col(h, k = 1) { this.c.set(h); return [this.c.r * k + .02 * k, this.c.g * k + .02 * k, this.c.b * k + .02 * k]; }
   // colour h with its strongest channel at k, mixed by m towards hot cream
   hue(h, k = 1, m = 0) { const c = this.c.set(h), q = k / Math.max(c.r, c.g, c.b, .01), f = (v, w) => (v * q) * (1 - m) + w * k * m; return [f(c.r, 1), f(c.g, .87), f(c.b, .69)]; }
-  light(x, y, z, h, v) { const l = this.lights[0].v < this.lights[1].v ? this.lights[0] : this.lights[1]; l.p.position.set(x, y, z); l.p.color.set(h); l.v = Math.min(v, 6); }
+  light(x, y, z, h, v) { const l = this.lights[0].v < this.lights[1].v ? this.lights[0] : this.lights[1]; l.p.position.set(x, y, z); l.p.color.set(h).lerp(this.c.setRGB(1, .95, .9), .3); l.v = Math.min(v, 6); } // a third of it white: the clothes keep their own colour in it
   // white and green look far brighter than blue and red of the same strength: 1 for violet, .87 orange, .7 green, .62 white
   calm(h) { const c = this.c.set(h); return 1.1 - .5 * (c.r * .21 + c.g * .72 + c.b * .07) / Math.max(c.r, c.g, c.b, .01); }
   // ---- layers ----
@@ -122,9 +122,9 @@ export class VFX {
     if (by === 'gemini') this.quad(x, y, z, pw, dir);
     else if (by === 'claude') { const c = this.hue('#FFA04A', 2.5, .2), c1 = this.hue('#FF6A1E', 1.6), c2 = this.hue('#B02A08', .4); each([7, 14, 22][i], 'glow', .02, .10, 1.2, () => ({ d: .92, g: -.0007, s: rnd(.018, .036), life: rnd(28, 56), c, c1, c2, tw: 1, zb: .4, add: .7 })); }
     else if (by === 'deepseek') { each([8, 16, 26][i], 'drop', .04, .14, 1.2, () => ({ g: .006, d: .985, s: rnd(.010, .026), st: .004, tr: .25, life: rnd(24, 42), c: [.45, .85, 1], zb: .4 })); this.puffs(x, y + .05, z - .15, [1, 3, 5][i], [.2, .3, .4][i], dir * .5, { c: [.78, .88, .92], a: .30, vy: .012 }); }
-    else if (by === 'grok') { each([2, 4, 6][i], 'strand', .9, 1, .5, () => ({ ex: 1, st: [.35, .55, .7][i] * rnd(.7, 1.1), s: rnd(.14, .26), as: 1.15, life: rnd(12, 20), c: [.82, .9, .94], add: 0, lit: 1, a: .6, e0: .03, e1: .7, zb: .3 })); each([5, 10, 16][i], 'scrap', .03, .12, 1, j => ({ g: .006, d: .97, s: rnd(.007, j % 4 ? .014 : .026), rv: rnd(-.3, .3), life: rnd(20, 38), c: [.36, .38, .42] })); }
+    else if (by === 'grok') { each([2, 4, 6][i], 'strand', .9, 1, .5, () => ({ ex: 1, st: [.35, .55, .7][i] * rnd(.7, 1.1), s: rnd(.14, .26), as: 1.15, life: rnd(12, 20), c: [.82, .9, .94], add: 0, lit: 1, a: .6, e0: .03, e1: .7, zb: .3 })); each([5, 10, 16][i], 'scrap', .03, .12, 1, j => ({ g: .006, d: .97, s: rnd(.008, j % 4 ? .016 : .030), as: rnd(.5, 1), rv: rnd(-.3, .3), life: rnd(20, 38), c: [.20, .21, .24] })); }
     else if (by === 'gpt') each([4, 8, 13][i], 'scrap', .04, .13, 1.1, j => ({ g: .005, d: .97, s: rnd(.010, .020), as: .5, rv: rnd(-.4, .4), life: rnd(20, 36), lit: 0, add: .6, tw: 1, zb: .4, c: this.hue(j % 3 ? '#2BE08A' : '#E8B85A', 1.5) }));
-    else if (by === 'muse') each([3, 5, 9][i], 'fluff', .02, .08, 1.2, () => ({ g: .001, d: .93, s: rnd(.03, .065), life: rnd(40, 64), rv: rnd(-.08, .08), c: [.96, .60, .52], a: .95, e1: .3, zb: .3 }));
+    else if (by === 'muse') { each([5, 10, 16][i], 'fluff', .025, .10, 1.4, () => ({ g: .001, d: .93, s: rnd(.05, .12), life: rnd(36, 60), rv: rnd(-.08, .08), c: [.96, .60, .52], a: .95, e1: .3, zb: .3 })); this.puffs(x, y, z + .02, [1, 3, 5][i], [.16, .24, .34][i], dir, { c: [.92, .66, .60], a: .5, zb: .3, life: 26 }); } // a soft blow: a burst of down
   }
   // ---- recipes ----
   // kind: hit, special, counter, punish, wall, rapid (many blows in a row), final. who = struck fighter's id, h = the move's own colour
@@ -133,9 +133,10 @@ export class VFX {
     if (!rapid) this.light(x - dir * .1, y + .1, 1.2, c, [1.6, 2.3, 3.2][i]);
     if (kind !== 'wall') this.star(x, y, z, [.42, .62, .84][i] * (body && pw < 3 ? .8 : 1), [4, 5, 6][i], c, 2.6, by === 'muse' ? .35 : 1);
     const tn = rapid ? [.7, -.44, .17][this.turn++ % 3] * dir : 0, w = low ? .35 : .96;
-    this.fan(x + dir * .05, y, z - .25, base + tn, w, [8, 12, 13][i] * (low ? .5 : 1) * soft, [.9, 1.35, 1.7][i] * (soft < 1 ? .6 : 1), [10, 14, 17][i], this.hue(c, [1.9, 1.9, 1.6][i] * this.calm(c) * (low ? .7 : 1.1), .12), { zb: .1 });
-    if (pw > 1 && !rapid) this.fan(x, y, z - .35, base + .3 * dir, w * 1.4, [0, 4, 7][i], [0, 1.15, 1.6][i], [0, 18, 25][i], [.56, .55, .54], { add: 0, lit: 1, a: .5, e0: .04, e1: .85, zb: .5, wide: 1 });
-    if (strong) this.fan(x, y, z - .45, base, 1.5, kind === 'counter' ? 6 : 4, 1.7, 11, [.012, .01, .014], { add: 0, a: .8, s: .42, e1: .7 });
+    const big = who === 'muse' || who === 'deepseek' ? 1 : 0, bk = Math.min(z - .25, -.30); if (!rapid && soft > .5) this.fan(x, y, z + .02, base + tn, w * (big ? 1.5 : .8), 2 + i + big * 3, [.34, .45, .6][i] * (1 + big * .3), 8 + i, this.hue(c, 1.7 * this.calm(c), .2), { zb: .5 }); // the threads fly behind the one who was struck, so that face and body stay clear; only a few short ones in front
+    this.fan(x + dir * .05, y, bk, base + tn, w * (big ? 1.4 : 1), [8, 12, 13][i] * (low ? .5 : 1) * soft, [.9, 1.35, 1.7][i] * (soft < 1 ? .6 : big ? 1.35 : 1), [10, 14, 17][i], this.hue(c, [1.9, 1.9, 1.6][i] * this.calm(c) * (low ? .7 : 1.1), .12));
+    if (pw > 1 && !rapid) this.fan(x, y, bk - .1, base + .3 * dir, w * 1.4, [0, 4, 7][i], [0, 1.15, 1.6][i], [0, 18, 25][i], [.56, .55, .54], { add: 0, lit: 1, a: .5, e0: .04, e1: .85, wide: 1 });
+    if (strong) this.fan(x, y, bk - .2, base, 1.5, kind === 'counter' ? 6 : 4, 1.7, 11, [.012, .01, .014], { add: 0, a: .8, s: .42, e1: .7 });
     this.rods(x, y, z, dir, [12, 24, 38][i] * (rapid ? .5 : 1) * soft, .05, [.12, .16, .19][i], c);
     this.glints(x, y, z, [10, 26, 44][i] * (rapid ? .5 : 1), c); if (kind === 'punish') this.glints(x, y, z + .1, 16, c, .12, { s: .036, vy: .07, g: .003, d: .95 });
     if (pw > 1) this.puffs(x + dir * .1, y, z - .3, [0, 4, 7][i] + (kind === 'wall' ? 2 : 0), [0, .34, .46][i], dir); if (body && !rapid) this.puffs(x, y, z - .05, 3, .2, dir, { a: .3, life: 22 }); if (low) this.dust(x, 3, .8);
@@ -187,8 +188,8 @@ export class VFX {
   }
   // overcharge: heat that licks off the body, mostly behind it, now and then an ember or a spark along a limb. t counts pictures
   aura(t, B, h, id) {
-    const pick = BN[Math.random() * BN.length | 0], e = (B[pick] || B.hips).matrixWorld.elements, x = e[12] + rnd(-.1, .1), y = e[13] + rnd(-.1, .12), z = e[14];
-    if (t % 2 === 0 && this.tier) this.add('strand', x, y, z + (Math.random() < .75 ? -.26 : .16), { vx: rnd(-.003, .003), vy: rnd(.018, .030), d: .97, st: rnd(.12, .26), s: rnd(.11, .22), life: 21, c: this.hue(t % 4 ? '#FF5A2E' : h, .95, .05), c1: this.hue('#FF4A1E', .6), c2: this.hue('#A01E08', .18), e0: .06, e1: .85, a: .85, add: .7 });
+    const pick = BN[Math.random() * BN.length | 0], e = (B[pick] || B.hips).matrixWorld.elements, wd = id === 'muse' ? .46 : id === 'deepseek' ? .40 : .20, x = e[12] + rnd(-wd, wd), y = e[13] + rnd(-.1, .16), z = e[14];
+    if (t % 2 === 0 && this.tier) this.add('strand', x, y, z + (Math.random() < .8 ? -.28 : .2), { vx: rnd(-.003, .003), vy: rnd(.020, .034), d: .97, st: rnd(.18, .36), s: rnd(.15, .30), life: 22, c: this.hue(t % 4 ? '#FF5A2E' : h, 1.7, .05), c1: this.hue('#FF4A1E', 1.1), c2: this.hue('#A01E08', .25), e0: .01, e1: .7, add: .6 });
     if (t % 5 === 0) this.add('glow', x, y, z + .1, { vx: rnd(-.006, .006), vy: rnd(.012, .026), g: -.0002, d: .98, s: rnd(.014, .028), life: rnd(26, 50), c: this.hue('#FFA04A', 2.4, .2), c1: this.hue('#FF5A1E', 1.5), c2: this.hue('#A01E08', .4), tw: 1, add: .7 });
     if (t % 20 === 0 && this.tier) { const s = Math.random() < .5 ? 'L' : 'R'; Math.random() < .5 ? this.arc(B, 'farm' + s, 'hand' + s, '#FF6A3A', 2, 4) : this.arc(B, 'thigh' + s, 'shin' + s, '#FF6A3A', 2, 4); }
   }
@@ -208,7 +209,7 @@ export class VFX {
       this.glints(x, y, 0, 40, '#FF8A2E', .13, { life: 62, g: -.0003, d: .955 }); this.puffs(x, .5, -.4, 6, .5, dir, { c: [.15, .11, .10], a: .5, vy: .02, life: 46 }); this.skirt(x, 16, .06); this.light(x, 1, 1.2, '#FF8A3A', 5); }
     else if (id === 'grok') { // a whirlwind: bands of wind round him at five heights, grit and stones in it
       const q = [6, 12, 20][this.tier]; for (let i = 0; i < q; i++) { const a = i * 2.4, k = i / q, r = .25 + .55 * k, c = Math.cos(a), s = Math.sin(a); this.add('strand', x + c * r, .12 + k * 2.2, s * r * .8 - .05, { vx: -s * .055 + c * .01, vz: c * .05, vy: .012 + .012 * k, d: .97, s: .26 + .16 * k, st: .30 + .30 * k, life: rnd(20, 32), c: [.80, .89, .94], lit: 1, add: 0, a: .62, e0: .04, e1: .8 }); }
-      for (let i = 0; i < q * 1.4; i++) { const a = rnd(0, 6.3), v = rnd(.03, .1); this.add('scrap', x + Math.cos(a) * .3, rnd(.1, 1.2), Math.sin(a) * .3, { vx: -Math.sin(a) * v + dir * .02, vz: Math.cos(a) * v * .6, vy: rnd(.02, .08), g: .004, d: .98, s: rnd(.010, .032), rv: rnd(-.3, .3), life: rnd(34, 60), c: [.34, .36, .40] }); } this.skirt(x, 20, .075, this.gnd, 1.2); this.fan(x, y, -.4, dir > 0 ? .3 : PI - .3, .5, 5, 2.1, 20, [.66, .76, .82], { add: 0, lit: 1, a: .5, wide: 1, e1: .8 }); this.light(x, 1, 1.2, '#CFEAF2', 2.6); }
+      for (let i = 0; i < q * 1.4; i++) { const a = rnd(0, 6.3), v = rnd(.03, .1); this.add('scrap', x + Math.cos(a) * .3, rnd(.1, 1.2), Math.sin(a) * .3, { vx: -Math.sin(a) * v + dir * .02, vz: Math.cos(a) * v * .6, vy: rnd(.02, .08), g: .004, d: .98, s: rnd(.010, .034), as: rnd(.5, 1), rv: rnd(-.3, .3), life: rnd(34, 60), c: [.20, .21, .24] }); } this.skirt(x, 20, .075, this.gnd, 1.2); this.fan(x, y, -.4, dir > 0 ? .3 : PI - .3, .5, 5, 2.1, 20, [.66, .76, .82], { add: 0, lit: 1, a: .5, wide: 1, e1: .8 }); this.light(x, 1, 1.2, '#CFEAF2', 2.6); }
     else if (id === 'muse') { for (let i = 0; i < [8, 16, 26][this.tier]; i++) { const a = rnd(-.3, PI + .3), v = rnd(.02, .11); this.add(i % 3 ? 'fluff' : 'heart', x + rnd(-.2, .2), y + rnd(-.2, .3), z + rnd(-.3, .25), { vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, vz: rnd(-.02, .02), d: .945, g: i % 3 ? .0009 : -.0002, s: i % 3 ? rnd(.06, .13) : rnd(.09, .2), rot: i % 3 ? rnd(0, 6) : rnd(-.35, .35), rv: i % 3 ? rnd(-.07, .07) : rnd(-.01, .01), life: rnd(50, 80), c: i % 3 ? [.96, .62, .54] : [.95, .16, .26], a: .96, add: 0, e1: .3, zb: .2 }); } this.puffs(x, y, -.3, 6, .5, dir, { c: [.90, .66, .60], a: .46 }); this.skirt(x, 18, .065, this.gnd, 1.15); this.light(x, 1, 1.3, '#FF9AA8', 3); }
   }
   // the blow that ends a round: everything a finisher has, black strokes round it and a second wave behind
@@ -280,9 +281,9 @@ void main(){ vU = vec4(tU.xyz, tI); vC = tC; vG = tG; vec4 c = viewMatrix * vec4
 const TFS = `uniform sampler2D uAtlas; uniform vec3 uAmb, uKey, uKeyD, uRim, uRim2; varying vec4 vU; varying vec4 vC; varying vec4 vG; varying vec2 vA; varying vec3 vH;
 void main(){ float cell = floor(vU.w + .01), age = clamp(vU.z, 0., 1.); vec2 p = vec2(min(vU.x * 1.3 - .3, 1.), clamp(vU.y, -1., 1.));
  float l = clamp(log2(max(length(dFdx(p)), length(dFdy(p))) * 120.), 0., 3.); vec4 t = textureLod(uAtlas, (vec2(mod(cell, 4.), floor(cell / 4.)) + (p * .5 + .5) * .9375 + .03125) * .25, l);
- float e = mix(-.02, .85, pow(age, 1.3)), d = t.a * (.55 + .9 * t.b), a = smoothstep(e, e + .55, d) * vC.a * smoothstep(0., .05, vU.x) * smoothstep(1., .85, abs(vU.y)); if (a < .004) discard;
+ float e = mix(-.02, .85, pow(age, 1.3)), d = t.a * (.55 + .9 * t.b), a = smoothstep(e, e + .42, d) * vC.a * smoothstep(0., .05, vU.x) * smoothstep(1., .85, abs(vU.y)); if (!(a > .004)) discard;
  vec2 n = t.rg * 2. - 1.; vec3 N = normalize(vec3(vec2(vA.y, -vA.x) * n.x + vA * (n.y + vU.y * .5), .6));
- vec3 L = uAmb + uKey * pow(dot(N, uKeyD) * .5 + .5, 2.) + uRim * pow(max(dot(N, vec3(-.859, .42, -.28)), 0.), 2.) + uRim2 * pow(max(dot(N, vec3(.859, .42, -.28)), 0.), 2.) + vH;
+ vec3 L = uAmb + uKey * pow(max(dot(N, uKeyD) * .5 + .5, 0.), 2.) + uRim * pow(max(dot(N, vec3(-.859, .42, -.28)), 0.), 2.) + uRim2 * pow(max(dot(N, vec3(.859, .42, -.28)), 0.), 2.) + vH;
  vec3 c = min(vC.rgb * L * .318, vec3(.8)) * vG.a; float hot = smoothstep(e + .12, e + .6, d) * (1. - age);
  vec3 g = mix(vG.rgb, max(vG.r, max(vG.g, vG.b)) * vec3(1., .93, .84), .4 * hot * hot) * (.35 + 1.3 * hot) * (1. - age * .7);
  gl_FragColor = vec4(c + g, a * vG.a);
@@ -310,11 +311,11 @@ export class Trails {
       const o = s.n && s.t - s.h[0][s.n * 4 - 1] < .5 && way < .04; got = !stop || way > .01 ? 1 : 0; if (got) { if (!o && s.n === TP) { s.n--; for (const h of s.h) h.copyWithin(0, 4); } if (!o) s.n++; for (let j = 0; j < 4; j++) { const h = s.h[j], k = s.n * 4 - 4, t = T[j]; h[k] = t[0]; h[k + 1] = t[1]; h[k + 2] = t[2]; if (!o) h[k + 3] = s.t; } }
     }
     if (!w.on || !s.n) { s.r = null; if (!w.on) s.mv = null; return; }
-    if (s.mv !== w.mv) { s.mv = w.mv; s.r = null; s.t0 = s.t - 2.5; s.j = -1; s.done = 0; }
+    if (s.mv !== w.mv) { s.mv = w.mv; s.r = null; s.t0 = s.t - 3.5; s.j = -1; s.done = 0; }
     if (s.done || !got) return;
     if (s.j < 0 || !w.lock) { let b = -1, m = .12; for (let j = 0; j < 4; j++) { const q = T[j][3] + .35 * Math.max(0, (T[j][0] - w.x) * face); if (T[j][3] > .1 && q > m) { m = q; b = j; } } if (b < 0) return; s.j = b; }
     const h = s.h[s.j], n = s.n, e = (n - 1) * 4; let dx = 0, dy = 0, dz = 0, v = 0; if (n > 2) { dx = h[e] - h[e - 4]; dy = h[e + 1] - h[e - 3]; dz = h[e + 2] - h[e - 2]; v = Math.hypot(dx, dy, dz); const ax = h[e - 4] - h[e - 8], ay = h[e - 3] - h[e - 7], az = h[e - 2] - h[e - 6]; if (s.r && w.lock && v > .02 && dx * ax + dy * ay + dz * az < 0) { s.r = null; if (w.again) { s.t0 = s.t - 1; s.j = -1; } else s.done = 1; return; } } // the limb comes back: the trail stays where it is
-    if (!s.r) { let r = this.l.find(r => !r.on); if (!r) r = this.l.reduce((a, b) => a.f < b.f ? a : b); s.r = r; r.on = 1; r.i = i; r.m = M; r.f = s.t; r.life = [9, 13, 16][w.pw] * M.l; r.w = [.11, .18, .21][w.pw] * M.w; r.a = [.75, .95, 1][w.pw]; const c = this.c.set(w.pw > 1 && w.h ? w.h : M.g), k = M.k * (w.pw > 1 ? 1.25 : 1) / Math.max(c.r, c.g, c.b, .01); r.g[0] = c.r * k; r.g[1] = c.g * k; r.g[2] = c.b * k; r.sd = Math.random() * 4 | 0; }
+    if (!s.r) { let r = this.l.find(r => !r.on); if (!r) r = this.l.reduce((a, b) => a.f < b.f ? a : b); s.r = r; r.on = 1; r.i = i; r.m = M; r.f = s.t; r.life = [10, 16, 19][w.pw] * M.l; r.w = [.13, .24, .27][w.pw] * M.w; r.a = [.75, .95, 1][w.pw]; const c = this.c.set(w.pw > 1 && w.h ? w.h : M.g), k = M.k * (w.pw > 1 ? 1.25 : 1) / Math.max(c.r, c.g, c.b, .01); r.g[0] = c.r * k; r.g[1] = c.g * k; r.g[2] = c.b * k; r.sd = Math.random() * 4 | 0; }
     const r = s.r; let k = 0; while (k < n - 2 && h[k * 4 + 3] < s.t0) k++; r.n = n - k; r.p.set(h.subarray(k * 4, n * 4)); if (v > .045) this.shed(id, h[e], h[e + 1], h[e + 2], dx, dy, dz, w.pw);
   }
   // what comes loose on the way

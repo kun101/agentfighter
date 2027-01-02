@@ -325,7 +325,7 @@ function tips(i, df) {
 const WAKE = { on: 0, mv: null, pw: 0, lock: 0, h: '', x: 0, again: 0 }, QUIET = { proj: 1, beam: 1, rain: 1, tsunami: 1, throw: 1, cmdgrab: 1, teleport: 1 };
 function wakes(g, i, df) {
   const f = g.fighters[i], a = fightActors[i], T = TIP[i], w = WAKE; if (!T.on) return; const m = f.move, S = f.state, x = a.bones.hips.matrixWorld.elements[12], jump = T.x != null && Math.abs(x - T.x) > .55 * Math.max(1, df) || T.a !== a; T.x = x; T.a = a; w.on = w.again = 0; w.x = x; w.h = '';
-  if (S === 'attack' && m && !QUIET[m.kind] && (m.box || m.special)) { w.on = f.mt >= m.su - 6 && f.mt <= m.su + m.ac + 2; w.mv = m; w.pw = m.special ? 2 : m.light ? 0 : 1; w.lock = f.mt > m.su; w.again = m.special || m.hits > 1 ? 1 : 0; if (m.special) w.h = m.sp && m.sp.fx; }
+  if (S === 'attack' && m && !QUIET[m.kind] && (m.box || m.special)) { w.on = f.mt >= m.su - (m.light ? 6 : 8) && f.mt <= m.su + m.ac + 2; w.mv = m; w.pw = m.special ? 2 : m.light ? 0 : 1; w.lock = f.mt > m.su; w.again = m.special || m.hits > 1 ? 1 : 0; if (m.special) w.h = m.sp && m.sp.fx; }
   else if (S === 'superlock' && f.lock) { w.on = w.lock = w.again = 1; w.mv = f.lock; w.pw = 2; w.h = f.def.specials.super.fx; }
   trails.sample(i, T.t, w, a.id, f.drawFacing, df, f.hitstop > 0 || g.freeze > 0 && g.freezeBy !== f, jump);
 }
