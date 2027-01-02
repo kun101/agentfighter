@@ -16,9 +16,11 @@ export const SURF = {
   plush: { tex: 'wool', k: 9, bump: 1.2, tint: .4, fuzz: .8 }, fur: { tex: 'wool', k: 8, bump: .6, tint: .3, fuzz: .6, fur: 1 }, glow: { glow: 1 }, void: { flat: 1 }, flame: { flame: 1 }, crystal: { tex: null, coat: 1, holo: 1 },
 };
 // Cloth: the ends of its fibres catch light at a grazing angle. That light is nearly white and does not depend on the colour of the cloth, so it is dark cloth it gives a body to. [how much, how close to the edge]
-const SHEEN = { suit: [.05, 3], wool: [.07, 2.2], suede: [.06, 2.2], twill: [.045, 3.2], canvas: [.03, 3.4], gi: [.04, 3], linen: [.045, 3], rope: [.04, 3], jersey: [.05, 3], knit: [.08, 2.2], chunky: [.08, 2.2], satin: [.07, 2.4], ripstop: [.03, 3.4] };
+const SHEEN = { suit: [.05, 3], wool: [.07, 2.2], suede: [.06, 2.2], twill: [.045, 3.2], canvas: [.03, 3.4], gi: [.04, 3], linen: [.045, 3], rope: [.04, 3], jersey: [.05, 3], knit: [.08, 2.2], chunky: [.08, 2.2], satin: [.07, 2.4], ripstop: [.03, 3.4], pants_leather: [.035, 3.2] /* Gemi's work trousers: cloth in all but name */ };
+// waxed leather and rubber throw back more of the light in front than dry cloth does: that, and not the grain, tells them apart across the arena
+const WAX = { leather: 1.7, rubber: 1.3 };
 // how round a shape the coloured edge light sees: 1 only the body under the folds, 0 every dent of the normal map. Plates keep their bevels, cloth and skin get a soft edge
-const ROUND = { metal: .25, enamel: .35, glass: .2, crystal: 0, rubber: .6, leather: .8, hair: .55, rope: .7 };
+const ROUND = { metal: .25, enamel: .35, glass: .2, crystal: 0, rubber: .6, leather: .7, hair: .55, rope: .7 };
 const TEX = {}; let white;
 export async function loadDetail() {
   const d = await data('detail'); white = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); white.needsUpdate = true;
@@ -68,7 +70,7 @@ const RIG_F = `
 `;
 const HEAD_V = `varying vec3 vRest; varying vec3 vRestN; attribute float aTip; varying float vTip; uniform mat4 uRest;\n`;
 const HEAD_F = `varying vec3 vRest; varying vec3 vRestN; varying float vTip; uniform sampler2D uDet; uniform vec4 uDetK; uniform vec3 uFuzz; uniform vec4 uFlash; uniform float uGlow; uniform vec3 uRimC;
-uniform vec3 uRimLc, uRimRc, uFillC, uFront, uLampP, uLampC, uOwnL, uOwnR; uniform float uRigK, uKeep, uRimM, uRound; uniform vec2 uSheen; vec3 outgoingRim = vec3(0.), rigE = vec3(0.), gSlope = vec3(0.);
+uniform vec3 uRimLc, uRimRc, uFillC, uFront, uLampP, uLampC, uOwnL, uOwnR; uniform float uRigK, uKeep, uRimM, uRound, uWax; uniform vec2 uSheen; vec3 outgoingRim = vec3(0.), rigE = vec3(0.), gSlope = vec3(0.);
 #ifdef LITE
 float tri(vec3 p, vec3 w){ vec3 q = texture2D(uDet, w.x > .5 ? p.zy : w.y > .5 ? p.xz : p.xy, 1.2).rgb; q.rg -= .502; gSlope = w.x > .5 ? vec3(0., q.g, q.r) : w.y > .5 ? vec3(q.r, 0., q.g) : vec3(q.rg, 0.); return q.b; } // phones: one look at the tile instead of three
 #else
@@ -134,7 +136,7 @@ export function makeMaterial(src, rest, opts = {}) {
   const lit = sf.holo || /^(petal|halo|star)/.test(name); // parts that carry their own colour into dark arenas
   if (lit) { m.emissive.set(0xffffff); m.emissiveIntensity = /^star/.test(name) ? .85 : sf.holo ? .22 : .5; }
   m.name = name; const sn = surfOf(name), skinny = SKIN.test(sn);
-  const u = m.userData.u = { ...RIG, ...rigOf(opts.sway), uKeep: { value: skinny || slotOf(name) === 'face' ? .45 : sf.fur || sn === 'plush' ? .5 : .8 }, uRound: { value: ROUND[sn] == null ? .9 : ROUND[sn] }, uSheen: { value: new THREE.Vector2(...(slotOf(name) === 'lining' ? [0, 1] : SHEEN[sn] || [0, 1])) }, uRimM: { value: skinny ? .45 : sn === 'metal' ? 1.2 : sn === 'glass' ? .6 : 1 }, uRest: { value: rest }, uDet: { value: TEX[sf.tex] || white }, uDetK: { value: new THREE.Vector4(sf.k || 1, (sf.bump || 0) * .0011, sf.tint || 0, sf.rk || .12) }, uFuzz: { value: new THREE.Vector3().setScalar(SHEEN[sn] ? 0 : sf.fuzz || 0) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uGlow: { value: 0 }, uRimC: { value: new THREE.Color(1, 1, 1) } };
+  const u = m.userData.u = { ...RIG, ...rigOf(opts.sway), uKeep: { value: skinny || slotOf(name) === 'face' ? .45 : sf.fur || sn === 'plush' ? .5 : .8 }, uRound: { value: ROUND[sn] == null ? .9 : ROUND[sn] }, uSheen: { value: new THREE.Vector2(...(slotOf(name) === 'lining' ? [0, 1] : SHEEN[name] || SHEEN[sn] || [0, 1])) }, uWax: { value: SHEEN[name] ? 1 : WAX[sn] || 1 }, uRimM: { value: skinny ? .45 : sn === 'metal' ? 1.2 : sn === 'glass' ? .6 : 1 }, uRest: { value: rest }, uDet: { value: TEX[sf.tex] || white }, uDetK: { value: new THREE.Vector4(sf.k || 1, (sf.bump || 0) * .0011, sf.tint || 0, sf.rk || .12) }, uFuzz: { value: new THREE.Vector3().setScalar(SHEEN[sn] ? 0 : sf.fuzz || 0) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uGlow: { value: 0 }, uRimC: { value: new THREE.Color(1, 1, 1) } };
   if (tx) { u.uDetK.value.y *= .45; u.uDetK.value.z *= .35; u.uDetK.value.w *= .5; if (opts.lut) { u.uLut = { value: opts.lut }; m.defines = Object.assign(m.defines || {}, { RELUT: 1 }); } } // the maps hold the detail; the tiling layer only adds grain up close
   if (sk) { Object.assign(u, skinUniforms(opts.mesh, rest, sf, opts)); if (opts.lite) m.defines = Object.assign(m.defines || {}, { SKLITE: 1 }); } if (ey) { m.roughness = 1; m.metalness = 0; Object.assign(u, eyeUniforms(opts.mesh, rest, opts.id)); }
   if (opts.mesh) tips(opts.mesh, rest); if (opts.lite) m.defines = Object.assign(m.defines || {}, { LITE: 1 });
@@ -158,6 +160,7 @@ export function makeMaterial(src, rest, opts = {}) {
       .replace(own ? '~~' : '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec2 dh = vec2(dot(gSlope, dFdx(vRest)), dot(gSlope, dFdy(vRest))) * (uDetK.x * uDetK.y * 256.); vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); vec3 R1 = cross(sy, normal), R2 = cross(normal, sx); float det = dot(sx, R1);
           vec3 gr = sign(det) * (dh.x * R1 + dh.y * R2), bn = abs(det) * normal - gr; if (dot(bn, bn) > 1e-30) normal = normalize(bn); }`)
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n { float wx = mix(uWax, 1., metalnessFactor); material.specularColor *= wx; material.specularColorBlended *= wx; }')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + RIG_F)
       .replace('#include <opaque_fragment>', `{ outgoingLight += outgoingRim; float nv = 1. - saturate(dot(normal, normalize(vViewPosition))); if (uSheen.x > 0.) outgoingLight += uSheen.x * (1. - metalnessFactor) * pow(mix(nv, rigNv, .5), uSheen.y) * rigE * mix(vec3(1.), diffuseColor.rgb / max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), .02), .6); outgoingLight += diffuseColor.rgb * uFuzz * pow(nv, 2.5) * (reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(.02)) * .9 + .05);
           nv = rigNv; outgoingLight += uRimC * (pow(nv, 3.5) * uGlow * nv * nv * .45 + min(uGlow, 1.6) * vTip * (.012 + .5 * nv * nv * nv)) * (.25 + .75 * rigAo); outgoingLight = mix(outgoingLight, uFlash.rgb * 1.15, uFlash.w * (.15 + .85 * nv * nv)); }

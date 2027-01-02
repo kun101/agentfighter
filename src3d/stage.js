@@ -36,7 +36,7 @@ const DEC = `vec3 dec(vec3 k){ return k * k * (k * .305306011 + .682171111) + k 
 float h21(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); } float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1.)), f.x), f.y); }`;
 const VS = `varying vec4 vP; varying vec3 vW; uniform mat4 uProj; uniform vec2 uShake; uniform vec4 uMv; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = vec3(w.x - modelMatrix[3].x, w.yz); vP = uProj * vec4(vW, 1.);
  vec2 q = vW.xy - uMv.zw; float c = cos(uMv.y), s = sin(uMv.y); w.xy += vec2(c * q.x - s * q.y, s * q.x + c * q.y) - q + vec2(uMv.x, 0.) + uShake; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const FS = `uniform sampler2D uMap; varying vec4 vP; varying vec3 vW; uniform float uCut, uDim, uSat, uTime, uGain, uBlur, uHot, uCalm; uniform vec4 uMist, uCrop, uSway; uniform vec2 uPx;
+const FS = `uniform sampler2D uMap; varying vec4 vP; varying vec3 vW; uniform float uCut, uDim, uSat, uTime, uGain, uBlur, uHot, uCalm, uEx; uniform vec4 uMist, uCrop, uSway; uniform vec2 uPx;
 ${DEC}
 #ifdef EMI
 uniform sampler2D uEmi;
@@ -61,6 +61,7 @@ float pulse(float m){ float f = 1.;
   else if (b.x < 2.5) v = 1. + b.w * sin(t * 1.9 * b.y + b.z * 6.3);                                                   // lamp, screen: breathes
   else if (b.x < 3.5) { float s = t * b.y / 13. + b.z * 9., q = smoothstep(0., .03, fract(s)); v = 1. - b.w * mix(step(.6, h11(floor(s) - 1.)), step(.6, h11(floor(s))), q); }   // window: on and off
   else if (b.x < 4.5) v = 1. + b.w * (vn(vec2(t * 5. * b.y, b.z * 9.)) + .5 * vn(vec2(t * 11. * b.y, b.z * 5.)) - .75) * (1. - uCalm * .7);   // flame
+  else if (b.x > 5.5) v = 1. + b.w * uEx * (.75 + .25 * sin(t * 6.9 * b.y));                                          // flares up in the big moments
   else v = 1. - b.w * smoothstep(.45, .55, abs(fract(t * b.y / 1.4 + b.z) * 2. - 1.));                                                                // beacon
   f *= mix(1., v, in_ * m); }
 #endif
@@ -107,6 +108,7 @@ export const FLOOR_F = `
  W = max(film * mix(.72, 1.12, hh), pud); fn *= 1. - pud * .97; base *= mix(1., uFk.z, max(pud, film * .55) * on);
  base *= max(.25, 1. + (fn.x * uKeyD.x - fn.y * uKeyD.z) * 1.3 * (1. - W * .5));
  #ifdef LIVELY
+ if (uFk.w > 0.) base *= 1. - uFk.w * smoothstep(.42, .72, vn(P * .11 + vec2(uFt * .16, uFt * .03)) * .75 + vn(P * .31 + vec2(uFt * .2, 0.)) * .25);   // clouds
  if (uFk.x > 0. && P.y < 7. && pud > .3) { vec2 r = (rings(P, .35, uFt) + rings(P + 7.7, .22, uFt * 1.13)) * uFk.x * pud; fn += r * .28; }
  if (uFk.y > 0. && P.y < 9.) { vec2 q = P * 1.15; float t = uFt * .22; q += vec2(vn(q * 1.3 + t), vn(q * 1.3 - t + 9.)) * .9; float n = 1. - abs(vn(q * 1.6 + vec2(t, -t)) - vn(q * 1.9 - vec2(t * 1.2, t))); base *= 1. + uFk.y * (pow(n, 9.) * 2.6 - .7) * (1. - smoothstep(5., 9., P.y)); }
  for (int i = 0; i < 4; i++) { vec4 k = uMark[i]; if (k.w < 0.) continue; vec2 d = P - k.xy; float r = length(d) / k.z; if (r > 1.) continue; float a = atan(d.y, d.x), v = smoothstep(12., 10., k.w);   // what a hard landing leaves
@@ -192,11 +194,12 @@ class Walls {
 const SM = new THREE.Matrix4(), SP = new THREE.Vector3(), SQ = new THREE.Quaternion(), SS = new THREE.Vector3(), SE = new THREE.Euler();
 
 // ---------- air: steam, ground mist, light shafts ----------
-const AVS = `attribute vec4 aP, aC, aK; varying vec2 vU; varying vec4 vC; varying vec4 vK; void main(){ vU = position.xy; vC = aC; vK = aK; vec4 w = modelMatrix * vec4(aP.x + (position.x + aK.y * (position.y - .5)) * aP.w, aP.y + position.y * aK.w, aP.z, 1.); gl_Position = projectionMatrix * viewMatrix * w; }`;
+const AVS = `attribute vec4 aP, aC, aK; varying vec2 vU; varying vec4 vC; varying vec4 vK; void main(){ vU = position.xy; vC = aC; vK = vec4(aK.x, aP.w, aK.zw); vec4 w = modelMatrix * vec4(aP.x + (position.x + aK.y * (position.y - .5)) * aP.w, aP.y + position.y * aK.w, aP.z, 1.); gl_Position = projectionMatrix * viewMatrix * w; }`;
 const AFS = `varying vec2 vU; varying vec4 vC, vK; uniform float uTime, uDim, uCine;
 ${DEC}
 void main(){ float t = uTime / 60., a; vec2 u = vec2(vU.x + .5, vU.y); float ex = smoothstep(0., .35, u.x) * smoothstep(1., .65, u.x);
- if (vK.x < .5) { float w = mix(.28, 1., u.y); float n = vn(vec2(u.x * 3. / w + vK.z, u.y * 3.2 - t * .55)) * .6 + vn(vec2(u.x * 7. + vK.z, u.y * 7. - t * 1.1)) * .4; a = smoothstep(.5 * w, .1 * w, abs(u.x - .5 + (n - .5) * .25 * u.y)) * smoothstep(.25, .85, n) * smoothstep(0., .08, u.y) * (1. - smoothstep(.45, 1., u.y)) * 2.; }
+ if (vK.x < .5) { vec2 m = vec2((u.x - .5) * vK.y, u.y * vK.w); float y = clamp(u.y, 0., 1.), w = mix(.16, .5, sqrt(y)), c = (vn(vec2(m.y * 1.1 - t * .6, vK.z)) - .5) * .4 * y; m += (vec2(vn(m * 1.7 + vec2(vK.z, -t * .7)), vn(m * 1.7 + vec2(9., vK.z - t * .7))) - .5) * .35;
+  float n = vn(m * vec2(3., 1.7) + vec2(vK.z, -t * .9)) * .6 + vn(m * vec2(7., 4.) + vec2(vK.z, -t * 1.5)) * .4, e = max(0., 1. - abs(u.x - .5 - c) / w); a = e * e * smoothstep(.15, .85, n) * smoothstep(0., .22, y) * (1. - smoothstep(.3, 1., y)) * 1.5; }   // torn, curling, thinner as it rises
  else if (vK.x < 1.5) { float n = vn(vec2(u.x * 9. + t * .12 + vK.z, u.y * 2.5)) * .6 + vn(vec2(u.x * 21. - t * .2, u.y * 5. + vK.z)) * .4; a = ex * smoothstep(0., .1, u.y) * (1. - smoothstep(.15, 1., u.y)) * (.35 + n); }
  else { a = smoothstep(0., .45, u.x) * smoothstep(1., .55, u.x) * smoothstep(0., .25, u.y) * (.75 + .5 * vn(vec2(u.x * 6. + vK.z + t * .05, t * .07))) * (1. - uCine); }
  gl_FragColor = vec4(vC.rgb * uDim, a * vC.a);
@@ -210,7 +213,7 @@ function air(L, st) {
 }
 
 export class Stage3D {
-  constructor(key, lite) { this.lite = lite; this.key = key; this.look = LOOK[key] || LOOK.library; this.g = new THREE.Group(); this.mats = []; this.cards = []; this.movers = []; this.dim = { value: 1 }; this.time = { value: 0 }; this.cine = { value: 0 }; this.calm = { value: 0 }; this.shake = { value: new THREE.Vector2() }; this.shk = 0; this.ready = false; this.p = this.load().catch(e => { this.failed = true; console.warn('[stage]', key, e.message); }); }
+  constructor(key, lite) { this.lite = lite; this.key = key; this.look = LOOK[key] || LOOK.library; this.g = new THREE.Group(); this.mats = []; this.cards = []; this.movers = []; this.dim = { value: 1 }; this.time = { value: 0 }; this.cine = { value: 0 }; this.calm = { value: 0 }; this.ex = { value: 0 }; this.exT = 0; this.shake = { value: new THREE.Vector2() }; this.shk = 0; this.ready = false; this.p = this.load().catch(e => { this.failed = true; console.warn('[stage]', key, e.message); }); }
   async load() {
     const lite = this.lite, look = this.look; // phones: a third of the texture memory, hard to tell apart on a small screen
     const d = await data('stage_' + this.key); if (this.dead) return; this.d = d;
@@ -221,7 +224,7 @@ export class Stage3D {
       if (l.name === 'ground') { this.ground = { map: tx[i], proj: new THREE.Matrix4().fromArray(l.proj), gain: (l.gain || 1) * (look.gain || .55) }; return; }
       const D = l.y + 9.2, c = l.crop || [0, 0, 1, 1], H = (l.hi - l.lo) * D, y0 = 1.42 + l.lo * D, v0 = Math.max(0, c[1] - .01), v1 = Math.min(1, c[3] + .01), o = new THREE.Mesh(new THREE.PlaneGeometry(2 * l.hx * D * 2, /* mirrored past the picture's edge, for the steep cinematic angles */ (v1 - v0) * H)); o.position.set(0, y0 + (v0 + v1) / 2 * H, -l.y); o.userData.y = l.y;
       const L = l.live || [], sw = l.sway || [0, 0, 0, 1], def = {}; if (l.kit) def.KIT = 1; if (em[i]) def.EMI = 1; if (L.length) def.LIVE = L.length;
-      const m = new THREE.ShaderMaterial({ defines: def, uniforms: { uMap: { value: tx[i] }, uEmi: { value: em[i] }, uProj: { value: new THREE.Matrix4().fromArray(l.proj) }, uCrop: { value: new THREE.Vector4(...c) }, uPx: { value: new THREE.Vector2(1 / (2 * l.hx * D), 1 / H) }, uSway: { value: new THREE.Vector4(...sw) }, uMv: { value: new THREE.Vector4() }, uShake: l.y < 13 ? this.shake : { value: new THREE.Vector2() }, uCalm: this.calm, uHot: { value: l.hot == null ? 1.1 : l.hot }, uLa: { value: L.map(q => new THREE.Vector4(...q.slice(0, 4))) }, uLb: { value: L.map(q => new THREE.Vector4(...q.slice(4, 8))) },
+      const m = new THREE.ShaderMaterial({ defines: def, uniforms: { uMap: { value: tx[i] }, uEmi: { value: em[i] }, uProj: { value: new THREE.Matrix4().fromArray(l.proj) }, uCrop: { value: new THREE.Vector4(...c) }, uPx: { value: new THREE.Vector2(1 / (2 * l.hx * D), 1 / H) }, uSway: { value: new THREE.Vector4(...sw) }, uMv: { value: new THREE.Vector4() }, uShake: l.y < 13 ? this.shake : { value: new THREE.Vector2() }, uCalm: this.calm, uEx: this.ex, uHot: { value: l.hot == null ? 1.1 : l.hot }, uLa: { value: L.map(q => new THREE.Vector4(...q.slice(0, 4))) }, uLb: { value: L.map(q => new THREE.Vector4(...q.slice(4, 8))) },
         uCut: { value: l.cut ? .5 : 0 }, uDim: this.dim, uTime: this.time, uBlur: { value: 0 }, uGain: { value: (l.gain || 1) * (look.gain || .55) }, uSat: { value: look.sat || 1 }, uMist: { value: mist(look.haze, l.y) } }, vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide, fog: false });
       if (l.cut) m.transparent = true; /* blended, far to near, so soft edges stay smooth when out of focus */ o.material = m; o.frustumCulled = false; o.renderOrder = -20 + i * .5; o.userData.soft = l.soft || 0; this.mats.push(m); this.cards.push(o); if (l.move) this.movers.push([o, l.move]); this.g.add(o);
     });
@@ -237,11 +240,11 @@ export class Stage3D {
     const plan = packed(o, w, H, false, 4); this.mats.push(n, plan); if (nb) this.mats.push(nb); const dp = F.deco ? typed(F.deco.p, Int16Array) : [], dc = F.deco ? bytes(F.deco.c) : [], di = F.deco ? typed(F.deco.i, Uint16Array) : [], k = dp.length / 2, P = new Float32Array((k + 4) * 3), N = new Float32Array((k + 4) * 3), A = new Float32Array((k + 4) * 4), I = [0, 1, 2, 0, 2, 3], c = new THREE.Color();
     [[-60, 8], [60, 8], [60, -72], [-60, -72]].forEach(([x, z], i) => P.set([x, 0, z], i * 3)); for (let i = 0; i < k + 4; i++) N[i * 3 + 1] = 1; for (let i = 0; i < k; i++) { P.set([dp[i * 2] * .002, .003, -dp[i * 2 + 1] * .002], (i + 4) * 3); c.setRGB(dc[i * 4] / 255, dc[i * 4 + 1] / 255, dc[i * 4 + 2] / 255, THREE.SRGBColorSpace); A.set([c.r, c.g, c.b, dc[i * 4 + 3] / 255], (i + 4) * 4); } for (const i of di) I.push(i + 4);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('aD', new THREE.BufferAttribute(A, 4)); g.setIndex(I); this.mats.push(g); const q = this.look.key, kl = Math.hypot(q[2], q[3], q[4]);
-    this.floor = { geo: g, wet: F.wet, b: !!nb, set: u => { u.uTile.value = ft; u.uTileN.value = n; u.uTileB.value = fbt || ft; u.uTileBN.value = nb || n; u.uPlan.value = plan; u.uTm.value.set(...F.tile.mean, F.tile.size); if (fbt) u.uTmB.value.set(...F.tileB.mean, F.tileB.size); u.uFk.value.set(F.rain || 0, F.caustic || 0, F.soak == null ? .5 : F.soak, 0); u.uFj.value.set(F.far || 0, F.mark || 0, 0, 0); u.uKeyD.value.set(q[2] / kl, q[3] / kl, q[4] / kl); this.marks = u.uMark.value; this.marks.forEach(m => m.w = -1); } };
+    this.floor = { geo: g, wet: F.wet, b: !!nb, set: u => { u.uTile.value = ft; u.uTileN.value = n; u.uTileB.value = fbt || ft; u.uTileBN.value = nb || n; u.uPlan.value = plan; u.uTm.value.set(...F.tile.mean, F.tile.size); if (fbt) u.uTmB.value.set(...F.tileB.mean, F.tileB.size); u.uFk.value.set(F.rain || 0, F.caustic || 0, F.soak == null ? .5 : F.soak, F.cloud || 0); u.uFj.value.set(F.far || 0, F.mark || 0, 0, 0); u.uKeyD.value.set(q[2] / kl, q[3] / kl, q[4] / kl); this.marks = u.uMark.value; this.marks.forEach(m => m.w = -1); } };
   }
   mark(x, z, s) { if (!this.marks) return; let m = this.marks.find(q => q.w < 0) || this.marks.reduce((a, b) => b.w > a.w ? b : a); m.set(x, z, s, 0); }
   // k: how strong (0 to 1), x: where it happened, in metres from the middle of the stage
-  cheer(k, x, d) { if (this.crowd) this.crowd.cheer(k, x, d); }
+  cheer(k, x, d) { this.exT = Math.max(this.exT, k); if (this.crowd) this.crowd.cheer(k, x, d); }
   // reads the fight (never writes to it) and lets the place answer: people, walls, shaking cards. g = null in the menus
   react(g, df, tier = 2, vfx = null) {
     if (!this.ready) return; this.calm.value = calm() || (typeof Settings !== 'undefined' && Settings.flashes === false) ? 1 : 0; const mid = this.g.position.x;
@@ -250,7 +253,7 @@ export class Stage3D {
       if (g.freeze > 0 && g.freezeBy && s.fz !== g.freezeBy) this.cheer(.75, g.freezeBy.x / 100 - mid, 80); s.fz = g.freeze > 0 ? g.freezeBy : null; if (g.phase !== s.ph) { if (g.phase === 'ko') { this.cheer(1, null, 180); this.shk = Math.max(this.shk, .5); } else if (g.phase === 'roundEnd') this.cheer(1, null, 150); else if (g.phase === 'intro') this.cheer(.35, null, 90); else if (g.phase === 'fight' && this.crowd) this.crowd.ev = null; s.ph = g.phase; } }
     if (this.crowd) { const want = tier < 1 ? 0 : tier < 2 || this.lite ? Math.min(this.crowd.r.lite, this.crowd.r.place.length) : this.crowd.r.place.length; if (want !== this.crowd.n) this.crowd.seat(want); this.crowd.mesh.visible = want > 0; this.crowd.step(df, false); }
     if (this.walls) { this.walls.mesh.visible = this.walls.sh.visible = !!g; if (g) this.walls.step(df); }
-    this.shk *= Math.pow(.84, df); if (this.shk < .02) this.shk = 0; const t = this.time.value, a = calm() ? 0 : this.shk * .03; this.shake.value.set(Math.sin(t * 2.1) * a * .5, Math.sin(t * 2.7 + 1) * a); if (this.marks) for (const m of this.marks) if (m.w >= 0 && (m.w += df / 60) > 12) m.w = -1; FLOOR_U.uFt.value = t / 60 % 600;
+    this.exT *= Math.pow(.975, df); this.ex.value += ((this.calm.value ? this.exT * .25 : this.exT) - this.ex.value) * (1 - Math.pow(.85, df)); this.shk *= Math.pow(.84, df); if (this.shk < .02) this.shk = 0; const t = this.time.value, a = calm() ? 0 : this.shk * .03; this.shake.value.set(Math.sin(t * 2.1) * a * .5, Math.sin(t * 2.7 + 1) * a); if (this.marks) for (const m of this.marks) if (m.w >= 0 && (m.w += df / 60) > 12) m.w = -1; FLOOR_U.uFt.value = t / 60 % 600;
     for (const [o, v] of this.movers) { const u = o.material.uniforms.uMv.value, s = t / 60 * (v.rate || 1) + (v.phase || 0); if (v.mode === 'pass') { const q = (s % v.every + v.every) % v.every / v.dur; o.visible = q < 1; u.set(v.x0 + (v.x1 - v.x0) * q, 0, 0, 0); } else if (v.mode === 'swing') u.set(0, calm() ? 0 : Math.sin(s * 2) * v.deg * Math.PI / 180 * (1 + this.shk * 4), v.piv[0], v.piv[1]); else if (v.mode === 'spin') u.set(0, s * 6.2832, v.piv[0], v.piv[1]); else { const q = calm() ? 0 : 1; u.set(Math.sin(s * 1.3) * v.ax * q, 0, 0, 0); o.position.y = (o.userData.y0 == null ? o.userData.y0 = o.position.y : o.userData.y0); u.y = Math.sin(s) * (v.deg || 0) * Math.PI / 180 * q; u.z = v.piv ? v.piv[0] : 0; u.w = v.piv ? v.piv[1] : 0; } }
   }
   blur(k, near) { this.cine.value = k; if (this.crowd) this.crowd.m.uniforms.uLod.value = k * 2; this.cards.forEach(o => { const u = o.material.uniforms, y = o.userData.y; u.uBlur.value = Math.max(0, near * Math.min(1, Math.max(0, (y - 6) / 60)) * (1 - k) + k * 9 * Math.min(1, Math.max(.3, (y - 3) / 20)) - o.userData.soft); }); } // k: how dramatic the camera is

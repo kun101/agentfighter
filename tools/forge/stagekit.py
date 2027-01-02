@@ -178,9 +178,9 @@ def grime(m, k=.5, size=1.2, low=.5, col='#1a1612', drip=True):
     L(mx.outputs[0], x.inputs[0]); L(x.outputs[2], c); return m
 
 # ---------------------------------------------------------------- living lights
-MODES = dict(buzz=0, scroll=1, breathe=2, window=3, flame=4, blink=5); AMT = dict(buzz=.6, scroll=.9, breathe=.12, window=.85, flame=.35, blink=.9)
+MODES = dict(buzz=0, scroll=1, breathe=2, window=3, flame=4, blink=5, react=6); AMT = dict(buzz=.6, scroll=.9, breathe=.12, window=.85, flame=.35, blink=.9, react=.8)
 def live(layer, x, y, z, w, h, mode, rate=1., phase=None, amt=None):
-    """A rectangle (centre x, y, z; full size w x h, metres) whose light lives: buzz (neon), scroll (screen; amt = metres per step), breathe, window (on and off), flame, blink. At most 6 a layer."""
+    """A rectangle (centre x, y, z; full size w x h, metres) whose light lives: buzz (neon), scroll (screen; amt = metres per step), breathe, window (on and off), flame, blink, react (flares up with supers, wall hits and the knockout). At most 6 a layer."""
     KIT['live'].setdefault(layer, []).append((x, y, z, w, h, MODES[mode], rate, R.random() if phase is None else phase, AMT[mode] if amt is None else amt))
 def air(x, y, z, w, h, kind='steam', col='#c8d0e0', alpha=.1, shear=0.):
     """Drifting air at (x, y, z = its foot), w x h metres: steam (a rising column), mist (low and wide), shaft (a light beam; shear = metres its top leans, as a part of w)."""
@@ -214,17 +214,17 @@ def tile_of(name, size, tint, px, q, cap, relief, sat=1.):
         qh -= 8
         if qh < 30: qh = 46; hp = int(hp * .84); h = np.asarray(Image.open(f).convert('L').resize((hp, hp), Image.LANCZOS)).astype(float)
     m = LIN(np.clip(enc, 0, 255) / 255).reshape(-1, 3).mean(0); print('tile', name, px, 'px', len(b) // 1024, '+', len(bh) // 1024, 'KB'); return dict(img=B64(b), h=B64(bh), size=size, mean=[round(float(x), 5) for x in m], relief=relief), mean
-def floor(name, size=3., tint='#ffffff', gloss=.3, puddles=(), cover=0., b=None, where=None, relief=None, soak=.5, rain=0., caustic=0., mark='crack', far=None, stain=.2, px=768, cap=46, seed=3, sat=1., z=0):
+def floor(name, size=3., tint='#ffffff', gloss=.3, puddles=(), cover=0., b=None, where=None, relief=None, soak=.5, rain=0., caustic=0., cloud=0., mark='crack', far=None, stain=.2, px=768, cap=46, seed=3, sat=1., z=0):
     """The split floor. name: a scan in ph/ that repeats every `size` metres in the game, sharp at any zoom.
     gloss: 0 bone dry .. 1 mirror; a number or f(X, Y) in metres. puddles: [(x, y, radius, depth 0..1)]; cover: part of the floor that is wet by chance.
     b: dict(name, size, tint, gloss, where=f(X, Y) -> 0..1): a second surface (carpet, pavement). where: f(X, Y) -> 0..1, 0 where neither scan applies and the baked 'ground' objects show.
-    soak: how dark wet stone gets (1 for varnish and carpet). rain: rings in the puddles. caustic: light ripples under water (.25). mark: what a hard landing leaves: crack, scuff, ring, none."""
+    soak: how dark wet stone gets (1 for varnish and carpet). rain: rings in the puddles. caustic: light ripples under water (.25). cloud: soft shadows of clouds passing over (.15). mark: what a hard landing leaves: crack, scuff, ring, none."""
     X, Y = plan_xy(); val = lambda g: np.broadcast_to(np.asarray(g(X, Y) if callable(g) else g, dtype=float), X.shape).copy(); film = val(gloss); ta, ma = tile_of(name, size, tint, px, 74, cap, relief or .005 * size, sat); K = dict(tile=ta); kb = np.zeros_like(X); mb = ma
     if b: K['tileB'], mb = tile_of(b['name'], b.get('size', 2.), b.get('tint', '#ffffff'), b.get('px', 640), 70, b.get('cap', 26), b.get('relief') or .004 * b.get('size', 2.), b.get('sat', 1.)); kb = np.clip(val(b['where']), 0, 1); film = film * (1 - kb) + val(b.get('gloss', .1)) * kb
     lev = np.zeros_like(X); wx, wy = X + (vnoise(X, Y, 1.1, seed) - .5) * 1.1, Y + (vnoise(X, Y, .8, seed + 1) - .5) * .8
     for x, y, r, d in puddles: q = ((wx - x) / r) ** 2 + ((wy - y) / (r * .62)) ** 2; lev = np.maximum(lev, d * np.clip(1.25 * (1 - q), 0, 1))
     if cover: n = vnoise(X, Y, 2.2, seed + 5, 4); sel = (abs(X) < 10) & (Y > -2.5) & (Y < 8); th = np.quantile(n[sel], 1 - cover); lev = np.maximum(lev, np.clip((n - th) / .10, 0, 1)) 
-    wet = np.where(lev > 0, .5 + .5 * lev, 0); from scipy.ndimage import gaussian_filter; wet = np.maximum(gaussian_filter(wet, 1.2), np.clip(film, 0, 1) * .5); on = val(where) if where else np.ones_like(X); rows = np.vstack([wet, kb, np.clip(on, 0, 1)]) * 255; pb = webp(np.repeat(rows[..., None], 3, 2), 80); K.update(plan=B64(pb), rain=rain, caustic=caustic, soak=soak, mark=dict(none=0, crack=1, scuff=2, ring=3)[mark], far=float(np.median(film[-40:])) if far is None else far, wet=float(max(film.max(), lev.max()))); KIT['floor'] = K
+    wet = np.where(lev > 0, .5 + .5 * lev, 0); from scipy.ndimage import gaussian_filter; wet = np.maximum(gaussian_filter(wet, 1.2), np.clip(film, 0, 1) * .5); on = val(where) if where else np.ones_like(X); rows = np.vstack([wet, kb, np.clip(on, 0, 1)]) * 255; pb = webp(np.repeat(rows[..., None], 3, 2), 80); K.update(plan=B64(pb), rain=rain, caustic=caustic, cloud=cloud, soak=soak, mark=dict(none=0, crack=1, scuff=2, ring=3)[mark], far=float(np.median(film[-40:])) if far is None else far, wet=float(max(film.max(), lev.max()))); KIT['floor'] = K
     print('floor plan', len(pb) // 1024, 'KB; standing water on', round(float((lev[(abs(X) < 9) & (Y > -2) & (Y < 7)] > .35).mean() * 100)), '% of the fighting ground')
     # what is baked: the same mean colour with big stains, so the picture carries only light, shadow and dirt
     m, t, bs = nt('flat floor'); N, L = t.nodes.new, t.links.new; g = N('ShaderNodeNewGeometry'); im = bpy.data.images.new('flat', PW, PH_, alpha=False, float_buffer=True); im.colorspace_settings.name = 'Non-Color'; st = 1 + (vnoise(X, Y, 3., seed + 20) - .5) * 2 * stain + (vnoise(X, Y, .7, seed + 21) - .5) * stain
@@ -352,12 +352,14 @@ def _skin(B, R_, H, P, W):
         if w.max() < 1e-4: continue
         a, h = H[n]; out += w[:, None] * ((P - np.array(a)) @ np.array(R_[n]).T + np.array(h))
     return out
-def _garment(B, keep, off, fold=.0, seed=0, it=14, P0=None):
+def _garment(B, keep, off, fold=.0, seed=0, it=14, P0=None, hold=None):
     """Faces of the body where keep(vertex) holds, pushed out by off (number or array) with soft folds. it: how far cloth bridges the shapes under it. Ends with a flag per face: seen from the front."""
     k = keep; F = [f for f in B['F'] if all(k[i] for i in f)]; ix = np.unique([i for f in F for i in f]); inv = np.full(len(k), -1); inv[ix] = np.arange(len(ix)); P = (B['P'] if P0 is None else P0)[ix].copy(); n = B['N'][ix]; fn = np.array([n_[:, 1].mean() for n_ in (B['N'][list(f)] for f in F)])
     if fold:                                                                 # cloth hangs over the small shapes of the body; sleeves keep their width
-        E = np.array([(inv[a], inv[b]) for f in F for a, b in zip(f, f[1:] + f[:1])]); i, j = np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]]; deg = np.maximum(np.bincount(i, minlength=len(P)), 1)[:, None]; arm = B['arm'][ix][:, None]
+        E = np.array([(inv[a], inv[b]) for f in F for a, b in zip(f, f[1:] + f[:1])]); i, j = np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]]; deg = np.maximum(np.bincount(i, minlength=len(P)), 1)[:, None]; arm = np.maximum(B['arm'], 0 if hold is None else hold)[ix][:, None]
         for s in range(it): S = np.stack([np.bincount(i, P[j, a], len(P)) for a in range(3)], 1) / deg; w = .5 if s < 12 else .5 * (1 - arm); P = P * (1 - w) + S * w
+        for s in range(12): n = n * .5 + np.stack([np.bincount(i, n[j, a], len(P)) for a in range(3)], 1) / deg * .5
+        n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6)
     o = np.broadcast_to(off, (len(B['P']),))[ix].copy()
     if fold: o += fold * (np.array([noise.noise(V((p[0] * 9 + seed, p[1] * 9, p[2] * 15))) for p in P])) * np.minimum(1, o / .008)
     return P + n * o[:, None], [tuple(int(inv[i]) for i in f) for f in F], B['W'][ix], fn < 0
@@ -367,7 +369,7 @@ def _cv():
     if not CV:
         X, Z = np.meshgrid((np.arange(CW_) + .5) / CW_ * 2 * CVX - CVX, (np.arange(CH_) + .5) / CH_ * CVZ); d = lambda a, sx, sy, s: vnoise((X * math.cos(a) + Z * math.sin(a)) / sx, (Z * math.cos(a) - X * math.sin(a)) / sy, 1., s, 2)
         at = lambda z, w: np.exp(-((Z - z) / w) ** 2); bend = np.maximum.reduce([at(1.07, .09) * (abs(X) > .22), at(1.03, .06) * .8, at(.47, .08), at(.14, .08)]); hz = d(.0, .30, .035, 3)
-        CV.update(X=X, Z=Z, F=[np.clip((d(.9, .3, .07, 1 + s) + d(-.9, .3, .07, 5 + s)) * .5 * (1 - bend) + (np.roll(hz, s * 90, 1) * .8 + .1) * bend, 0, 1) for s in range(3)], g=vnoise(X, Z, .22, 9), f=vnoise(X, Z, .012, 12, 2))
+        CV.update(X=X, Z=Z, F=[np.clip((d(.9, .3, .07, 1 + s) + d(-.9, .3, .07, 5 + s)) * .5 * (1 - bend) + (np.roll(hz, s * 90, 1) * .55 + .22) * bend, 0, 1) for s in range(3)], g=vnoise(X, Z, .22, 9), f=vnoise(X, Z, .012, 12, 2))
     return CV
 def _band(v, c, w, s=.004): return smoothstep(-w - s, -w + s, v - c) * smoothstep(-w - s, -w + s, c - v)
 def _dye(c, part, bot):
@@ -471,20 +473,23 @@ def person(c, f=0, cheer=0):
         for o in obs: o.data.transform(r); out.append(setm(o, m))
     do = c.get('do', 'short') if not c.get('long') else 'long'; ck = (c['sex'], k, c.get('low'), c['hat'], sd, c['fat'], do); fist = bool(cheer) and c['cheer'] in ('fists', 'pump'); bot = {'suit': .05, 'coat': .8, 'skirt': .96, 'tee': .85, 'shirt': .83}.get(k, .87)
     if ck not in BASE:
-        G = {}; neck = J['neck'].z; tee = k in ('tee', 'skirt'); sleeve = .5 if tee else 1.1; kp = (B['head'] > .3) | (B['hand'] > .3) | ((arm > .5) if tee else (z > neck - .04)) | ((z < .5) & (z > .05) if k == 'skirt' else np.zeros(len(P), bool)); kp &= ~((z < neck - .06) & (arm < .3) & (z > .6))
+        G = {}; neck = J['neck'].z; tee = k in ('tee', 'skirt'); sleeve = .5 if tee else 1.1; kp = (B['head'] > .3) | (B['hand'] > .3) | ((arm > .5) & (z < J['elbow'].z + .10) if tee else (B['hand'] > .02)) | ((z > neck - .05) & (abs(P[:, 0]) < .10)) | ((z < .5) & (z > .05) if k == 'skirt' else np.zeros(len(P), bool)); kp &= ~((z < neck - .06) & (arm < .3) & (z > .6)) & ~((abs(P[:, 0]) > .105) & (arm < .5) & (z > .6))
         for n_, cu in (('skin', .75), ('fist', .35)):                         # fingers: a little curled, or a fist
             Q = P.copy()
             for s_ in (-1, 1): a, e = (V((v.x * s_, v.y, v.z)) for v in (J['wrist'], J['hand'])); d = np.array((e - a).normalized()); m = (B['hand'] > .3) & (P[:, 0] * s_ > 0); t_ = (P - np.array(a)) @ d; lim = .07; over = np.maximum(t_ - lim, 0) * m; Q -= (over * (1 - cu))[:, None] * d; Q[:, 1] -= over * (1 - cu) * .35
             G[n_] = _garment(B, kp, 0, P0=Q)
         elbow = z > (J['elbow'].z + .06); torso = (z > bot - .09) & (B['head'] < .55) | (arm > .25); sl = (B['hand'] < .45) & ((arm < .5) | (not tee) | elbow); col_ = smoothstep(neck - .015, neck + .03, z) * (arm < .2); cuff_ = smoothstep(.12, .4, B['hand']); thin = (1 - .8 * col_ * (k not in ('hoodie', 'suit'))) * (1 - .6 * cuff_)
-        G['top'] = _garment(B, torso & sl & (z < neck + .035), (big + fat) * thin, (.006 if k != 'suit' else .012), sd, 42 if k not in ('tee', 'suit') else 26); rest_ = G['top'][0].copy(); tp = G['top'][0]; na = G['top'][2][:, [i for i, q in enumerate(B['names']) if q[:4] in ('uarm', 'farm', 'hand')]].sum(1) < .25
+        G['top'] = _garment(B, torso & sl & (z < neck + .035), (big + fat + .010 * smoothstep(1.08, .98, z) * (arm < .25)) * thin, (.006 if k != 'suit' else .012), sd, 42 if k not in ('tee', 'suit') else 26, hold=smoothstep(neck - .10, neck - .02, z)); rest_ = G['top'][0].copy(); tp = G['top'][0]; na = G['top'][2][:, [i for i, q in enumerate(B['names']) if q[:4] in ('uarm', 'farm', 'hand')]].sum(1) < .25
         if k != 'suit': low_ = na & (tp[:, 2] < bot + .02); tp[low_, 2] = bot + .006 * np.sin(tp[low_, 0] * 23 + sd); hemk = smoothstep(1.02, bot, np.where(na, tp[:, 2], 9.)) * (k != 'skirt'); g_ = .012 if k in ('hoodie', 'knit') else .024; tp[:, 1] += np.sign(tp[:, 1] + .01) * g_ * hemk; tp[:, 0] *= 1 + (.05 if g_ < .02 else .08) * hemk; rest_[low_, 2] = bot + .004     # a straight hem that hangs a little away from the legs
+        if k == 'vest': aw = arm[np.unique([i for f_ in B['F'] if all((torso & sl & (z < neck + .035))[i] for i in f_) for i in f_])]; x_ = abs(rest_[:, 0]); rest_[:, 0] = np.sign(rest_[:, 0]) * np.where(aw > .5, np.maximum(x_, .215), np.minimum(x_, .19))       # sleeves of another colour
         G['top'] = (*G['top'], rest_)
         if k == 'suit': G['glove'] = _garment(B, B['hand'] > .2, .012)
         if c.get('low') and k != 'skirt': G['low'] = _garment(B, (z < 1.0) & (z > .055) & (arm < .3), .011 + fat * .5 + .012 * smoothstep(.45, .12, z), .006, sd + 9, 20)
-        G['shoe'] = _garment(B, (B['foot'] > .4) & (z < .125) | (z < .07), np.where(z > .03, .016, .008), .0001, 0, 10)
+        from scipy.spatial import ConvexHull; sp_, sf_, sw_ = [], [], []          # shoes: the tight skin of a foot, so no toes show
+        for s_ in (-1, 1): ix = np.where(((B['foot'] > .4) & (z < .125) | (z < .07)) & (P[:, 0] * s_ > 0))[0]; q = P[ix] + B['N'][ix] * np.where(z[ix] > .03, .010, .005)[:, None]; hu = ConvexHull(q); o_ = [(t[::-1] if np.dot(np.cross(q[t[1]] - q[t[0]], q[t[2]] - q[t[0]]), e[:3]) < 0 else t) for t, e in zip(hu.simplices, hu.equations)]; n0 = sum(map(len, sp_)); sp_.append(q); sw_.append(B['W'][ix]); sf_ += [tuple(int(v) + n0 for v in t) for t in o_]
+        G['shoe'] = (np.vstack(sp_), sf_, np.vstack(sw_), [True] * len(sf_))
         if do != 'bald':                                                     # hair: a real hairline over the brows, free ears, volume on top
-            hl, y_ = z - ze, fr - yh; line_ = np.interp(y_, (-.135, -.10, -.055, -.03, -.012, .01), (.068, .06, .035, .012, -.02, -.075 if do in ('short', 'quiff', 'afro', 'bun') else -.10)); mk = (B['head'] > .8) & (hl > line_); up_ = smoothstep(.03, .11, hl); off = {'short': .006 + .010 * up_, 'quiff': .004 + .030 * up_ * smoothstep(.05, -.12, y_) + .008 * up_, 'afro': .034 + .012 * up_, 'bun': .007 + .004 * up_}.get(do, .012 + .012 * up_); off = off * (1 if not c['hat'] else .45) * smoothstep(-.006, .014, hl - line_) + .002
+            hl, y_ = z - ze, fr - yh; line_ = np.interp(y_, (-.135, -.10, -.055, -.03, -.012, .01), (.068, .06, .035, .012, -.02, -.075 if do in ('short', 'quiff', 'afro', 'bun') else -.10)); mk = (B['head'] > .8) & (hl > line_); up_ = smoothstep(.03, .11, hl); off = {'short': .006 + .010 * up_, 'quiff': .004 + .016 * up_ * smoothstep(.05, -.12, y_) + .010 * up_, 'afro': .018 + .014 * up_, 'bun': .007 + .004 * up_}.get(do, .012 + .012 * up_); off = off * (1 if not c['hat'] else .45) * smoothstep(-.006, .014, hl - line_) + .002
             G['hair'] = _garment(B, mk, off, .010 if do != 'afro' else .022, sd + 3, 5)
             if do in ('long', 'bob'):                                          # locks that fall beside the face
                 lo = -.24 if do == 'long' else -.125; n1 = 30; pts = []
@@ -505,16 +510,16 @@ def person(c, f=0, cheer=0):
             v = i / (mm - 1); zz = z1 + (z0 - z1) * v
             for a_ in range(nn + 1): a = 2 * math.pi * a_ / nn; fl = .012 * math.sin(a * 7 + sd) * v; pts.append(((.165 + .075 * v + fl) * math.cos(a), -.005 + (.125 + .075 * v + fl) * math.sin(a), zz)); w = .55 * v; W[len(pts) - 1, B['names'].index('hips')] = 1 - w; W[len(pts) - 1, B['names'].index('thigh.' + ('L' if math.cos(a) > 0 else 'R'))] = w
         geo((np.array(pts), [(i * (nn + 1) + a, i * (nn + 1) + a + 1, (i + 1) * (nn + 1) + a + 1, (i + 1) * (nn + 1) + a) for i in range(mm - 1) for a in range(nn)], W, [a >= nn / 2 for i in range(mm - 1) for a in range(nn)]), mt if k == 'coat' else _wm('sk_', c['low'] or c['top'], .9))
-    geo(G['shoe'], _wm('shoe', ('#1a1816', '#b8b4aa', '#3a2a1e')[sd % 3], .6)); sc_ = J['head'] + V((0, 0, 0)); hc = V((0, yh - .045, ze + .035)); ht = c['hat']; mh = _wm('hair', c['hair'], .6)
+    geo(G['shoe'], _wm('shoe', ('#1a1816', '#b8b4aa', '#3a2a1e')[sd % 3], .6)); sc_ = J['head'] + V((0, 0, 0)); hc = V((0, yh - .045, ze + .035)); ht = c['hat']; mh = _wm('hair', c['hair'], .8)
     if ht not in ('helmet', 'copper') and 'hair' in G:
         geo(G['hair'], mh); geo(G['lock'], mh) if 'lock' in G else None
         if do == 'bun': rigid([sphere('bn', .042, (0, yh + .055, ze + .075), 12, 10)], 'head', mh)
     if k == 'hoodie' and ht != 'hood': rigid([torus('hd', .088, .034, (0, yh + .035, J['neck'].z + .015), 22, 8, rot=(.42, 0, 0))], 'chest', _wm('hd', c['top'], .95))
     if k == 'coat': rigid([torus('cl', .074, .020, (0, yh + .010, J['neck'].z + .018), 22, 8, rot=(.30, 0, 0))], 'chest', _wm('hd', c['top'], .95))
     if ht in ('beanie', 'hood', 'cap'):
-        d = sphere('ht', 1, tuple(hc + V((0, .0, .0))), 24, 16, (.094, .116, .108 if ht == 'beanie' else .096)); delete_low(d, hc.z + (-.02 if ht != 'hood' else -.1)); m = _wm('hat', c['top'] if ht == 'hood' else ('#3a4250', '#7a3a34', '#2c2c30')[sd % 3], .95); ob = [d]
+        d = sphere('ht', 1, tuple(hc + V((0, .0, .0))), 24, 16, (.088, .110, .100 if ht == 'beanie' else .090)); delete_low(d, hc.z + (-.02 if ht != 'hood' else -.1)); m = _wm('hat', c['top'] if ht == 'hood' else ('#3a4250', '#7a3a34', '#2c2c30')[sd % 3], .95); ob = [d]
         if ht == 'cap': o = sphere('br', 1, (0, yh - .165, ze + .052), 18, 6, (.074, .075, .006)); q = co(o); q[:, 2] -= (q[:, 0] / .074) ** 2 * .016 + np.maximum(0, -(q[:, 1] - yh + .165)) * .18; set_co(o, q); ob.append(o)
-        if ht == 'beanie': ob.append((lambda o: (set_co(o, co(o) * np.array((1, 1.22, 1)) + np.array(hc + V((0, 0, .008)))), o)[1])(torus('rm', .092, .014, (0, 0, 0), 24, 8)))
+        if ht == 'beanie': ob.append((lambda o: (set_co(o, co(o) * np.array((1, 1.22, 1)) + np.array(hc + V((0, 0, .008)))), o)[1])(torus('rm', .084, .013, (0, 0, 0), 24, 8)))
         rigid(ob, 'head', m)
     if ht == 'ears': rigid([sphere('e', .042, tuple(V((s * .092, yh - .035, ze - .005))), 10, 8, (.6, 1, 1.15)) for s in (-1, 1)], 'head', _wm('ear', '#a83a2a', .5)); rigid([torus('eb', .102, .009, tuple(V((0, yh - .035, ze + .018))), 20, 6, rot=(math.pi / 2, 0, 0))], 'head', _wm('dk', '#1c1c20', .6))
     if ht in ('helmet', 'copper'): hc = V((0, yh - .03, ze + .005)); cu = ht == 'copper'; rigid([sphere('he', .165, tuple(hc + V((0, .01, .01))), 24, 16)], 'head', pm('cwhel' + c['top'], '#8a6a3a' if cu else c['top'], .45, .8 if cu else 0)); rigid([sphere('vi', .135, tuple(hc + V((0, -.062, .01))), 20, 14, (.95, .8, .8 if not cu else .7))], 'head', pm('cwvis', '#141a22', .12, .3)); rigid([torus('hr', .125, .02, tuple(J['neck'] + V((0, -.0, .03))), 24, 8)], 'chest', _wm('jt', '#3a3c42', .7))
@@ -536,7 +541,7 @@ def _fish(c, f):
     t = f / 12 * 2 * math.pi; L = .34
     def g(u, v): x = (u - .5) * 2 * L; b = math.sin(math.pi * min(1, (u * .96 + .04)) ** .7) ** .8 * .105 if u < .86 else .02 + (u - .86) * .62; bend = math.sin(t - u * 3.4) * .055 * u; a = v * 2 * math.pi; return (x, math.cos(a) * b * .38 + bend, .5 + math.sin(a) * b)
     o = sheet('fi', 24, 12, g); fin = setm(from_data('fn', [(-.06, .0, .59), (.12, 0, .58), (.10, .01, .68)], [(0, 1, 2)], False), _wm('fi', c['col'], .4)); e = setm(sphere('e', .014, (-L * .78, -.03, .52), 8, 6), _wm('dk', '#101014', .2)); return [setm(o, _wm('fi', c['col'], .4)), fin, e]
-def crowd(key, cast, bands, lite=None, lum=.05, px=88.5, q=64, rest=.06, seed=5, idle=6, cheer=6, rim=1., hop=True, mid=.5, gap=.62, cap=66):
+def crowd(key, cast, bands, lite=None, lum=.05, px=88.5, q=64, rest=.06, seed=5, idle=6, cheer=6, rim=1., hop=True, mid=.5, gap=.62, cap=80):
     """People of the stage. cast: Cast('street', 8) and your changes. bands: [(x0, x1, y, z of their feet, how many, optional dict(rows=[...], scale=, roam=(m/s, half range), act=...))].
     The first `lite` people of the finished list stand on phones too. The middle 5 m get `mid` times the density. Needs no light: the sheet is lit here with the stage's key and sky hue, then scaled to mean luminance lum."""
     KIT['crowd'] = dict(key=key, cast=cast, bands=bands, lite=lite, lum=lum, px=px, q=q, rest=rest, seed=seed, idle=idle, cheer=cheer, rim=rim, hop=hop, mid=mid, gap=gap, cap=cap); r = random.Random(seed); pl = []
@@ -563,7 +568,7 @@ def _sheet(out):
             M = Matrix.Translation(((f + .5) * w, (r_ * cols + f) * 4. % 97, -(r_ + 1) * h + .035 * 1))
             for o in person(c, f if f < K['idle'] or c['kind'] == 'fish' else f - K['idle'], int(f >= K['idle'] and c['kind'] != 'fish')): o.matrix_world = M @ o.matrix_world; made.append(o)
     cam = link(bpy.data.objects.new('ccam', bpy.data.cameras.new('ccam'))); cam.data.type = 'ORTHO'; cam.data.ortho_scale = max(cols * w, n * h); cam.data.clip_end = 400; cam.location = (cols * w / 2, -60, -n * h / 2); cam.rotation_euler = (math.pi / 2, 0, 0); sc.camera = cam; wd = bpy.data.worlds.new('cw'); wd.use_nodes = True; hz = np.array(hexc(L['haze'][0])); hz = hz.mean() * .55 + hz * .45; wd.node_tree.nodes['Background'].inputs[0].default_value = (*hz, 1); wd.node_tree.nodes['Background'].inputs[1].default_value = .9; sc.world = wd
-    v = key_dir(K['key']); lam = [lamp(tuple(V((v.x * 1.6, v.y * .55, v.z)) * 50), 2.6, '#fff4e8', .25, 'SUN', (0, 0, 0)), lamp((-40, 34, 30), 1.6 * K['rim'], L['rimL'][0], .1, 'SUN', (0, 0, 0)), lamp((40, 34, 30), 1.6 * K['rim'], L['rimR'][0], .1, 'SUN', (0, 0, 0))]
+    v = key_dir(K['key']); lam = [lamp(tuple(V((v.x * 1.6, v.y * .55, v.z)) * 50), 2.6, '#fff4e8', .25, 'SUN', (0, 0, 0)), lamp((-40, 34, 30), 4.2 * K['rim'], L['rimL'][0], .1, 'SUN', (0, 0, 0)), lamp((40, 34, 30), 4.2 * K['rim'], L['rimR'][0], .1, 'SUN', (0, 0, 0))]
     S = 2 if KIT.get('fine') else 1; a, _e = _shot(f'{out}/crowd', cols * cw * S, n * ch * S, 24 if S == 2 else 16, True, 0.)
     if S == 2: p = a.copy(); p[..., :3] *= p[..., 3:]; p = (p[::2, ::2] + p[1::2, ::2] + p[::2, 1::2] + p[1::2, 1::2]) / 4; p[..., :3] /= np.maximum(p[..., 3:], 1e-4); a = p
     al = a[..., 3] > .6; g = LOOKGAIN = L['gain']; m = (a[..., :3][al] @ np.array([.2126, .7152, .0722])).mean(); a[..., :3] = soft_clip(a[..., :3] * K['lum'] / (2 * g) / m); d = np.dstack([SRGB(np.clip(a[..., :3], 0, 1)) * 255, a[..., 3] * 255]); d = dilate(d, 10); qq = K['q']
@@ -595,12 +600,12 @@ def end_walls(kind, m=None, m2=None):
         for i in range(4):
             a, b = Y[i] + .02, Y[i + 1] - .02; c, l = (a + b) / 2, b - a; o = from_data('jb', [(-X - w_, y_, z_) for y_ in (a, b) for w_, z_ in ((0, 0), (.0, .12), (.13, .38), (.18, 1.1), (.34, 1.1), (.39, .38), (.52, .12), (.52, 0))], [tuple(range(8)), tuple(range(15, 7, -1))] + [(k, (k + 1) % 8, 8 + (k + 1) % 8, 8 + k) for k in range(8)][:7], False); bevel(o, .02, 1); wall_add(setm(o, m), part(i)); wall_add(setm(from_data('ln', [(-X - .26, a, 1.1), (-X - .26, b, 1.1), (-X - .26, b, 2.35), (-X - .26, a, 2.35)], [(0, 1, 2, 3)], False), st), part(i), True)
             wall_add(_wl(lambda l_: rod(l_, [(-X - .26, a, 2.35), (-X - .26, b, 2.35)], .025, st, 5)), part(i)); wall_add(_wl(lambda l_: rod(l_, [(-X - .26, a, 1.05), (-X - .26, a, 2.4)], .03, st, 6)), 'fixed')
-        r = random.Random(3); wall_add([setm(_rock((-X - r.uniform(.05, .5), r.uniform(-.75, .75), r.uniform(.05, .2)), r.uniform(.1, .26), q), m) for q in range(7)], 'broken'); shards('stone', ('#8d8a90', '#6f6c74', '#a5a2a8'), sparks=True)
+        r = random.Random(3); mr = tx('concrete_wall_008', 1.2, '#b0adb2') if not m2 else m; wall_add([setm(_rock((-X - r.uniform(.05, .5), r.uniform(-.75, .75), r.uniform(.05, .2)), r.uniform(.1, .26), q), mr) for q in range(7)], 'broken'); shards('stone', ('#8d8a90', '#6f6c74', '#a5a2a8'), sparks=True)
     elif kind == 'balustrade':
         m = m or tx('marble_01', 2.4, '#b9bcc8', gloss=(.3, .6))
         for i in range(4):
             a, b = Y[i], Y[i + 1]; c, l = (a + b) / 2, b - a; wall_add(_wl(bx, (.34, l, .18), (-x, c, .09), m, bev=.02), 'fixed'); wall_add(_wl(bx, (.32, l - .01, .13), (-x, c, 1.02), m, bev=.02), part(i))
-            for k in range(int((l - .1) / .29)): wall_add(_wl(lathe, [(.05, .18), (.09, .32), (.04, .55), (.05, .96)], (-x, a + .14 + k * .29, 0), m, 6), part(i))
+            for k in range(int((l - .1) / .34)): wall_add(_wl(lathe, [(.05, .18), (.095, .32), (.04, .55), (.05, .96)], (-x, a + .2 + k * .34, 0), m, 5), part(i))
         for y in (-3.1, -.85, .85, 4.9): wall_add(_wl(bx, (.42, .36, 1.2), (-x, y, .6), m, bev=.02), 'fixed')
         wall_add(_wl(lathe, [(.1, 1.2), (.07, 1.28), (.24, 1.5), (.28, 1.66), (.2, 1.72), (.24, 1.78), (0, 1.74)], (-x, .85, 0), m, 14), 'fixed'); r = random.Random(4); wall_add([setm(_rock((-X - r.uniform(.05, .5), r.uniform(-.6, .6), r.uniform(.2, .28)), r.uniform(.08, .2), q), m) for q in range(7)], 'broken'); shards('stone', ('#b9bcc8', '#9a9daa', '#d0d2da'))
     elif kind == 'shelf':
@@ -639,7 +644,7 @@ def _walls(key, px=640, spp=48, q=72, lum=.045):
         bake(o); bm = bmesh.new(); bm.from_mesh(o.data)
         if int(o['part']) < 8 and not o.name.startswith('bk'): bmesh.ops.recalc_face_normals(bm, faces=bm.faces)                                        # the bake looks outward from every face
         bm.to_mesh(o.data); bm.free()
-    o = join('endwall', obs); active(o); o.data.update(); mod(o, 'TRIANGULATE'); uv = o.data.uv_layers.new(name='bk'); o.data.uv_layers.active = uv; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.004); bpy.ops.object.mode_set(mode='OBJECT'); sc = bpy.context.scene; pf = np.empty(len(o.data.polygons), 'i'); o.data.attributes['part'].data.foreach_get('value', pf); gone = np.zeros(len(o.data.vertices), bool); gone[[v for q_, k_ in zip(o.data.polygons, pf) if k_ & 7 == 2 for v in q_.vertices]] = True; P0 = co(o).copy(); P1 = P0.copy(); P1[gone] += [2.2, 0, 0]; set_co(o, P1)      # rubble is baked in the open, or it leaves black spots on the whole wall
+    o = join('endwall', obs); active(o); o.data.update(); mod(o, 'TRIANGULATE'); uv = o.data.uv_layers.new(name='bk'); o.data.uv_layers.active = uv; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.004); bpy.ops.object.mode_set(mode='OBJECT'); sc = bpy.context.scene; pf = np.empty(len(o.data.polygons), 'i'); o.data.attributes['part'].data.foreach_get('value', pf); gone = np.zeros(len(o.data.vertices), bool); gone[[v for q_, k_ in zip(o.data.polygons, pf) if k_ & 7 == 2 for v in q_.vertices]] = True; P0 = co(o).copy(); P1 = P0.copy(); P1[gone] += [2.2, 0, 0]; mid_ = np.zeros(len(P0), bool); mid_[[v for q_, k_ in zip(o.data.polygons, pf) if k_ & 7 == 1 for v in q_.vertices]] = True; P1[mid_] -= [2.6, 0, 0]; set_co(o, P1)      # rubble is baked in the open, or it leaves black spots on the whole wall; the part that breaks away too, or the ends beside the gap are black
     im = bpy.data.images.new('wb', px, px, alpha=False, float_buffer=True); im.colorspace_settings.name = 'Non-Color'
     for m in {s.material for s in o.material_slots if s.material}: n = m.node_tree.nodes.new('ShaderNodeTexImage'); n.image = im; m.node_tree.nodes.active = n
     for q_ in bpy.data.objects: q_.visible_camera = True; q_.is_holdout = False

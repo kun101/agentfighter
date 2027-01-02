@@ -94,6 +94,8 @@ export class VFX {
   // colour h with its strongest channel at k, mixed by m towards hot cream
   hue(h, k = 1, m = 0) { const c = this.c.set(h), q = k / Math.max(c.r, c.g, c.b, .01), f = (v, w) => (v * q) * (1 - m) + w * k * m; return [f(c.r, 1), f(c.g, .87), f(c.b, .69)]; }
   light(x, y, z, h, v) { const l = this.lights[0].v < this.lights[1].v ? this.lights[0] : this.lights[1]; l.p.position.set(x, y, z); l.p.color.set(h); l.v = Math.min(v, 6); }
+  // white and green look far brighter than blue and red of the same strength: 1 for violet, .87 orange, .7 green, .62 white
+  calm(h) { const c = this.c.set(h); return 1.1 - .5 * (c.r * .21 + c.g * .72 + c.b * .07) / Math.max(c.r, c.g, c.b, .01); }
   // ---- layers ----
   // threads that shoot out from the contact and tear apart; base = middle direction, w = half the cone
   fan(x, y, z, base, w, n, len, life, c, o) { n = Math.max(2, Math.round(n * [.5, .75, 1][this.tier])); for (let i = 0; i < n; i++) { const a = base + ((i + rnd(.1, .9)) / n * 2 - 1) * w, q = len * rnd(.6, 1.15); this.add('strand', x, y, z + rnd(-.06, .06), Object.assign({ vx: Math.cos(a), vy: Math.sin(a), vz: rnd(-.25, .25), s: q * rnd(.3, .5), st: q * .5, ex: 1, as: 1 + rnd(.05, .3), life: life * rnd(.8, 1.2), c, e0: .02, e1: .75, add: .6 }, o, o && o.wide ? { s: q * rnd(.55, .9), as: 1 + rnd(.35, .8), rv: 0 } : null)); } }
@@ -101,7 +103,7 @@ export class VFX {
   rods(x, y, z, dir, n, v0, v1, h, o) { n = Math.ceil(n * [.5, .75, 1][this.tier]); const c = this.hue(h, 2.6, .55), c1 = this.hue(h, 1.7), c2 = this.hue(h, .3); for (let i = 0; i < n; i++) { const a = o && o.any ? rnd(0, 6.3) : rnd(-1.05, 1.05) * (Math.random() < .15 ? 1.5 : .9) + .12, v = rnd(v0, v1); this.add('rod', x, y, z + rnd(-.2, .25), Object.assign({ vx: Math.cos(a) * v * dir, vy: Math.sin(a) * v, vz: rnd(-.02, .045), g: .004, d: .92, zb: rnd(-.1, .7), add: .6, s: rnd(.010, .018), st: rnd(.03, .075), life: rnd(14, 34), c, c1, c2 }, o && o.p)); } }
   glints(x, y, z, n, h, v = .05, o) { n = Math.ceil(n * [.5, .75, 1][this.tier]); const c = this.hue(h, 2.6, .4); for (let i = 0; i < n; i++) { const a = rnd(0, 6.3), q = rnd(.2, 1) * v; this.add('glow', x + rnd(-.05, .05), y + rnd(-.05, .05), z + rnd(0, .25), Object.assign({ vx: Math.cos(a) * q, vy: Math.sin(a) * q + .003, vz: rnd(-.01, .02), d: .9, g: .0002, s: rnd(.022, .040), life: rnd(20, 45), c, tw: 1, zb: .5, add: .7 }, o)); } }
   puffs(x, y, z, n, s, dir, o) { if (!this.tier) n = Math.ceil(n * .4); for (let i = 0; i < n; i++) this.add('smoke', x + rnd(-.08, .08), y + rnd(-.1, .1), z + rnd(-.08, .08), Object.assign({ vx: dir * rnd(.012, .05), vy: rnd(-.004, .016), d: .9, s: s * rnd(.8, 1.2), grow: s * .045, life: rnd(26, 40), c: [.56, .54, .52], a: .42 }, o)); }
-  star(x, y, z, s, life, h, k = 2.6) { this.add('star', x, y, z, { s: s * 1.15, life, c: this.hue(h, k), dec: .62, hot: 1, e0: .02, e1: .25, zb: 1, add: .6, rv: .05 }); this.add('glow', x, y, z, { s: s * .36, life, c: this.hue(h, k, .5), dec: .5, hot: 1, zb: 1 }); this.add('glow', x, y, z, { s: s * 1.5, life: life + 3, c: this.hue(h, .32), zb: .6 }); }
+  star(x, y, z, s, life, h, k = 2.6, zb = 1) { k *= this.calm(h); this.add('star', x, y, z, { s: s * 1.15, life, c: this.hue(h, k), dec: .62, hot: 1, e0: .02, e1: .25, zb, add: .6, rv: .05 }); this.add('glow', x, y, z, { s: s * .36, life, c: this.hue(h, k, .5), dec: .5, hot: 1, zb }); this.add('glow', x, y, z, { s: s * 1.5, life: life + 3, c: this.hue(h, .32), zb: .6 }); }
   spray(x, y, z, dir, n, id) {
     const t = SPRAY[id]; if (!t) return; n = Math.ceil(n * [.4, .7, 1][this.tier]); const fly = (k, v0, v1, o) => { const a = rnd(-.6, .6) + .15, v = rnd(v0, v1); this.add(k, x, y, z + rnd(-.05, .2), Object.assign({ vx: Math.cos(a) * v * dir, vy: Math.sin(a) * v + .012, vz: rnd(-.015, .03) }, o)); };
     if (t === 'volt') { this.quad(x, y, z, 1, dir); return; }
@@ -127,9 +129,9 @@ export class VFX {
   hit(x, y, z, dir, pw, kind = 'hit', who = '', h, by = '') {
     if (ELEM[by] && (kind === 'hit' || kind === 'special' && by === 'gemini')) h = ELEM[by][pw > 1 ? 1 : 0]; const e = EDGE[kind] && !(kind === 'hit' && h) ? EDGE[kind] : h && !/^#fff/i.test(h) ? h : EDGE.hit, c = kind === 'hit' && !h && pw > 1 ? '#FF8A2E' : e, i = pw - 1, rapid = kind === 'rapid', low = y < .5, body = !low && y < 1.2, base = dir > 0 ? 0 : PI, strong = pw > 2 || kind === 'counter' && pw > 1;
     if (!rapid) this.light(x - dir * .1, y + .1, 1.2, c, [1.6, 2.3, 3.2][i]);
-    if (kind !== 'wall') this.star(x, y, z, [.42, .62, .84][i] * (body && pw < 3 ? .8 : 1), [4, 5, 6][i], c);
+    if (kind !== 'wall') this.star(x, y, z, [.42, .62, .84][i] * (body && pw < 3 ? .8 : 1), [4, 5, 6][i], c, 2.6, by === 'muse' ? .35 : 1);
     const tn = rapid ? [.7, -.44, .17][this.turn++ % 3] * dir : 0, w = low ? .35 : .96;
-    this.fan(x + dir * .05, y, z - .25, base + tn, w, [8, 12, 13][i], [.9, 1.35, 1.7][i], [10, 14, 17][i], this.hue(c, [1.9, 1.9, 1.6][i], .12), { zb: .1 });
+    this.fan(x + dir * .05, y, z - .25, base + tn, w, [8, 12, 13][i] * (low ? .5 : 1), [.9, 1.35, 1.7][i], [10, 14, 17][i], this.hue(c, [1.9, 1.9, 1.6][i] * this.calm(c) * (low ? .7 : 1.1), .12), { zb: .1 });
     if (pw > 1 && !rapid) this.fan(x, y, z - .35, base + .3 * dir, w * 1.4, [0, 4, 7][i], [0, 1.15, 1.6][i], [0, 18, 25][i], [.56, .55, .54], { add: 0, lit: 1, a: .5, e0: .04, e1: .85, zb: .5, wide: 1 });
     if (strong) this.fan(x, y, z - .45, base, 1.5, kind === 'counter' ? 6 : 4, 1.7, 11, [.012, .01, .014], { add: 0, a: .8, s: .42, e1: .7 });
     this.rods(x, y, z, dir, [12, 24, 38][i] * (rapid ? .5 : 1), .05, [.12, .16, .19][i], c);
@@ -156,6 +158,8 @@ export class VFX {
   dust(x, n = 5, k = 1, c = this.gnd) { for (let i = 0; i < n; i++) { const q = rnd(-1, 1); this.add('smoke', x + q * .2, .12 + rnd(0, .03), rnd(-.3, .4), { vx: q * .045 * k, vy: rnd(.001, .006) * k, vz: rnd(-.005, .015), d: .93, s: rnd(.28, .42) * k, as: .62, grow: .013 * k, life: rnd(26, 44), c, a: .5 }); } }
   // energy let go in all directions: threads behind, splinters and glints in front
   burst(x, y, h, n = 40, v = .12, k = 1) { const c = this.hue(h, .9, .05); this.fan(x, y, -.35, 0, PI, 6 + 10 * k, .5 + .9 * k, 10 + 6 * k, c); this.rods(x, y, .1, 1, Math.min(n * .5, 26), v * .35, v, h, { any: 1 }); this.glints(x, y, .1, Math.min(n * .6, 30), h, v * .6); this.add('glow', x, y, -.3, { s: .5 + k * .9, life: 9, c: this.hue(h, .55) }); if (k < .7) this.star(x, y, .1, .3, 3, h, 2.2); this.light(x, y, 1, h, 2 + 4 * k * k); }
+  // the floor under a rising blow: dust pressed outwards, threads torn upwards, and the fighter's own matter
+  rise(x, h, id, dir) { this.dust(x, 7, 1.3); this.fan(x, .05, -.3, PI / 2, .3, 5, 1.7, 16, this.hue(h, 1.1 * this.calm(h), .1)); this.fan(x, .05, .1, PI / 2, .8, 3, .6, 11, this.hue(h, .8 * this.calm(h), .1)); this.element(id, x, .3, .1, dir, 2); this.glints(x, .25, .1, 10, h, .07, { vy: .05 }); this.light(x, .5, 1.5, h, 2); }
   // quiet power: a few threads rising off a body (what used to be a hoop)
   pulse(x, y, h, k = 1) { this.fan(x, y, -.35, PI / 2, 2.2, 6 + 5 * k, .5 + .4 * k, 14, this.hue(h, .8)); this.glints(x, y, .1, 10 + 8 * k, h, .07); this.light(x, y, 1, h, 1.5 + k); }
   charge(x, y, h, r = 1.1) { const c = this.col(h, 2.2); for (let i = 0; i < 3; i++) { const a = rnd(0, 6.3), q = rnd(.6, 1) * r; this.add('spark', x + Math.cos(a) * q, y + Math.sin(a) * q, rnd(-.2, .5), { vx: -Math.cos(a) * q / 15, vy: -Math.sin(a) * q / 15, s: .01, st: .6, tr: 1, life: 14, c }); } }
@@ -214,9 +218,9 @@ const TVS = `attribute vec3 tT; attribute vec4 tU; attribute vec4 tC; attribute 
 void main(){ vU = vec4(tU.xyz, tI); vC = tC; vG = tG; vec4 c = viewMatrix * vec4(position, 1.); vec3 s = cross((viewMatrix * vec4(tT, 0.)).xyz, -c.xyz); float l = length(s); s = l > 1e-5 ? s / l : vec3(0., 1., 0.); vA = s.xy;
  vH = vec3(0.); for (int i = 0; i < 2; i++) { vec3 o = uHitP[i] - position; vH += uHitC[i] / (.35 + dot(o, o) * 1.6); } c.xyz += s * tU.y * tU.w; gl_Position = projectionMatrix * c; }`;
 const TFS = `uniform sampler2D uAtlas; uniform vec3 uAmb, uKey, uKeyD, uRim, uRim2; varying vec4 vU; varying vec4 vC; varying vec4 vG; varying vec2 vA; varying vec3 vH;
-void main(){ float cell = floor(vU.w + .01), age = clamp(vU.z, 0., 1.); vec2 p = vec2(min(vU.x * 1.6 - .72, 1.), clamp(vU.y, -1., 1.));
+void main(){ float cell = floor(vU.w + .01), age = clamp(vU.z, 0., 1.); vec2 p = vec2(min(vU.x * 1.3 - .3, 1.), clamp(vU.y, -1., 1.));
  float l = clamp(log2(max(length(dFdx(p)), length(dFdy(p))) * 120.), 0., 3.); vec4 t = textureLod(uAtlas, (vec2(mod(cell, 4.), floor(cell / 4.)) + (p * .5 + .5) * .9375 + .03125) * .25, l);
- float e = mix(.05, .9, pow(age, 1.2)), d = t.a * (.55 + .9 * t.b), a = smoothstep(e, e + .26, d) * vC.a * smoothstep(0., .05, vU.x) * smoothstep(1., .85, abs(vU.y)); if (a < .004) discard;
+ float e = mix(-.02, .85, pow(age, 1.3)), d = t.a * (.55 + .9 * t.b), a = smoothstep(e, e + .55, d) * vC.a * smoothstep(0., .05, vU.x) * smoothstep(1., .85, abs(vU.y)); if (a < .004) discard;
  vec2 n = t.rg * 2. - 1.; vec3 N = normalize(vec3(vec2(vA.y, -vA.x) * n.x + vA * (n.y + vU.y * .5), .6));
  vec3 L = uAmb + uKey * pow(dot(N, uKeyD) * .5 + .5, 2.) + uRim * pow(max(dot(N, vec3(-.859, .42, -.28)), 0.), 2.) + uRim2 * pow(max(dot(N, vec3(.859, .42, -.28)), 0.), 2.) + vH;
  vec3 c = min(vC.rgb * L * .318, vec3(.8)) * vG.a; float hot = smoothstep(e + .12, e + .6, d) * (1. - age);
@@ -270,7 +274,8 @@ export class Trails {
     for (const r of this.l) { if (!r.on) continue; const s = this.s[r.i], p = r.p, n = r.n; if (n < 2) continue; if (s.t - p[(n - 1) * 4 + 3] > r.life && s.r !== r) { r.on = 0; continue; } if (r.i === hide) continue;
       let len = 0; for (let i = 1; i < n; i++) len += Math.hypot(p[i * 4] - p[i * 4 - 4], p[i * 4 + 1] - p[i * 4 - 3], p[i * 4 + 2] - p[i * 4 - 2]); if (len < .3) continue; const M = r.m, W = r.w * Math.min(1, .35 + len * .8), al = r.a * Math.min(1, (len - .25) * 4);
       for (let L = 0; L < many; L++, lay++) { const [dz, lw, nc] = LAY[L], cell = 4 + (M.n - 4 + nc + r.sd) % 4, flip = (nc + r.sd) % 2 ? -1 : 1;
-        for (let k = 0; k <= TS; k++) { const u = k / TS, f = (1 - u) * (n - 1), i = Math.min(n - 2, Math.floor(f)), x = f - i, a = Math.max(0, i - 1) * 4, b = i * 4, c = b + 4, d = Math.min(n - 1, i + 2) * 4, x2 = x * x, x3 = x2 * x; // a soft curve near the places, u 0 at the fist
+        let at = n - 2, done = 0, sg = 0; const gap = i => Math.hypot(p[i * 4 + 4] - p[i * 4], p[i * 4 + 5] - p[i * 4 + 1], p[i * 4 + 6] - p[i * 4 + 2]); sg = gap(at);
+        for (let k = 0; k <= TS; k++) { const u = k / TS, go = u * len; while (at > 0 && go > done + sg) { done += sg; sg = gap(--at); } const i = at, x = 1 - Math.min(1, (go - done) / Math.max(sg, 1e-4)), a = Math.max(0, i - 1) * 4, b = i * 4, c = b + 4, d = Math.min(n - 1, i + 2) * 4, x2 = x * x, x3 = x2 * x; // a soft curve near the places, u 0 at the fist
           for (let m = 0; m < 3; m++) { const B = p[b + m], D = p[c + m], A0 = i ? p[a + m] : 2 * B - D, E = i < n - 2 ? p[d + m] : 2 * D - B; q[m] = (A0 + 4 * B + D + 3 * (D - A0) * x + 3 * (A0 - 2 * B + D) * x2 + (3 * B - A0 - 3 * D + E) * x3) / 6; q[m + 3] = .5 * (D - A0) + (A0 - 2 * B + D) * x + .5 * (3 * B - A0 - 3 * D + E) * x2; }
           const age = (s.t - (p[b + 3] + (p[c + 3] - p[b + 3]) * x)) / r.life, w = W * lw * (.35 + .65 * Math.min(1, u * 4)) * (1 - .55 * u * u) * (1 + .35 * Math.max(0, age));
           for (const y of [-1, 1]) { const i3 = v * 3, i4 = v * 4; P[i3] = q[0]; P[i3 + 1] = q[1]; P[i3 + 2] = q[2] + dz; T[i3] = q[3]; T[i3 + 1] = q[4]; T[i3 + 2] = q[5]; U[i4] = u; U[i4 + 1] = y * flip; U[i4 + 2] = age; U[i4 + 3] = w * flip; C[i4] = M.c[0]; C[i4 + 1] = M.c[1]; C[i4 + 2] = M.c[2]; C[i4 + 3] = al; G[i4] = r.g[0]; G[i4 + 1] = r.g[1]; G[i4 + 2] = r.g[2]; G[i4 + 3] = M.v; N[v++] = cell; } } } }

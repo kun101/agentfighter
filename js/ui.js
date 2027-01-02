@@ -64,7 +64,7 @@ const UI = (() => {
   });
   root.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const b = e.target.closest('[data-a]'); if (b && !b.disabled) select(b, b === sel); });
   return {
-    live: true, heads: () => paintHeads(),
+    live: true, heads: () => paintHeads(), headTop,
     // keep: re-select the same action after a re-render, so navigation doesn't jump
     mount(s, cls, html, keep) {
       const was = keep && sel ? sel.dataset.a : null, top = keep ? root.scrollTop : 0;
@@ -220,6 +220,8 @@ function hudLamp(x, s, on) {
   barPath(x, 0, 0, w, h, h * SLANT); x.fillStyle = on ? vramp(x, 0, h, 0, '#fff0c4', .45, '#ffc247', 1, '#f08a1c') : vramp(x, 0, h, 0, '#0c0a0e', 1, '#1f1b23'); x.fill();
 }
 function hudCell(x, h, col, on) { const w = h * 1.75; x.translate(3, 3); barPath(x, -1.5, -1.5, w + 3, h + 3, (h + 3) * SLANT); x.fillStyle = 'rgba(9,7,12,.9)'; x.fill(); barPath(x, 0, 0, w, h, h * SLANT); x.fillStyle = on ? col : '#3a3542'; x.fill(); if (on) { x.fillStyle = 'rgba(255,255,255,.4)'; barPath(x, h * SLANT * .8, 0, w, 1.2, .2); x.fill(); } }
+// how much closer each bust is brought, so six very different heads read at the same size
+const BUST = { claude: 1.3, gpt: 1.22, gemini: 1.22, grok: 1.16, deepseek: 1.1 };
 // chest-up in front of the frame: the head stands over the plate, the chest ends at its lower edge
 function hudBust(f, expr, G) {
   const d = f.def, id = (d.isAGI ? 'agi' : (d.base || d).id) + '/' + (d.skin || 'std'), im = G3.portrait(d, expr), q = Hud.map.get('b' + id + expr); if (q) return q; if (!im) return expr === 'hurt' ? hudBust(f, 'angry', G) : null;
@@ -227,7 +229,7 @@ function hudBust(f, expr, G) {
   return hudSprite('b' + id + expr, G.pw + 40, top + G.ph, x => {
     const sk = (G.ph - 6) * SLANT, cut = cutout(im); x.translate(20, 0); x.beginPath(); x.moveTo(3, top + G.ph - 3); x.lineTo(3 + sk, top + 3);
     if (cut) { x.lineTo(-20, top + 3); x.lineTo(-20, 0); x.lineTo(G.pw + 20, 0); x.lineTo(G.pw + 20, top + 3); } x.lineTo(G.pw - 3 + sk, top + 3); x.lineTo(G.pw - 3, top + G.ph - 3); x.closePath(); x.clip();
-    if (cut) x.drawImage(im, (G.pw + sk) / 2 - G.B * .53, 0, G.B, G.B); else { const s = G.pw * 1.16; x.drawImage(im, (G.pw + sk - s) / 2, top + 1 - s * .14, s, s); }
+    if (cut) { const z = BUST[(d.base || d).id] || 1, q = G.B * z, y = Math.min(0, 5 - (UI.headTop ? UI.headTop(im) : 0) / im.height * q); x.drawImage(im, (G.pw + sk) / 2 - q * .53 + G.B * .01, y, q, q); } else { const s = G.pw * 1.16; x.drawImage(im, (G.pw + sk - s) / 2, top + 1 - s * .14, s, s); }
     x.fillStyle = vramp(x, top + G.ph * .55, top + G.ph, 0, 'rgba(13,11,17,0)', 1, 'rgba(13,11,17,.55)'); x.globalCompositeOperation = 'source-atop'; x.fillRect(-20, top, G.pw + 40, G.ph);
   });
 }
