@@ -20,7 +20,7 @@ def wardrobe(K, only=('torso', 'legs', 'waist', 'head', 'arms')):
     if T: add('torso', T.steel, K)
     if A: add('arms', A.parts, K)
     if G: add('legs', G.steel, K); add('legs', G.boots, K)
-    A and A.padded(K, out)
+    A and A.padded(K, out); A and A.cuffed(K, out)
     for o in out: n = sum(len(p.vertices) - 2 for p in o.data.polygons); o['tris'] = min(n, int(o.get('tris') or n))
     return out
 def tidy(parts):

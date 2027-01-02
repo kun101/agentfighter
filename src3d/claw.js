@@ -36,12 +36,13 @@ export function claw(a) {
 const SWEEP = { skirtT: 1, skirtM: .95, skirtL: .30, capeE: .95, tabB: .45 }; // how far a breeze in the scene turns each piece to the side he faces
 const RISE = { skirtT: .62, skirtM: 1.18 }; // and how steeply it falls there: the long edge high, the torn edge below it
 const AWAY = { skirtT: 1, capeE: 1, skirtM: .55, skirtL: .15, tabB: .5 };
-// two helper bones on each side: the shoulder plates and the top of the sleeve follow the swing of the arm without its turning, and the knee cap takes half the bend of the knee
+// three helper bones on each side: the shoulder plates and the top of the sleeve follow the swing of the arm without its turning, the knee cap takes half the bend of the knee, and the cuff half the turn of the hand
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion();
 function helpers(a) {
   const b = a.bones, R = a.R; for (const s of ['L', 'R']) {
-    const pad = b[`clavpad${s}0`], cap = b[`shincap${s}0`], u = R['uarm' + s], c = R['clav' + s], t = R['thigh' + s], k = R['shin' + s];
+    const pad = b[`clavpad${s}0`], cap = b[`shincap${s}0`], u = R['uarm' + s], c = R['clav' + s], t = R['thigh' + s], k = R['shin' + s], w = b[`wristpad${s}0`], f = R['farm' + s], h = R['hand' + s];
     if (pad) { q0.copy(c.q).multiply(b['uarm' + s].quaternion).multiply(q1.copy(u.q).invert()); p.copy(a.dir['uarm' + s]).normalize(); q.copy(p).applyQuaternion(q0); q0.setFromUnitVectors(p, q); pad.quaternion.copy(c.q).invert().multiply(q0).multiply(R[`clavpad${s}0`].q); }
+    if (w) { q0.copy(f.q).multiply(b['hand' + s].quaternion).multiply(q1.copy(h.q).invert()); if (q0.w < 0) q0.set(-q0.x, -q0.y, -q0.z, -q0.w); q1.identity().slerp(q0, .5); w.quaternion.copy(f.q).invert().multiply(q1).multiply(R[`wristpad${s}0`].q); } // a hand turned right over no longer wrings the wrist to a thread
     if (cap) { q0.copy(t.q).multiply(b['shin' + s].quaternion).multiply(q1.copy(k.q).invert()); if (q0.w < 0) q0.set(-q0.x, -q0.y, -q0.z, -q0.w); q1.identity().slerp(q0, .55); cap.quaternion.copy(t.q).invert().multiply(q1).multiply(R[`shincap${s}0`].q); const o = R[`shincap${s}0`]; q.set(0, 0, 1).applyQuaternion(q1).applyQuaternion(q0.copy(t.q).invert()); cap.position.copy(o.lp).addScaledVector(q, -.042 * Math.min(1, 2.2 * Math.acos(Math.min(1, Math.abs(q1.w))) / .9)); } // a bent knee is flatter: the cap comes closer
   }
 }
