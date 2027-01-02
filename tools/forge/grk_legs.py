@@ -117,6 +117,7 @@ def shoe(x, s):
                 a = math.pi * j / (m - 1); g = 0.
                 if fine: cap = smoothstep(.735, .75, l); g = .0028 * cap - .0016 * math.exp(-((l - .735) / .006) ** 2) + .0005 * nzz_(l * 30, a * 6) + (.0022 * math.sin(l * 60 + a * 2) * math.exp(-((l - .60) / .07) ** 2)) - .0018 * math.exp(-((l - .28 + .08 * abs(math.cos(a))) / .006) ** 2)
                 P[i, j] = up(min(max(l, .004), .996), a, g)
+        c0 = np.array(W(.004, 0, .022)); P = np.concatenate([[c0 + (P[0] - c0) * f - np.array(d) * b for f, b in ((.02, .0075), (.55, .0065), (.90, .0030))], P])     # the back of the heel, closed
         o = grid('boot', P, False, out=W(.5, 0, .04)); dye(o, M['lea'], 'boot', .14, 24); return o
     lo, hi = body(13, 11, False), body(150, 90, True); c = (co(hi) - np.array(heel)) @ np.array(d) / LEN; col = np.array(c_('boot'))[None] * np.clip(1 + .3 * nz(co(hi), 24, 1, 3), .4, 1.7)[:, None]; e = np.exp(-((c - .752) / .006) ** 2)[:, None]; col = col * (1 - e) + np.array(c_('#59636A')) * e; z = co(hi)[:, 2]; du = smoothstep(.065, .02, z)[:, None] * .5; tint(hi, col * (1 - du) + np.array(c_('#4A4641')) * du); late(lo, hi); wt(lo); lo['texel'] = 1.2; lo['nocull'] = 1; parts.append(lo)
     # shaft: padded collar between the boot and the shin straps
