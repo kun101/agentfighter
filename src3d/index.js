@@ -202,7 +202,7 @@ G3.fight = function (g, view) { // view: { W, H, GROUND, zoom, fx, sx, sy }
   effects(g, Xw, Yw, nf ? 1 : 0, view, sub, df); vrest += df; const vn = Math.floor(vrest + 1e-4); vfx.step(vn); vrest -= vn; vfx.weather(stage.look.parts, stage.look.pc, mid, G3.tier < 2);
   fightCues(g, df); floor.material.userData.u.uDim.value = lerp(.25, 1, stage.dim.value);
   const E = fightEye(g, z, dr); lights((g.fighters[0].x + g.fighters[1].x) / 200, Math.abs(g.fighters[0].x - g.fighters[1].x) / 200 + 1.7); planeCam(Xw(lx(0) + g.camX), Xw(lx(W) + g.camX), Yw(ly(H)), Yw(ly(0)), mid + (view.fx - W / 2) / 100 * (1 - 1 / z) + E.x, E.y, DIST / z); if (E.r) { cam.rotation.z = E.r; cam.updateMatrixWorld(); }
-  direct(g, sh, dr); const sm = post.fin.uniforms.smear.value; const pw = calmCam() || /^[ICW]|K[23]/.test(G3.cineId || '') ? 0 : g.frameFx ? .16 - .09 * G3.cine : g.freeze > 30 ? .10 : clamp((g.kz || 0) * 1.1, 0, .07) * (g.projs.some(p => p.isSuper) ? .2 : 1); /* many small blows in a row would keep the whole picture smeared */ sm.z += (pw - sm.z) * (pw > sm.z ? 1 : .25); if (sm.z < .004) sm.z = 0;
+  direct(g, sh, dr); const sm = post.fin.uniforms.smear.value; const pw = calmCam() || /^[ICW]|K[23]/.test(G3.cineId || '') ? 0 : g.frameFx ? .10 - .05 * G3.cine : g.freeze > 30 ? .06 : clamp((g.kz || 0) * .7, 0, .045) * (g.projs.some(p => p.isSuper) ? .2 : 1); /* many small blows in a row would keep the whole picture smeared */ sm.z += (pw - sm.z) * (pw > sm.z ? 1 : .25); if (sm.z < .004) sm.z = 0;
   const fx = g.koInfo && g.koInfo.t < 30 ? g.koInfo.def : g.freeze > 0 ? g.freezeBy : null; if (fx) { const q = new THREE.Vector3(Xw(fx.x), Yw(fx.y) + 1.1, 0).project(cam); sm.x = q.x * .5 + .5; sm.y = q.y * .5 + .5; } else { sm.x = .5; sm.y = .45; }
   present();
 };
