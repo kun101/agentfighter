@@ -17,7 +17,7 @@ export const LOOK = {
   runway: { sky: ['#3f7fd0', '#dff0ff', '#9fc0e0'], key: ['#fff6e8', 4.05, 2.0, 5.4, 5.4], rimL: ['#ffffff', 4.3], rimR: ['#bfe0ff', 3.6], floor: '#aab6c6', gloss: .3, parts: 'dust', pc: '#ffffff', accent: '#9fd6ff', haze: ['#c6d0d8', .0035], gain: 0.54, sat: 1.1, gsat: 1.1, gk: 0.95, grade: D },
   trench: { sky: ['#02060f', '#0c4a78', '#04121f'], key: ['#f6f8f2', 3.8, -1.4, 5.2, 5.8], rimL: ['#6f95ff', 6.8], rimR: ['#4fdcff', 8.0], floor: '#123244', gloss: .5, parts: 'bubbles', pc: '#bdf0ff', accent: '#45d8ff', haze: ['#34687a', .020], gain: 0.7, sat: 0.68, gsat: 0.8, gk: 0.8, grade: S },
   paris: { sky: ['#3a3560', '#ffb27a', '#5a4a4a'], key: ['#fff0dc', 3.8, 2.0, 4.6, 5.8], rimL: ['#ffb070', 7.6], rimR: ['#9db0ff', 7.0], floor: '#7a6a66', gloss: .45, parts: 'petals', pc: '#dca8a8', accent: '#ffb878', haze: ['#c8a294', .006], gain: 0.66, sat: 0.86, gsat: 0.9, gk: 1.0, grade: W },
-  core: { sky: ['#06020c', '#5a10a0', '#12041e'], key: ['#fff0f4', 3.35, 1.4, 4.8, 6.0], rimL: ['#3fd8ff', 8.4], rimR: ['#ff3f74', 8.8], floor: '#170a22', gloss: .9, parts: 'embers', pc: '#ff5a8a', accent: '#ff3b6c', haze: ['#5a3a80', .010], gain: 0.62, sat: 0.76, gsat: 0.85, gk: 1.0, grade: N },
+  core: { sky: ['#0c0a14', '#8a5e62', '#1a141c'], key: ['#fff0f4', 3.35, 1.4, 4.8, 6.0], rimL: ['#3fd8ff', 8.4], rimR: ['#ff3f74', 8.8], floor: '#1c1a22', gloss: .6, parts: 'embers', pc: '#ffb088', accent: '#ff3b6c', haze: ['#54485a', .0032], gain: 0.62, sat: 0.84, gsat: 0.85, gk: 1.0, grade: N },
 };
 // the room fighters reflect: the stage's hue at low strength, a soft lamp in front and above, and a narrow strip in each edge colour so metal, glass and leather get clean highlights
 export function envScene(k) {

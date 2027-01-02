@@ -721,34 +721,257 @@ def plaza():
     return dict(far=90, ridge2=70, ridge1=42, phone=15, heart=11, tree=8, near=5, ground=0)
 
 def runway():
-    asp = tx('asphalt_02', 4, '#a8b0bc', gloss=(.3, .8), bump=.6); ground(asp); wh = pm('pw', '#f4f4f0', .6); yl = pm('py', '#f5b81e', .6); cor = pm('cor', '#c8d2de', .35, .6); dk = pm('dkm', '#28323f', .4, .5); glass = pm('glass', '#274a6a', .08, .6); body = pm('body', '#f4f7fb', .2, .1, coat=.6); blue = pm('blu', '#2a78d8', .25, .1, coat=.6); conc = tx('concrete_wall_008', 4, '#d8dce4'); hill = tx('aerial_rocks_02', 10, '#8aa890')
-    for i in range(-9, 10): bx('ground', (2.0, .3, .01), (i * 3.6, 1.9, .003), wh)
-    bx('ground', (80, .14, .01), (0, 4.2, .003), yl); bx('ground', (80, .14, .01), (0, 4.5, .003), yl)
-    for cx in (-9, 9): [bx('ground', (.28, 2.4, .01), (cx + q * .55, -.6, .003), wh) for q in range(-3, 4)]
-    text('ground', '365', (0, -.5, .004), 2.2, wh, rot=(0, 0, 0), depth=.002)
-    ridge('ridge1', 75, 8, hill, 4.4, rough=.7)
-    lathe('tower', [(1.7, 0), (1.35, 1), (1.2, 11), (1.9, 12.4), (2.9, 13)], (-16, 34, 0), conc, 40); lathe('tower', [(2.9, 13), (3.5, 15.4)], (-16, 34, 0), glass, 12); lathe('tower', [(3.8, 15.4), (3.9, 15.8), (2.5, 16.2), (0, 16.4)], (-16, 34, 0), conc, 40); rod('tower', [(-16, 34, 16), (-16, 34, 21)], .1, dk, 6); [bx('tower', (.12, .12, 2.5), (-16 + math.cos(a) * 3.2, 34 + math.sin(a) * 3.2, 14.2), dk) for a in np.linspace(0, 6.28, 13)]
-    def hangar(layer, x, y, r, d, name):
-        n = 36; arc = lambda a, rr: (x + math.cos(a) * rr, math.sin(a) * rr * .72)
-        for k in range(n): a0, a1 = math.pi * k / n, math.pi * (k + 1) / n; p, q, s, t = arc(a0, r), arc(a1, r), arc(a1, r + .25), arc(a0, r + .25); add(layer, setm(from_data('h', [(p[0], y, p[1]), (q[0], y, q[1]), (q[0], y + d, q[1]), (p[0], y + d, p[1]), (t[0], y, t[1]), (s[0], y, s[1]), (s[0], y + d, s[1]), (t[0], y + d, t[1])], [(0, 1, 2, 3), (7, 6, 5, 4), (4, 5, 1, 0)], False), cor))
-        rod(layer, [(arc(a, r + .1)[0], y, arc(a, r + .1)[1]) for a in np.linspace(0, math.pi, 41)], .22, blue, 10); add(layer, setm(from_data('back', [(x, y + d, 0)] + [(arc(a, r)[0], y + d, arc(a, r)[1]) for a in np.linspace(0, math.pi, 25)], [(0, i, i + 1) for i in range(1, 25)], False), dk))
-        for q in range(1, 5): rod(layer, [(arc(a, r - .1)[0], y + d * q / 5, arc(a, r - .1)[1]) for a in np.linspace(0, math.pi, 31)], .1, dk, 6)
-        hz = r * .72; bx(layer, (r * .95, .25, 1.15), (x, y - .25, hz + .75), blue, bev=.05); text(layer, name, (x, y - .42, hz + .75), .8, pm('lw', '#ffffff', .4, 0, 1.5)); [rod(layer, [(x + s * r * .35, y - .1, hz - .2), (x + s * r * .35, y - .1, hz + .4)], .07, dk, 6) for s in (-1, 1)]
-        for s in (-.5, 0, .5): bx(layer, (1.6, .3, .1), (x + s * r, y + 3, hz - .9 - abs(s)), pm('tube', '#eaf4ff', .4, 0, 12)); lamp((x + s * r, y + 3, hz - 1.5), 300, '#e8f2ff', .6)
-    hangar('hangar', 11, 17, 7, 10, 'HANGAR 365'); hangar('hangar', -24, 19, 6, 9, 'CO-PILOTS')
-    def plane(layer, x, y, z, s, k=1.):
-        P = lambda a, b, c: (x + s * a * k, y + b * k, z + c * k); L = [(-5.2, .05, 1.05), (-4.6, .3, .95), (-3, .72, .75), (-1, .92, .7), (2, .92, .7), (4.3, .78, .72), (5.4, .5, .62), (6.0, .2, .52), (6.15, .02, .48)]; o = ring_sheet('f', 28, len(L), lambda a, v: P(L[int(round(v * (len(L) - 1)))][0], math.cos(a) * L[int(round(v * (len(L) - 1)))][1], 1.5 + L[int(round(v * (len(L) - 1)))][2] * 1. + math.sin(a) * L[int(round(v * (len(L) - 1)))][1])); add(layer, setm(face_out(o), body))
-        for b in (-1, 1): add(layer, setm(solidify(from_data('w', [P(1.9, b * .6, 1.75), P(-.4, b * .6, 1.75), P(-2.5, b * 6.2, 2.25), P(-1.5, b * 6.2, 2.25)], [(0, 1, 2, 3)], False), .16 * k, 0), body)); rod(layer, [P(1.3, b * 2.2, 1.3), P(-.9, b * 2.2, 1.35)], .48 * k, blue, 20); add(layer, setm(solidify(from_data('t', [P(-3.8, b * .2, 2.6), P(-4.9, b * .2, 2.6), P(-5.6, b * 2.2, 2.8), P(-5.0, b * 2.2, 2.8)], [(0, 1, 2, 3)], False), .1 * k, 0), body))
-        add(layer, setm(solidify(from_data('v', [P(-3.1, 0, 3.0), P(-5.0, 0, 2.8), P(-6.0, 0, 5.0), P(-5.1, 0, 5.0)], [(0, 1, 2, 3)], False), .12 * k, 0), blue)); bx(layer, (1.1 * k, 1.3 * k, .32 * k), P(5.15, 0, 2.5), glass, (0, -.2 * s, 0), bev=.05)
-        for i in range(13): bx(layer, (.2 * k, .05, .26 * k), P(-2.7 + i * .52, -.915, 2.45), glass)
-        bx(layer, (8 * k, .03, .12 * k), P(.4, -.935, 2.12), blue); [(rod(layer, [P(a, b, 1.5), P(a, b, .35)], .07 * k, dk, 8), add(layer, setm(torus('wh', .22 * k, .13 * k, P(a, b, .32), 20, 10, rot=(math.pi / 2, 0, 0)), pm('tyre', '#15171b', .8)))) for a, b in ((4.3, 0), (-.6, -1.1), (-.6, 1.1))]
-    plane('plane', -7.5, 15.5, 0, 1, .92); plane('sky1', 16, 60, 24, -1, 1.1)
-    for x in (-14.5, 3.4): bx('near', (2.5, 1.2, .6), (x, 6.4, .55), yl, bev=.08); bx('near', (.9, 1.1, .75), (x + .7, 6.4, 1.2), yl, bev=.06); bx('near', (.7, 1.12, .45), (x + .72, 6.4, 1.28), glass); [add('near', setm(torus('wh', .2, .12, (x + a, 5.85, .3), 20, 10, rot=(math.pi / 2, 0, 0)), pm('tyre', '#15171b', .8))) for a in (-.8, .8)]; [bx('near', (.6, .5, .42), (x - .8 + q * .62, 6.4, 1.06), R.choice([blue, dk, pm('bag', '#b04a3a', .6)]), bev=.05) for q in range(2)]
-    for x in (-9.6, -5.8, -1.6, 6.9, 10.3): lathe('near', [(.2, 0), (.2, .05), (.15, .06), (.03, .62), (0, .63)], (x, 5.2, 0), pm('cone', '#ff6a1e', .6), 16); lathe('near', [(.113, .24), (.077, .4)], (x, 5.2, 0), pm('pw', '#f4f4f0', .6), 16)
-    for x in (-11.8, 12.6): mast(x, 6.6, 4.4)
-    for i in range(-10, 11): add('near', setm(sphere('rl', .09, (i * 1.7, 5.0, .07), 12, 8), pm('rl', '#4fb0ff', .3, 0, 12)))
-    sky('kloofendal_48d_partly_cloudy_puresky', .9, .2, vis=1.5, tint=(.9, 1, 1.12)); lamp((-20, -25, 32), 5., '#fff0d8', .02, 'SUN', (4, 12, 0))
-    return dict(far=95, sky1=60, ridge1=72, tower=33, hangar=17, plane=14.5, near=5.6, ground=0)
+    """Cloud Nine Runway: an apron on a hazy morning. Left our own twin-jet, 37 m long, nose turned to the fight; right HANGAR 365 with its doors half open; between them a pale gap with tower and terminal."""
+    key = 'runway'; rr = random.Random(9); pi = math.pi; Eul = __import__('mathutils').Euler; from scipy.interpolate import PchipInterpolator as Pch
+    # ---- node helpers: M = one math node on numbers or sockets, over = paint a colour on top of what a material has
+    def M(t, op, a, b=0., c=None):
+        n = t.nodes.new('ShaderNodeMath'); n.operation = op
+        for i, v in enumerate((a, b) if c is None else (a, b, c)): (t.links.new(v, n.inputs[i]) if hasattr(v, 'links') else setattr(n.inputs[i], 'default_value', v))
+        return n.outputs[0]
+    def mr(t, v, a, b, c=0., d=1.): n = t.nodes.new('ShaderNodeMapRange'); t.links.new(v, n.inputs['Value']); [setattr(n.inputs[k], 'default_value', q) for k, q in zip(('From Min', 'From Max', 'To Min', 'To Max'), (a, b, c, d))]; return n.outputs[0]
+    def pos(t, own=False): g = t.nodes.new('ShaderNodeTexCoord' if own else 'ShaderNodeNewGeometry'); s = t.nodes.new('ShaderNodeSeparateXYZ'); o = g.outputs['Object' if own else 'Position']; t.links.new(o, s.inputs[0]); return o, s.outputs        # own: the thing's own metres, before it was turned
+    def nz(t, p, scale, k=(1, 1, 1), detail=6): mp = t.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = k; t.links.new(p, mp.inputs[0]); n = t.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = scale; n.inputs['Detail'].default_value = detail; t.links.new(mp.outputs[0], n.inputs['Vector']); return n.outputs[0]
+    def over(m, fac, col, rough=None, metal=None):
+        t = m.node_tree; b = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED')
+        for k, v in (('Base Color', col), ('Roughness', rough), ('Metallic', metal)):
+            if v is None: continue
+            s = b.inputs[k]; x = t.nodes.new('ShaderNodeMix'); x.data_type = 'RGBA' if k == 'Base Color' else 'FLOAT'; i, j, o = (6, 7, 2) if k == 'Base Color' else (2, 3, 0); (t.links.new(s.links[0].from_socket, x.inputs[i]) if s.links else setattr(x.inputs[i], 'default_value', s.default_value)); x.inputs[j].default_value = (*hexc(v), 1) if k == 'Base Color' else v; t.links.new(fac, x.inputs[0]); t.links.new(x.outputs[o], s)
+        return m
+    def bump(m, h, d=.01, k=.6): t = m.node_tree; b = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED'); bp = t.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = k; bp.inputs['Distance'].default_value = d; t.links.new(h, bp.inputs['Height']); t.links.new(bp.outputs[0], b.inputs['Normal']); return m
+    HAZE = '#c3c4c2'
+    def dusty(m, k, z1=8., low=.30, e=.62, col=None):                                  # morning air between us and far things: always k, a little more near the ground
+        if m.get('dust'): return m
+        m['dust'] = 1; t = m.node_tree; o = next(n for n in t.nodes if n.type == 'OUTPUT_MATERIAL'); s = o.inputs[0].links[0].from_socket; p, x = pos(t); f = mr(t, x[2], 0, z1, min(.97, k + low), k); em = t.nodes.new('ShaderNodeEmission'); em.inputs[0].default_value = (*hexc(col or HAZE), 1); em.inputs[1].default_value = e; mx = t.nodes.new('ShaderNodeMixShader'); t.links.new(f, mx.inputs[0]); t.links.new(s, mx.inputs[1]); t.links.new(em.outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], o.inputs[0]); return m
+    def put_at(o, loc, rot): o.matrix_world = Matrix.Translation(loc) @ Eul(rot).to_matrix().to_4x4(); return bake(o)
+    def hlathe(layer, prof, loc, m, rot=(0, pi / 2, 0), seg=28): return put_at(lathe(layer, prof, (0, 0, 0), m, seg), loc, rot)
+    def bar(layer, p, q, w, m): return rod(layer, [p, q], w * .7, m, 4)
+    def grid(layer, f, nu, nv, m): return add(layer, setm(sheet('g', nu, nv, f), m))
+
+    # ---- materials
+    conc = grime(tx('concrete_wall_008', 2.6, '#a8a8a6'), .55); steel = grime(pm('stl', '#6a7076', .45, .75), .5, .6, .6); dark = pm('dks', '#22262b', .55, .4); galv = pm('glv', '#8f959a', .42, .85, vary=.5); rubb = pm('rub', '#17181a', .85); chrome = pm('chr', '#c4c8cc', .16, 1.); black = pm('blk', '#08090b', .7); glass = pm('gls', '#10161c', .07, .3, coat=.5)
+    blue = grime(pm('blu', '#2c527e', .38, .1, coat=.3, vary=.25), .35, 1.4, .5, '#15181c'); ochre = grime(pm('och', '#97782e', .55, .1, vary=.5), .7, .6, .6, '#1e1a14'); white = grime(pm('wht', '#a9adaf', .5, .1, vary=.3), .5, .8, .6, '#3a352e'); oxide = grime(pm('oxd', '#8a3e2c', .6, .1, vary=.35), .45, .7, .5); lit = pm('tub', '#f2f6ff', .4, 0, 8)
+
+    # ---- floor: asphalt under the fight, poured slabs behind it, tar joints, rubber, a faded stand number
+    slab = lambda X, Y: rect(X, Y, -99, 99, 3.55, 99, .02); damp = lambda X, Y: .05 + .24 * smoothstep(.56, .74, vnoise(X, Y * 1.7, 2.6, 7))
+    floor('asphalt_pit_lane', 4., '#c0d2ec', gloss=damp, relief=.014, stain=.24, mark='crack', cloud=.14, far=.05, cap=40, puddles=[(-7.6, 2.6, 1.3, .55), (5.6, 3.0, 1.1, .5)], b=dict(name='asphalt_04', size=4.5, tint='#7e858c', gloss=.04, relief=.008, cap=18, where=slab))
+    tar, yel, wht = '#505357', '#a8862c', '#a9adaf'; upd = bpy.context.view_layer.update
+    line(-40, 3.55, 40, 3.55, .05, tar, .0); [line(-60, y, 60, y, .035, tar, .0) for y in (8.1, 12.6, 17.1, 21.6, 27, 33)]; [line(x * 5.2 + 1.9, 3.55, x * 5.2 + 1.9, 46, .035, tar, .0) for x in range(-8, 9)]
+    for k, (x0, y0, x1) in enumerate(((-14, -1.35, -2.2), (1.4, 1.75, 13.5), (-9.5, 2.35, -1.2))):           # mended cracks: a wandering band of tar
+        P = [(x0 + (x1 - x0) * i / 26, y0 + .22 * noise.noise(V((i * .35, k * 7., 1))) + .08 * noise.noise(V((i * 1.1, k * 3., 4)))) for i in range(27)]; [line(*a, *b, rr.uniform(.035, .075), '#4a4c4f', .12) for a, b in zip(P, P[1:])]
+    path = [(-22 + .6 * i, 2.45 + 7.2 / (1 + math.exp((-22 + .6 * i + 11.2) * -.62)) - 7.2) for i in range(34)]
+    line(-24, 2.72, 24, 2.72, .15, yel); [line(-24, 2.72 + s * .135, 24, 2.72 + s * .135, .05, '#5a5c5f') for s in (-1, 1)]; line(-4.1, 2.72, -4.1, 15.2, .15, yel)     # taxi line with its dark edge, and the stand's lead-in line under the nose
+    [hoop(-4.1 - 1.6, 2.72 + 1.6, 1.6, .15, yel, a0=-90, a1=0, n=24)]
+    for r_, n_ in ((1.02, 48),): hoop(0, .15, 2.5, .09, wht, n=96)
+    letters('365', 0, -.28, 1.9, wht, 'Oswald.ttf'); upd(); letters('STAND', 0, 1.12, .42, wht, 'Oswald.ttf'); upd(); letters('HOLD', -8.2, 2.02, .55, yel, 'Oswald.ttf'); upd(); letters('NO ENTRY', 8.0, 2.02, .42, yel, 'Oswald.ttf'); upd()
+    for i in range(-24, 25): x = i * .9; paint([(x, 3.72), (x + .45, 3.72), (x + .62, 3.94), (x + .17, 3.94)], '#8a4438')                                            # red edge of the safe zone
+    for x0, y0, bend, w in ((-13, .55, 1.5, .24), (-13, 1.35, 1.5, .24), (-3, -2.3, 1.9, .17), (-3, -1.5, 1.9, .17)): P = [(x0 + i * .8, y0 + bend * math.sin(i / 20 * 2.2)) for i in range(20)]; [line(*a, *b, w, '#676a6c') for a, b in zip(P, P[1:])]
+    for x, y, r in ((-5.2, -1.3, .24), (-4.9, -1.15, .1), (3.9, .9, .30), (6.9, -.7, .2), (7.2, -.55, .08), (-1.9, 2.1, .16)): paint([(x + math.cos(a) * r * (1 + .35 * noise.noise(V((math.cos(a) * 1.3, math.sin(a) * 1.3, x)))), y + .8 * math.sin(a) * r * (1 + .35 * noise.noise(V((math.cos(a) * 1.3, math.sin(a) * 1.3, x + 5))))) for a in np.linspace(0, 2 * pi, 22)[:-1]], '#55565a', .14)
+
+    # ---- an airliner of our own. Modelled with the nose tip at the origin, tail along -x, our side -y; then turned, scaled and placed
+    def skin(name, base, tail, belly, k=1., dust=0.):
+        """Painted aluminium: panels with rivet rows, belly grey, a blue rear, streaks running back, grime underneath."""
+        if ('skin', name) in MATS: return MATS['skin', name]
+        m, t, b = nt(name); p, x = pos(t, True); b.inputs['Base Color'].default_value = (*hexc(base), 1); b.inputs['Coat Weight'].default_value = .35; b.inputs['Coat Roughness'].default_value = .12; t.links.new(mr(t, nz(t, p, .9), .3, .7, .30, .48), b.inputs['Roughness'])
+        arc = M(t, 'MULTIPLY', M(t, 'ARCTAN2', M(t, 'SUBTRACT', x[2], 3.9), M(t, 'MULTIPLY', x[1], -1.)), 1.97); near = lambda v, per: M(t, 'MULTIPLY', M(t, 'ABSOLUTE', M(t, 'SUBTRACT', M(t, 'FRACT', M(t, 'DIVIDE', v, per)), .5)), per)       # distance to the seam, half a panel away from its middle
+        cell = lambda v, per: M(t, 'FLOOR', M(t, 'DIVIDE', v, per)); cb = t.nodes.new('ShaderNodeCombineXYZ'); t.links.new(M(t, 'FLOOR', M(t, 'ADD', M(t, 'DIVIDE', x[0], 1.9), .5)), cb.inputs[0]); t.links.new(M(t, 'FLOOR', M(t, 'ADD', M(t, 'DIVIDE', arc, 1.24), .5)), cb.inputs[1]); w = t.nodes.new('ShaderNodeTexWhiteNoise'); t.links.new(cb.outputs[0], w.inputs['Vector']); over(m, mr(t, w.outputs['Value'], 0, 1, 0, .16), '#6c747a')
+        dx, da = near(x[0], 1.9), near(arc, 1.24)                            # seams: round the body every 1.9 m, along it every 1.24 m
+        dot = lambda u, v, per: M(t, 'SQRT', M(t, 'ADD', M(t, 'POWER', M(t, 'SUBTRACT', u, .07), 2.), M(t, 'POWER', near(v, per), 2.)))
+        riv = M(t, 'MAXIMUM', mr(t, dot(dx, arc, .12), .012, .026, 1, 0), mr(t, dot(da, x[0], .12), .012, .026, 1, 0)); sm = M(t, 'MINIMUM', dx, da); seam = mr(t, sm, .006, .016, 1, 0)
+        swp = M(t, 'ADD', M(t, 'ADD', x[0], 21.5), M(t, 'MULTIPLY', M(t, 'SUBTRACT', x[2], 3.9), -1.5)); over(m, mr(t, M(t, 'ADD', x[2], M(t, 'MULTIPLY', x[0], .004)), 2.96, 2.98, 1, 0), belly, .5); over(m, M(t, 'MULTIPLY', mr(t, M(t, 'ABSOLUTE', M(t, 'SUBTRACT', x[2], 3.10)), .050, .058, 1, 0), .9), tail, .35)
+        over(m, mr(t, swp, -.03, .0, 1, 0), tail, .32); over(m, M(t, 'MULTIPLY', mr(t, M(t, 'ABSOLUTE', M(t, 'SUBTRACT', swp, .55)), .16, .17, 1, 0), .9), tail, .32)
+        over(m, M(t, 'MULTIPLY', mr(t, nz(t, p, 1.7, (.16, 1, 1), 9), .48, .74), .28), '#4c4a46', .6); over(m, M(t, 'MULTIPLY', mr(t, nz(t, p, 2.6, (1, 1, .14), 7), .55, .78), mr(t, x[2], 2.2, 4.2, .5, .06)), '#3c3934', .65); over(m, M(t, 'MULTIPLY', mr(t, x[2], 2.0, 2.6, 1, 0), .5), '#35322e', .7); over(m, M(t, 'MULTIPLY', seam, .62), '#2c3034', .7); over(m, M(t, 'MULTIPLY', riv, .30), '#3a3e42', .6)
+        bump(m, M(t, 'ADD', M(t, 'MULTIPLY', seam, -1.), M(t, 'ADD', M(t, 'MULTIPLY', riv, .5), M(t, 'MULTIPLY', nz(t, p, .8, (1, 1, 1), 2), 1.4))), .012, .5); MATS['skin', name] = m
+        return dusty(m, *dust) if dust else m
+    sS = (0, .12, .4, .9, 1.5, 2.2, 2.9, 3.6, 4.6, 6.2, 23.5, 27, 30.5, 34, 37); TOP = Pch(sS, (3.32, 3.66, 3.98, 4.28, 4.60, 5.10, 5.50, 5.71, 5.84, 5.90, 5.90, 5.88, 5.78, 5.45, 4.95)); BOT = Pch(sS, (3.30, 3.00, 2.76, 2.50, 2.29, 2.13, 2.03, 1.96, 1.92, 1.90, 1.90, 2.35, 3.10, 3.95, 4.55)); WID = Pch(sS, (.01, .36, .72, 1.08, 1.39, 1.62, 1.78, 1.88, 1.95, 1.975, 1.975, 1.84, 1.45, .84, .16))
+    def S(s, a, off=0.):                                                     # a point on the skin: s metres behind the nose, a = angle up from our side, off = how far it stands proud
+        t_, b_, w_ = float(TOP(s)), float(BOT(s)), float(WID(s)); zm, h_ = (t_ + b_) / 2, max(.01, (t_ - b_) / 2); c, q = math.cos(a), math.sin(a); n = V((0, -c / max(w_, .05), q / h_)).normalized(); return V((-s, -w_ * c, zm + h_ * q)) + n * off
+    def Sz(s, z, off=0., side=1): t_, b_ = float(TOP(s)), float(BOT(s)); a = math.asin(max(-1, min(1, (z - (t_ + b_) / 2) / ((t_ - b_) / 2)))); return S(s, a if side > 0 else pi - a, off)
+    def plane(layer, nx, ny, deg, sk, mb, k=1., z0=0., full=True, gear=True, name='CLOUD NINE', ink=None, mats=None):
+        flush(); n0 = len(LAY.get(layer, [])); met, drk, gl, lip, eng = mats or (galv, dark, glass, chrome, mb)
+        L = layer; s_ = np.concatenate([np.linspace(0, 1, 9) ** 2 * 1.2, np.linspace(1.4, 6.5, 20), np.linspace(7.2, 23.5, 20), np.linspace(24.3, 37, 18)]); o = ring_sheet('fus', 72 if full else 36, len(s_), lambda a, v: S(float(s_[int(round(v * (len(s_) - 1)))]), a)); add(L, setm(face_out(o), sk)); add(L, setm(sphere('fair', 1., (-15.6, 0, 2.2), 30, 16, (5.2, 1.75, .78)), sk))
+        def pane(q, off, m, side=1, g=1.):                                   # four corners (s, degrees) filled with a bent patch
+            c = [sum(p_[i] for p_ in q) / 4 for i in (0, 1)]; q = [(c[0] + (a - c[0]) * g, c[1] + (b - c[1]) * g) for a, b in q]; r_ = lambda a: math.radians(a if side > 0 else 180 - a)
+            grid(L, lambda u, v: S((q[0][0] * (1 - u) + q[1][0] * u) * (1 - v) + (q[3][0] * (1 - u) + q[2][0] * u) * v, r_((q[0][1] * (1 - u) + q[1][1] * u) * (1 - v) + (q[3][1] * (1 - u) + q[2][1] * u) * v), off), 12, 12, m)
+        for sd in (1, -1):
+            for q in (((1.62, 86.5), (1.98, 46), (2.68, 57), (2.40, 87)), ((2.06, 42), (3.02, 34), (3.26, 49), (2.76, 54)), ((3.13, 33.5), (3.72, 32), (3.80, 45), (3.37, 48.5))): pane(q, .012, drk, sd, 1.11); pane(q, .022, gl, sd)
+        if full:
+            sh = pm('pbl', '#8d9294', .7); rim = pm('prm', '#8a9196', .35, .6)
+            for i in range(41):                                              # cabin windows, one every 53 cm, some blinds down
+                s = 7.0 + i * .53
+                if 10.5 < s < 10.6: continue
+                for w_, h_, off, m_, dz in ((.155, .225, .006, rim, 0), (.118, .185, .011, gl, 0)) + (((.112, .09, .014, sh, .085),) if rr.random() < .33 else ()): P = [(s + math.copysign(abs(math.cos(a)) ** .55, math.cos(a)) * w_, 4.34 + dz + math.copysign(abs(math.sin(a)) ** .55, math.sin(a)) * h_) for a in np.linspace(0, 2 * pi, 21)[:-1]]; o = from_data('pw', [Sz(a, b_, off) for a, b_ in P], [tuple(range(20))], False); add(L, setm(o, m_))
+            def outline(s0, s1, z0_, z1_, r=.16, w=.014, m=drk):
+                P = [(sx + math.cos(a) * r, zz + math.sin(a) * r) for sx, zz, a0 in ((s1 - r, z1_ - r, 0), (s0 + r, z1_ - r, pi / 2), (s0 + r, z0_ + r, pi), (s1 - r, z0_ + r, 1.5 * pi)) for a in np.linspace(a0, a0 + pi / 2, 5)]; rod(L, [Sz(a, b_, .004) for a, b_ in P + P[:1]], w, m, 5)
+            outline(5.15, 5.98, 2.98, 4.86); outline(8.1, 10.0, 2.14, 3.36, .1); outline(3.95, 4.5, 2.2, 2.7, .05, .010); outline(6.5, 7.0, 2.2, 2.55, .05, .010)
+            bx(L, (.34, .05, .09), Sz(5.72, 3.86, .0), met, bev=.01); o = from_data('pw', [Sz(5.56 + math.cos(a) * .10, 4.45 + math.sin(a) * .14, .01) for a in np.linspace(0, 2 * pi, 17)[:-1]], [tuple(range(16))], False); add(L, setm(o, gl)); [bx(L, (.16, .04, .05), Sz(x, 2.24, 0), met) for x in (8.4, 9.05, 9.7)]
+            for s, z_ in ((2.35, 3.05), (2.62, 2.78)): p = Sz(s, z_); rod(L, [p, p + V((-.02, -.13, 0)), p + V((.16, -.15, 0))], .014, met, 6)                  # pitot tubes, aerials, drains, a beacon
+            [add(L, setm(solidify(from_data('ae', [(-s, 0, z_ - .02), (-s - .42, 0, z_ - .02), (-s - .46, 0, z_ + u * .38), (-s - .26, 0, z_ + u * .38)], [(0, 1, 2, 3)], False), .03, 0), met)) for s, z_, u in ((9.5, 5.9, 1), (7.6, 1.92, -1), (17, 5.9, 1))]
+            t_ = text(L, name, (0, 0, 0), 1.2, ink, rot=(0, 0, 0), depth=0, font='Oswald.ttf'); bm = bmesh.new(); bm.from_mesh(t_.data); [bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, h_, 0), plane_no=(0, 1, 0)) for h_ in np.arange(-.7, .71, .07)]; bm.to_mesh(t_.data); bm.free(); q = co(t_); set_co(t_, np.array([S(10.8 - x, math.asin(max(-1, min(1, (5.17 - 3.9) / 2.))) + (y_ + .0) / 1.99, .008) for x, y_, _ in q]))
+        # wings: sections of a real profile, swept 25 degrees and bent up a little
+        up = [(1, 0), (.9, .020), (.7, .052), (.5, .072), (.3, .076), (.15, .062), (.05, .038), (.0, .0), (.03, -.022), (.12, -.036), (.3, -.042), (.55, -.030), (.8, -.010)]
+        def foil(secs, m, vert=False):
+            vs = [(le - c * u, y_, z_ + v * c * f) if not vert else (le - c * u, v * c * f, z_) for le, c, y_, z_, f in secs for u, v in up]; n = len(up); o = from_data('wg', vs, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(len(secs) - 1) for i in range(n)] + [tuple(range(n)), tuple(range(len(vs) - 1, len(vs) - n - 1, -1))], True); return add(L, setm(face_out(o), m))
+        wm = grime(pm('wng' + str(k) + sk.name, '#9aa0a5' if full else '#8f9aa4', .42, .25, vary=.3), .3, 1.6, 0) if not mats else met
+        for sd in (-1, 1):
+            foil([(-11.6, 7.0, sd * 1.5, 2.45, 1.), (-14.3, 3.9, sd * 6.4, 2.95, .95), (-19.6, 1.6, sd * 17., 3.95, .8), (-20.6, .9, sd * 17.5, 4.9, .7), (-21.3, .5, sd * 17.7, 5.7, .6)], wm)
+            for y_ in (4.3, 8.2, 11.6): x_ = -12.6 - y_ * .5 - (2.9 if y_ < 8 else 2.2); add(L, setm(sphere('ff', 1., (x_, sd * y_, 2.52 + .10 * y_), 12, 8, (1.5, .16, .2)), wm))
+            foil([(-32.6, 2.9, sd * .7, 5.1, .9), (-35.4, 1.2, sd * 5.9, 5.6, .8)], wm)
+            # engine: nacelle with a bare metal lip, 24 blades, spinner, pylon
+            C = lambda f, y_=0., z_=0.: (-9.9 + f, sd * 5.75 + y_, 1.84 + z_); hlathe(L, [(.99, .05), (1.06, .0), (1.11, -.12)], C(0), lip, seg=64); hlathe(L, [(1.11, -.12), (1.18, -.6), (1.20, -1.3), (1.17, -2.1), (1.04, -3.0), (.90, -3.6), (.86, -3.6)], C(0), eng, seg=64); hlathe(L, [(.99, .05), (.94, .0), (.90, -.16), (.89, -.9)], C(0), lip if full else drk, seg=64)
+            hlathe(L, [(0, -1.02), (.92, -1.0)], C(0), black, seg=40); hlathe(L, [(.62, -3.4), (.55, -4.0), (.44, -4.3), (.40, -4.3)], C(0), met, seg=40); hlathe(L, [(0, -4.9), (.16, -4.6), (.30, -4.2), (.34, -3.9)], C(0), met, seg=30); [hlathe(L, [(1.182 + .022 * (f > -2), f), (1.196 + .022 * (f > -2), f - .012), (1.182 + .022 * (f > -2), f - .024)], C(0), drk, seg=64) for f in (-.62, -1.95)] if full else None
+            hlathe(L, [(0, -.28), (.10, -.34), (.20, -.48), (.28, -.68), (.31, -.9)], C(0), drk, seg=30)
+            for i in range(24):
+                a0 = i * pi / 12
+                def bl(u, v, a0=a0): r_ = .29 + .60 * v; tw = .55 + .5 * v; c_ = .15 + .10 * v; e = (u - .5) * c_; a = a0 + e * math.sin(tw) / r_ + .18 * v * v; return C(-.78 - e * math.cos(tw) - .05 * v * v, math.cos(a) * r_, math.sin(a) * r_)
+                grid(L, bl, 4, 7, pm('fan', '#565c62', .32, .9))
+            if full: rod(L, [C(-.30 - .5 * (u ** 1.3), math.cos(u * 5.) * .27 * u, math.sin(u * 5.) * .27 * u) for u in np.linspace(.12, 1, 18)], .018, pm('spw', '#a8acae', .5), 5)
+            o = from_data('pyl', [(-10.9, sd * 5.75 + e, 2.95) for e in (-.12, .12)] + [(-13.9, sd * 5.75 + e, 2.9) for e in (-.16, .16)] + [(-15.6, sd * 5.75 + e, 2.95) for e in (-.05, .05)] + [(-12.9, sd * 5.75 + e, 3.20) for e in (-.10, .10)], [(0, 1, 7, 6), (0, 2, 3, 1), (2, 4, 5, 3), (4, 6, 7, 5), (0, 6, 2), (6, 4, 2), (1, 3, 7), (7, 3, 5)], False); add(L, setm(o, wm))
+        foil([(-29.5, 6.2, 0, 5.5, 1.), (-31.3, 5.0, 0, 7.2, 1.), (-35.3, 2.2, 0, 11.8, 1.)], mb, True)
+        if gear:
+            for x, y_, r_, w_, zt in ((-5.0, 0, .38, .30, 2.1), (-17.7, 3.8, .58, .44, 2.6), (-17.7, -3.8, .58, .44, 2.6)):
+                rod(L, [(x, y_, r_), (x - .05, y_, zt)], .085 if r_ < .5 else .13, met, 14); rod(L, [(x, y_, r_ + .5), (x - .04, y_, zt)], .12 if r_ < .5 else .17, white if full else met, 14); rod(L, [(x, y_ - w_ - .1, r_), (x, y_ + w_ + .1, r_)], .05, met, 10); rod(L, [(x + .1, y_, r_ + .25), (x + .32, y_, r_ + .55), (x + .1, y_, r_ + .9)], .03, met, 6); rod(L, [(x - .1, y_, r_ + 1.), (x - 1.1, y_, zt + .1)], .045, met, 8)
+                for e in (-1, 1): c = (x, y_ + e * w_, r_); put_at(lathe(L, [(r_ * .52, -.13), (r_ * .9, -.14), (r_, -.08), (r_, .08), (r_ * .9, .14), (r_ * .52, .13)], (0, 0, 0), rubb, 36), c, (pi / 2, 0, 0)); put_at(lathe(L, [(0, .06), (r_ * .2, .07), (r_ * .25, .02), (r_ * .44, .03), (r_ * .54, .12)], (0, 0, 0), white if full else met, 24), c, (pi / 2, 0, 0) if e < 0 else (-pi / 2, 0, 0)); put_at(lathe(L, [(0, .05), (r_ * .54, .05)], (0, 0, 0), drk, 20), c, (-pi / 2 if e < 0 else pi / 2, 0, 0))
+            for e in (-1, 1): bx(L, (1.5, .05, .62), (-4.9, e * .42, 1.78), sk, (e * .18, 0, 0), .01)
+            if full: [put_at(lathe(L, [(0, .0), (.075, .0), (.085, .05), (.06, .09)], (0, 0, 0), chrome, 16), (-4.88, e, 1.55), (0, pi / 2, 0)) for e in (-.13, .13)]
+        flush(); upd(); T = Matrix.Translation((nx, ny, z0)) @ Matrix.Rotation(math.radians(deg), 4, 'Z') @ Matrix.Scale(k, 4)
+        for o in LAY[layer][n0:]: o.matrix_world = T @ o.matrix_world
+        return lambda x, y_, z_: tuple(T @ V((x, y_, z_)))
+
+    # ---- far: pale sky, two lines of hills, the terminal, the tower, one parked jet
+    hz = lambda n, c, k, r=.8, mt=0.: dusty(pm(n, c, r, mt, vary=.3), k)
+    def hills(y_, h, x_, seed, m): nn = lambda a, b=0.: noise.noise(V((a, b + seed * 3.1, seed))); H = lambda X: h * max(.12, .52 + .55 * nn(X * .011) + .22 * nn(X * .031, 4) + .07 * nn(X * .11, 7) + .03 * nn(X * .4, 2)); add('far', setm(sheet('hl', 420, 18, lambda u, v: ((u - .5) * 2 * x_, y_ + 60 * v + 8 * nn((u - .5) * 2 * x_ * .05, v * 2), -1 + (H((u - .5) * 2 * x_) + 1 + 1.2 * nn((u - .5) * 2 * x_ * .2, v * 6)) * math.sin(v * pi / 2))), m))
+    hzb = lambda m, k, z1, low: dusty(m, k, z1, low, .58, '#a3b2c0'); hills(235, 27, 290, 4.4, hzb(pm('hl1', '#4d6070', .95, vary=.5), .80, 30, .14)); hills(155, 11, 210, 2.3, hzb(pm('hl2', '#3f5148', .95, vary=.7), .62, 11, .28))
+    fw, fd, fg, fr_ = hz('farw', '#99a0a4', .36, .6), hz('fard', '#4c565e', .36, .6), dusty(pm('farg', '#33434f', .12, .5), .30), hz('farr', '#77503f', .36)
+    X0, X1, Y = -42, 26, 62.; n = int((X1 - X0) / 3.2)                       # terminal: a long glass front under a wing-shaped roof, lit halls behind it
+    bx('base', (X1 - X0, 14, 3.6), ((X0 + X1) / 2, Y + 8, 1.8), fw); bx('base', (X1 - X0, .3, 4.6), ((X0 + X1) / 2, Y + 1.0, 6.2), fg); qb('base', (X1 - X0, 2.2, .5), ((X0 + X1) / 2, Y + .2, 3.8), fd)
+    for i in range(n + 1): x = X0 + i * (X1 - X0) / n; qb('base', (.16, .5, 4.8), (x, Y + .7, 6.2), fw); rod('base', [(x, Y + .6, 4), (x, Y - 1.8, 8.6)], .09, fw, 6); qb('base', (.5, .5, 3.6), (x, Y + .6, 1.8), fd)
+    for z in (5.3, 6.9): qb('base', (X1 - X0, .24, .09), ((X0 + X1) / 2, Y + .75, z), fw)
+    for i in range(n): x = X0 + (i + .5) * (X1 - X0) / n; (qb('base', (1.6, .3, .10), (x, Y + .8, 8.1), pm('farl', '#ffe9c4', .5, 0, 1.1)) if i % 3 else None); qb('base', (2.2, .2, rr.choice((2.2, 2.6, 1.6))), (x, Y + .9, 1.3), rr.choice((fd, fd, fr_, fw)))
+    o = sheet('rf', 60, 14, lambda u, v: (X0 - 2 + u * (X1 - X0 + 4), Y - 3.4 + v * 20, 8.7 + .9 * math.sin(v * 2.6) + .5 * math.sin(u * 9.4))); solidify(o, .5); add('base', setm(o, fw))
+    for x, d in ((-15.5, -.3), (10.8, .25)):                                 # jet bridges
+        bx('base', (3., 3., 4.2), (x, Y - 1.5, 4.9), fw); bx('base', (2.1, 9., 2.5), (x + d * 8, Y - 7, 4.7), fw, (0, 0, d)); [bx('base', (2.14, .5, 1.1), (x + d * (2 + 1.15 * q) * 1.0 + d * 3.4, Y - 3.4 - 1.15 * q, 4.9), fg, (0, 0, d)) for q in range(6)]; bx('base', (2.7, 2.2, 3.), (x + d * 14, Y - 12.2, 4.7), fd, (0, 0, d)); [rod('base', [(x + d * 11 + e, Y - 10, 0), (x + d * 11 + e, Y - 10, 3.6)], .16, fd, 8) for e in (-.8, .8)]
+    tx_, ty = 5.2, 76.; lathe('base', [(1.9, 0), (1.5, 1.5), (1.3, 13.5), (1.7, 15), (2.9, 16.4)], (tx_, ty, 0), fw, 32); lathe('base', [(2.7, 16.4), (3.3, 19.2)], (tx_, ty, 0), fg, 12); lathe('base', [(3.15, 16.2), (3.15, 16.6), (2.7, 16.6)], (tx_, ty, 0), fd, 32); lathe('base', [(3.7, 19.2), (3.8, 19.5), (2.9, 20.0), (0, 20.2)], (tx_, ty, 0), fw, 32); [rod('base', [(tx_ + math.cos(a) * 2.75, ty + math.sin(a) * 2.75, 16.4), (tx_ + math.cos(a) * 3.35, ty + math.sin(a) * 3.35, 19.2)], .07, fd, 5) for a in np.linspace(0, 2 * pi, 13)[:-1]]; [rod('base', [(tx_ + a, ty, 20), (tx_ + a, ty, h)], .06, fd, 5) for a, h in ((0, 25), (1.2, 22.5), (-1.4, 22))]; [qb('base', (.5, .1, .8), (tx_, ty - 1.45 + z * .01, z), fd) for z in (4, 7, 10)]
+    add('base', setm(sphere('bcn', .22, (tx_, ty, 25.1), 10, 6), pm('bcn', '#ff4a34', .5, 0, 9))); live('base', tx_, ty, 25.1, 2., 2., 'blink', .7)
+    fk = (hz('fmet', '#8a9298', .30, .4, .4), hz('fdrk', '#2c343a', .30), dusty(pm('fgls', '#1a242c', .15, .3), .30), hz('flip', '#a8aeb2', .30, .3, .5), hz('fe', '#33587e', .30)); plane('base', 31., 44., -15, skin('sk2', '#a9adae', '#33587e', '#7f888e', dust=(.30,)), fk[4], full=False, mats=fk)
+    plane('air', 0, 100, 180, skin('sk3', '#a9adae', '#2c527e', '#7f888e', dust=(.42, 8, 0.)), fk[0], k=.62, z0=27, full=False, mats=fk)      # one climbs out, far away
+    # haze: the sky is pale near the ground
+    m = bpy.data.materials.new('hzw'); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); oo = t.nodes.new('ShaderNodeOutputMaterial'); mx = t.nodes.new('ShaderNodeMixShader'); tr = t.nodes.new('ShaderNodeBsdfTransparent'); em = t.nodes.new('ShaderNodeEmission'); em.inputs[0].default_value = (*hexc('#d6cdbf'), 1); em.inputs[1].default_value = .92; p, x = pos(t); t.links.new(mr(t, x[2], -5, 120, .96, .0), mx.inputs[0]); t.links.new(tr.outputs[0], mx.inputs[1]); t.links.new(em.outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], oo.inputs[0]); add('far', setm(from_data('hw', [(-420, 320, -20), (420, 320, -20), (420, 320, 330), (-420, 320, 330)], [(0, 1, 2, 3)], False), m))
+    rod('sock', [(1.2, 25, 0), (1.2, 25, 6.8)], .08, white, 8); add('sock', setm(torus('so', .29, .02, (1.38, 25, 6.55), 20, 6, (0, pi / 2, 0)), steel))
+    for i in range(5): u = [V((1.4 + .38 * (i + q), 25 - .05 * (i + q), 6.55 - .02 * (i + q) ** 2)) for q in (0, .5, 1)]; add('sock', setm(tube('ws', u, [.29 - .035 * (i + q) for q in (0, .5, 1)]), pm('wsw', '#a9a8a2', .9) if i % 2 else pm('wso', '#a8532c', .9)))
+
+    # ---- our jet on its stand, tug at the nose wheel
+    ink = pm('ink', '#24456c', .4); jet = plane('jet', -2.9, 15.6, -42, skin('sk1', '#adb1b3', '#2c527e', '#7c858c'), blue, ink=ink)
+    def wheel(L, c, r, w, hub=white, tread=True):                            # tyre with blocks, rim, nuts; its axle along y
+        put_at(lathe(L, [(r * .55, -w * .42), (r * .9, -w * .5), (r, -w * .36), (r, w * .36), (r * .9, w * .5), (r * .55, w * .42)], (0, 0, 0), rubb, 32), c, (pi / 2, 0, 0))
+        for s in (-1, 1): put_at(lathe(L, [(0, w * .32), (r * .2, w * .34), (r * .26, w * .18), (r * .46, w * .2), (r * .56, w * .44)], (0, 0, 0), hub, 20), c, (pi / 2, 0, 0) if s < 0 else (-pi / 2, 0, 0)); [qb(L, (.022, .02, .022), (c[0] + math.cos(a) * r * .34, c[1] + s * (w * .24), c[2] + math.sin(a) * r * .34), steel) for a in np.linspace(0, 6.28, 7)[:-1]]
+        if tread: [qb(L, (.035, w * .8, .02), (c[0] + math.cos(a) * r * 1.004, c[1], c[2] + math.sin(a) * r * 1.004), rubb, math.atan2(-math.cos(a), -math.sin(a))) for a in np.linspace(0, 2 * pi, 25)[:-1]]
+    def local(layer, fn, loc, deg):                                          # builds fn(G) round the origin, then stands it at loc
+        flush(); n0 = len(LAY.get(layer, [])); fn(layer); flush(); upd(); T = Matrix.Translation(loc) @ Matrix.Rotation(math.radians(deg), 4, 'Z')
+        for o in LAY[layer][n0:]: o.matrix_world = T @ o.matrix_world
+    def side(L, pts, w, m, b=.04, y=0.): n = len(pts); o = from_data('sd', [(a, y + s * w / 2, z) for s in (-1, 1) for a, z in pts], [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)], False); bevel(o, b, 2); return add(L, setm(face_out(o), m))
+    def beacon(L, x, y, z): lathe(L, [(.07, 0), (.07, .04), (0, .04)], (x, y, z), dark, 14); add(L, setm(sphere('bc', .06, (x, y, z + .09), 12, 8, (1, 1, 1.2)), pm('amb', '#ff9a2a', .4, 0, 5)))
+    def tug(L):                                                              # push-back tug: a low steel slab with a glazed cab at one corner
+        slt = grime(pm('slt', '#39434b', .45, .2, vary=.3), .5, .6, .6); side(L, [(-2.3, .32), (-2.3, 1.0), (-.9, 1.12), (1.5, 1.12), (2.12, .98), (2.2, .32)], 2.35, slt); bx(L, (4.2, 2.0, .16), (-.05, 0, .26), dark); side(L, [(.1, 1.1), (.32, 1.86), (1.42, 1.86), (1.75, 1.1)], 1.9, slt, .03); [bx(L, (.9, .03, .52), (.9, s * .955, 1.50), glass, bev=.01) for s in (-1, 1)]; o = from_data('ws', [(1.735, -.84, 1.20), (1.735, .84, 1.20), (1.475, .84, 1.80), (1.475, -.84, 1.80)], [(0, 1, 2, 3)], False); add(L, setm(o, glass))
+        for x in (-1.45, 1.45): [wheel(L, (x, s * 1.07, .44), .44, .30) for s in (-1, 1)]; [side(L, [(x - .62, .40), (x - .5, .84), (x - .25, 1.0), (x + .25, 1.0), (x + .5, .84), (x + .62, .40)], .05, black, .005, s * 1.16) for s in (-1, 1)]
+        [qb(L, (.20, .03, .13), (-2.1 + i * .4, s * 1.18, .93), ochre) for i in range(2) for s in (-1, 1)]; [qb(L, (.03, .22, .13), (2.19, -1. + i * .44, .50), ochre) for i in range(5)]; bx(L, (.12, 2.2, .24), (2.2, 0, .26), rubb, bev=.03); [rod(L, [(1.52, s * .98, 1.5), (1.62, s * 1.16, 1.55)], .012, dark, 5) or bx(L, (.03, .13, .2), (1.62, s * 1.18, 1.5), dark, bev=.01) for s in (-1, 1)]; [rod(L, [(-2.2, s * 1.05, 1.0), (-2.2, s * 1.05, 1.45), (-1.5, s * 1.05, 1.45), (-1.5, s * 1.05, 1.1)], .02, ochre, 6) for s in (-1, 1)]; [qb(L, (.03, .16, .1), (2.17, s * .9, .74), pm('hl', '#e8ecf0', .3, 0, 1.2)) for s in (-1, 1)]; bx(L, (1.2, 1.6, .1), (-1.5, 0, 1.13), dark); beacon(L, .9, 0, 1.87); text(L, '9', (-.3, -1.19, .78), .34, blue, depth=.004, font='Oswald.ttf')
+    with_ = jet(1.3, 0, 0); local('jet', tug, with_, -42); a, b_ = jet(-4.9, 0, .42), jet(-1.0, 0, .55); rod('jet', [a, b_], .05, ochre, 10); rod('jet', [jet(-4.9, -.3, .4), jet(-4.9, .3, .4)], .04, ochre, 8); [put_at(bx('jet', (.5, .16, .16), (0, 0, 0), ochre, bev=.02), jet(-17.7 + dx, y_, .08), (0, 0, math.radians(-42))) for dx in (-.75, .75) for y_ in (-4.25, -3.4)]
+    gp = jet(-5.2, -4.6, 0)                                                  # ground power unit, its cable up to the nose
+    def gpu(L): bx(L, (2.4, 1.25, 1.05), (0, 0, .95), blue, bev=.05); bx(L, (2.5, 1.3, .1), (0, 0, .42), dark); [qb(L, (.5, .02, .03), (-.6, -.64, .7 + i * .07), dark) for i in range(8)]; bx(L, (.5, .03, .34), (.65, -.63, 1.15), dark); [wheel(L, (x, s * .55, .24), .24, .16, tread=False) for x in (-.8, .8) for s in (-1, 1)]; rod(L, [(1.2, 0, .45), (1.9, 0, .2)], .03, steel, 6); lathe(L, [(.05, 1.45), (.05, 1.75), (.07, 1.77)], (-.9, .3, 0), steel, 10)
+    local('jet', gpu, gp, 20); q = jet(-4.3, -.55, 2.15); rod('jet', [tuple(V(gp) * (1 - u) + V(q) * u - V((0, 0, .9 * math.sin(pi * min(1, u * 1.25)) * (u < .8))) + V((0, 0, .9 * (1 - u)))) for u in np.linspace(0, 1, 13)], .035, rubb, 7)
+    lamp(jet(-9, -9, 5), 90, '#dfe8f4', 3)
+
+    # ---- HANGAR 365: arched steel hall, doors half open, a small jet on jacks inside
+    def clad_(name, col, per=.25, hue='#3c444a'):                             # ribbed sheet metal: ribs, sheets of 1 m, screws, streaks
+        m, t, b = nt(name); p, x = pos(t, True); b.inputs['Base Color'].default_value = (*hexc(col), 1); b.inputs['Roughness'].default_value = .5; b.inputs['Metallic'].default_value = .3; u = M(t, 'FRACT', M(t, 'DIVIDE', x[0], per)); rib = M(t, 'MULTIPLY', mr(t, u, .0, .14), mr(t, u, .36, .5, 1, 0)); w = t.nodes.new('ShaderNodeTexWhiteNoise'); w.noise_dimensions = '1D'; t.links.new(M(t, 'FLOOR', M(t, 'DIVIDE', x[0], per * 4)), w.inputs['W']); over(m, mr(t, w.outputs['Value'], 0, 1, 0, .28), hue); edge = mr(t, M(t, 'ABSOLUTE', M(t, 'SUBTRACT', u, .25)), .13, .24, 0, 1); over(m, M(t, 'MULTIPLY', M(t, 'SUBTRACT', 1., rib), .32), '#1e2428'); lap = mr(t, M(t, 'ABSOLUTE', M(t, 'SUBTRACT', M(t, 'FRACT', M(t, 'DIVIDE', x[2], 2.7)), .5)), .004, .010, .8, 0); over(m, lap, '#14181b'); over(m, M(t, 'MULTIPLY', mr(t, nz(t, p, 1.5, (1, 1, .10), 8), .52, .78), .6), '#3a2e24', .8, 0.); over(m, mr(t, M(t, 'ADD', x[2], M(t, 'MULTIPLY', nz(t, p, 2.), .8)), .5, 1.5, .55, 0), '#2a2622', .85, 0.); return bump(m, rib, .03, .8)
+    cl, cl2 = clad_('cla', '#5d6d79'), clad_('clb', '#7b858b', .30); lay = 'hangar'; A, B, y, oh = 3.6, 25.6, 18., 6.3; mid = (A + B) / 2; hw = (B - A) / 2; top = lambda x: 5.3 + 4.9 * (1 - ((x - mid) / hw) ** 2) ** .8; oa, ob = 6.5, 22.7
+    with turned(lay, 14, 18, -17):
+        xs = np.linspace(A, B, 89); vs, fs = [], []
+        for x in xs: vs += [(x, y, oh if oa < x < ob else 0), (x, y, top(x) if A < x < B else 5.3)]
+        for i in range(len(xs) - 1):
+            a, b_ = xs[i], xs[i + 1]; lo = oh if oa <= (a + b_) / 2 <= ob else 0; j = len(vs); vs += [(a, y, lo), (b_, y, lo), (b_, y, top(min(b_, B - 1e-4))), (a, y, top(max(a, A + 1e-4)))]; fs.append((j, j + 1, j + 2, j + 3))
+        add(lay, setm(from_data('fac', vs, fs, False), cl)); o = sheet('roof', 60, 2, lambda u, v: (A - .35 + u * (B - A + .7), y - .7 + v * 27, top(min(max(A + u * (B - A), A + 1e-3), B - 1e-3)) + .12)); solidify(o, .16, 1); add(lay, setm(o, galv))
+        rod(lay, [(x, y - .55, top(min(max(x, A + 1e-3), B - 1e-3)) + .1) for x in np.linspace(A - .3, B + .3, 60)], .17, blue, 8); [qb(lay, (.24, 27, 5.4), (x, y + 13.5, 2.7), cl2) for x in (A, B)]
+        [bx(lay, d, c, m_, bev=.02) for d, c, m_ in (((ob - oa + 1.2, .5, .55), (mid, y - .12, oh + .18), steel), ((ob - oa + .9, .9, .16), (mid, y - .42, oh - .16), dark), ((.45, .5, oh), (oa - .22, y - .1, oh / 2), steel), ((.45, .5, oh), (ob + .22, y - .1, oh / 2), steel))]
+        bx(lay, (oa - A - .3, .34, .8), ((oa + A) / 2, y - .1, .4), conc, bev=.03); bx(lay, (B - ob - .3, .34, .8), ((ob + B) / 2, y - .1, .4), conc, bev=.03); line_ = [(x, .0) for x in (oa, ob)]
+        for k_, (x, dy) in enumerate(((7.75, .22), (8.5, .44), (20.3, .22), (21.4, .44))):                                                                  # sliding doors, each on its own rail
+            bx(lay, (2.5, .10, oh - .2), (x, y + dy, oh / 2), cl2, bev=.01); [qb(lay, (2.5, .14, .10), (x, y + dy, z), steel) for z in (.16, 2.2, 4.2, oh - .25)]; [qb(lay, (.10, .14, oh - .2), (x + s * 1.2, y + dy, oh / 2), steel) for s in (-1, 1)]; [bx(lay, (.85, .12, .55), (x + s * .52, y + dy - .01, 3.3), glass, bev=.01) for s in (-1, 1)]; [qb(lay, (.24, .13, .26), (x - 1.08 + i * .24 * 2, y + dy - .01, .36), ochre) for i in range(5)]
+        sg = pm('sgn', '#c2c6c5', .6); t_ = text(lay, 'HANGAR 365', (10.9, y - .16, 7.75), 1.4, sg, depth=.05, font='Oswald.ttf'); [qb(lay, (6.9, .05, .05), (10.9, y - .05, z), dark) for z in (7.4, 8.1)]
+        for x in (oa + 1.2, mid, ob - 1.2): rod(lay, [(x, y - .1, 7.0), (x, y - .75, 7.15)], .03, dark, 6); bx(lay, (.5, .22, .12), (x, y - .85, 7.1), dark, (.5, 0, 0), .02); bx(lay, (.42, .16, .02), (x, y - .88, 7.03), lit, (.5, 0, 0)); 
+        bx(lay, (1.05, .08, 2.2), (A + 1.45, y - .05, 1.25), oxide, bev=.01); bx(lay, (1.3, .7, .06), (A + 1.45, y - .4, 2.6), steel, (.12, 0, 0)); bx(lay, (.34, .03, .4), (A + 1.45, y - .1, 1.9), glass); bx(lay, (.55, .26, .8), (A + 2.45, y - .14, 1.7), white, bev=.02); rod(lay, [(A + 2.45, y - .1, 2.1), (A + 2.45, y - .1, 5.6)], .03, galv, 6); text(lay, '3', (B - 1.45, y - .05, 3.5), 1.7, sg, depth=.01, font='Oswald.ttf')
+        # inside: floor, back wall with a band of windows, arched trusses, lamps, racks
+        bw = clad_('clc', '#454d52', .4); add(lay, setm(from_data('bw', [(A, y + 24, 0), (B, y + 24, 0), (B, y + 24, 11), (A, y + 24, 11)], [(0, 1, 2, 3)], False), bw)); [qb(lay, (1.5, .1, 1.5), (A + 1.6 + i * 1.9, y + 23.9, 5.6), pm('day', '#b4c6d2', .5, 0, .30)) for i in range(11)]; bx(lay, (6., .2, 3.9), (mid - 2, y + 23.8, 1.95), cl2)
+        for q in (3.5, 8.5, 13.5, 18.5):
+            T_ = lambda x, d: (x, y + q, top(min(max(x, A + .05), B - .05)) - d); X_ = np.linspace(A + .4, B - .4, 23); rod(lay, [T_(x, .3) for x in X_], .09, steel, 6); rod(lay, [T_(x, 1.15) for x in X_], .07, steel, 6); [rod(lay, [T_(X_[i], .3 if i % 2 else 1.15), T_(X_[i + 1], 1.15 if i % 2 else .3)], .04, steel, 5) for i in range(22)]; [bx(lay, (.3, .4, 5.6), (x, y + q, 2.8), steel) for x in (A + .4, B - .4)]
+            for x in (mid - 5.5, mid, mid + 5.5): z = top(x) - 1.9; rod(lay, [(x, y + q, z + .9), (x, y + q, z + .25)], .015, dark, 4); lathe(lay, [(.08, .3), (.34, .0), (.33, -.02), (.06, .26)], (x, y + q, z), dark, 18); lathe(lay, [(0, .05), (.27, .03)], (x, y + q, z), pm('hb', '#f4f6ff', .4, 0, 6), 18); lamp((x, y + q, z - .3), 150 if x > mid - 1 else 70, '#eef2ff', .4)
+        for i in range(-4, 5): x = mid + i * 2.3; rod(lay, [(x, y + .5, top(x) - .25), (x, y + 24, top(x) - .25)], .05, steel, 5)
+        pal = (ochre, blue, white, dark, oxide, galv)
+        for z in (.5, 1.3, 2.1): qb(lay, (6., .7, .06), (mid + 5.5, y + 23.2, z), steel); [qb(lay, (rr.uniform(.25, .6), .5, rr.uniform(.2, .55)), (mid + 2.9 + k_ * .62, y + 23.1, z + .28), rr.choice(pal)) for k_ in range(9)]
+        bx(lay, (2.2, .8, .95), (mid + 6.6, y + 7.5, .5), oxide, bev=.03); bx(lay, (1.5, .8, .5), (mid + 6.4, y + 7.5, 1.25), steel, bev=.03); rod(lay, [(mid + 5.2, y + 9, 0), (mid + 5.2, y + 9, 3.4)], .05, ochre, 8); rod(lay, [(mid + 5.2, y + 9, 3.4), (mid + 3.9, y + 9, 3.7)], .05, ochre, 8)
+        figure(lay, mid - 3.9, y + 6.3, 1.89, rz=.9, seed=12); figure(lay, mid + 3.6, y + 5.4, 0, rz=-.6, seed=31)
+        # steps with a platform beside the jet
+        for a in (-.5, .5): [rod(lay, [(mid - 3.9 + a, y + 6.2 + b_, 0), (mid - 3.9 + a, y + 6.2 + b_, 2.9)], .035, ochre, 6) for b_ in (-.5, .5)]
+        qb(lay, (1.2, 1.2, .08), (mid - 3.9, y + 6.2, 1.85), dark); [rod(lay, [(mid - 4.4, y + 5.7, z), (mid - 3.4, y + 5.7, z)], .03, ochre, 6) for z in (2.4, 2.9)]; [qb(lay, (.9, .22, .04), (mid - 3.9, y + 5.6 - .24 * i, 1.7 - .22 * i), dark) for i in range(8)]
+    C17 = Matrix.Translation((14, 18, 0)) @ Matrix.Rotation(math.radians(-17), 4, 'Z') @ Matrix.Translation((-14, -18, 0)); hp = C17 @ V((mid + 1.6, y + 4.6, .35)); sj = plane(lay, hp.x, hp.y, -60, skin('sk4', '#a4a9ab', '#7c3a30', '#7c858c'), oxide, k=.46, z0=.35, full=False, mats=(galv, dark, glass, chrome, white)); [rod(lay, [sj(x, y_, .0), sj(x, y_, 2.3)], .07, ochre, 8) for x, y_ in ((-7, 0), (-17, 3), (-17, -3))]
+
+    # ---- the yard: baggage train, mobile stairs, glass barrier, a light mast
+    def tractor(L):
+        side(L, [(-1.35, .30), (-1.35, .78), (-.1, .80), (.15, .98), (1.25, .92), (1.42, .72), (1.42, .30)], 1.32, ochre); bx(L, (2.5, 1.0, .14), (0, 0, .28), dark); [wheel(L, (x, s * .60, r), r, w) for x, r, w in ((-.85, .36, .24), (.92, .32, .20)) for s in (-1, 1)]
+        bx(L, (.52, 1.0, .14), (-.72, 0, .86), dark, bev=.04); bx(L, (.14, 1.0, .5), (-1.0, 0, 1.12), dark, (0, -.15, 0), .04); rod(L, [(.02, .25, .95), (-.22, .25, 1.25)], .018, dark, 6); add(L, setm(torus('sw', .17, .015, (-.24, .25, 1.27), 20, 6, (0, -.9, 0)), dark)); [rod(L, [(x, s * .58, .8), (x + (.06 if x < 0 else -.16), s * .56, 1.86)], .025, dark, 6) for x in (-1.2, .2) for s in (-1, 1)]; bx(L, (1.55, 1.24, .06), (-.56, 0, 1.88), ochre, bev=.02); beacon(L, -.56, 0, 1.91)
+        [put_at(lathe(L, [(0, .0), (.07, .0), (.085, -.05)], (0, 0, 0), pm('hl', '#e8ecf0', .3, 0, 1.2), 14), (1.43, s * .46, .66), (0, pi / 2, 0)) for s in (-1, 1)]; [qb(L, (.03, .2, .08), (1.43, 0, .5 + i * .1), dark) for i in range(2)]; text(L, 'CN 12', (.05, -.668, .60), .19, dark, depth=.004, font='Oswald.ttf'); bx(L, (2.5, .05, .1), (0, -.655, .33), dark, bev=.01); bx(L, (.5, .24, .05), (.02, -.72, .36), steel, bev=.01); bx(L, (.12, 1.36, .16), (1.46, 0, .36), rubb, bev=.03); bx(L, (.25, .9, .28), (.05, 0, .96), dark, (0, .25, 0), .03); [qb(L, (.012, .02, .36), (x, -.663, .58), dark) for x in (-.30, .42, .62)]; [qb(L, (.22, .012, .018), (.52, -.665, .60 + i * .05), dark) for i in range(4)]; [bx(L, (.03, .12, .18), (.22, s * .70, 1.42), dark, bev=.01) for s in (-1, 1)]; bx(L, (.04, .1, .07), (-1.36, -.5, .66), oxide, bev=.01)
+    def cart(L, seed=1, cover=True):
+        r = random.Random(seed); bx(L, (2.7, 1.4, .1), (0, 0, .52), steel, bev=.01); [wheel(L, (x, s * .52, .21), .21, .13, tread=False) for x in (-.95, .95) for s in (-1, 1)]; rod(L, [(1.35, 0, .45), (2.1, 0, .40)], .03, steel, 6); [rod(L, [(x, s * .66, .55), (x, s * .66, 1.72)], .025, galv, 6) for x in (-1.3, 0, 1.3) for s in (-1, 1)]; (bx(L, (2.8, 1.46, .05), (0, 0, 1.75), cov, bev=.01) if cover else None); [rod(L, [(-1.3, .66, z), (1.3, .66, z)], .015, galv, 5) for z in (.9, 1.3)]
+        cs = [pm('cs%d' % i, c, .5, vary=.3) for i, c in enumerate(('#23272e', '#4a2624', '#273c4c', '#4f4e49', '#323c2e', '#5c4428', '#1b1d20'))]; z = [.57, .57, .57, .57]
+        for i in range(9):                                                   # cases: shells with ribs, zip, handle and wheels; soft bags with straps
+            j = i % 4; w_, h_ = r.uniform(.46, .60), r.uniform(.24, .46)
+            if z[j] + h_ > 1.66: continue
+            x, y_, d_, m_ = -.98 + j * .65 + r.uniform(-.03, .03), -.16 + r.uniform(-.09, .05), r.uniform(.55, .9), r.choice(cs); c_ = z[j] + h_ / 2; f_ = y_ - d_ / 2 - .004; soft = r.random() < .3; bx(L, (w_, d_, h_), (x, y_, c_), m_, (0, 0, 0), .07 if soft else .035); z[j] += h_ + .005; [qb(L, (w_ * .96, .012, .012), (x, f_, c_ + (e - .5) * h_ * .62), dark) for e in ((.5,) if soft else (0, .25, .5, .75, 1))]; rod(L, [(x - .09, f_, c_ + h_ * .1), (x - .08, f_ - .035, c_ + h_ * .1), (x + .08, f_ - .035, c_ + h_ * .1), (x + .09, f_, c_ + h_ * .1)], .012, dark, 6); [qb(L, (.05, .03, .05), (x + e * (w_ / 2 - .05), f_ - .005, z[j] - h_ + .03), rubb) for e in (-1, 1)]; (qb(L, (.05, .006, .09), (x + .12, f_ - .012, c_ - .03), white) if r.random() < .6 else None); ([qb(L, (.04, .014, h_ * .96), (x + e * w_ * .27, f_ - .002, c_), dark) for e in (-1, 1)] if soft else None)
+        if cover: grid(L, lambda u, v: (-1.33 + .85 * u, -.70 + .03 * math.sin(u * 19 + 1), 1.74 - v * 1.05 + .0), 24, 8, cov)
+    cov = grime(pm('cov', '#3d4f60', .8, vary=.3), .4)
+    Pt = [(-6.1, 9.3, 9), (-9.35, 8.95, 4), (-12.75, 8.75, 3)]; local('yard', tractor, (*Pt[0][:2], 0), Pt[0][2]); local('yard', lambda L: cart(L, 1), (*Pt[1][:2], 0), Pt[1][2]); local('yard', lambda L: cart(L, 5, False), (*Pt[2][:2], 0), Pt[2][2])
+    def stairs(L):                                                           # passenger steps on wheels
+        for s in (-.62, .62): bar(L, (-2.4, s, .55), (1.1, s, 2.75), .14, white); rod(L, [(-2.4, s, .55), (-2.4, s, 1.5), (1.1, s, 3.75), (2.1, s, 3.75), (2.1, s, 2.75)], .03, galv, 7); rod(L, [(-2.4, s, 1.05), (1.1, s, 3.25), (2.1, s, 3.25)], .02, galv, 6); [rod(L, [(x, s, 2.65), (x, s, .5)], .05, white, 8) for x in (1.2, 2.0)]; rod(L, [(1.2, s, .6), (2.0, s, 2.6)], .03, white, 6)
+        [qb(L, (.27, 1.2, .05), (-2.3 + i * .27, 0, .66 + i * .17), dark) for i in range(13)]; qb(L, (1.1, 1.3, .08), (1.6, 0, 2.74), dark); bx(L, (4.6, 1.2, .2), (-.1, 0, .45), white, bev=.02); [wheel(L, (x, s * .62, .3), .3, .2) for x in (-1.6, 1.7) for s in (-1, 1)]; bx(L, (.9, 1.1, .6), (-2.2, 0, .7), blue, bev=.05)
+    local('yard', stairs, (11.9, 11.4, 0), 158)
+    gl_ = glasspane('bar', .24); px = [4.0 + i * 1.62 for i in range(5)]; py = lambda x: 7.9 + (x - 4) * .05                                                    # glass barrier, 1.1 m
+    for i, x in enumerate(px): qb('yard', (.07, .07, 1.16), (x, py(x), .58), galv); qb('yard', (.2, .2, .03), (x, py(x), .015), steel)
+    for a, b_ in zip(px, px[1:]): add('yard', setm(from_data('gb', [(a + .07, py(a), .12), (b_ - .07, py(b_), .12), (b_ - .07, py(b_), 1.06), (a + .07, py(a), 1.06)], [(0, 1, 2, 3)], False), gl_)); rod('yard', [(a, py(a), 1.15), (b_, py(b_), 1.15)], .034, galv, 8); rod('yard', [(a + .07, py(a), .12), (b_ - .07, py(b_), .12)], .012, galv, 5); qb('yard', (b_ - a - .2, .004, .07), ((a + b_) / 2, py((a + b_) / 2) - .01, .86), pm('frst', '#8d979c', .8)); [add('yard', setm(from_data('gs', [(a + u, py(a) - .008, .14), (a + u + w_, py(a) - .008, .14), (a + u + w_ + .42, py(a) - .008, 1.04), (a + u + .42, py(a) - .008, 1.04)], [(0, 1, 2, 3)], False), pm('shn', '#9fb0ba', .3))) for u, w_ in ((.25, .05), (.36, .018), (.85, .03))]
+    def mast_(L, x, y_, hh):
+        for a, b_ in ((-.7, -.4), (.7, -.4), (-.7, .4), (.7, .4)): rod(L, [(x, y_, .5), (x + a, y_ + b_, .05)], .03, steel, 6)
+        rod(L, [(x, y_, .2), (x, y_, hh)], .055, galv, 12); bx(L, (.36, .3, .55), (x, y_ - .05, .8), ochre, bev=.03); rod(L, [(x - .7, y_, hh), (x + .7, y_, hh)], .03, steel, 6); [bx(L, (.44, .16, .32), (x + q_, y_ - .07, hh + .2), dark, (.35, 0, 0), .02) for q_ in (-.5, 0, .5)]; [bx(L, (.37, .015, .25), (x + q_, y_ - .155, hh + .17), pm('flo', '#9aa4aa', .2, .4), (.35, 0, 0)) for q_ in (-.5, 0, .5)]
+    mast_('yard', -14.6, 10.2, 5.2)
+
+    # ---- near: small true things at the edge of the fight, dark freight at both ends
+    for x, y_, tl in ((-5.3, 5.3, 0), (4.6, 5.0, 0), (7.9, 5.7, 1)):
+        if tl: o = lathe('near', [(.03, .7), (.05, .68), (.15, .06), (.15, .0)], (0, 0, 0), oxide, 20); put_at(o, (x, y_, .14), (1.42, 0, .8)); continue
+        bx('near', (.36, .36, .035), (x, y_, .018), rubb, bev=.01); lathe('near', [(.145, .035), (.125, .04), (.032, .70), (.018, .71), (0, .71)], (x, y_, 0), pm('cn', '#a84a22', .65, vary=.3), 24); [lathe('near', [(r0 + .003, z), (r1 + .003, z + h_)], (x, y_, 0), pm('cnw', '#a9aaa6', .5), 24) for z, h_, r0, r1 in ((.26, .13, .094, .075), (.48, .09, .062, .049))]
+    for i, x in enumerate((-12.3, -8.1, -3.9, .3, 4.5 + 1.1, 9.0, 12.9)): lathe('near', [(.105, 0), (.10, .035), (.065, .05), (.062, .07)], (x, 4.75, 0), steel, 20); add('near', setm(sphere('rl', .040, (x, 4.75, .078), 14, 8, (1, 1, .9)), pm('rl', '#5fa4e8', .2, 0, 3.2)))
+    def reel(L): [add(L, setm(torus('rw', .42, .03, (0, s * .28, .55), 32, 8, (pi / 2, 0, 0)), steel)) for s in (-1, 1)]; [rod(L, [(math.cos(a) * .42, s * .28, .55 + math.sin(a) * .42), (-math.cos(a) * .42, s * .28, .55 - math.sin(a) * .42)], .016, steel, 5) for s in (-1, 1) for a in (.3, 1.35, 2.4)]; [add(L, setm(torus('ho', .30 + .035 * (i % 2), .032, (0, -.22 + i * .063, .55), 28, 8, (pi / 2, 0, 0)), rubb)) for i in range(8)]; [rod(L, [(0, s * .36, .55), (s2 * .38, s * .36, .03)], .026, steel, 6) for s in (-1, 1) for s2 in (-1, 1)]; rod(L, [(.3, -.1, .42), (.55, -.3, .05), (1.1, -.35, .035), (1.7, -.1, .035), (2.2, -.25, .035)], .030, rubb, 8)
+    local('near', reel, (-7.6, 5.7, 0), 24)
+    uld = clad_('uld', '#4b5358', .16); nav = grime(pm('nvy', '#1e2b3a', .5, .2), .5, .6, .6)
+    def box_(L, m_): side(L, [(-.95, .18), (-1.18, .62), (-1.18, 1.62), (1.0, 1.62), (1.0, .18)], 1.5, m_, .02); [rod(L, [(a, s * .76, .18), (b_, s * .76, 1.62)], .022, galv, 5) for a, b_ in ((-.95, -1.18), (1.0, 1.0), (.1, .1)) for s in (-1, 1)]; bx(L, (2.3, 1.6, .1), (0, 0, .12), dark); [qb(L, (.7, .02, .9), (.55, -.765, .9), dark)]
+    for x, y_, d, m_ in ((-11.7, 5.9, 18, nav), (11.9, 6.0, -24, uld)): local('near', lambda L: box_(L, m_), (x, y_, 0), d)
+    for x in (7.0, 7.45): bx('near', (.34, .12, .12), (x, 5.2 + (x - 7) * .5, .06), ochre, (0, 0, .5), .02)
+
+    # people: ground staff and two pilots left, travellers behind the glass right, two fitters on the steps
+    C = Cast('ground', 3, 3) + Cast('smart', 2, 8) + Cast('street', 5, 5)
+    [c.update(top=t_, trim='#b9bcb0') for c, t_ in zip(C[:3], ('#8e4e26', '#7c7c34', '#8e4e26'))]; C[1].update(act='fold'); C[2].update(act='hips', cheer='raise', prop='lamp'); C[0].update(cheer='wave', prop='lamp', act='stand')
+    [c.update(kit='jacket', top='#1a2236', low='#181c28', hat='cap', shirt='#b9bcc0', tie='#15181f', open=.04, trim='#b08a3a', act=a) for c, a in zip(C[3:5], ('stand', 'pocket'))]; [c.update(act=a, cheer=h, top=t_) for c, a, h, t_ in zip(C[5:], ('phone', 'rail', 'stand', 'fold', 'pocket'), ('phone', 'clap', 'pump', 'fists', 'wave'), ('#5e2c2a', '#7c766a', '#31423e', '#46526a', '#6a5440'))]; [c.update(h=c['h'] * .99) for c in C]
+    crowd(key, C, [(-9.2, -7.2, 7.3, -.02, 2, dict(rows=[0, 1])), (-5.2, -3.6, 7.5, -.02, 2, dict(rows=[2, 1])), (-3.4, -2.4, 10.6, -.02, 2, dict(rows=[3, 4])), (4.2, 6.1, 8.7, -.02, 3, dict(rows=[5, 6, 7])), (7.5, 10.1, 8.5, -.02, 4, dict(rows=[8, 9, 5, 6, 7])), (10.8, 13.2, 8.2, -.02, 2, dict(rows=[0, 1]))], lite=9, lum=.05, rim=.45, cap=74)
+
+    # ends of the stage: a jet blast fence, bent steel slats one can see through
+    X = WALL_X; Yw = [-3.2, -.8, .8, 2.9, 5.]; sl = grime(pm('bfs', '#8b9195', .62, .15, vary=.3), .5, .5, .4, '#2c241c'); ps = grime(pm('bfp', '#55606a', .6, .15), .4); rdw = oxide
+    sec = lambda i, a, b_, s_: [o for k_ in range(6) for o in (lambda z, x, t_: _wlb((.035, b_ - a, .20), (-X - x, (a + b_) / 2, z), rdw if k_ == 5 and i % 2 == 0 else s_, (0, t_, 0)))(.22 + .25 * k_, .10 + .045 * k_ ** 1.6, -.12 - .13 * k_)]
+    def _wlb(d, c, m_, rot=(0, 0, 0)): n0 = len(LAY.get('_w', [])); bx('_w', d, c, m_, rot); o = LAY['_w'][n0:]; del LAY['_w'][n0:]; return o
+    for i in range(4):
+        a, b_ = Yw[i] + .02, Yw[i + 1] - .02; wall_add(sec(i, a, b_, sl), 'mid' if i == 1 else 'fixed'); wall_add(_wlb((.9, b_ - a, .12), (-X - .45, (a + b_) / 2, .06), conc), 'fixed')
+        for y_ in ((a + .12, b_ - .12) if i != 1 else ()):
+            for k_ in range(5): wall_add(_wlb((.09, .07, .30), (-X - .17 - .045 * (k_ + .5) ** 1.6, y_, .28 + .25 * k_ + .06), ps, (0, -.12 - .13 * k_, 0)), 'fixed')
+            wall_add(_wlb((.07, .07, 1.45), (-X - .55, y_, .72), ps, (0, .42, 0)), 'fixed')
+    wall_add([o for y_, t_, z in ((-.5, .5, .25), (.1, -.35, .42), (.5, .9, .16), (-.15, 1.2, .1)) for o in _wlb((.035, 1.3, .20), (-X - .35 - z * .3, y_, z), sl, (.5 * t_, 1.1, t_))], 'broken'); shards('metal', ('#8b9195', '#55606a', '#8a3e2c'), 22, sparks=True)
+
+    [air(x, y_, z, w, h, 'mist', '#c2ccd2', a) for x, y_, z, w, h, a in ((0, 13, 0, 46, .9, .05), (4, 24, 0, 70, 1.6, .12), (0, 36, 0, 90, 2.6, .20))]
+    sky('kloofendal_48d_partly_cloudy_puresky', .70, .2, vis=1.5, tint=(.93, 1., 1.13)); sun(key, 7., '#ffdcb4', elev=33, size=.03); lamp((-9, -7, 7), 220, '#e4ecf8', 7, 'AREA', (-4, 9, 1)); lamp((9, -7, 7), 120, '#f0ece4', 6, 'AREA', (8, 10, 1))
+    return dict(far=90, air=dict(y=100, move=dict(mode='pass', x0=84, x1=-84, every=47, dur=17, phase=9)), base=dict(y=56, sway=(.028, 5.5, -2, -1)), sock=dict(y=25, sway=(.09, 2.2, 4.8, 6.9)), jet=dict(y=17, q=64, w=2800, soft=.35), hangar=dict(y=18.5, q=58, hx=1.24, w=2800), yard=dict(y=9, q=62), near=dict(y=5.4, q=68), ground=0)
 
 def trench():
     """A drowned data hall in a deep-sea trench: cliffs on both sides, pale light from the gap above, a wrecked research submarine, kelp, corals, divers and a shoal."""
@@ -1209,33 +1432,222 @@ def paris():
     sky('belfast_sunset_puresky', .62, 2.6, tint=(.72, .80, 1.10)); sun(key, 1.0, '#ffe2c4', size=.5); lamp((-9, -6, 9), 460, '#b4c0ec', 6, 'AREA', (-2, 7, 1)); lamp((9, -5, 8), 480, '#e8dce4', 6, 'AREA', (2, 7, 1)); lamp((3, 30, 26), 4200, '#ffb890', 10, 'AREA', (2, 20, 2)); lamp((3, 66, 40), 30000, '#ffb088', 20, 'AREA', (0, 48, 4))
     return dict(far=dict(y=92, soft=1.6, w=1500), tower=dict(y=78, soft=.9, w=1500), roofs=dict(y=49, soft=1., w=1500, q=62), end=dict(y=35, w=1700, q=64), bird=dict(y=26, w=1500, q=60, move=dict(mode='pass', x0=-34, x1=26, every=34, dur=16)), side=dict(y=20, q=66, soft=.5), shop=dict(y=11.8, q=74, soft=.3), awn=dict(y=10.3, w=2300, q=68, sway=(.015, 1.8, 1.2, 2.4)), ter=dict(y=7.8, w=2400, q=70), tree=dict(y=6.2, w=2400, q=64, sway=(.035, 1.1, 2.4, 5.)), near=dict(y=5.2, w=2700, q=74, hi=.44), ground=0)
 
-def core():
-    plate = tx('metal_plate', 2.6, '#4a3a6a', metal=.85, gloss=(.1, .4)); ground(plate); blk = pm('blk', '#0b0812', .18, .7); hot, cy, vi = pm('hot', '#ff2f6a', .4, 0, 9), pm('cyc', '#3fe0ff', .4, 0, 8), pm('vio', '#9a4fff', .4, 0, 8); met = tx('metal_plate', 1.6, '#6a5a8a', metal=.8, gloss=(.15, .5))
-    for i in range(-12, 13): bx('ground', (.03, 40, .008), (i * 2, 12, .003), vi)
-    for z in (-2, 0.0, 2, 4, 6, 9, 12): bx('ground', (60, .03, .008), (0, z, .003), vi)
-    for r, m in ((3.3, hot), (3.0, cy), (1.2, hot)): add('ground', setm(torus('gr', r, .035, (0, .6, 0), 96, 6), m))
-    # the singularity: black sphere, photon ring, tilted accretion disc
-    c = V((0, 70, 21)); add('hole', setm(sphere('bh', 9, c, 64, 40), pm('void', '#000000', 1)))
-    m, t, b = nt('disc'); t.nodes.remove(b); em = t.nodes.new('ShaderNodeEmission'); tr = t.nodes.new('ShaderNodeBsdfTransparent'); mx = t.nodes.new('ShaderNodeMixShader'); g = t.nodes.new('ShaderNodeNewGeometry'); sub = t.nodes.new('ShaderNodeVectorMath'); sub.operation = 'DISTANCE'; sub.inputs[1].default_value = c; rp = t.nodes.new('ShaderNodeValToRGB'); mr = t.nodes.new('ShaderNodeMapRange'); mr.inputs['From Min'].default_value = 11; mr.inputs['From Max'].default_value = 27; t.links.new(g.outputs['Position'], sub.inputs[0]); t.links.new(sub.outputs['Value'], mr.inputs['Value'])
-    n = t.nodes.new('ShaderNodeTexNoise'); n.noise_dimensions = '1D'; n.inputs['Scale'].default_value = 1.1; n.inputs['Detail'].default_value = 9; t.links.new(sub.outputs['Value'], n.inputs['W']); t.links.new(mr.outputs[0], rp.inputs[0]); e = rp.color_ramp.elements; e[0].color = (1, .75, .6, 1); e[1].color = (.12, .0, .3, 1); q = rp.color_ramp.elements.new(.3); q.color = (1, .08, .25, 1); t.links.new(rp.outputs[0], em.inputs[0]); em.inputs[1].default_value = 3
-    ml = t.nodes.new('ShaderNodeMath'); ml.operation = 'MULTIPLY'; fa = t.nodes.new('ShaderNodeMapRange'); fa.inputs['From Min'].default_value = 27; fa.inputs['From Max'].default_value = 13; cn = t.nodes.new('ShaderNodeMapRange'); cn.inputs['From Min'].default_value = .35; cn.inputs['From Max'].default_value = .62; t.links.new(sub.outputs['Value'], fa.inputs['Value']); t.links.new(n.outputs[0], cn.inputs['Value']); t.links.new(fa.outputs[0], ml.inputs[0]); t.links.new(cn.outputs[0], ml.inputs[1]); t.links.new(ml.outputs[0], mx.inputs[0]); t.links.new(tr.outputs[0], mx.inputs[1]); t.links.new(em.outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], next(x for x in t.nodes if x.type == 'OUTPUT_MATERIAL').inputs[0])
-    d = ring_sheet('disc', 128, 24, lambda a, v: c + Matrix.Rotation(.2, 3, 'Y') @ (Matrix.Rotation(-.24, 3, 'X') @ V((math.cos(a) * (11 + 16 * v), math.sin(a) * (11 + 16 * v), 0)))); add('hole', setm(d, m)); add('hole', setm(torus('ph', 9.9, .22, c, 96, 10, rot=(math.pi / 2, 0, 0)), pm('phr', '#ffd0c0', .4, 0, 10)))
-    for i in range(60): a = R.uniform(0, 6.28); r = R.uniform(16, 34); p = c + V((math.cos(a) * r, R.uniform(-9, 9), math.sin(a) * r * .7)); s = R.uniform(.3, 1.3); bx('hole', (s, s * R.uniform(.5, 1), s * R.uniform(.5, 2)), p, blk, (R.random() * 3, R.random() * 3, R.random() * 3))
-    def mono(layer, x, y, w, h, s, tilt=0, z=0):
-        r = random.Random(s); bx(layer, (w, w * .8, h), (x, y, z + h / 2), met if s % 2 else blk, (0, tilt, 0), bev=.05); f = y - w * .4 - .012; col = (hot, cy, vi)[s % 3]
-        for k in range(int(w * 5)):                                      # circuit traces
-            px, pz = x + r.uniform(-.42, .42) * w, z + r.uniform(.05, .3) * h; pts = [(px, f, pz)]
-            for _ in range(r.randint(2, 5)): dz = r.uniform(.05, .2) * h; pts.append((pts[-1][0], f, min(z + h * .97, pts[-1][2] + dz))); dx = r.choice((-1, 1)) * r.uniform(.05, .2) * w; nx_ = max(x - w * .45, min(x + w * .45, pts[-1][0] + dx)); pts.append((nx_, f, min(z + h * .97, pts[-1][2] + abs(nx_ - pts[-1][0]))))
-            if not tilt: [rod(layer, [a, b], .014, col, 4) for a, b in zip(pts, pts[1:])]; add(layer, setm(sphere('nd', .04, pts[-1], 8, 6), col))
-        lamp((x, y - 1.4, z + h * .35), 90, ('#ff2f6a', '#3fe0ff', '#9a4fff')[s % 3], .5)
-    for i in range(13): x = (i - 6) * 5.4 + R.uniform(-1, 1); mono('mono2', x, 32, R.uniform(1.8, 3), (4 + abs(i - 6) * 2.1) * R.uniform(.8, 1.2), i + 20)
-    for i, (x, w, h) in enumerate(((-19, 2, 9), (-14.4, 1.5, 6.4), (-10.4, 1.8, 8.2), (10.2, 1.8, 7.6), (14.4, 1.5, 9), (18.6, 2.1, 6.8), (-6.9, 1.0, 3.6), (6.9, 1.0, 3.9))): mono('mono1', x, 14, w, h, i + 3)
-    add('mono1', setm(torus('gate', 6.2, .34, (0, 15.5, 4.6), 96, 14, rot=(math.pi / 2, 0, 0)), met)); add('mono1', setm(torus('gate2', 5.82, .06, (0, 15.3, 4.6), 96, 8, rot=(math.pi / 2, 0, 0)), hot)); [bx('mono1', (.5, .5, 1.1), (math.cos(a) * 6.2, 15.4, 4.6 + math.sin(a) * 6.2), blk, (0, -a + math.pi / 2, 0), bev=.04) for a in np.linspace(0, 2 * math.pi, 13)[:-1]]
-    for x in (-15.5, -11, -4.2, 4.2, 11, 15.5): lathe('near', [(.5, 0), (.5, .1), (.34, .16), (.28, .9), (.36, 1.0), (.36, 1.1)], (x, 5.4, 0), met, 6); o = lathe('near', [(0, 1.3), (.2, 1.62), (0, 2.1)], (x, 5.4, 0), (hot, cy)[int(x > 0)], 6); lamp((x, 4.7, 1.6), 60, ('#ff2f6a', '#3fe0ff')[int(x > 0)], .2)
-    for a in (-7.6, 7.6): rod('near', [(a - 2, 5.6, .05), (a - .8, 5.3, .07), (a + .6, 5.7, .06), (a + 2.4, 5.4, .05)], .07, blk, 8); rod('near', [(a - 2, 5.3, .05), (a - .3, 5.0, .06), (a + 2.4, 5.1, .05)], .045, hot, 8)
-    sky('rogland_clear_night', .3, 1.6, vis=.9, tint=(.5, .12, .9), rx=.75); lamp((0, 30, 20), 9000, '#ff3f7a', 10, 'AREA', (0, 8, 0)); lamp((-10, -6, 8), 420, '#7a50ff', 6, 'AREA', (0, 7, 1)); lamp((11, -6, 7), 360, '#3fb8ff', 6, 'AREA', (0, 7, 1))
-    return dict(far=95, hole=68, mono2=32, mono1=14, near=5.3, ground=0)
+def core_space(W=2400, L=4., cx=5., cz=18., rs=2.3):
+    """The sky of the core: a black hole with its thin disc, traced ray by ray through bent space (Schwarzschild, rs = 1), over dust and stars. Linear picture of the plane x -78..78, z -26..66, top row first. L = light of the disc at its inner edge."""
+    from scipy.ndimage import map_coordinates
+    H = int(W * 92 / 156); S = 2; x, y = [((np.arange(n * S) + .5) / (n * S)) for n in (W, H)]; X, Y = np.meshgrid((x * 156 - 78 - cx) / rs, (66 - y * 92 - cz) / rs); sh = X.shape; X, Y = X.ravel(), Y.ravel(); b = np.hypot(X, Y) + 1e-6; k = np.maximum(0, 1 - 24 / b ** 2); SX, SY = X * k, Y * k; seen = np.ones(len(X)); col = np.zeros((len(X), 3)); ro, el = math.radians(-13), math.radians(7.5); n = np.array([-math.sin(ro) * math.cos(el), math.cos(ro) * math.cos(el), -math.sin(el)]); e1 = np.cross(n, [0, 0, 1.]); e1 /= np.linalg.norm(e1); e2 = np.cross(n, e1)
+    i = np.where(b < 17)[0]; p = np.stack([X[i], Y[i], np.full(len(i), -30.)], 1); v = np.zeros_like(p); v[:, 2] = 1; h2 = (np.cross(p, v) ** 2).sum(1); T = np.ones(len(i)); C = np.zeros((len(i), 3)); live_ = np.arange(len(i)); dark = np.zeros(len(i), bool)
+    for q in range(460):                                                  # every ray walks until it falls in or leaves again
+        P, v_ = p[live_], v[live_]; r = np.sqrt((P * P).sum(1)); dt = np.clip(.055 * r, .03, 1.)[:, None]; f = lambda P: -1.5 * h2[live_][:, None] * P / ((P * P).sum(1)[:, None] ** 2.5); m = P + v_ * dt / 2; v_ = v_ + f(m) * dt; N = m + v_ * dt / 2; a, c = P @ n, N @ n; hit = np.where(a * c < 0)[0]
+        if len(hit):
+            t = (a[hit] / (a[hit] - c[hit]))[:, None]; Q = P[hit] * (1 - t) + N[hit] * t; R_ = np.sqrt((Q * Q).sum(1)); on = (R_ > 2.55) & (R_ < 15.5); hit, Q, R_ = hit[on], Q[on], R_[on]; g = live_[hit]; d = v_[hit]; d = d / np.linalg.norm(d, axis=1)[:, None]; be = np.sqrt(.5 / (R_ - 1)); w = (np.cross(n, Q) / R_[:, None] * d).sum(1) * be; G = np.sqrt(np.maximum(.05, 1 - 1.5 / R_)) / (1 - w) * 1.25; ph = np.arctan2(Q @ e2, Q @ e1)
+            def tex(ph, s): a_ = ph + 2.6 * np.log(R_); return vnoise(R_ * 1. + 40, a_ * .42 + 9, .42, s, 4) * .62 + vnoise(R_ * 1. + 7, a_ * .3 + 5, .13, s + 3, 3) * .38
+            u = (ph + math.pi) / (2 * math.pi); z = np.clip((u - .86) / .14, 0, 1); tx_ = tex(ph, 4) * (1 - z) + tex(ph - 2 * math.pi, 4) * z; st = np.clip((tx_ - .30) / .42, 0, 1); al = np.clip((R_ - 2.55) / .22, 0, 1) * np.clip((15.5 - R_) / 11., 0, 1) ** 1.4 * (.22 + .78 * st ** 1.2); tp = np.clip((2.9 / R_) ** .62 * G ** .55, 0, 1.25)
+            ramp = np.stack([np.interp(tp, [.2, .42, .62, .85, 1.1], [c_[j_] for c_ in ((.10, .012, .03), (.50, .06, .05), (1, .27, .085), (1, .60, .28), (1, .86, .66))]) for j_ in range(3)], 1); I = L * (2.9 / R_) ** 1.45 * np.clip(G, .3, 2) ** 1.5 * (.5 + .7 * st); C[g] += (T[g] * al * I)[:, None] * ramp; T[g] *= 1 - al * .88
+        p[live_], v[live_] = N, v_; r = np.sqrt((N * N).sum(1)); fell = r < 1.03; dark[live_[fell]] = True; live_ = live_[~fell & ~((r > 30) & ((N * v_).sum(1) > 0))]
+        if not len(live_): break
+    dark[live_] = True; vz = v[:, 2]; ok = (vz > .02) & ~dark; seen[i] = T * ok; SX[i] = X[i] + np.where(ok, v[:, 0] / np.maximum(vz, .02), 0) * 12; SY[i] = Y[i] + np.where(ok, v[:, 1] / np.maximum(vz, .02), 0) * 12; col[i] = C
+    r_ = np.random.RandomState(12); D = 2400; stars = np.zeros((D, D, 3)); ns = 2600; pos = r_.randint(3, D - 3, (ns, 2)); mag = np.minimum(.12 * r_.rand(ns) ** -.62, 3.2); tint = np.array([(1, .86, .74), (.86, .92, 1), (1, 1, 1), (1, .74, .6)])[r_.randint(0, 4, ns)]
+    for (a, c), m, t in zip(pos, mag, tint): big = m > 1.; s = 1.5 if big else .95; yy, xx = np.mgrid[-3:4, -3:4]; stars[a - 3:a + 4, c - 3:c + 4][:] += (np.exp(-(yy ** 2 + xx ** 2) / (2 * s * s)) * m)[:7, :7, None] * t if a < D - 4 and c < D - 4 else 0
+    look_ = lambda im, k: map_coordinates(im, [(SY * k + D / 2) % (D - 1), (SX * k + D / 2) % (D - 1)], order=1); K = D / 78.; out = np.zeros_like(col)
+    sx, sz = SX * rs + cx, SY * rs + cz; n1, n2, n3 = vnoise(sx + .35 * sz, sz * 1.5, 34, 3, 5), vnoise(sx, sz * 1.3, 15, 8, 5), vnoise(sx - .5 * sz, sz * 1.7, 22, 15, 5); lane = smoothstep(.42, .72, n3); cl = smoothstep(.34, .82, n1) * (.55 + .45 * n2); low = np.exp(-np.maximum(sz + 2, 0) / 13.); near_ = np.exp(-np.hypot((sx - cx) * .62, sz - cz) / 11.)
+    for j in range(3): dust = cl * (.036, .033, .066)[j] + low * (.070, .046, .056)[j] + near_ * (.110, .046, .030)[j] + (.006, .007, .014)[j]; out[:, j] = (dust * (1 - .55 * lane) + look_(stars[..., j], K) * .55 * (1 - .8 * cl)) * seen + col[:, j]
+    return out.reshape(*sh, 3).reshape(H, S, W, S, 3).mean((1, 3))
 
+def core():
+    """The boss hall: a containment deck of an old space station, open to a black hole at its far end. Ribs, plated walls, a dead ring gate, server stacks, and small machines that came to watch."""
+    rr = random.Random(77); U = rr.uniform; cs, sn = math.cos, math.sin
+    # ---- materials: painted and bare steel, all worn, no neon
+    def steel(name, scan, mm, tint, me, gl, k=.55, **q): m = tx(scan, mm, tint, metal=me, gloss=gl); return grime(m, k, **q) if k else m
+    hull = steel('hull', 'concrete_floor_worn_001', 2.2, '#c4cbe0', .45, (.34, .62), .75, size=1.6); dark = steel('dark', 'hangar_concrete_floor', 2., '#9a9cb4', .7, (.28, .55), .5); lite = steel('lite', 'concrete_wall_008', 3.4, '#8f93a6', .25, (.42, .7), .7, size=1.1); worn = steel('worn', 'metal_plate_02', 3.1, '#b3b2c8', .6, (.3, .6), .5); tread = steel('tread', 'metal_plate', 1.1, '#8c8a9c', .7, (.3, .55), 0)
+    oxide = steel('oxide', 'rusty_painted_metal', 2.4, '#b08a92', .3, (.45, .7), .4); blk = pm('blk', '#0c0c12', .45, .4); rub = pm('rub', '#101014', .55); bolt = pm('bolt', '#6a6c78', .32, 1.); brass = pm('brass', '#7a5a34', .34, 1.); ochre = grime(pm('ochre', '#8a6428', .6, .1), .8, .5); void_ = pm('vd', '#020204', .9)
+    warm, rose, cyan, slit = pm('warm', '#ffd2a0', .4, 0, 7), pm('rose', '#f0707c', .4, 0, 2.), pm('cyan', '#6cc4d8', .4, 0, 1.9), pm('slit', '#ffb98a', .5, 0, 1.5); ledr, ledg, leda = pm('ledr', '#ff4a50', .4, 0, 4), pm('ledg', '#58ffc0', .4, 0, 3), pm('leda', '#ffb040', .4, 0, 4)
+    hull3 = (hull, hull, dark, worn, lite)
+    # ---- helpers. Thousands of small parts go into one mesh per layer and material; `spin` turns what is built inside it
+    BAT, TM = {}, [None]
+    def put_(l, m, P, F, smooth=False): vs, fs, c = BAT.setdefault((l, m.name, smooth), ([], [], m))[:3]; n = len(vs); P = [TM[0] @ V(p) for p in P] if TM[0] else P; vs.extend([tuple(p) for p in P]); fs.extend([tuple(i + n for i in f) for f in F])
+    class spin:
+        def __init__(s, x, y, deg): s.m = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(deg), 4, 'Z') @ Matrix.Translation((-x, -y, 0))
+        def __enter__(s): s.o = TM[0]; TM[0] = s.m
+        def __exit__(s, *e): TM[0] = s.o
+    Eu = __import__('mathutils').Euler
+    def bx(l, dims, loc, m, rot=(0, 0, 0), bev=0.):
+        x, y, z = [d / 2 for d in dims]; c = min(bev, x * .45, y * .45, z * .45); M = Eu(rot).to_matrix(); o = V(loc); sg = [(a, b_, d) for d in (-1, 1) for a, b_ in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        if c <= 0: return put_(l, m, [o + M @ V((a * x, b_ * y, d * z)) for a, b_, d in sg], [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
+        P = [o + M @ V((a * (x - c * (k != 0)), b_ * (y - c * (k != 1)), d * (z - c * (k != 2)))) for a, b_, d in sg for k in range(3)]; I = lambda i, k: i * 3 + k; F = [[I(i, 2) for i in (3, 2, 1, 0)], [I(i, 2) for i in (4, 5, 6, 7)], [I(i, 1) for i in (0, 1, 5, 4)], [I(i, 0) for i in (1, 2, 6, 5)], [I(i, 1) for i in (2, 3, 7, 6)], [I(i, 0) for i in (3, 0, 4, 7)]]
+        for i, j, a, b_ in ((0, 1, 1, 2), (1, 2, 0, 2), (2, 3, 1, 2), (3, 0, 0, 2), (4, 5, 1, 2), (5, 6, 0, 2), (6, 7, 1, 2), (7, 4, 0, 2), (0, 4, 0, 1), (1, 5, 0, 1), (2, 6, 0, 1), (3, 7, 0, 1)): F.append((I(i, a), I(j, a), I(j, b_), I(i, b_)))
+        F += [(I(i, 0), I(i, 1), I(i, 2)) for i in range(8)]; put_(l, m, P, F)
+    qb = lambda l, dims, loc, m: bx(l, dims, loc, m)
+    def rod(l, pts, r, m, seg=10):
+        pts = [V(p) for p in pts]; n = len(pts); P, F = [], []; d0 = (pts[1] - pts[0]).normalized(); u = d0.cross(V((0, 0, 1)) if abs(d0.z) < .9 else V((1, 0, 0))).normalized()
+        for i, p in enumerate(pts): d = (pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]).normalized(); u = (u - d * u.dot(d)).normalized(); w = d.cross(u); P += [p + (u * cs(2 * math.pi * k / seg) + w * sn(2 * math.pi * k / seg)) * r for k in range(seg)]
+        F = [(i * seg + k, i * seg + (k + 1) % seg, (i + 1) * seg + (k + 1) % seg, (i + 1) * seg + k) for i in range(n - 1) for k in range(seg)] + [tuple(range(seg))[::-1], tuple(range((n - 1) * seg, n * seg))]; put_(l, m, P, F, True)
+    def dot(l, r, p, m, a=8, b_=5): p = V(p); P = [p + V((cs(2 * math.pi * k / a) * sn(math.pi * j / b_), sn(2 * math.pi * k / a) * sn(math.pi * j / b_), cs(math.pi * j / b_))) * r for j in range(b_ + 1) for k in range(a)]; put_(l, m, P, [(j * a + k, (j + 1) * a + k, (j + 1) * a + (k + 1) % a, j * a + (k + 1) % a) for j in range(b_) for k in range(a)], True)
+    def sew():
+        for (l, _, sm), (vs, fs, m) in BAT.items():
+            o = from_data('bat', vs, fs, False); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); (o.data.polygons.foreach_set('use_smooth', [True] * len(fs)) if sm else None); add(l, setm(o, m))
+        BAT.clear()
+    def bar(l, a, b, w, d, m, bev=.02, ex=0.): a, b = V(a), V(b); L_ = (b - a).length + ex; return bx(l, (L_, d, w), tuple((a + b) / 2), m, (0, -math.atan2(b.z - a.z, b.x - a.x), 0), bev)        # a beam in the picture plane
+    def pipe(l, pts, r, m, clamp=0.): [rod(l, [a, b], r, m, 10) for a, b in zip(pts, pts[1:])]; [dot(l, r * 1.12, p, m, 12, 8) for p in pts[1:-1]]; [[rod(l, [V(a).lerp(V(b), t - .012 / max(.1, (V(b) - V(a)).length)), V(a).lerp(V(b), t + .05 / max(.1, (V(b) - V(a)).length))], r * 1.35, bolt, 10) for t in np.arange(.5 * clamp, (V(b) - V(a)).length, clamp) / (V(b) - V(a)).length] for a, b in zip(pts, pts[1:]) if clamp]
+    def hang(l, a, b, sag, r, m, n=12): a, b = V(a), V(b); return rod(l, [a.lerp(b, i / n) - V((0, 0, sag * 4 * (i / n) * (1 - i / n))) for i in range(n + 1)], r, m, 8)
+    def ladder(l, x, y, z0, z1, m=bolt, w=.4): [rod(l, [(x + s * w / 2, y, z0), (x + s * w / 2, y, z1)], .022, m, 6) for s in (-1, 1)]; [rod(l, [(x - w / 2, y, z), (x + w / 2, y, z)], .014, m, 5) for z in np.arange(z0 + .2, z1, .3)]
+    def rail(l, x0, x1, y, z, h=1.05, m=bolt): [rod(l, [(x0, y, z + q), (x1, y, z + q)], .024 if q == h else .014, m, 7) for q in (h, h * .66, h * .33)]; [rod(l, [(x, y, z), (x, y, z + h)], .022, m, 6) for x in np.linspace(x0, x1, max(2, int(abs(x1 - x0) / 1.3) + 1))]
+    def vent(l, x, y, z, w, h, n=7, m=blk): qb(l, (w, .03, h), (x, y + .03, z), void_); [bx(l, (w, .05, .025), (x, y, z - h / 2 + (i + .5) * h / n), m, (.6, 0, 0)) for i in range(n)]; [qb(l, d, c, bolt) for d, c in (((w + .08, .07, .04), (x, y, z + h / 2 + .02)), ((w + .08, .07, .04), (x, y, z - h / 2 - .02)), ((.04, .07, h), (x - w / 2 - .02, y, z)), ((.04, .07, h), (x + w / 2 + .02, y, z)))]
+    # ---- sky: emission only the camera sees; real lamps stand in for its light
+    a = core_space(KIT.get('sky_w', 2400)); h_, w_ = a.shape[:2]; im = bpy.data.images.new('space', w_, h_, alpha=False, float_buffer=True); im.colorspace_settings.name = 'Non-Color'; im.pixels.foreach_set(np.dstack([a[::-1], np.ones((h_, w_))]).astype('f').ravel()); im.pack(); ms, t, b_ = nt('space'); t.nodes.remove(b_); em, ti, g_ = t.nodes.new('ShaderNodeEmission'), t.nodes.new('ShaderNodeTexImage'), t.nodes.new('ShaderNodeNewGeometry'); ti.image = im; ti.extension = 'EXTEND'
+    sp, cb = t.nodes.new('ShaderNodeSeparateXYZ'), t.nodes.new('ShaderNodeCombineXYZ'); fx = [t.nodes.new('ShaderNodeMapRange') for _ in range(2)]; [setattr(f.inputs[k], 'default_value', v) for f, (lo, hi) in zip(fx, ((-78, 78), (-26, 66))) for k, v in (('From Min', lo), ('From Max', hi))]; L = t.links.new; L(g_.outputs['Position'], sp.inputs[0]); L(sp.outputs[0], fx[0].inputs['Value']); L(sp.outputs[2], fx[1].inputs['Value']); L(fx[0].outputs[0], cb.inputs[0]); L(fx[1].outputs[0], cb.inputs[1]); L(cb.outputs[0], ti.inputs[0]); L(ti.outputs[0], em.inputs[0]); L(em.outputs[0], next(q for q in t.nodes if q.type == 'OUTPUT_MATERIAL').inputs[0]); o = add('far', setm(from_data('spc', [(-78, 95, -26), (78, 95, -26), (78, 95, 66), (-78, 95, 66)], [(0, 1, 2, 3)], False), ms)); o.visible_diffuse = False; o.visible_shadow = False
+    live('far', 5, 95, 18, 62, 26, 'react', .6, amt=.55); live('far', -6, 95, 20, 24, 12, 'flame', .25, amt=.10)
+    # ---- falling rock and a broken cradle round the hole
+    names = ['moon_rock_01', 'moon_rock_02', 'moon_rock_03', 'moon_rock_05']
+    for i in range(46):
+        t_ = U(0, 1); an = math.radians(200 + 150 * t_ + U(-7, 7)); q = U(19, 25) + 5 * abs(t_ - .5); s = U(.5, 1.3) if i % 6 else U(1.8, 3.2); put('rock', names[i % 4], (4 + q * 1.15 * cs(an), 58 + U(-5, 5), 15 + q * .78 * sn(an)), h=s, rz=U(0, 6.28), tilt=(U(0, 6.28), U(0, 6.28)))
+    def cradle(l, c, R_, a0, a1, w, d, n=16):
+        for i in range(n):
+            p = [math.radians(a0 + (a1 - a0) * (i + e) / n) for e in (.04, .96)]; A, B = [V((c[0] + R_ * cs(q), c[1], c[2] + R_ * sn(q))) for q in p]; k = rr.random(); bar(l, A, B, w, d, hull if k < .7 else dark, .08, .1); nrm = (V(c) - (A + B) / 2).normalized(); M_ = (A + B) / 2
+            if k > .25: bar(l, A + nrm * w * .62, B + nrm * w * .62, w * .3, d * .6, worn, .04, -.7)
+            bar(l, A - nrm * w * .7, B - nrm * w * .7, w * .18, d * .4, blk, 0, -.3); [qb(l, (.16, .04, .1), tuple(A.lerp(B, .2 + .15 * j) + V((0, -d / 2 - .03, 0))), slit) for j in range(5) if rr.random() < .3]
+    cradle('rock', (4, 58, 20), 27, 196, 262, 1.5, 2.2, 13); cradle('rock', (4, 58, 20), 27, 284, 350, 1.5, 2.2, 13)
+    # ---- ribs: box girders with plates, collars, bolts and cables
+    def arch(hw, spring, top, n=18): return [V((-hw * 1.05, 0, 0)), V((-hw * 1.02, 0, spring * .5))] + [V((-hw * cs(q), 0, spring + (top - spring) * sn(q) ** .92)) for q in np.linspace(0, math.pi, n)] + [V((hw * 1.02, 0, spring * .5)), V((hw * 1.05, 0, 0))]
+    def rib(l, y, hw, spring, top, th, d, n=16):
+        P = [p + V((0, y, 0)) for p in arch(hw, spring, top, n)]; c = V((0, y, spring * .7))
+        for i, (A, B) in enumerate(zip(P, P[1:])):
+            T_ = (B - A).normalized(); N_ = V((-T_.z, 0, T_.x)); N_ = N_ if N_.dot(A - c) > 0 else -N_; f = V((0, -d / 2, 0)); bar(l, A, B, th * .72, d, dark, .03, .15); [bar(l, A + N_ * s * th * .46, B + N_ * s * th * .46, th * .12, d * 1.16, hull, .02, .1) for s in (-1, 1)]                # web and two flanges
+            pl = rr.random(); m = lite if pl < .3 else worn if pl < .55 else hull; L_ = (B - A).length
+            if pl < .85: bar(l, A + f * 1.03, B + f * 1.03, th * .58, .1, m, .025, -.5)
+            else: [bar(l, A.lerp(B, q) + f * 1.02 - N_ * th * .3, A.lerp(B, q) + f * 1.02 + N_ * th * .3, .07, .06, blk, 0) for q in np.linspace(.15, .85, 7)]
+            bar(l, B - T_ * .22, B + T_ * .22, th * 1.16, d * 1.1, hull if i % 2 else worn, .04); [dot(l, th * .05, B + T_ * u * .13 + N_ * v * th * .46 + f * 1.13, bolt) for u in (-1, 1) for v in (-1, -.35, .35, 1)]
+            [rod(l, [A + f * 1.25 + N_ * th * q, B + f * 1.25 + N_ * th * q], .06 * th, blk, 7) for q in (-.12, .02)]
+            if i % 4 == 2: p = (A + B) / 2 - N_ * th * .66; bar(l, p - T_ * .5, p + T_ * .5, .14, d * .3, blk, .01); bar(l, p - T_ * .42 - N_ * .08 + f * .2, p + T_ * .42 - N_ * .08 + f * .2, .05, d * .25, warm, 0); lamp(tuple(p - N_ * .6), 130 * th, '#ffd9b0', .5)
+    rib('bay', 46, 20.5, 8.5, 20., 1.9, 2.2, 18); rib('nave', 27, 15.6, 7.5, 17., 1.5, 1.6, 16)
+    # ---- side walls between the ribs, seen at a slant
+    def side(l, s, y0, y1, x0, x1, top, seed):
+        r = random.Random(seed); ny = int((y1 - y0) / 1.9); dy = (y1 - y0) / ny; at = lambda y: s * (x0 + (x1 - x0) * (y - y0) / (y1 - y0)); tl = -s * (x1 - x0) / (y1 - y0)
+        for i in range(ny):
+            y, z = y0 + (i + .5) * dy, 0.
+            while z < top:
+                hh = r.choice((1.4, 2.1, 2.8)); k = r.random(); o_ = r.uniform(-.10, .10); m = r.choice(hull3); x = at(y) + s * .4
+                if k < .12: bx(l, (.3, dy, hh), (x + s * .5, y, z + hh / 2), void_); [bx(l, (.10, dy - .1, .06), (x - .0, y, z + (j + .5) * hh / 9), blk, (0, .5 * s, 0)) for j in range(9)]
+                elif k < .19 and z > 1: bx(l, (.3, dy - .05, hh - .05), (x + s * .15, y, z + hh / 2), dark); bx(l, (.05, dy * .5, .12), (x - s * .04, y, z + hh * .6), slit)
+                else: bx(l, (.35, dy - .05, hh - .05), (x + o_, y, z + hh / 2), m, bev=.03); (bx(l, (.1, dy * .6, hh * .5), (x + o_ - s * .2, y, z + hh * .5), r.choice(hull3), bev=.02) if r.random() < .4 else None)
+                z += hh
+            if r.random() < .5: pipe(l, [(at(y) + s * .05, y, 0), (at(y) + s * .05, y, top)], r.choice((.07, .11, .16)), r.choice((dark, oxide, bolt)), 2.)
+        for z, rd, m in ((2.9, .16, dark), (3.35, .1, oxide), (7.2, .22, hull)): pipe(l, [(at(y0) - s * .1, y0, z), (at(y1) - s * .1, y1, z)], rd, m, 3.)
+        for z in (4.6,): A, B = V((at(y0) - s * .7, y0, z)), V((at(y1) - s * .7, y1, z)); add(l, setm(from_data('cw', [A - V((s * .7, 0, 0)), A + V((s * 1.1, 0, 0)), B + V((s * 1.1, 0, 0)), B - V((s * .7, 0, 0))], [(0, 1, 2, 3)], False), tread)); [rod(l, [A - V((s * .7, 0, -q)), B - V((s * .7, 0, -q))], .03, bolt, 6) for q in (0, .55, 1.1)]; [rod(l, [A.lerp(B, t_) - V((s * .7, 0, 0)), A.lerp(B, t_) - V((s * .7, 0, -1.1))], .025, bolt, 6) for t_ in np.linspace(0, 1, 9)]
+    for s in (-1, 1): side('bay', s, 28.5, 45, 16.2, 20, 9.8, 5 + s); side('nave', s, 20.5, 26, 14.3, 15.4, 9.1, 15 + s)
+    for s in (-1, 1):                                                       # long beams lead the eye to the hole
+        for a_, rd in ((28, .3), (52, .24)): q = math.radians(a_); pipe('bay', [(s * 15.6 * cs(q), 28, 7.5 + 9.5 * sn(q)), (s * 20.5 * cs(q), 45.2, 8.5 + 11.5 * sn(q))], rd, hull)
+        lamp((s * 17, 37, 9), 420, '#ffc79a', 2.); lamp((s * 13, 23, 8), 200, ('#8fd8ff', '#ffa8a0')[s < 0], 2.)
+    for s in (-1, 1):
+        for i in range(5):
+            x, z = 15.9 + i * 2., 0.
+            while z < 9.6 - i * .6: hh = rr.choice((1.6, 2.2, 2.9)); bx('nave', (1.94, .5, hh - .06), (s * x, 20.6 + U(-.08, .08), z + hh / 2), rr.choice(hull3), bev=.04); (bx('nave', (1.2, .1, hh * .5), (s * x, 20.3, z + hh / 2), rr.choice(hull3), bev=.03) if rr.random() < .6 else None); z += hh
+        pipe('nave', [(s * 15.2, 20.2, 0), (s * 15.2, 20.2, 9.4)], .2, oxide, 2.); lamp((s * 17, 15, 9), 300, '#c8d0f0', 1.)
+    for k, (a_, b2, sg_) in enumerate(((118, 150, 1.6), (112, 146, 2.3), (35, 66, 1.9), (30, 60, 1.2))): q, w = math.radians(a_), math.radians(b2); hang('nave', (15 * cs(q), 26.4, 7.5 + 8.9 * sn(q)), (15 * cs(w), 26.4, 7.5 + 8.9 * sn(w)), sg_, .07, rub, 14)
+    # ---- far parapet: hides the floor's end, hazard paint, two stairs
+    for i in range(15): x = (i - 7) * 2.6; h = 1.5 + .12 * (i % 3 == 1); bx('nave', (2.5, .5, h), (x, 26.6, h / 2), (hull, worn, dark)[i % 3], bev=.05); bx('nave', (2.1, .06, .62), (x, 26.3, h * .62), (lite, hull)[i % 2], bev=.02); qb('nave', (.5, .05, .07), (x, 26.3, .32), (ledr if i % 5 == 0 else blk))
+    bx('nave', (5.0, .08, .74), (0, 26.22, 1.02), worn, bev=.02); [bx('nave', (.07, .03, .62), (e * 2.38, 26.17, 1.02), ochre) for e in (-1, 1)]; text('nave', 'DO NOT CROSS THE HORIZON', (.0, 26.165, 1.02), .46, pm('let', '#a9a4a0', .8), depth=.004, font='BebasNeue-Regular.ttf')
+    rail('nave', -18, 18, 26.5, 1.6, .8)
+    # ---- the dead gate
+    def gate(l, x, y, z, R_):
+        c = V((x, y, z)); ring = lambda q, r_, yy=0.: c + V((cs(q) * r_, yy, sn(q) * r_)); N_ = 20
+        for i in range(N_):
+            a0, a1 = [2 * math.pi * (i + e) / N_ for e in (.02, .98)]; am = (a0 + a1) / 2; A, B = ring(a0, R_), ring(a1, R_); u = V((cs(am), 0, sn(am))); tt = V((-sn(am), 0, cs(am))); bar(l, A, B, .74, 1.0, dark, .05, .12); bar(l, A - u * .40, B - u * .40, .16, 1.2, worn, .03); bar(l, A + u * .42, B + u * .42, .14, 1.15, hull, .03, .1); kind = i % 5
+            if kind in (0, 2): bar(l, A - V((0, .58, 0)), B - V((0, .58, 0)), .58, .2, lite if kind == 0 else hull, .05, -.25); [dot(l, .05, ring(am + e, R_ + f_, -.72), bolt) for e in (-.09, .09) for f_ in (-.2, .2)]
+            elif kind in (1, 3): [bar(l, ring(am + e, R_ - .32, -.62), ring(am + e, R_ + .36, -.62), .05, .34, bolt, 0) for e in np.linspace(-.11, .11, 9)]                                                       # cooling fins
+            else: [rod(l, [ring(am + e, R_ - .34, -.5), ring(am + e, R_ - .30, -.66), ring(am + e, R_ + .30, -.66), ring(am + e, R_ + .36, -.5)], .035, brass, 7) for e in np.linspace(-.12, .12, 9)]                     # bare coil
+            if i % 5 == 0: bar(l, ring(am, R_ - .62, -.1), ring(am, R_ + .78, -.1), .62, 1.5, hull, .06); bar(l, ring(am, R_ + .5, -.9), ring(am, R_ + .95, -.9), .3, .3, ochre, .03); qb(l, (.07, .04, .07), tuple(ring(am, R_ + .05, -.88)), leda)
+        rod(l, [c + V((cs(q) * (R_ - .52), -.42, sn(q) * (R_ - .52))) for q in np.linspace(0, 2 * math.pi, 97)], .024, rose, 8)
+        for s in (-1, 1):                                                   # cradle, struts, cables
+            f = V((x + s * 3.1, y, 0)); bx(l, (2.2, 2.6, .5), (f.x, y, .25), dark, bev=.06); bx(l, (1.5, 2., .9), (f.x - s * .1, y, .9), hull, bev=.06); hub = ring(-math.pi / 2 + s * .72, R_ + .3); foot = V((x + s * 5.0, y - .4, .35)); el = ring(-math.pi / 2 + s * 1.42, R_ + .45, -.3); rod(l, [foot, foot.lerp(el, .55)], .2, hull, 14); rod(l, [foot.lerp(el, .5), el], .11, bolt, 12); [dot(l, .27, q, dark, 14, 10) for q in (foot, el)]; bx(l, (.9, 1.2, .35), (foot.x, y - .4, .17), dark, bev=.04)
+            bar(l, (f.x, y, 1.2), tuple(hub), .8, 1.5, worn, .05); [hang(l, ring(math.pi / 2 - s * (1.15 + .1 * k), R_ + .5, .1 + .15 * k), (x + s * (6.2 + .5 * k), y + 1.2, 0), .7 + .15 * k, .10 - .015 * k, rub) for k in range(4)]
+        ladder(l, x + 1.1, y - 1.3, .5, 1.9); bx(l, (3.2, 1.4, .1), (x, y - .9, 1.05), tread); rail(l, x - 1.6, x + 1.6, y - 1.55, 1.1)
+    live('gate', -8.4, 16.5, 4.75, 8.6, 8.6, 'react', 1.1, amt=1.4)
+    with spin(-8.4, 16.5, 24): gate('gate', -8.4, 16.5, 4.75, 4.1)
+    lamp((-7.6, 13.2, 7.5), 150, '#ffd8b4', .6, 'SPOT', (-8.4, 16.5, 2.5), blur=1.5)
+    # ---- server stacks and a cooling tower on the right
+    def stack(l, x, y, w, d, h, deg, s, tr=False):
+        r = random.Random(s)
+        with spin(x, y, deg):
+            bx(l, (w, d, h), (x, y, h / 2), dark, bev=.06); z = .25; f = y - d / 2; bx(l, (w + .24, d + .24, .25), (x, y, .125), blk, bev=.03); bx(l, (w + .14, d + .14, .18), (x, y, h + .05), hull, bev=.03)
+            while z < h - .5:
+                hh = min(r.choice((.7, 1.1, 1.6)), h - z); nx = r.choice((1, 2, 2)); wq = w / nx
+                for j in range(nx):
+                    px = x - w / 2 + (j + .5) * wq; k = r.random()
+                    if k < .22: vent(l, px, f - .03, z + hh / 2, wq - .22, hh - .22, max(4, int(hh / .11)))
+                    elif k < .30: qb(l, (wq - .1, .02, hh - .1), (px, f + .0, z + hh / 2), void_); [qb(l, (wq - .2, .05, .09), (px, f - .03, z + .12 + q * .17), (hull, blk, bolt)[q % 3]) for q in range(int((hh - .15) / .17))]; [qb(l, (.022, .03, .016), (px + r.uniform(-.4, .4) * wq, f - .07, z + .12 + q * .17), r.choice((ledg, ledg, leda))) for q in range(int((hh - .15) / .17)) if r.random() < .6]
+                    else: bx(l, (wq - .05, .09, hh - .05), (px, f - .03 + r.uniform(-.02, .02), z + hh / 2), r.choice(hull3), bev=.02); [dot(l, .02, (px + a_ * (wq / 2 - .09), f - .085, z + hh / 2 + b2 * (hh / 2 - .09)), bolt, 6, 4) for a_ in (-1, 1) for b2 in (-1, 1)]; (qb(l, (.16, .05, .05), (px + wq * .2, f - .10, z + hh * .5), blk) if k > .8 else None)
+                    for sd in (-1, 1): bx(l, (.08, d - .1, hh - .05), (x + sd * (w / 2 + .02), y, z + hh / 2), r.choice(hull3), bev=.02)
+                z += hh
+            pipe(l, [(x - w / 2 - .14, f + .2, 0), (x - w / 2 - .14, f + .2, h * .8), (x - w / 2 - .14, y, h * .8)], .07, oxide, 1.1); pipe(l, [(x + w * .32, f - .14, h), (x + w * .32, f - .14, h * .45), (x + w * .1, f - .14, h * .45), (x + w * .1, f - .14, 0)], .045, bolt, 1.)
+            if tr:
+                for q in range(3): px = x - w * .34 + q * .1; rod(l, [(px, f - .1, .6), (px, f - .1, h * (.45 + .1 * q)), (px + .35, f - .1, h * (.45 + .1 * q) + .35), (px + .35, f - .1, h * .86)], .008, cyan, 5)
+    stack('gate', 9.6, 16.5, 2.2, 2., 5.6, -22, 3, True); stack('gate', 12.6, 15.2, 1.8, 1.8, 7.9, -16, 8); stack('gate', 15.6, 16.8, 2.4, 2., 6.4, -30, 12); stack('gate', -15.4, 17.6, 2.2, 2., 7.2, 26, 21, True); stack('gate', -18.6, 16.6, 1.9, 1.8, 5.4, 20, 23); stack('gate', 18.9, 15.6, 1.9, 1.8, 8.4, -24, 31)
+    with spin(12.2, 19.6, -12):                                   # cooling tower behind the stacks
+        lathe('gate', [(1.9, 0), (1.9, .5), (1.6, .6), (1.55, 3.2), (1.75, 3.3), (1.75, 3.6), (1.5, 3.7), (1.45, 7.4), (1.65, 7.5), (1.65, 7.9), (.9, 9.6), (.9, 10.4), (1.05, 10.5), (1.05, 10.8), (.0, 10.8)], (12.2, 19.6, 0), hull, 26); [rod('gate', [(12.2 + 1.72 * cs(q), 19.6 + 1.72 * sn(q), .5), (12.2 + 1.62 * cs(q), 19.6 + 1.62 * sn(q), 7.6)], .05, bolt, 6) for q in np.linspace(math.pi, 2 * math.pi, 9)]; ladder('gate', 11.5, 17.75, .5, 9.); pipe('gate', [(13.1, 18.4, 8.2), (15.6, 18.4, 8.2), (15.6, 18.4, 0)], .24, dark, 1.6)
+    hang('gate', (10.2, 16, 5.6), (12.3, 15.4, 7.6), .9, .05, rub); hang('gate', (13.2, 15.2, 7.7), (15.2, 16.4, 6.3), .8, .06, rub); hang('gate', (15.8, 16.6, 6.3), (18.6, 15.6, 8.), 1.2, .05, rub); lamp((10.2, 12.6, 7.4), 170, '#d8e4ff', .6, 'SPOT', (12, 16.5, 2.5), blur=1.6)
+    # ---- stands: three curved steps each side, a wall and a rail in front
+    Yc, Rc = -45., 53.2; on = lambda x, q=0.: Yc + math.sqrt((Rc + q) ** 2 - x * x)
+    TZ = (.42, .98, 1.54)
+    for s in (-1, 1):
+        xs = np.linspace(5.4, 14.2, 7)
+        for i, (xa, xb) in enumerate(zip(xs, xs[1:])):
+            xm = s * (xa + xb) / 2; deg = -math.degrees(math.asin(xm / (Rc + 1))); w = (xb - xa) * 1.03 / cs(math.radians(deg))
+            for k, z in enumerate(TZ):
+                y = on(xm, 1.3 * k + .8)
+                with spin(xm, y, deg): bx('tier', (w, 1.3, .08), (xm, y, z - .04), tread, bev=.01); bx('tier', (w - .04, .08, .5), (xm, y - .62, z - .33), (hull, worn, dark)[(i + k) % 3], bev=.015); qb('tier', (w, .05, .03), (xm, y - .665, z - .03), ochre)
+                if k:
+                    with spin(xm, y, deg): rail('tier', xm - w / 2, xm + w / 2, y - .58, z, .9)
+            y, hb = on(xm, 3 * 1.3 + .45), (2.5, 2.1, 2.1)[i % 3]
+            with spin(xm, y, deg): bx('tier', (w - .05, .3, hb), (xm, y, hb / 2), (hull, worn, hull, lite)[(i * 3 + (s > 0)) % 4], bev=.04); bx('tier', (w - .05, .4, .1), (xm, y, hb + .03), dark, bev=.02); bx('tier', (.14, .5, hb + .5), (xm - s * w / 2, y, hb / 2 + .25), dark, bev=.03); qb('tier', (.06, .06, .06), (xm - s * w / 2, y - .28, hb + .36), (ledr, leda)[i % 2]); rod('tier', [(xm - w / 2, y, hb + .42), (xm + w / 2, y, hb + .42)], .02, bolt, 6)
+            y = on(xm, -.15)
+            with spin(xm, y, deg):
+                bx('front', (w - .04, .22, .82), (xm, y, .41), (hull, worn, hull)[i % 3], bev=.03); bx('front', (w - .5, .08, .44), (xm, y - .12, .45), (dark, lite)[(i + (s > 0)) % 2], bev=.02); bx('front', (w, .3, .07), (xm, y, .85), dark, bev=.02); rail('front', xm - w / 2, xm + w / 2, y, .88, .34); bx('front', (.12, .36, .9), (xm - w / 2, y, .45), blk, bev=.02); qb('front', (w * .5, .03, .018), (xm, y - .165, .74), (rose if s < 0 else cyan))
+        lamp((s * 8.5, 5.6, 5.2), 260, ('#ffd2c0', '#d4ecff')[s > 0], .5, 'SPOT', (s * 9.2, 9.8, 1.), blur=2.1)
+    # ---- near, dark: column feet at the edges of the picture, cables, a cart, cases, two floodlights
+    for s, sd in ((-1, 3), (1, 9)):
+        r = random.Random(sd); x = s * 9.9
+        with spin(x, 5.3, -s * 14):
+            lean = s * .075; at = lambda u, y, z: (x + u + lean * z, y, z); bx('near', (2.1, 1.2, .3), (x, 5.3, .15), dark, bev=.05); bx('near', (1.7, 1., .22), (x, 5.3, .40), hull, bev=.04); [dot('near', .05, (x + e * .85, 4.72, .33), bolt) for e in (-1, -.5, .5, 1)]
+            bx('near', (1.2, .7, 7.6), at(0, 5.3, 4.2), dark, (0, lean, 0), .05); [bx('near', (.13, 1., 7.6), at(e * .66, 5.3, 4.2), hull, (0, lean, 0), .03) for e in (-1, 1)]; [bx('near', (1.24, .88, .07), at(0, 5.3, z), hull, (0, lean, 0), .015) for z in np.arange(1.0, 7.9, .92)]
+            for q, z in enumerate(np.arange(1.0, 7.2, .92)):
+                zc = z + .46; k = (q + sd) % 4
+                if k == 1: [bx('near', (1.0, .05, .05), at(0, 4.93, z + .14 + j * .09), blk, (.6, lean, 0)) for j in range(8)]
+                elif k == 3: [bx('near', (.40, .07, .70), at(e * .25, 4.93, zc), (worn, hull)[e > 0], (0, lean, 0), .02) for e in (-1, 1)]; bx('near', (.09, .05, .05), at(-.25, 4.88, zc + .2), leda)
+                else: bx('near', (1.0, .07, .72), at(0, 4.93, zc), (hull, lite)[k // 2], (0, lean, 0), .025); [dot('near', .022, at(a_ * .43, 4.885, zc + b2 * .29), bolt, 6, 4) for a_ in (-1, 1) for b2 in (-1, 1)]; (bx('near', (.5, .05, .22), at(0, 4.885, zc), (ochre, dark)[q > 1], (0, lean, 0), .01))
+            rod('near', [at(-s * .95, 5.0, .5), at(-s * .9, 5.0, 2.6)], .13, hull, 14); rod('near', [at(-s * .9, 5.0, 2.6), at(-s * .72, 5.1, 4.6)], .07, bolt, 12); rod('near', [at(-s * .9, 5.0, 2.5), at(-s * .9, 5.0, 2.7)], .16, dark, 14); dot('near', .17, at(-s * .95, 5., .5), dark, 12, 8); pipe('near', [at(s * .80, 4.84, .3), at(s * .80, 4.84, 7.6)], .05, oxide, 1.2); pipe('near', [at(s * .92, 4.9, .3), at(s * .92, 4.9, 7.6)], .03, bolt, 1.)
+        [hang('near', (x - s * (.2 + .2 * k), 4.9 - .1 * k, .5), (x - s * (2.3 + .5 * k), 5.5 - .2 * k, .06), .12, .06 - .008 * k, rub) for k in range(4)]; rod('near', [(x - s * (2.3 + .25 * k), 5.5 - .1 * k + .1 * sn(k), .06) for k in range(9)], .06, rub, 8)
+    for x, y, w, d, h, dg, m in ((-7.7, 5.6, 1.1, .6, .48, 14, hull), (-11.9, 5.0, .9, .6, .7, -18, worn), (-12.9, 5.3, .7, .6, 1.0, 9, hull), (7.3, 5.6, .9, .6, .62, -20, worn), (7.25, 5.6, .6, .42, 1.0, -8, hull), (12.2, 5.1, 1.2, .6, .55, 16, hull), (13.2, 5.3, .7, .6, .95, -12, lite)):       # flight cases
+        with spin(x, y, dg): bx('near', (w, d, h), (x, y, h / 2), m, bev=.02); [bx('near', (.05, d + .03, h + .02), (x + e * w * .32, y, h / 2), dark, bev=.008) for e in (-1, 1)]; bx('near', (w + .02, d + .02, .03), (x, y, h * .72), blk); [bx('near', (.10, .03, .08), (x + e * w * .14, y - d / 2 - .01, h * .72), bolt, bev=.01) for e in (-1, 1)]
+    # ---- floor: dark steel slabs in a brick bond, a worn engraved ring, few thin lights
+    floor('metal_plate_02', 4.8, '#868a9c', gloss=lambda X, Y: np.clip(.36 + .34 * (vnoise(X, Y, 2.6, 4) - .4) + .12 * smoothstep(3.4, 2.6, np.hypot(X, Y * 1.0)), .12, .62), cover=0., relief=.016, soak=.5, mark='scuff', stain=.30, sat=.10, seed=9, cap=54)
+    j_ = '#08080b'
+    for i, y in enumerate(np.arange(-3.2, 11.3, 1.6)): line(-15, y, 15, y, .016, j_, .05); [line(x, y, x, y + 1.6, .014, j_, .05) for x in np.arange(-14.4 + 1.2 * (i % 2), 15, 2.4)]; [paint([(x + e * .12 + .022 * cs(q), y + f_ + .022 * sn(q)) for q in np.linspace(0, 2 * math.pi, 7)[:-1]], '#1a1a20', .5) for x in np.arange(-9.6 + 1.2 * (i % 2), 10, 2.4) for e in (-1, 1) for f_ in (.12, 1.48)]
+    hoop(0, 0, 3.0, .05, '#8d8794'); hoop(0, 0, 2.78, .016, '#8d8794'); hoop(0, 0, 1.15, .03, '#837d8b'); [line(cs(q) * r0, sn(q) * r0, cs(q) * 2.96, sn(q) * 2.96, .016 if r0 > 2.8 else .03, '#8d8794') for i, q in enumerate(np.linspace(0, 2 * math.pi, 73)[:-1]) for r0 in ((2.6,) if i % 6 == 0 else (2.86,))]; [hoop(0, 0, 2.2, .20, '#5d5868', None, a_ + 8, a_ + 52, 16) for a_ in range(0, 360, 60)]
+    for s_, x, y, sz in (('HALL 09', -5.6, 2.9, .5), ('HALL 09', 5.9, -1.1, .42)): letters(s_, x, y, sz, '#8d8794', 'BebasNeue-Regular.ttf'); bpy.context.view_layer.update()
+    for s in (-1, 1): [paint([(s * 7.3 + k * 0, -2.6 + i * .5), (s * 7.55, -2.6 + i * .5), (s * 7.55, -2.35 + i * .5), (s * 7.3, -2.35 + i * .5)], '#8a6a34') for k in (0,) for i in range(16)]
+    sr, sc = pm('sr', '#f0707c', .4, 0, .9), pm('scy', '#6cc4d8', .4, 0, .8)
+    for x0, x1, m, c_ in ((-7.1, -5.1, sr, '#d8808c'), (-12.5, -10.5, sr, '#d8808c'), (5.1, 7.1, sc, '#88c0cc'), (10.5, 12.5, sc, '#88c0cc')): bx('ground', (abs(x1 - x0), .02, .006), ((x0 + x1) / 2, 4.8, .003), m); line(x0 - .06, 4.8, x1 + .06, 4.8, .07, '#0a0a0d', .1); line(x0, 4.8, x1, 4.8, .022, c_, .2)
+    # ---- who watches
+    C = Cast('bots', 6, seed=2) + Cast('crew', 3, seed=4); [c.update(col=q) for c, q in zip(C, ('#8f95a2', '#5d6472', '#3e444f', '#96846a', '#6f7684', '#7a4a44'))]; bands = []
+    for s in (-1, 1):
+        for k, z in enumerate(TZ):
+            for x in np.linspace(5.9, 13.3, 7) + (k % 2) * .5:
+                if rr.random() < .84: e = s * (x + U(-.15, .15)); f = 18.8 / (on(e, 1.3 * k + .75) + 9.2); bands.append((e * f - .05, e * f + .05, 8.86 + .28 * k, 1.42 + (z - 1.42) * f, 1, dict(rows=[rr.randrange(6) if rr.random() < .8 else 6 + rr.randrange(3)], scale=f)))      # all on one depth, or the card would cut through the back row
+                else: U(0, 1)
+    crowd('core', C, bands, lite=12, lum=.026, rest=.05, mid=1., cap=70)
+    sew()
+    # ---- end walls: armoured bulwark that buckles
+    X = WALL_X; Yw = [-3.2, -.8, .8, 2.9, 5.0]; own = lambda fn, *a, **k: [fn('_o', *a, **k), sew(), LAY.pop('_o')][2]
+    for i in range(4):
+        a_, b_ = Yw[i] + .02, Yw[i + 1] - .02; c, w, pt = (a_ + b_) / 2, b_ - a_, 'mid' if i == 1 else 'fixed'; o = from_data('bw', [(-X - q, y_, z) for y_ in (a_, b_) for q, z in ((0, 0), (0, .22), (.10, .34), (.20, 1.12), (.30, 1.2), (.5, 1.2), (.62, 0))], [tuple(range(7)), tuple(range(13, 6, -1))] + [(k, (k + 1) % 7, 7 + (k + 1) % 7, 7 + k) for k in range(6)], False); bevel(o, .02, 1); wall_add(setm(o, hull), pt); n_ = max(1, round(w / .8))
+        for k in range(n_): yy = a_ + (k + .5) * w / n_; wall_add(own(bx, (.05, w / n_ - .12, .5), (-X - .135, yy, .74), (worn, lite, dark)[(i + k) % 3], (0, .128, 0), .012), pt); wall_add(own(bx, (.16, .07, .98), (-X - .10, a_ + k * w / n_, .58), dark, (0, .10, 0), 0), pt)
+        wall_add(own(rod, [(-X - .4, a_, 1.52), (-X - .4, b_, 1.52)], .03, bolt, 6), pt); wall_add(own(rod, [(-X - .4, a_ + .1, 1.18), (-X - .4, a_ + .1, 1.52)], .025, bolt, 6), 'fixed'); wall_add(own(bx, (.06, w, .05), (-X - .02, c, .26), ochre), pt)
+    r = random.Random(5); wall_add([o for q in range(6) for o in own(bx, (r.uniform(.25, .6), r.uniform(.2, .5), .04), (-X - r.uniform(.0, .55), r.uniform(-.6, .6), r.uniform(.08, .5)), (hull, dark, worn)[q % 3], (r.uniform(-.8, .8), r.uniform(-.9, .9), r.uniform(0, 3)))], 'broken'); wall_add([o for k in range(5) for o in own(rod, [(-X - .3, -.7 + k * .34, .05), (-X - .25 + .1 * (k % 2), -.7 + k * .34, .35), (-X - .1 - r.uniform(0, .4), -.7 + k * .34 + r.uniform(-.2, .2), .6 + r.uniform(0, .3))], .018, rub, 4)], 'broken'); shards('metal', ('#8a8fa2', '#4a4c58', '#a08a78'), 24, sparks=True)
+    # ---- air and light
+    air(1.5, 24, 0, 30, 3., 'mist', '#9a7c84', .15); air(0, 6.2, 0, 26, .8, 'mist', '#8a8298', .05); air(11., 14.2, 0, 1.3, 4.2, 'steam', '#b8b4c0', .08); air(-5.3, 14.6, 0, 1.1, 2.8, 'steam', '#c0b0a8', .07)
+    sky(None, .8, col='#4c4a5c'); sun('core', 1.5, '#eef0ff', size=.35); lamp((5, 84, 22), 90000, '#ffae80', 22, 'AREA', (0, 30, 3)); lamp((3, 40, 15), 1500, '#ffb890', 7, 'AREA', (0, 14, 1)); lamp((-9, -6, 9), 800, '#b9c0ea', 6, 'AREA', (-3, 9, 2)); lamp((9, -5, 8), 760, '#dfe2f4', 6, 'AREA', (3, 9, 2)); lamp((-12, 4, 12), 1200, '#a8b2e0', 5, 'AREA', (-9, 17, 4)); lamp((12, 4, 12), 1200, '#b8c4e8', 5, 'AREA', (12, 17, 4)); [lamp((s * 6, 14, 17), 2600, '#a9b0dc', 8, 'AREA', (s * 14, 32, 8)) for s in (-1, 1)]
+    return dict(far=dict(y=95, w=2400, soft=.25, q=66, hot=.9), rock=dict(y=58, w=1900, soft=.5, q=66, move=dict(mode='bob', ax=.06, deg=.25, rate=.25)), bay=dict(y=39, w=2100, q=58, soft=.5), nave=dict(y=26, w=2100, q=58, soft=.5), gate=dict(y=16.8, w=2400, q=62, soft=.3), tier=dict(y=9.6, w=2300, q=70, soft=.2), front=dict(y=7.0, w=2500, q=72, hi=.16), near=dict(y=5.2, w=2700, q=60), ground=0)
 
 if __name__ == '__main__':
     # a set may live in its own file tools/forge/st_<key>.py with a function of that name; it wins over the one above. only=near,crowd redoes those parts of the last run

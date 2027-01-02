@@ -112,4 +112,6 @@ def weights(o, J, rig):
     bw = .35 * bell(np.linalg.norm((P - (0, -.16, 1.03)) / (.14, .10, .08), axis=1), 1) * (S[:, 0] > .5); out *= (1 - bw)[:, None]; put('belly', bw)
     e = graph(o); nz = (g > .0005) & (np.abs(z - zm) < .03) & (t < .37) & (F['hd'] < .02); blend = np.where(nz, 0., 1.)[:, None]; n = len(P); deg = np.bincount(e.ravel(), minlength=n)[:, None] + 1
     for _ in range(4): A = out.copy(); np.add.at(A, e[:, 0], out[e[:, 1]]); np.add.at(A, e[:, 1], out[e[:, 0]]); out = out + (A / deg - out) * blend
+    for s in ('.L', '.R'):                                                     # where trunk and arm share the skin, the common part goes to a bone between the two
+        c, k, u, h = ix['clav' + s], ix['chest'], ix['uarm' + s], ix['clavh' + s]; m = np.minimum(out[:, c] + out[:, k], out[:, u]); a = np.minimum(m, out[:, c]); out[:, c] -= a; out[:, k] -= m - a; out[:, u] -= m; out[:, h] += 2 * m
     use = out.max(0) > .01; return set_weights(o, [n for n, u in zip(names, use) if u], out[:, use])

@@ -3,17 +3,22 @@ sd_kit: tools and the frame, sd_body: the shape of the skin, sd_skin: its relief
 import os; os.environ.setdefault('SDLEG', '.6')   # THE ONE leg factor: length of thigh and shin against the old skeleton. 1 = legs as they were (then set k: 1.08 again in BUILD.deepseek, src3d/actor.js)
 import sd_kit, sd_skin as K, sd_body as B, importlib
 from sd_kit import *
-PREVIEW_ONLY = ''; FINE = float(os.environ.get('FINE', .0045)); HIDE_TRIS = 20000
+PREVIEW_ONLY = ''; FINE = float(os.environ.get('FINE', .0045)); HIDE_TRIS = 20400
 class Kit: pass
 def materials():
     M = {'hide': material('main_hide', (1, 1, 1), .42), 'glow': material('eye_glow', (1, 1, 1)), 'steel': material('steel_metal', (1, 1, 1), .38, 1.)}; bake.SURFACES['main_hide'] = dict(noise=[], dip=.45, wear=.15); return M
 def drop(o): set_co(o, co(o) - (0, 0, DROP)); return o
 def hide(x):
-    P, Q = B.mesh(FINE); hi = K.sculpt(quick('hide_hi', P, Q)); delete_faces(hi, lambda c, n, f: not (abs(c.x) > .42 and (V((abs(c.x), c.y, c.z)) - V(JT['wrist'])).dot(V(tuple(B.FA))) > -.01) and c.z > .84 or c.y > .2); col = K.look(co(hi), normals(hi))[0]; x.hi = hi
+    P, Q = B.mesh(FINE); hi = K.sculpt(quick('hide_hi', P, Q)); delete_faces(hi, lambda c, n, f: not (abs(c.x) > .42 and (V((abs(c.x), c.y, c.z)) - V(JT['wrist'])).dot(V(tuple(B.FA))) > -.01) and c.z > .84 or c.y > .2 or c.y > .07 and abs(c.x) < .2); tuck(hi); col = K.look(co(hi), normals(hi))[0]; x.hi = hi
     low = dup(hi, 'hide'); p = co(low); k = ss(.01, .05, B.skull(p))[:, None]; sm = dup(low); mod(sm, 'SMOOTH', factor=.5, iterations=int(10 * (.0055 / FINE) ** 2)); set_co(low, p + (co(sm) - p) * k); bpy.data.objects.remove(sm)     # away from the head the game mesh follows the big forms only, the relief is in the picture of the normals
     mod(low, 'TRIANGULATE'); p = co(low); hd = B.skull(p); t = B.along(p); ez = np.linalg.norm(B.half(p) - B.EYE, axis=1); imp = np.clip(ss(.05, .0, hd) * (t < .7) * .45 + ss(.085, .03, ez) * .45 + .30 * (p[:, 1] > .48) * (p[:, 2] > 1.38) + .35 * (p[:, 2] > 1.60) + .30 * (np.abs(p[:, 0]) > .20) * (p[:, 2] > 1.16), 0, 1); g = low.vertex_groups.new(name='w'); [g.add([int(i)], float(1 - .9 * v), 'REPLACE') for i, v in enumerate(imp)]
     mod(low, 'DECIMATE', ratio=HIDE_TRIS / len(low.data.polygons), vertex_group='w', vertex_group_factor=1.); flaps(low); n0 = len(low.data.polygons); delete_faces(low, lambda c, n, f: (lambda q, t: t < .05 or t > .82 or B.skull(q)[0] > (-.0155 if t < .30 else -.0125) or B.hollow(q)[0] > .016)(np.array([c]), (c.y - B.Y0) / B.HL)); print('behind the lining', n0 - len(low.data.polygons)); low['tris'] = HIDE_TRIS + 500; low['nocull'] = 1; tint(hi, x.M['hide'], col); tint(low, x.M['hide'], (1, 1, 1)); low['hi'] = hi.name; K.weights(low, J, x.rig); print('hide', len(hi.data.polygons), '->', len(low.data.polygons))
     fc = np.empty(len(low.data.polygons) * 3); low.data.polygons.foreach_get('center', fc); fc = fc.reshape(-1, 3); h = B.skull(fc); tx = np.select([(h < .02) & (h > -.02), h < -.02, fc[:, 1] > .2, fc[:, 1] < .0], [2.6, .5, .9, 1.4], 1.); low.data.attributes.new('texel', 'FLOAT', 'FACE').data.foreach_set('value', tx); hi.hide_render = True; drop(hi); drop(low); return [low]
+def tuck(o):
+    """The root of the tail runs on into the seat of the trousers and ends inside them: when he lies and the tail bends away there is skin behind the gap."""
+    import sd_gear as G; p = co(o); m = (p[:, 1] > .05) & (p[:, 1] < .18) & (p[:, 2] < .88) & (np.abs(p[:, 0]) < .22); q = p[m]; k = ss(.175, .105, q[:, 1]) * ss(.875, .835, q[:, 2]); f = lambda a: G.pants_f(a - (0, 0, DROP))
+    for _ in range(6): d = f(q); g = np.stack([f(q + np.eye(3)[i] * .003) - d for i in range(3)], 1); g /= np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-6); q = q - g * (np.maximum(d + .012, 0) * k * .5)[:, None]
+    p[m] = q; set_co(o, p)
 def flaps(o):
     """Takes out triangles that lie back to back on the same three points (left by thinning); they have no direction and cannot be laid flat."""
     import bmesh; b = bmesh.new(); b.from_mesh(o.data); seen = {}; [seen.setdefault(tuple(sorted(v.index for v in f.verts)), []).append(f) for f in b.faces]; bad = [f for q in seen.values() if len(q) > 1 for f in q]; print('flaps', len(bad)); bmesh.ops.delete(b, geom=bad, context='FACES'); bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS'); b.to_mesh(o.data); b.free()
@@ -21,8 +26,9 @@ def context():
     reset(); x = Kit(); x.J = J; x.hand = big_fingers(); x.F = [[tuple(low(c)) for c in f] for f in x.hand[0]]; x.M = materials(); e = low(B.EYE); d = lambda *p: low(p); br = (B.EYE[0], B.EYE[1] - .005, B.EYE[2] + .032)
     x.belt = [dict(name='belt' + s, parent='hips', pts=[d(k * .045, -.215, .905), d(k * .060, -.235, .795), d(k * .062, -.235, .675)]) for s, k in (('L', 1), ('R', -1))]
     x.rig = build_rig(J, fingers=x.F, chains=[dict(name='tail', parent='hips', pts=[d(*p) for p in B.TAIL]), dict(name='jaw', parent='head', pts=[d(0, B.Y0 + .84 * B.HL, B.AZ - .035), d(0, B.Y0 + .84 * B.HL, B.AZ - .005)]), dict(name='belly', parent='spine', pts=[d(0, -.02, 1.03), d(0, -.20, 1.02)])] + x.belt
+        + [dict(name='clavh.' + s, parent='clav.' + s, pts=[tuple(np.array(J['shoulder']) * (k, 1, 1)), tuple(np.array(J['shoulder']) * (k, 1, 1) + (0, 0, .05))]) for s, k in (('L', 1), ('R', -1))]      # the skin half way between body and upper arm hangs on these; src3d/seek.js moves them
         + eye_bones({n + s: (k * p[0], p[1], p[2]) for s, k in (('L', 1), ('R', -1)) for n, p in (('eye', e), ('lid', e), ('brow', low(br)))}))
-    for n in ('jaw', 'belly'): x.rig.data.bones[n + '0'].name = n                # no number: a bone with a number the game does not know would hang like cloth
+    for n in ('jaw', 'belly', 'clavh.L', 'clavh.R'): x.rig.data.bones[n + '0'].name = n                # no number: a bone with a number the game does not know would hang like cloth
     return x
 def hide_paint(pos, C, R, px):
     P = pos + (0, 0, DROP)

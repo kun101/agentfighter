@@ -2,12 +2,21 @@
 from gemini import *
 RIBBON = dict(auraA=[(.120, .105, 1.170), (.26, .20, 1.12), (.42, .27, 1.05), (.59, .31, 1.05), (.76, .33, 1.09), (.93, .33, 1.10), (1.10, .32, 1.05)], auraB=[(.110, .110, 1.120), (.22, .20, .98), (.36, .27, .86), (.52, .31, .78), (.69, .33, .75), (.85, .33, .70), (.99, .32, .60)])
 def chains(J): return [dict(name=n, parent='chest', pts=p) for n, p in RIBBON.items()]          # bones auraA0..5 and auraB0..5: springs, root behind his left ribs
+def trunk(x):
+    """A closed dark body inside the vest from belt to neck, carried like the vest: whatever an armhole or the shoulder plate opens up, there is his body behind it. (Idea and outline from clw_torso.trunk)"""
+    Q = co(x.body); nm, W = weights_of(x.body); arm = W[:, [i for i, n in enumerate(nm) if n.startswith(('uarm', 'farm', 'hand', 'f0', 'f1', 'f2', 'f3', 'f4'))]].sum(1); Q = Q[(arm < .55) & (abs(Q[:, 0]) < .195) & (Q[:, 2] > .94) & (Q[:, 2] < 1.50)]; zs = np.array([1.00, 1.05, 1.10, 1.15, 1.20, 1.245, 1.285, 1.32, 1.35, 1.378, 1.402, 1.425]); K = 22; A = np.arange(K) / K * 2 * math.pi; U = np.stack([np.sin(A), -np.cos(A)], 1); R = []
+    for z in zs: d = Q[abs(Q[:, 2] - z) < .014][:, :2] - (0, .012); s_ = (d @ U.T).max(0); D_ = np.cos(A[:, None] - A[None]); R.append(np.where(D_ > .15, s_[None] / np.maximum(D_, .15), 9).min(1))            # the taut outline of every section, no hollow where the arm was
+    R = gaussian_filter(np.array(R), (.5, .5), mode=('nearest', 'wrap')) - .007; P = np.stack([U[:, 0] * R, .012 + U[:, 1] * R, zs[:, None] + 0 * R], -1); b = bvh_of(x.body)
+    for i in range(len(zs)):                                                   # never outside his own skin
+        for k in range(K):
+            p = V(P[i, k]); h, n_, _, d = b.find_nearest(p); s_ = (p - h).dot(n_); P[i, k] = np.array(p - n_ * max(0, s_ + .006)) if d < .035 else P[i, k]
+    o = from_data('trunk', P.reshape(-1, 3), [(i * K + q, i * K + (q + 1) % K, (i + 1) * K + (q + 1) % K, (i + 1) * K + q) for i in range(len(zs) - 1) for q in range(K)] + [tuple(range(K))[::-1], tuple((len(zs) - 1) * K + q for q in range(K))]); outward(o); copy_weights(x.body, o); no_arms(o); paint(o, x.M['under'], color=C['under']); o['tris'] = 99999; o['nocull'] = 1; o['texel'] = .4; return o
 def parts(x):
     M, T, F, B = x.M, x.trunk, x.front, x.back; P = []; add = P.append; PL = lambda u, o, **k: add(plate(u, o, k.pop('mat', M['paint']), k.pop('bone', 'chest'), **{**(dict(grow=.0032, sink=.012, edge=.45, rim='#5E78C4', bev=.0022) if u is T and 'mat' not in k else {}), **k}))
     # ---- undersuit
     o = shell(x.body, lambda c, n, f: .935 < c.z < 1.46 and abs(c.x) < .235 and (abs(c.x) < .185 or x.armness(c) < .5), lambda c: .004, 'suit', 2); q = no_arms(copy_weights(x.body, o), 'chest'); c, n = x.NECK; trim(o, c, -n)
     for s in (1, -1): c, n = x.ARMHOLE; c, n = V((c.x * s, c.y, c.z)) + V((n.x * s, n.y, n.z)) * .008, V((-n.x * s, -n.y, -n.z)); trim(o, c, n)
-    solidify(o, .003, -1); copy_weights(x.body, o); no_arms(o); paint(o, M['under'], color=C['under']); o['tris'] = 1500; add(o)
+    solidify(o, .003, -1); copy_weights(x.body, o); no_arms(o); paint(o, M['under'], color=C['under']); o['tris'] = 1080; add(o); add(trunk(x))
     for s in (1, -1):                                                          # a rolled edge round each arm hole
         c, n = x.ARMHOLE; c, n = V((c.x * s, c.y, c.z)), V((n.x * s, n.y, n.z)); a = V((0, 1, 0)); b = n.cross(a).normalized(); ds = [a * math.cos(2 * math.pi * i / 32) + b * math.sin(2 * math.pi * i / 32) for i in range(32)]
         r = np.array([(lambda h: h[3] if h[0] else .07)(x.bvh.ray_cast(c, d, .12)) for d in ds]); r = np.minimum(np.maximum(gaussian_filter(r, 2.2, mode='wrap'), r - .004) + (.0095 if s < 0 else .007), .090 if s < 0 else .086); pt = [c + d * q for d, q in zip(ds, r)]

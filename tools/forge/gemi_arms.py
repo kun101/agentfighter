@@ -1,6 +1,7 @@
 """Gemi's arms: his left is a machine (pauldron, cracked shell, steel bracer, metal hand), his right is bare with an arm band, a steel bracer and a studded fingerless glove."""
 from gemini import *
 from gemini import _inside
+from scipy.ndimage import map_coordinates
 LONG = 1.35                                                                    # the steel fingers are longer than the bones: src3d/gemi.js sets the two outer joints this much further out
 def parts(x): return left(x) + right(x)
 def band(f, lo, hi, off, mat, bone, col, th=.004, name='band', tris=300, seg=48, rows=7, lseg=0):
@@ -40,6 +41,7 @@ def left(x):
     for i in range(3): add(sleeve(u, u.L - .052 + i * .020, u.L - .038 + i * .020, .0085 + .001 * (i % 2), M['under'], U, 'strap', 28, 3, .004, 'ribs', tris=110))
     for i in range(9): a = 20 + i * 20; add(plate(u, [(a - 7, u.L - .046), (a + 7, u.L - .046), (a + 7, u.L - .004), (a - 7, u.L - .004)], M['steel'], U, 'gun', .006, .010, .002, edge=.3, name='ribs2'))
     bracer(x, 'L', P)
+    Lf = f.L; o = tube('armcore', [f.a + f.d * (Lf * t) for t in (0, .25, .6, .88, .96, 1.02, 1.07)], [.030, .032, .028, .0235, .0235, .021, .010], 10); paint(o, M['under'], color=C['under']); o['tris'] = 99999; o['nocull'] = 1; o['texel'] = .4; outward(o); add(rigid(o, FA))
     # pauldron: a dome over the shoulder, its silver rim and its star read off the picture
     cb = 'clav.L'; I = x.D[cb].inverted(); ce = V(x.D[cb] @ x.at('shoulder')) + V((.022, -.010, .020)); dome = Dome(I @ ce, I.to_3x3() @ V((.36, -.55, .66)), .098); dv = lambda px: [dome.pixel(x, *q) for q in px]
     dom2 = Dome(dome.c + I.to_3x3() @ V((.004, -.006, .000)), dome.n, .1135); q_ = Matrix.Rotation(-33 * D2R, 3, 'Z'); dom2.n, dom2.X, dom2.Y = (q_ @ a for a in (dome.n, dome.X, dome.Y))             # read off the picture, then turned a little to the front: in the game his shoulder stays further back
@@ -76,9 +78,24 @@ class Dome(On):
         """(u, v) of the place that lies under a pixel of the picture."""
         I = x.D[bone].inverted(); o, d = RP.ray(px, py); o = I @ o; d = (I.to_3x3() @ d).normalized(); q = o - s.c; b = q.dot(d); D = b * b - q.length_squared + s.R ** 2; p = (q + d * (-b - math.sqrt(max(D, 0)))).normalized(); a = math.degrees(math.acos(max(-1, min(1, p.dot(s.n))))); x_, y_ = p.dot(s.X), p.dot(s.Y); h = math.hypot(x_, y_) + 1e-9; return (a * x_ / h, a * y_ / h)
     def p(s, u, v): return s.c + s.out(u, v) * s.R
+def upper(u, skin, weigh, M):
+    """The bare upper arm from the shoulder down to the band: closed all round. Where his body has skin it is that skin; under the arm and inside the vest, where the body runs on into the chest, the outline of the full arm below runs up and closes in a round end."""
+    b = bvh_of(skin); A = np.arange(72) * 5. - 180; T = np.linspace(-.072, .146, 56); R = np.array([[(lambda h: h[3] if h[0] is not None else np.nan)(b.ray_cast(u.a + u.d * float(t), u.dir(float(a)), .088)) for a in A] for t in T]); ok = ~np.isnan(R); F_ = R.copy()
+    for i in range(len(T) - 2, -1, -1): m = np.isnan(F_[i]); F_[i, m] = F_[i + 1, m]
+    F_ = np.where(np.isnan(F_), .055, F_); tp = 1 - .30 * smoothstep(.10, -.02, T); dome = np.sqrt(np.clip(1 - (np.minimum(T, 0) / .074) ** 2, .02, 1)); F_ = np.where(ok, F_, F_ * (tp * dome)[:, None]); k = gaussian_filter(ok.astype(float), (2.0, 2.0), mode=('nearest', 'wrap')); S = gaussian_filter(F_, (2.2, 2.4), mode=('nearest', 'wrap')); k = smoothstep(.55, .98, k); F_ = np.minimum(F_ * k + S * (1 - k), np.where(ok, F_ + .0005, 9))
+    def make(nm, na, nt, sub):
+        ai, ti = np.arange(na) * 72 / na, np.linspace(0, len(T) - 1, nt); G_ = gaussian_filter(F_, sub, mode=('nearest', 'wrap')) if sub else F_; V_ = map_coordinates(np.c_[G_, G_[:, :1]], np.meshgrid(ti, ai, indexing='ij'), order=1); tt = np.interp(ti, np.arange(len(T)), T)
+        vs = [u.a + u.d * float(tt[i]) + u.dir(float(-180 + 360 * q / na)) * float(V_[i, q]) for i in range(nt) for q in range(na)] + [u.a + u.d * (float(tt[0]) - .004)]; e = len(vs) - 1
+        o = from_data(nm, vs, [(i * na + q, i * na + (q + 1) % na, (i + 1) * na + (q + 1) % na, (i + 1) * na + q) for i in range(nt - 1) for q in range(na)] + [(e, (q + 1) % na, q) for q in range(na)]); k = sum((p.normal.dot(V(p.center) - u.a - u.d * (V(p.center) - u.a).dot(u.d)) > 0) for p in o.data.polygons); k < len(o.data.polygons) / 2 and o.data.flip_normals()
+        weigh(o, 3); nm_, W = weights_of(o); nm_ = list(nm_); W = np.asarray(W).copy(); ca, ua = nm_.index('clav.R'), nm_.index('uarm.R')
+        for q, n_ in enumerate(nm_):
+            if n_ not in ('clav.R', 'uarm.R', 'farm.R'): W[:, ca] += W[:, q] * .5; W[:, ua] += W[:, q] * .5; W[:, q] = 0
+        set_weights(o, nm_, W, smooth=2); paint(o, M['skin'], color=C['skin']); return o
+    lo = make('upperarm', 26, 13, .6); h = make('upperarm', 72, 56, 0); lo['texel'] = 1.5; return pair(lo, h)
 def right(x):
     M = x.M; P = []; add = P.append; U, FA, H = 'uarm.R', 'farm.R', 'hand.R'; u, f = x.limb[U], x.limb[FA]; c, n = x.ARMHOLE; c, n = V((-c.x, c.y, c.z)), V((-n.x, n.y, n.z)); wr = x.at('wrist', -1); ax = (x.at('hand', -1) - wr).normalized()
-    hi = load_body('male', 2); brawn(hi, .010, .007, .010, .006, .004); delete_faces(hi, lambda q, m, k: q.x < -.12 and (q - c).dot(n) > -.010 and q.z > .6 and (q.z > 1.27 or x.armness(q) > .36) and (q - wr).dot(ax) < -.003); trim(hi, c + n * .001, n, .17); hi.name = 'arm'; copy_weights(x.body, hi, 1); nm_, W_ = weights_of(hi); nm_ = list(nm_); cl_ = 'clav.R'; cl_ in nm_ or (nm_.append(cl_), W_ := np.c_[W_, np.zeros(len(W_))]); a_ = W_[:, nm_.index(U)]; k_ = a_ * .55 * smoothstep(.120, .005, (co(hi) - np.array(u.a)) @ np.array(u.d)); W_[:, nm_.index(U)] -= k_; W_[:, nm_.index(cl_)] += k_; set_weights(hi, nm_, W_); paint(hi, M['skin'], color=C['skin']); hi['tris'] = 1300; hi['texel'] = 1.5; add(hi)
+    hi = load_body('male', 2); brawn(hi, .010, .007, .010, .006, .004); delete_faces(hi, lambda q, m, k: q.x < -.12 and (q - c).dot(n) > -.010 and q.z > .6 and (q.z > 1.27 or x.armness(q) > .36) and (q - wr).dot(ax) < -.003); trim(hi, c + n * .001, n, .17); hi.name = 'arm'; copy_weights(x.body, hi, 1); nm_, W_ = weights_of(hi); nm_ = list(nm_); cl_ = 'clav.R'; cl_ in nm_ or (nm_.append(cl_), W_ := np.c_[W_, np.zeros(len(W_))]); a_ = W_[:, nm_.index(U)]; k_ = a_ * .55 * smoothstep(.120, .005, (co(hi) - np.array(u.a)) @ np.array(u.d)); W_[:, nm_.index(U)] -= k_; W_[:, nm_.index(cl_)] += k_; set_weights(hi, nm_, W_)
+    add(upper(u, hi, lambda q, h: copy_weights(hi, q, h), M)); delete_faces(hi, lambda q, m, k: (q - u.a).dot(u.d) > .128); paint(hi, M['skin'], color=C['skin']); hi['tris'] = 760; hi['texel'] = 1.5; add(hi)
     lo = key([(-180, .144), (-90, .138), (0, .132), (72, .136), (116, .142)])
     for a0, a1, of, cl, t, nm in ((-.014, .018, [.0140, .0165, .0140], 'strap', .021, 'band'), (-.005, .009, [.0196, .0202, .0196], '#4A3670', .004, 'band2')): add(band(u, lambda q: lo(q) + a0, lambda q: lo(q) + a1, of, M['leather'], U, cl, t, nm, 230, 40, 4))
     bracer(x, 'R', P); I1 = [(-85, .234), (-97, .188), (-131, .182), (-176, .222)]; add(plate(f, I1, M['paint'], FA, '#3A3A8A', .0025, .0150, .001, edge=.1, name='inlay2')); add(rod(f, [I1[0], I1[1], I1[2], I1[3]], M['glow'], FA, .0010, '#9C8CF0', .0180, 5, name='crack')); add(rod(f, [(-78, .216), (-91, .193), (-93, .152), (-82, .160), (-64, .201)], M['glow'], FA, .0009, 'strip', .0170, 5, name='crack'))
